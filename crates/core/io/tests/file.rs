@@ -19,7 +19,6 @@ impl Drop for Temp {
         let _ = fs::remove_dir_all(&self.0);
     }
 }
-
 #[test]
 fn b1_paths() -> Result<(), IoError> {
     assert!(File::new("relative").is_err());
@@ -44,7 +43,6 @@ fn b1_paths() -> Result<(), IoError> {
     assert_eq!(File::create_legal_file_name("a:b<>?*"), "ab");
     Ok(())
 }
-
 #[test]
 fn b2_files() -> Result<(), IoError> {
     let root = &Temp::new("files").0;
@@ -59,13 +57,20 @@ fn b2_files() -> Result<(), IoError> {
     assert!(f.has_write_access()?);
     assert!(f.volume_total_size()? >= f.bytes_free_on_volume()?);
     let stamp = Time::from_millis(1_700_000_000_000);
+    dir.set_last_modification_time(stamp)?;
+    assert_eq!(dir.last_modification_time()?.to_millis(), stamp.to_millis());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&f, fs::Permissions::from_mode(0o400))?;
+        f.set_last_modification_time(stamp)?;
+        fs::set_permissions(&f, fs::Permissions::from_mode(0o600))?;
+    }
+    #[cfg(not(unix))]
     f.set_last_modification_time(stamp)?;
     assert_eq!(f.last_modification_time()?.to_millis(), stamp.to_millis());
-    assert_eq!(
-        dir.nonexistent_child_file("data", ".txt", true)?
-            .file_name(),
-        "data (2).txt"
-    );
+    let next = dir.nonexistent_child_file("data", ".txt", true)?;
+    assert_eq!(next.file_name(), "data (2).txt");
     let copy = root.child_file("copy");
     dir.copy_directory_to(&copy)?;
     let g = copy.child_file("data.txt");
@@ -126,18 +131,12 @@ fn b2_trash() -> Result<(), IoError> {
     assert!(fs::read_to_string(info.path())?.contains("space%20%23\nDeletionDate="));
     Ok(())
 }
-
 #[test]
 fn b3_streams() -> Result<(), IoError> {
     let root = &Temp::new("streams").0;
     let f = root.child_file("sample");
-    assert!(
-        FileInputStream::new(&f)
-            .err()
-            .unwrap()
-            .to_string()
-            .contains("sample")
-    );
+    let error = FileInputStream::new(&f).err().unwrap();
+    assert!(error.to_string().contains("sample"));
     f.replace_with_data(b"abc")?;
     let mut out = FileOutputStream::new(&f)?;
     assert_eq!(out.position(), 3);
@@ -155,5 +154,29 @@ fn b3_streams() -> Result<(), IoError> {
     assert_eq!(s.read_u8()?, b'y');
     assert_eq!(src.create_input_stream()?.read_u8()?, b'x');
     assert_eq!(src.create_input_stream_for("other")?.read_u8()?, b'!');
+    Ok(())
+}
+#[test]
+fn b2_reject_overlapping_trees() -> Result<(), IoError> {
+    let root = &Temp::new("overlap").0;
+    let src = root.child_file("src");
+    let nested = src.child_file("src/item");
+    nested.create()?;
+    nested.replace_with_text("nested")?;
+    let original = src.child_file("item");
+    original.replace_with_text("original")?;
+    assert!(src.copy_directory_to(root).is_err());
+    assert_eq!(original.load_file_as_string()?, "original");
+    assert!(!root.child_file("item").exists()?);
+    assert!(src.copy_directory_to(&src.child_file("new")).is_err());
+    assert!(!src.child_file("new").exists()?);
+    Ok(())
+}
+#[test]
+fn b3_case_hash() -> Result<(), IoError> {
+    let file = File::from_cwd_relative("Sample.wav")?;
+    let other = file.sibling_file("sample.wav");
+    let hash = |f| FileInputSource::new(f).hash_code();
+    assert_eq!(file == other, hash(file) == hash(other));
     Ok(())
 }

@@ -43,14 +43,9 @@ pub fn space(f: &File) -> io::Result<(u64, u64)> {
 
 #[cfg(target_os = "linux")]
 pub fn trash(f: &File) -> io::Result<()> {
-    use std::{
-        env, fs,
-        io::Write,
-        os::unix::{
-            ffi::OsStrExt,
-            fs::{DirBuilderExt, MetadataExt},
-        },
-    };
+    use std::os::unix::ffi::OsStrExt;
+    use std::os::unix::fs::{DirBuilderExt, MetadataExt};
+    use std::{env, fs, io::Write};
     let home = env::var_os("XDG_DATA_HOME")
         .map(std::path::PathBuf::from)
         .filter(|p| p.is_absolute())
@@ -96,15 +91,8 @@ pub fn trash(f: &File) -> io::Result<()> {
         date.tm_sec
     );
     for n in 0u64.. {
-        let name = format!(
-            "syrp-{}-{}-{n}",
-            std::process::id(),
-            f.file_name()
-                .to_string_lossy()
-                .chars()
-                .take(45)
-                .collect::<String>()
-        );
+        let leaf: String = f.file_name().to_string_lossy().chars().take(45).collect();
+        let name = format!("syrp-{}-{leaf}-{n}", std::process::id());
         let metadata = info.join(format!("{name}.trashinfo"));
         let mut handle = match fs::File::create_new(&metadata) {
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
@@ -113,21 +101,15 @@ pub fn trash(f: &File) -> io::Result<()> {
         let result = handle.write_all(record.as_bytes()).and_then(|_| {
             let src = path(f)?;
             let dst = std::ffi::CString::new(files.join(name).as_os_str().as_bytes())?;
+            let cwd = libc::AT_FDCWD;
             // SAFETY: both paths remain terminated and live. Never overwrite an orphaned item.
-            if unsafe {
-                libc::renameat2(
-                    libc::AT_FDCWD,
-                    src.as_ptr(),
-                    libc::AT_FDCWD,
-                    dst.as_ptr(),
-                    libc::RENAME_NOREPLACE,
-                )
-            } == 0
-            {
-                Ok(())
-            } else {
-                Err(io::Error::last_os_error())
+            let rc = unsafe {
+                libc::renameat2(cwd, src.as_ptr(), cwd, dst.as_ptr(), libc::RENAME_NOREPLACE)
+            };
+            if rc != 0 {
+                return Err(io::Error::last_os_error());
             }
+            Ok(())
         });
         if let Err(e) = result {
             fs::remove_file(metadata)?;
@@ -179,27 +161,62 @@ pub fn space(f: &File) -> io::Result<(u64, u64)> {
 }
 
 #[cfg(windows)]
-pub fn trash(f: &File) -> io::Result<()> {
-    use windows_sys::Win32::UI::Shell::*;
+fn shell_path(f: &File) -> io::Result<Vec<u16>> {
     let p = wide(f)?;
-    if p.iter().any(|&c| c == 42 || c == 63) {
+    // Only the verbatim prefix (\\?\) may contain a question mark.
+    let body = p.strip_prefix(&[92, 92, 63, 92]).unwrap_or(&p);
+    if body.contains(&42) || body.contains(&63) {
         return Err(io::ErrorKind::InvalidInput.into());
     }
-    let mut op = SHFILEOPSTRUCTW {
-        wFunc: FO_DELETE,
-        pFrom: p.as_ptr(),
-        fFlags: (FOF_ALLOWUNDO | FOF_NOERRORUI | FOF_SILENT | FOF_NOCONFIRMATION) as u16,
-        ..Default::default()
+    Ok(p)
+}
+
+#[cfg(windows)]
+pub fn trash(f: &File) -> io::Result<()> {
+    use windows::{
+        Win32::{System::Com::*, UI::Shell::*},
+        core::PCWSTR,
     };
-    // SAFETY: the double-NUL file list lives through this synchronous call.
-    let rc = unsafe { SHFileOperationW(&mut op) };
-    if rc != 0 {
-        return Err(io::Error::from_raw_os_error(rc));
-    }
-    if op.fAnyOperationsAborted != 0 {
+    let path = shell_path(f)?;
+    // A fresh STA also works when the caller already uses a multithreaded apartment.
+    let aborted = std::thread::Builder::new()
+        .spawn(move || {
+            // SAFETY: the terminated path lives through parsing. All COM objects are
+            // created, used and released on this thread before balancing CoInitializeEx.
+            unsafe {
+                CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
+                let result = (|| -> windows::core::Result<_> {
+                    let item: IShellItem =
+                        SHCreateItemFromParsingName(PCWSTR(path.as_ptr()), None)?;
+                    let op: IFileOperation =
+                        CoCreateInstance(&FileOperation, None, CLSCTX_INPROC_SERVER)?;
+                    op.SetOperationFlags(FOFX_RECYCLEONDELETE | FOF_ALLOWUNDO | FOF_NO_UI)?;
+                    op.DeleteItem(&item, None)?;
+                    op.PerformOperations()?;
+                    Ok(op.GetAnyOperationsAborted()?.as_bool())
+                })();
+                CoUninitialize();
+                result
+            }
+        })?
+        .join()
+        .map_err(|_| io::Error::other("trash worker panicked"))?
+        .map_err(|e| io::Error::other(format!("{e}")))?;
+    if aborted {
         return Err(io::ErrorKind::Interrupted.into());
     }
     Ok(())
+}
+
+#[cfg(all(windows, test))]
+#[test]
+fn b2_shell_paths() {
+    for name in [r"\\?\C:\sample", r"\\?\UNC\host\share\sample"] {
+        let f = File::new(name).unwrap();
+        assert_eq!(shell_path(&f).unwrap(), wide(&f).unwrap());
+        assert!(shell_path(&f.child_file("a?")).is_err());
+        assert!(shell_path(&f.child_file("*")).is_err());
+    }
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]

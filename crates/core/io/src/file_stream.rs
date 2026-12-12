@@ -112,7 +112,7 @@ impl InputSource for FileInputSource {
     }
     fn hash_code(&self) -> u64 {
         let mut h = DefaultHasher::new();
-        self.0.as_ref().hash(&mut h);
+        self.0.hash(&mut h);
         h.finish()
     }
 }
