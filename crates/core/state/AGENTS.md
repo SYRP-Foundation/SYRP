@@ -14,6 +14,10 @@ juce_data_structures/UndoManager, juce_data_structures/UndoableAction (WP-1.2-04
 `syrp-compat-state` owns the `juce_data_structures/ValueTree` rows.
 
 ## Invariants
+- `persist` (WP-1.2-13) walks trees iteratively and sorts properties by name on write.
+  XML attributes read as strings. JSON uses breadth-first rows with consecutive child indices
+  so tree depth does not consume the JSON nesting budget. Reads validate before installing
+  detached nodes and append no log records. No JUCE ledger rows apply to native persistence.
 - A node's count = live `NodeRef`s + `Subscription`s + 1 if it has a parent + 1 per
   undelivered log record naming it (a child change names parent and child). At zero the slot is freed and each child loses its parent link and that count.
   Freeing is iterative (`Inner::free_stack`), never recursive.
@@ -90,5 +94,7 @@ Instructions per operation from `cargo bench -p syrp-state` (Callgrind, release,
 | `set_property` (`f64`), listener on node and parent | 902 | 922 | 942 |
 
 ## Known gaps
+WP-1.2-13 increment 1 covers B1–B2 (XML and JSON). Increment 2 covers B3–B6, including
+binary persistence, streams and generated round trips. The next free state code is 0013.
 WP-1.2-03 (B1-B8) and WP-1.2-04 (B1-B6) are complete. The CLI catalogue entry for the new
 `errors/state.toml` domain needs a change request (the CLI crate is not owned here).

@@ -1,0 +1,1 @@
+{"wp": "WP-1.2-13", "kind": "added", "summary": "syrp-state native persistence, increment 1. Export subtrees to XML and JSON and import detached trees without recording edits. Adds SYRP-STATE-0008 through 0012."}
