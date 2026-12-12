@@ -173,6 +173,8 @@ pub struct Interpolator<K: Kernel, S: ControlSample = f32> {
     history: K::History<S>,
     next: usize,
     phase: f64,
+    correction: f64,
+    ring_cursor: usize,
 }
 
 // SAFETY: both traits are sealed. History is a fixed array of numeric samples.
@@ -198,10 +200,12 @@ impl<K: Kernel, S: ControlSample> Interpolator<K, S> {
             history: K::empty(),
             next: 0,
             phase: 1.0,
+            correction: 0.0,
+            ring_cursor: 0,
         }
     }
 
-    /// Clears history and fractional position after a discontinuity.
+    /// Clears history, ring cursor and fractional position after a discontinuity.
     ///
     /// ```
     /// use syrp_audio_basics::interpolators::{Interpolator, Linear};
@@ -253,7 +257,9 @@ impl<K: Kernel, S: ControlSample> Interpolator<K, S> {
         self.run(ratio, input, output, false, Some(gain))
     }
 
-    /// Repeats the entire input from index zero. Returns total reads including
+    /// Pass the full ring on every call. Both wrapping methods share a cursor
+    /// that starts at zero and resumes modulo the ring length. Call [`reset`](Self::reset)
+    /// before switching streams. Returns total reads including
     /// repeats (saturating at `usize::MAX`). Empty input supplies silence.
     ///
     /// ```
@@ -298,13 +304,18 @@ impl<K: Kernel, S: ControlSample> Interpolator<K, S> {
         let history = self.history.as_mut();
         let len = history.len();
         let mut used = 0usize;
-        let mut cursor = 0usize;
+        let circular = wrap && !input.is_empty();
+        let mut cursor = if circular {
+            self.ring_cursor % input.len()
+        } else {
+            0
+        };
         for dst in output {
             let count = self.phase as usize;
             self.phase = self.phase.fract();
             // Only the most recent history can affect the result, even at very high ratios.
             let skip = count.saturating_sub(len);
-            cursor = if wrap && !input.is_empty() {
+            cursor = if circular {
                 (cursor + skip % input.len()) % input.len()
             } else {
                 cursor.saturating_add(skip).min(input.len())
@@ -319,7 +330,7 @@ impl<K: Kernel, S: ControlSample> Interpolator<K, S> {
                     }
                 }
             }
-            used = if wrap && !input.is_empty() {
+            used = if circular {
                 used.saturating_add(count)
             } else {
                 cursor
@@ -335,7 +346,23 @@ impl<K: Kernel, S: ControlSample> Interpolator<K, S> {
             } else {
                 *dst = value;
             }
-            self.phase += ratio;
+            // Carry addition roundoff across output samples and block boundaries.
+            let step = ratio - self.correction;
+            let next = self.phase + step;
+            // A rounded ratio (e.g. 0.3) can still land just below an integer.
+            // Snap only accumulated positions, never the supplied step itself.
+            let boundary = next.round();
+            if self.phase != 0.0 && boundary >= 1.0 && (next - boundary).abs() <= 4.0 * f64::EPSILON
+            {
+                self.phase = boundary;
+                self.correction = 0.0;
+            } else {
+                self.correction = (next - self.phase) - step;
+                self.phase = next;
+            }
+        }
+        if circular {
+            self.ring_cursor = cursor;
         }
         used
     }

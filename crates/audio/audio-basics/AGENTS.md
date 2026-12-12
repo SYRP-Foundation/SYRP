@@ -27,8 +27,8 @@ juce_audio_basics/AudioData (WP-2.1-02).
 
 ## Invariants
 - `Interpolator<K, S>` keeps history inline and shares one fractional position across lanes.
-  Continue with the unread input suffix. Wrapping repeats the supplied slice from its start
-  and counts all reads. Missing input supplies silence. All methods are RT-safe.
+  Continue with the unread input suffix. Both wrapping methods resume in the full ring at the saved
+  cursor, count all reads and rewind on reset. Missing input supplies silence. All methods are RT-safe.
 - ADR 0003 D2: one `syrp_simd::AlignedBuf` allocation per buffer; every channel starts on a
   64-byte boundary; the stride is `frames` rounded up to 64 bytes (at least 64 bytes), so
   `as_block()`/`as_block_mut()` are always SIMD-aligned. Samples past `frames()` are padding.

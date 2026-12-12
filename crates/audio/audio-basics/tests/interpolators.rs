@@ -145,3 +145,41 @@ fn b1_invalid_ratios_leave_the_stream_unchanged() {
     i.process(1.0, &[2.0, 3.0], &mut out);
     assert_eq!(out, [0.0, 2.0]);
 }
+
+#[test]
+fn b1_circular_blocks_resume_across_wraps_and_reset() {
+    let ring = [1.0, 2.0, 3.0];
+    let mut i = Interpolator::<ZeroOrderHold>::new();
+    let mut whole = [0.0; 4];
+    assert_eq!(i.process_wrapping(1.0, &ring, &mut whole), 4);
+    assert_eq!(whole, [1.0, 2.0, 3.0, 1.0]);
+    i.reset();
+    let mut split = [0.0; 4];
+    assert_eq!(i.process_wrapping(1.0, &ring, &mut split[..2]), 2);
+    assert_eq!(i.process_wrapping(1.0, &ring, &mut split[2..]), 2);
+    assert_eq!(split, whole);
+    i.reset();
+    let mut mixed = [1.0; 4];
+    for block in mixed.chunks_mut(2) {
+        assert_eq!(i.process_adding_wrapping(1.0, &ring, block, 0.5), 2);
+    }
+    assert_eq!(mixed, whole.map(|x| 1.0 + 0.5 * x));
+}
+
+#[test]
+fn b1_fractional_reads_match_independent_positions() {
+    let input: Vec<_> = (1..=2000).map(|n| n as f32).collect();
+    for (num, den) in [(1, 10), (3, 10), (1, 3), (11, 10), (7, 5)] {
+        let ratio = num as f64 / den as f64;
+        let mut i = Interpolator::<ZeroOrderHold>::new();
+        let mut out = [0.0; 1001];
+        let mut used = 0;
+        for block in out.chunks_mut(11) {
+            used += i.process(ratio, &input[used..], block);
+        }
+        for (n, &x) in out.iter().enumerate() {
+            assert_eq!(x, input[n * num / den], "ratio {ratio}, output {n}");
+        }
+        assert_eq!(used, 1 + (out.len() - 1) * num / den);
+    }
+}
