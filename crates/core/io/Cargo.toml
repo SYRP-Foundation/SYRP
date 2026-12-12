@@ -14,6 +14,8 @@ layer = "L2"
 wp = "WP-1.1-03"
 
 [dependencies]
+same-file = "1.0.6"
+syrp-sys = { version = "0.0.1", path = "../sys" }
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
 
 [dev-dependencies]
@@ -21,3 +23,12 @@ proptest = { version = "1.5", default-features = false, features = ["std"] }
 
 [lints]
 workspace = true
+
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+libc = { version = "0.2.186", default-features = false }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSFileManager", "NSURL", "NSError", "NSString"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Storage_FileSystem", "Win32_UI_Shell"] }

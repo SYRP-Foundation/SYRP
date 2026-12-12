@@ -30,15 +30,20 @@
 
 mod buffered;
 mod error;
+mod file;
+mod file_stream;
 mod input;
 mod memory_block;
 mod memory_stream;
 mod output;
 mod source;
 mod subregion;
+mod volume;
 
 pub use buffered::BufferedInputStream;
 pub use error::{IoError, IoErrorKind};
+pub use file::File;
+pub use file_stream::{FileInputSource, FileInputStream, FileOutputStream};
 pub use input::{InputStream, StdInputStream};
 pub use memory_block::MemoryBlock;
 pub use memory_stream::{MemoryInputStream, MemoryOutputStream};
