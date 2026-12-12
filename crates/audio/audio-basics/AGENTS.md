@@ -16,14 +16,19 @@ Module and bench owners:
 | `src/control/`, `benches/control.rs` (stub until it lands) | WP-2.1-03 |
 | `src/voice/`, `benches/voice_pool.rs` (stub until it lands) | WP-2.1-05 |
 | `src/convert/`, `src/channel_set.rs`, `tests/convert*.rs`, `tests/channel_set.rs`, `benches/convert.rs` | WP-2.1-02 |
+| `src/interpolators.rs`, `tests/interpolators.rs` | WP-2.1-16 |
 
 WP-2.1-03 and WP-2.1-05 add their own `tests/control.rs` and `tests/voice_pool.rs`.
 
 ## Ledger rows
+juce_audio_basics/GenericInterpolator, juce_audio_basics/Interpolators (WP-2.1-16 B1–B2).
 juce_audio_basics/AudioBuffer, juce_audio_basics/FloatVectorOperations (WP-2.1-01).
 juce_audio_basics/AudioData (WP-2.1-02).
 
 ## Invariants
+- `Interpolator<K, S>` keeps history inline and shares one fractional position across lanes.
+  Continue with the unread input suffix. Wrapping repeats the supplied slice from its start
+  and counts all reads. Missing input supplies silence. All methods are RT-safe.
 - ADR 0003 D2: one `syrp_simd::AlignedBuf` allocation per buffer; every channel starts on a
   64-byte boundary; the stride is `frames` rounded up to 64 bytes (at least 64 bytes), so
   `as_block()`/`as_block_mut()` are always SIMD-aligned. Samples past `frames()` are padding.
@@ -83,6 +88,7 @@ experimental
 ## How to test
 ```sh
 cargo syrp test --crate syrp-audio-basics
+cargo test -p syrp-audio-basics --test interpolators
 PROPTEST_CASES=5000 cargo test -p syrp-audio-basics --test buffer
 cargo syrp wp check WP-2.1-01
 cargo test -p syrp-audio-basics --test convert   # includes exhaustive Int16/Int24 sweeps (~10 s debug)
@@ -94,6 +100,8 @@ The bench fails if a `vector_ops` pack case at `Avx2` costs more than 70% of `Ss
 Tests install `syrp_rt::GuardedAllocator` so `no_alloc` proves allocation-free paths.
 
 ## Known gaps
+WP-2.1-16 B3–B4 still need IIR filters and reverb. Windowed sinc uses a fixed bandwidth
+and requires separate anti-alias filtering for downsampling.
 `channel_set` covers only the contract's layouts (mono to 7.1.4 and discrete): ambisonic and
 larger layouts (7.1.6, 9.1.6, Atmos beds) need new `Speaker`/`ChannelSet` variants, which is a
 contract-change WP. Reordering WAV channels from mask-bit order to Syrp's canonical order is
