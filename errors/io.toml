@@ -34,3 +34,10 @@ title = "Out of memory for a stream or memory block"
 severity = "error"
 cause = "A MemoryBlock resize or a read into memory needed a buffer that could not be allocated. The size usually comes from a file header or from user input."
 fix = "Check the requested size: a corrupt length field is the usual cause. Read large data in pieces instead of all at once."
+
+[[error]]
+code = "SYRP-IO-0006"
+title = "Unsupported filesystem operation"
+severity = "error"
+cause = "The platform lacks this operation or the file is on a different volume from the user trash."
+fix = "Check platform support and the volume containing the user trash."
