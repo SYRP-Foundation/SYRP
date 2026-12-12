@@ -7,7 +7,7 @@
 //! Nodes are reached through counted [`NodeRef`] handles (shallow clone, identity equality) or
 //! uncounted `Copy` [`NodeKey`]s that [`Store::upgrade`] turns back into handles.
 //!
-//! Every operation is a [`Store`] method that takes the node as `&NodeRef`; mutations also take
+//! Store methods and [`persist`] writers take nodes by reference. Mutations also take
 //! the [`MessageThread`](syrp_loop_api::MessageThread) token. Misuse returns a coded
 //! [`StateError`] and leaves the store unchanged.
 //!
@@ -52,6 +52,7 @@ mod delivery;
 mod error;
 mod log;
 mod node;
+pub mod persist;
 mod store;
 mod undo;
 

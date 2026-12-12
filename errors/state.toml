@@ -48,3 +48,38 @@ title = "Undo manager belongs to another store"
 severity = "error"
 cause = "An UndoManager records from the first store it is used with. A *_with_undo call on a different store was given that manager."
 fix = "Use one UndoManager per store document."
+
+[[error]]
+code = "SYRP-STATE-0008"
+title = "Invalid XML name"
+severity = "error"
+cause = "Invalid XML tag or attribute name."
+fix = "Use valid XML names for node types and property keys."
+
+[[error]]
+code = "SYRP-STATE-0009"
+title = "Unsupported XML property value"
+severity = "error"
+cause = "XML cannot represent an array, object or binary property."
+fix = "Convert the property to text explicitly or choose a different format."
+
+[[error]]
+code = "SYRP-STATE-0010"
+title = "Invalid JSON state tree"
+severity = "error"
+cause = "Invalid state tree in JSON."
+fix = "Supply a nonempty breadth-first array with type, properties and consecutive child indices for each node."
+
+[[error]]
+code = "SYRP-STATE-0011"
+title = "Binary value in JSON state"
+severity = "error"
+cause = "JSON cannot represent a binary property."
+fix = "Remove binary values from properties, including nested objects and arrays."
+
+[[error]]
+code = "SYRP-STATE-0012"
+title = "JSON nesting limit exceeded"
+severity = "error"
+cause = "JSON properties exceed the nesting limit or contain a cycle."
+fix = "Remove cycles and leave three levels of the JSON depth limit for the state layout."
