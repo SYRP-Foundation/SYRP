@@ -1,0 +1,18 @@
+id = "3.1"
+phase = 3
+title = "Graphics foundations, first slice: syrp-gfx colours, fills, paths, strokes, clipping and the Graphics front-end, syrp-image, and syrp-text fonts and fallback"
+# Numbers follow the master plan's Wave 3.1 list (§7.2). Items 1-4 have specs so far; shaping
+# (05), text layout (06), the renderers (07, 08), drawables (09), peers (10-12) and a11y (13)
+# follow.
+# Ready now: 02, 03 and 04 need only syrp-gfx-api (and syrp-io for 03), all merged. They run in
+# parallel. 02 creates syrp-gfx; 01 takes over the whole crate after 02 merges, because the
+# Graphics front-end records fills from 02 (02 is the short one, so it goes first).
+# Error codes: 02 owns SYRP-GFX-0100..0149 and 01 owns SYRP-GFX-0150..0199 (errors/gfx.toml),
+# 03 owns SYRP-IMAGE-0001..0099 (new errors/image.toml), 04 owns SYRP-TEXT-0001..0049 (new
+# errors/text.toml; 05 and 06 take later blocks).
+# Pixel goldens (§9.4) wait for render-cpu (07); until then these WPs test op streams, path
+# dumps and decoded pixels.
+enabled = true
+packages = [
+  "WP-3.1-01", "WP-3.1-02", "WP-3.1-03", "WP-3.1-04",
+]
