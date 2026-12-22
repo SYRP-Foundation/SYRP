@@ -29,7 +29,11 @@ fn hint_info(hint: &Hint) -> Option<DeviceInfo> {
 
 /// Sound-card devices first, in card order, then the system-wide plugin PCMs.
 pub(crate) fn devices<B: Backend>(backend: &B) -> Result<Vec<DeviceInfo>, AlsaError> {
-    let mut list: Vec<DeviceInfo> = backend.cards()?.iter().map(card_info).collect();
+    with_hints(&backend.cards()?, backend)
+}
+
+fn with_hints<B: Backend>(cards: &[CardPcm], backend: &B) -> Result<Vec<DeviceInfo>, AlsaError> {
+    let mut list: Vec<DeviceInfo> = cards.iter().map(card_info).collect();
     for info in backend.hints()?.iter().filter_map(hint_info) {
         if !list.iter().any(|d| d.id() == info.id()) {
             list.push(info);
@@ -41,8 +45,9 @@ pub(crate) fn devices<B: Backend>(backend: &B) -> Result<Vec<DeviceInfo>, AlsaEr
 /// `default` when the configuration defines it, else the first card device that plays, else
 /// the first device.
 pub(crate) fn default_device<B: Backend>(backend: &B) -> Result<Option<DeviceId>, AlsaError> {
-    let list = devices(backend)?;
-    let playing = backend.cards()?.iter().find(|c| c.playback).map(card_info);
+    let cards = backend.cards()?;
+    let list = with_hints(&cards, backend)?;
+    let playing = cards.iter().find(|c| c.playback).map(card_info);
     Ok(list
         .iter()
         .find(|d| d.id().as_str() == DEFAULT)

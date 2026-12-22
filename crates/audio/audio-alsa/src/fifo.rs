@@ -68,8 +68,9 @@ impl DriftFifo {
     }
 
     /// Appends the first `count` frames of `src`. Returns `false` if older frames had to go
-    /// to make room.
+    /// to make room. `count` must not exceed the capacity.
     pub fn push(&mut self, src: &AudioBuffer<f32>, count: usize) -> bool {
+        debug_assert!(count <= self.capacity());
         let excess = (self.len + count).saturating_sub(self.capacity());
         self.discard(excess);
         let [a, b] = self.runs(self.len, count);
