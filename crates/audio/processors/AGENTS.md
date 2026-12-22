@@ -15,7 +15,8 @@ Plugin wrappers, `ParamTree`, `ProcessorGraph` and hosted plugins drive processo
 | `src/params.rs`; `tests/params.rs` | `FloatParam`, `IntParam`, `BoolParam`, `ChoiceParam`, their handles, `ParamGroups` (B5) |
 | `src/state.rs`; `tests/state.rs` | `save_state`, `load_state`, `with_state` (B7) |
 | `src/notify.rs`; `tests/notify.rs` | `ProcessorNotifier`, `ProcessorListener`, `DetailsChange` (B8) |
-| `src/graph/`; `tests/graph_model.rs` | `ProcessorGraph`: nodes and connections (WP-2.3-04 B1; not rendered yet) |
+| `src/graph/model.rs`; `tests/graph_model.rs` | `ProcessorGraph`: nodes and connections (WP-2.3-04 B1) |
+| `src/graph/io.rs`; `tests/graph_io.rs` | `IoNode`, the graph's layout, `GraphProcessor` (WP-2.3-04 B2; renders silence so far) |
 | `src/error.rs`, `errors/processor.toml` | `ProcessorError`, `SYRP-PROCESSOR-0001` onwards; `GraphError` from 0100 |
 
 ## Ledger rows
@@ -30,6 +31,7 @@ All are juce_audio_processors_headless classes.
 | AudioParameterFloat, -Int, -Bool, -Choice and their Attributes | `FloatParam`, `IntParam`, `BoolParam`, `ChoiceParam` and `FloatHandle` etc. |
 | AudioProcessorParameterGroup | `ParamGroups`, `ParamGroup` |
 | AudioProcessorGraph, its Node, Connection and NodeAndChannel | `ProcessorGraph`, `GraphNode`, `Connection`, `NodeChannel` |
+| AudioProcessorGraph::AudioGraphIOProcessor | `IoNode`, `IoKind` |
 
 ## Invariants
 - `register_params` runs once, in the constructor. `ParamLayout` and `Params` never change
@@ -71,7 +73,7 @@ processing apart. Audio thread, RT-safe: `process_f32`, `process_f64`.
 `set_bypassed` and `BypassSwitch`: any thread, RT-safe.
 `ParamSmoothers`: message thread to build, RT-safe afterwards.
 Message thread: `save_state`, `load_state`, `ProcessorNotifier` (it is not `Send`) and listeners,
-`ProcessorGraph`.
+`ProcessorGraph`. Its `GraphProcessor` is `Send` and goes to the audio thread.
 
 ## Stability
 experimental
@@ -100,6 +102,9 @@ aborts the test binary.
   label, then ignores ASCII case. A choice needs at least two labels.
 - `load_state` leaves parameters the blob does not mention as they are
   (`b7_missing_ids_keep_their_value_syrp_choice`) and ignores state it has no use for.
+- A graph's I/O nodes have the channels of the layout set on the graph. Its `GraphProcessor` accepts
+  any layout with at most as many channels each way, by totals
+  (`b2_layouts_with_at_most_the_graphs_channels_are_accepted_syrp_choice`).
 - `dispatch_changes` is on a `ProcessorNotifier`, not on the runtime, which may be on the audio
   thread at the time. There is one notifier at a time.
 - Splitting a long block needs at most `param_change_capacity()` changes, 1024 events and

@@ -60,15 +60,15 @@ fix = "Give every group its own non-empty id, nested groups included. Groups may
 code = "SYRP-PROCESSOR-0100"
 title = "No such node in the graph"
 severity = "error"
-cause = "A connection or an edit names a node that ProcessorGraph does not have: it was removed, or the id comes from another graph. The graph is unchanged."
-fix = "Use the ids that add, add_with_id and add_runtime of the same graph return, and check node(id) after nodes may have been removed."
+cause = "A connection or an edit names a node that ProcessorGraph does not have: it was removed, or the id comes from another graph. Editing a node's bypass gives this error for I/O nodes too, which have none. The graph is unchanged."
+fix = "Use the ids that add, add_with_id, add_runtime and add_io of the same graph return, and check node(id) after nodes may have been removed."
 
 [[error]]
 code = "SYRP-PROCESSOR-0101"
 title = "No such channel on the node"
 severity = "error"
-cause = "A connection starts at an output or ends at an input that the node does not have. Channels count over all buses of the node's current layout. The graph is unchanged."
-fix = "Look at node(id).layout() for the channels there are. Change the node's layout first if it should have more."
+cause = "A connection starts at an output or ends at an input that the node does not have. Channels count over all buses of the node's current layout. I/O nodes have only one side: a graph input has outputs only, a graph output has inputs only. The graph is unchanged."
+fix = "Look at node(id).layout() for the channels there are. Change the node's or the graph's layout first if it should have more."
 
 [[error]]
 code = "SYRP-PROCESSOR-0102"
@@ -97,3 +97,10 @@ title = "Node id already used"
 severity = "error"
 cause = "add_with_id was given the id of a node that is in the graph, or was before it was removed. A graph never gives an id to a second node. The graph is unchanged."
 fix = "Use add, which picks a free id, or choose an id this graph has never had."
+
+[[error]]
+code = "SYRP-PROCESSOR-0106"
+title = "The graph's processor exists already"
+severity = "error"
+cause = "create_processor was called while the GraphProcessor from an earlier call still exists. Two of them would run the same nodes at once."
+fix = "Drop the earlier GraphProcessor, or the ProcessorRuntime that owns it, before making a new one."

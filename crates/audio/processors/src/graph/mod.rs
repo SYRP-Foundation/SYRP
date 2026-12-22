@@ -4,10 +4,14 @@
 mod cell;
 mod connection;
 mod error;
+mod io;
 mod model;
 mod node;
+mod render;
 
 pub use connection::{Connection, NodeChannel, NodeId};
 pub use error::GraphError;
+pub use io::{IoKind, IoNode};
 pub use model::ProcessorGraph;
 pub use node::GraphNode;
+pub use render::GraphProcessor;
