@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use syrp_error::{Diagnostic, ErrorCode};
 
-use crate::FontTag;
+use crate::{FontTag, GlyphId};
 
 /// Why a font could not be loaded or read.
 ///
@@ -48,6 +48,14 @@ pub enum TextError {
         /// The absent table.
         table: FontTag,
     },
+    /// The glyph has an outline that could not be read (`SYRP-TEXT-0005`).
+    #[non_exhaustive]
+    BadOutline {
+        /// The glyph asked for.
+        glyph: GlyphId,
+        /// What was wrong with the outline.
+        reason: String,
+    },
 }
 
 impl fmt::Display for TextError {
@@ -61,6 +69,13 @@ impl fmt::Display for TextError {
                 write!(f, "cannot read font file `{}`: {reason}", path.display())
             }
             Self::MissingTable { table } => write!(f, "the font has no `{table}` table"),
+            Self::BadOutline { glyph, reason } => {
+                write!(
+                    f,
+                    "cannot read the outline of glyph {}: {reason}",
+                    glyph.to_u32()
+                )
+            }
         }
     }
 }
@@ -74,6 +89,7 @@ impl Diagnostic for TextError {
             Self::FaceIndex { .. } => "SYRP-TEXT-0002",
             Self::Unreadable { .. } => "SYRP-TEXT-0003",
             Self::MissingTable { .. } => "SYRP-TEXT-0004",
+            Self::BadOutline { .. } => "SYRP-TEXT-0005",
         })
     }
 }
