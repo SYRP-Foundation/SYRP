@@ -9,6 +9,7 @@ use vello_cpu::{
     Level, PixmapMut, RasterizerSettings, RenderContext, RenderSettings, Resources, TargetInit,
 };
 
+use crate::choices::{Choices, ClipEdges, GradientSpace};
 use crate::error::CpuRenderError;
 use crate::glyphs::{CACHED_OUTLINES, GlyphCache, GlyphOutlines};
 use crate::images::ImageStore;
@@ -128,6 +129,7 @@ pub struct CpuRenderer {
     /// Kept between renders for its buffers and threads.
     ctx: Option<RenderContext>,
     resources: Resources,
+    choices: Choices,
     images: ImageStore,
     glyphs: GlyphCache,
 }
@@ -136,6 +138,7 @@ impl fmt::Debug for CpuRenderer {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("CpuRenderer")
             .field("mode", &self.mode)
+            .field("choices", &self.choices)
             .field("images", &self.images)
             .finish_non_exhaustive()
     }
@@ -167,9 +170,50 @@ impl CpuRenderer {
             mode,
             ctx: None,
             resources: Resources::new(),
+            choices: Choices::default(),
             images: ImageStore::new(),
             glyphs: GlyphCache::new(None, CACHED_OUTLINES),
         }
+    }
+
+    /// How gradients mix stops of different opacity.
+    /// ```
+    /// use syrp_render_cpu::{CpuRenderer, GradientSpace};
+    /// assert_eq!(CpuRenderer::new().gradient_space(), GradientSpace::default());
+    /// ```
+    pub fn gradient_space(&self) -> GradientSpace {
+        self.choices.gradient_space
+    }
+
+    /// Sets how gradients mix stops of different opacity, from the next render on.
+    /// ```
+    /// use syrp_render_cpu::{CpuRenderer, GradientSpace};
+    /// let mut renderer = CpuRenderer::new();
+    /// renderer.set_gradient_space(GradientSpace::Straight);
+    /// assert_eq!(renderer.gradient_space(), GradientSpace::Straight);
+    /// ```
+    pub fn set_gradient_space(&mut self, space: GradientSpace) {
+        self.choices.gradient_space = space;
+    }
+
+    /// What rectangular clips do with partly covered pixels.
+    /// ```
+    /// use syrp_render_cpu::{ClipEdges, CpuRenderer};
+    /// assert_eq!(CpuRenderer::new().clip_edges(), ClipEdges::default());
+    /// ```
+    pub fn clip_edges(&self) -> ClipEdges {
+        self.choices.clip_edges
+    }
+
+    /// Sets what rectangular clips do with partly covered pixels, from the next render on.
+    /// ```
+    /// use syrp_render_cpu::{ClipEdges, CpuRenderer};
+    /// let mut renderer = CpuRenderer::new();
+    /// renderer.set_clip_edges(ClipEdges::WholePixels);
+    /// assert_eq!(renderer.clip_edges(), ClipEdges::WholePixels);
+    /// ```
+    pub fn set_clip_edges(&mut self, edges: ClipEdges) {
+        self.choices.clip_edges = edges;
     }
 
     /// The images this renderer resolves handles with.
@@ -267,7 +311,8 @@ impl CpuRenderer {
         };
         let root = AffineTransform::scale(scale, scale);
         let (ops, skipped_ops) =
-            Lowering::new(&mut ctx, root, &self.images, &mut self.glyphs).play(list.ops())?;
+            Lowering::new(&mut ctx, root, self.choices, &self.images, &mut self.glyphs)
+                .play(list.ops())?;
         ctx.flush();
         let out = PixmapMut::new(w, h, pixels).ok_or(RenderError::InvalidTarget)?;
         let settings = RasterizerSettings {

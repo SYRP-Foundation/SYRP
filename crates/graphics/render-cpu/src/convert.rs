@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
 //! Contract types to `kurbo`, `peniko` and `vello_cpu` types.
 
+use crate::choices::GradientSpace;
 use syrp_geom::{AffineTransform, Point, Rect};
 use syrp_gfx_api::{
     BlendMode, BrushKind, BrushRef, Cap, Colour, FillRule, Join, ResamplingQuality,
@@ -8,7 +9,7 @@ use syrp_gfx_api::{
 use vello_cpu::PaintType;
 use vello_cpu::color::{AlphaColor, Srgb};
 use vello_cpu::kurbo::{self, Affine};
-use vello_cpu::peniko::{Fill, Gradient, ImageQuality, Mix};
+use vello_cpu::peniko::{Fill, Gradient, ImageQuality, InterpolationAlphaSpace, Mix};
 
 /// Gradient geometry closer together than this has no direction (`vello_cpu`'s own threshold).
 const DEGENERATE: f64 = 1.0e-6;
@@ -89,7 +90,7 @@ pub(crate) fn mix(blend: BlendMode) -> Mix {
 ///
 /// A gradient whose geometry has no extent (both ends in one place, a zero radius) is past its
 /// end everywhere, so it paints its last stop. `vello_cpu` would paint the first.
-pub(crate) fn paint(brush: BrushRef<'_>) -> Option<PaintType> {
+pub(crate) fn paint(brush: BrushRef<'_>, space: GradientSpace) -> Option<PaintType> {
     let kind = brush.kind();
     if let BrushKind::Solid(c) = kind {
         return Some(PaintType::Solid(colour(c)));
@@ -134,5 +135,12 @@ pub(crate) fn paint(brush: BrushRef<'_>) -> Option<PaintType> {
         .iter()
         .map(|s| (s.offset(), colour(s.colour())))
         .collect();
-    Some(PaintType::Gradient(gradient.with_stops(stops.as_slice())))
+    let space = match space {
+        GradientSpace::Premultiplied => InterpolationAlphaSpace::Premultiplied,
+        GradientSpace::Straight => InterpolationAlphaSpace::Unpremultiplied,
+    };
+    let gradient = gradient.with_stops(stops.as_slice());
+    Some(PaintType::Gradient(
+        gradient.with_interpolation_alpha_space(space),
+    ))
 }

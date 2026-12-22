@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "parity/scenarios/gfx/render/scenario.schema.json",
+  "title": "Software renderer scenario",
+  "description": "Inputs only; expected outputs come solely from harness runs. For every case the runner makes an ARGB Image of width x height, cleared to transparent black, and a Graphics on it that draws with the software renderer. It then makes the calls, in order, on that Graphics. `addTransform` takes the six numbers of an AffineTransform in constructor order (mat00, mat01, mat02, mat10, mat11, mat12). `reduceClipRegion` takes the x, y, width and height of a Rectangle<int>. `setColour` takes an ARGB colour. `setGradientFill` takes a ColourGradient as colour1, x1, y1, colour2, x2, y2 and isRadial. `fillAll` takes nothing and fills the clip region with the current fill. After the Graphics is gone the runner records getPixelAt of every pixel, row by row from the top, as 8 lowercase hex digits of ARGB, and also the stored premultiplied bytes read through Image::BitmapData. Comparison is on the premultiplied values, within 2 channel steps. A case with control true draws the same under every setting that Syrp has for the question, so it must match whatever the answer is.",
+  "type": "object",
+  "required": [
+    "id",
+    "title",
+    "juce_tag",
+    "tolerance",
+    "wp",
+    "ledger_rows",
+    "docs",
+    "question",
+    "cases"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "juce_tag": {
+      "const": "9.0.4"
+    },
+    "tolerance": {
+      "const": "within_2"
+    },
+    "wp": {
+      "type": "string"
+    },
+    "ledger_rows": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "docs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "page",
+          "member",
+          "says"
+        ]
+      }
+    },
+    "question": {
+      "type": "string"
+    },
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "width",
+          "height",
+          "calls"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "control": {
+            "type": "boolean"
+          },
+          "calls": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "call",
+                "args"
+              ],
+              "properties": {
+                "call": {
+                  "enum": [
+                    "addTransform",
+                    "reduceClipRegion",
+                    "setColour",
+                    "setGradientFill",
+                    "fillAll"
+                  ]
+                },
+                "args": {
+                  "type": "array"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
