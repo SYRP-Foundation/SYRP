@@ -116,6 +116,10 @@ pub fn trash(f: &File) -> io::Result<()> {
             if e.kind() == io::ErrorKind::AlreadyExists {
                 continue;
             }
+            // Some filesystems cannot rename without risking an overwrite.
+            if e.raw_os_error() == Some(libc::EINVAL) {
+                return Err(io::ErrorKind::Unsupported.into());
+            }
             return Err(e);
         }
         return Ok(());
