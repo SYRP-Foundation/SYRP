@@ -23,16 +23,14 @@
 4. Test the code path with a `b<n>_` test that asserts the code.
 5. Refresh the skill's reference if your WP owns `skills/syrp/`: `scripts/refresh.sh`.
 
-**New domain?** A new `errors/<domain>.toml` is fine, but `cargo syrp explain` only knows the
-domains embedded in `crates/tooling/cli/src/catalogue.rs`. Today that is `cli`, `wp`, `pr` and
-`conductor`; the `cleanroom`, `doc` and `error` files are not embedded. Do not edit the CLI if
-you do not own it: open a `[CR]` change request asking for the domain to be added, and say so
-in the PR body.
+**New domain?** Add `errors/<domain>.toml` in your own PR. The CLI's `build.rs` embeds every
+file in `errors/`, so `cargo syrp explain` knows the new domain with no CLI edit and no change
+request.
 
 **Verification**
 - `cargo syrp test --crate syrp-error --json` passes: its `b4_every_repository_catalogue_file_parses`
   test parses every `errors/*.toml` (one domain per file, five keys, valid severity, no duplicates).
-- For an embedded domain, `cargo syrp explain <code>` prints your entry.
+- `cargo syrp explain <code>` prints your entry.
 
 **Common errors**
 - `SYRP-CLI-0002`: `explain` does not know the code; the domain is not embedded, or a typo.

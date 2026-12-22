@@ -26,6 +26,8 @@ pub enum IoErrorKind {
     InvalidData,
     /// A buffer could not be allocated (`SYRP-IO-0005`).
     OutOfMemory,
+    /// The operation is unavailable on this platform or volume (`SYRP-IO-0006`).
+    Unsupported,
 }
 
 /// The error type of this crate: an [`IoErrorKind`], the underlying [`std::io::Error`] when
@@ -50,6 +52,7 @@ pub struct IoError {
     kind: IoErrorKind,
     source: Option<io::Error>,
     copied: Option<u64>,
+    path: Option<std::path::PathBuf>,
 }
 
 impl IoError {
@@ -64,6 +67,7 @@ impl IoError {
             kind,
             source: None,
             copied: None,
+            path: None,
         }
     }
 
@@ -90,6 +94,11 @@ impl IoError {
     }
 
     /// Records how many bytes a copy moved before this error.
+    pub(crate) fn with_path(mut self, path: &std::path::Path) -> Self {
+        self.path = Some(path.to_owned());
+        self
+    }
+
     pub(crate) fn with_copied(mut self, copied: u64) -> Self {
         self.copied = Some(copied);
         self
@@ -107,12 +116,14 @@ impl From<io::Error> for IoError {
         let kind = match err.kind() {
             io::ErrorKind::UnexpectedEof => IoErrorKind::EndOfStream,
             io::ErrorKind::OutOfMemory => IoErrorKind::OutOfMemory,
+            io::ErrorKind::Unsupported => IoErrorKind::Unsupported,
             _ => IoErrorKind::Io,
         };
         Self {
             kind,
             source: Some(err),
             copied: None,
+            path: None,
         }
     }
 }
@@ -126,6 +137,7 @@ impl From<IoError> for io::Error {
             (IoErrorKind::OutOfMemory, _) => io::ErrorKind::OutOfMemory,
             (IoErrorKind::Io, Some(source)) => source.kind(),
             (IoErrorKind::Io, None) => io::ErrorKind::Other,
+            (IoErrorKind::Unsupported, _) => io::ErrorKind::Unsupported,
         };
         io::Error::new(kind, err)
     }
@@ -137,6 +149,7 @@ impl fmt::Display for IoError {
             kind,
             source,
             copied,
+            path,
         } = self;
         f.write_str(match kind {
             IoErrorKind::EndOfStream => "the stream ended inside a fixed-size read",
@@ -144,9 +157,13 @@ impl fmt::Display for IoError {
             IoErrorKind::Io => "the underlying I/O operation failed",
             IoErrorKind::InvalidData => "malformed data in the stream",
             IoErrorKind::OutOfMemory => "out of memory for a stream or memory block",
+            IoErrorKind::Unsupported => "unsupported filesystem operation",
         })?;
         if let Some(n) = copied {
             write!(f, " after copying {n} bytes")?;
+        }
+        if let Some(p) = path {
+            write!(f, " at {}", p.display())?;
         }
         match source {
             Some(source) => write!(f, ": {source}"),
@@ -171,6 +188,7 @@ impl Diagnostic for IoError {
             IoErrorKind::Io => "SYRP-IO-0003",
             IoErrorKind::InvalidData => "SYRP-IO-0004",
             IoErrorKind::OutOfMemory => "SYRP-IO-0005",
+            IoErrorKind::Unsupported => "SYRP-IO-0006",
         })
     }
 }

@@ -4,7 +4,7 @@
 code = "SYRP-THREAD-0001"
 title = "Thread did not stop in time"
 severity = "error"
-cause = "ThreadHandle::stop raised the exit signal and the thread body did not return within the timeout. Rust cannot kill a thread, so the thread was left running, detached. Dropping a handle does the same after its drop timeout (5 s by default) without reporting it."
+cause = "ThreadHandle::stop raised the exit signal and the thread body did not return within the timeout. Rust cannot kill a thread, so the thread was left running, detached. Dropping a handle does the same after its drop timeout (5 s by default) without reporting it. TimeSliceThread::stop reports the same code when the running client's time slice does not return in time; that worker calls no further clients."
 fix = "Make the body poll ThreadContext::thread_should_exit and sleep with ThreadContext::wait, which the exit signal wakes, or pass a longer timeout."
 
 [[error]]
