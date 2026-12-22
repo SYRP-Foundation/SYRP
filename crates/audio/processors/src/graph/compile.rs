@@ -101,7 +101,7 @@ impl Compiler {
             }),
             None => None,
         };
-        shared.model().plan = Some(plan);
+        shared.model().set_plan(plan);
         shared.compiled.store(snapshot.revision, Ordering::Relaxed);
         Ok(live)
     }
