@@ -10,7 +10,7 @@ use syrp_format_api::FormatError;
 ///
 /// [`FormatError`] is a frozen contract enum that cannot carry codes of its own, so
 /// [`From<Mp3Error>`](FormatError) converts each value into `InvalidData` or `Unsupported` with
-/// the code at the start of the reason. The codes (`SYRP-FORMAT-0200` to `SYRP-FORMAT-0206`)
+/// the code at the start of the reason. The codes (`SYRP-FORMAT-0200` to `SYRP-FORMAT-0208`)
 /// are catalogued in `errors/format.toml`.
 ///
 /// ```
@@ -43,6 +43,12 @@ pub enum Mp3Error {
     },
     /// The format cannot write (`SYRP-FORMAT-0206`).
     ReadOnly,
+    /// An ID3v2 tag is malformed (`SYRP-FORMAT-0207`).
+    #[non_exhaustive]
+    BadTag(&'static str),
+    /// An ID3v2 tag uses a feature Syrp does not read (`SYRP-FORMAT-0208`).
+    #[non_exhaustive]
+    UnsupportedTag(&'static str),
 }
 
 impl fmt::Display for Mp3Error {
@@ -56,6 +62,8 @@ impl fmt::Display for Mp3Error {
             Self::TooLarge => "the frame index does not fit in memory".to_owned(),
             Self::Decode { frame } => format!("frame {frame} failed to decode"),
             Self::ReadOnly => "this format is read-only".to_owned(),
+            Self::BadTag(what) => format!("malformed ID3v2 tag: {what}"),
+            Self::UnsupportedTag(what) => format!("unsupported ID3v2 feature: {what}"),
         };
         write!(f, "{code}: MP3: {why}")
     }
@@ -73,6 +81,8 @@ impl Diagnostic for Mp3Error {
             Self::TooLarge => "SYRP-FORMAT-0204",
             Self::Decode { .. } => "SYRP-FORMAT-0205",
             Self::ReadOnly => "SYRP-FORMAT-0206",
+            Self::BadTag(_) => "SYRP-FORMAT-0207",
+            Self::UnsupportedTag(_) => "SYRP-FORMAT-0208",
         })
     }
 }
@@ -81,7 +91,9 @@ impl From<Mp3Error> for FormatError {
     fn from(e: Mp3Error) -> Self {
         let text = e.to_string();
         match e {
-            Mp3Error::NoFrames | Mp3Error::Decode { .. } => Self::invalid_data(text),
+            Mp3Error::NoFrames | Mp3Error::Decode { .. } | Mp3Error::BadTag(_) => {
+                Self::invalid_data(text)
+            }
             _ => Self::unsupported(text),
         }
     }

@@ -148,6 +148,12 @@ fn b6_every_error_code_is_catalogued() {
         .lines()
         .filter_map(|l| l.trim().strip_prefix("code = \"")?.strip_suffix('"'))
         .collect();
-    let used = [MpeError::ValueOutOfRange, MpeError::InvalidZone].map(|e| e.code().as_str());
+    let used = [
+        MpeError::ValueOutOfRange,
+        MpeError::InvalidZone,
+        MpeError::NoteTableFull,
+        MpeError::OutOfMemory,
+    ]
+    .map(|e| e.code().as_str());
     assert_eq!(codes, used);
 }
