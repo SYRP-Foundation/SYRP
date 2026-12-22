@@ -1,0 +1,1 @@
+{"wp": "WP-1.2-13", "kind": "added", "summary": "syrp-state native persistence, increment 3. Write and read the binary format through syrp-io streams with persist::write_to and persist::read_from, and report stream failures as StreamError."}

@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-04", "kind": "added", "summary": "syrp-format-platform: the stream bridge for OS read callbacks, PlatformError (SYRP-FORMAT-0400 to 0406) and channel layout mapping shared by the AudioToolbox and Media Foundation formats (increment 1: B1)."}

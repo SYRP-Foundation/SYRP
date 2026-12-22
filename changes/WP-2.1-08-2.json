@@ -1,0 +1,1 @@
+{"wp": "WP-2.1-08", "kind": "added", "summary": "syrp-midi-utils: MidiFile::read_from, a Standard MIDI File reader for types 0 to 2 (running status, meta events, SysEx packets and escapes, unknown chunks, created note offs) bounded by ReadLimits; malformed input gives SYRP-MIDIFILE codes, never a panic (increment 2: B2)."}

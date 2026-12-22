@@ -15,9 +15,13 @@ wp = "WP-2.1-06"
 
 [dependencies]
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
+syrp-midi = { version = "0.0.1", path = "../../contracts/midi" }
+syrp-midi-utils = { version = "0.0.1", path = "../midi-utils" }
 
 [dev-dependencies]
 proptest = { version = "1.5", default-features = false, features = ["std"] }
+# For `syrp_rt::GuardedAllocator` and `no_alloc` in test binaries.
+syrp-rt = { version = "0.0.1", path = "../../foundation/rt" }
 
 [lints]
 workspace = true
