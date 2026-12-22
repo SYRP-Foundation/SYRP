@@ -2,6 +2,8 @@
 //! Behaviour tests for syrp-audio-alsa (WP-2.2-10), run on every OS against [`mock`]. The
 //! allocator guard is on, so the engine tests can prove the loop never allocates.
 
+#[cfg(target_os = "linux")]
+mod alsa;
 mod device;
 mod engine;
 mod list;
