@@ -63,7 +63,8 @@ impl WasapiError {
     /// ```
     #[must_use]
     pub const fn from_hresult(operation: &'static str, hresult: i32) -> Self {
-        // Values from Microsoft's audioclient.h and winerror.h.
+        // Values from Microsoft's audioclient.h and winerror.h; `com.rs` tests them against
+        // the `windows` crate.
         let kind = match hresult as u32 {
             0x8889_000A => WasapiErrorKind::DeviceInUse,
             0x8889_000E => WasapiErrorKind::ExclusiveModeNotAllowed,
