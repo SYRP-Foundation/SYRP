@@ -5,7 +5,7 @@ Layer L3 colour and fill layer over the frozen `syrp-gfx-api` contract (master p
 `ColourExt` adds JUCE's `Colour` behaviour to the contract's `Colour` (straight-alpha ARGB8);
 `colours` holds the named colours of JUCE's `Colours` namespace; `ColourGradient` and `FillType`
 describe fills. WP-3.1-01 owns the crate now and adds, one increment at a time: `path` (`PathExt`,
-shape building; queries follow), `stroke` and `graphics` (the `Graphics` front-end).
+shapes and queries), `stroke` and `graphics` (the `Graphics` front-end).
 
 ## Modules
 | Module | What |
@@ -13,7 +13,7 @@ shape building; queries follow), `stroke` and `graphics` (the `Graphics` front-e
 | `colour`, `colours`, `gradient`, `fill` | WP-3.1-02's value types |
 | `path` | `PathExt` (building, in `path/shapes.rs`), `PathQuery` (`path/query.rs`), `PathFlattener` (`path/flatten.rs`) and the per-subpath edits (`path/segments.rs`) |
 | `stroke` | `stroke_to_path`, `dashed`, `stroke_with_arrowheads`; the outline is built in `stroke/outline.rs`, whose header explains why it never leaves holes |
-| `graphics` | `Graphics`: the state stack (`state.rs`), clip bounds without a renderer (`clip.rs`), `GraphicsError` (`error.rs`) |
+| `graphics` | `Graphics`: the state stack (`state.rs`), clip bounds without a renderer (`clip.rs`), the drawing calls (`draw.rs`), `GraphicsError` (`error.rs`) |
 
 ## Ledger rows
 juce_graphics/Colour, juce_graphics/ColourGradient, juce_graphics/FillType (WP-3.1-02);
@@ -36,6 +36,9 @@ juce_graphics/StrokeOptions, juce_graphics/Graphics (WP-3.1-01).
   pop exactly those. The table of calls and ops is in the rustdoc of `Graphics`; keep it current.
 - Clip bounds always contain the clip region. They live in the space the context started in.
 - Working buffers of `Graphics` are kept per thread, so a new context does not allocate.
+  A test records a frame twice under `syrp_rt::no_alloc`.
+- Every drawing call has a line in `tests/golden/draw_hashes.txt`: the content hash of what
+  it records. After an intended change, write them again with `SYRP_REGEN_GOLDEN=1`.
 - Closed shapes wind clockwise on screen. Cubics span at most 45 degrees of arc.
 - Colour names are JUCE's spelling (`grey`, not `gray`) and match case-insensitively.
 - Named values come from the W3C CSS Color Level 4 list, never from JUCE.
@@ -90,6 +93,10 @@ longer than the path share it.
 Graphics: `exclude_clip_region` is an even-odd clip path around the clip bounds, grown by one unit;
 the starting clip bounds are not recorded; the first fill is opaque black; nothing is drawn while
 the clip bounds are empty or the transform is singular; unmatched restores are errors, not panics.
+Drawing: images are blended with the alpha of the last colour, fill or `set_opacity`; `set_opacity`
+replaces and leaves gradients alone; `draw_rect` lines lie inside, all other outlines are centred;
+a path's transform moves neither the line width nor the brush; `draw_dashed_line` with an odd
+first index begins with a gap.
 
 ## Gradient and fill notes
 `ColourGradient` keeps stops sorted by proportion, equal proportions in insertion order (a hard

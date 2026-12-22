@@ -10,6 +10,7 @@ use syrp_geom::AffineTransform;
 use syrp_gfx_api::{Path, PathView, StrokeRef};
 
 pub use arrow::{Arrowhead, stroke_with_arrowheads};
+pub(crate) use dash::Pattern;
 pub use dash::dashed;
 use outline::Pen;
 

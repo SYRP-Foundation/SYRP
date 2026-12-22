@@ -63,23 +63,18 @@ pub fn dashed<'p>(
 }
 
 /// Where we are in a repeating on/off pattern.
-struct Pattern {
-    lengths: Vec<f64>,
+pub(crate) struct Pattern<'a> {
+    lengths: &'a [f32],
     /// How many lengths are behind us; even is on.
     index: usize,
     left: f64,
 }
 
-impl Pattern {
+impl<'a> Pattern<'a> {
     /// `None` if a path of length `total` should be drawn solid.
-    fn new(lengths: &[f32], offset: f32, total: f64) -> Option<Pattern> {
-        // `max` turns NaN into 0.
-        let lengths: Vec<f64> = lengths.iter().map(|l| f64::from(l.max(0.0))).collect();
-        let sum: f64 = lengths.iter().sum();
-        let dashes = total / sum * lengths.len() as f64;
-        if sum <= 0.0 || !total.is_finite() || dashes > MAX_DASHES {
-            return None;
-        }
+    fn new(lengths: &'a [f32], offset: f32, total: f64) -> Option<Self> {
+        let mut pattern = Pattern::starting_at(lengths, 0, total)?;
+        let sum: f64 = lengths.iter().map(|l| usable(*l)).sum();
         let period = if lengths.len().is_multiple_of(2) {
             sum
         } else {
@@ -95,20 +90,35 @@ impl Pattern {
         } else {
             offset.max(0.0)
         };
-        let mut index = 0;
-        loop {
-            let length = lengths[index % lengths.len()];
-            if skip < length || (skip <= 0.0 && length <= 0.0) {
-                let left = length - skip;
-                return Some(Pattern {
-                    lengths,
-                    index,
-                    left,
-                });
-            }
-            skip -= length;
-            index += 1;
+        while skip > 0.0 && skip >= pattern.left {
+            skip -= pattern.left;
+            pattern.advance();
         }
+        pattern.left -= skip;
+        Some(pattern)
+    }
+
+    /// The pattern from the beginning of the length at `index`, or `None` if a path of length
+    /// `total` should be drawn solid.
+    pub(crate) fn starting_at(lengths: &'a [f32], index: usize, total: f64) -> Option<Self> {
+        let sum: f64 = lengths.iter().map(|l| usable(*l)).sum();
+        let dashes = total / sum * lengths.len() as f64;
+        if sum <= 0.0 || !total.is_finite() || dashes > MAX_DASHES {
+            return None;
+        }
+        // Twice the list is a whole number of on/off pairs, whatever its length.
+        let index = index % (2 * lengths.len());
+        let left = usable(lengths[index % lengths.len()]);
+        Some(Pattern {
+            lengths,
+            index,
+            left,
+        })
+    }
+
+    fn advance(&mut self) {
+        self.index += 1;
+        self.left = usable(self.lengths[self.index % self.lengths.len()]);
     }
 
     fn is_on(&self) -> bool {
@@ -116,7 +126,7 @@ impl Pattern {
     }
 
     /// Follows the pattern for `length`, reporting each stretch that is on.
-    fn run(&mut self, length: f64, mut on: impl FnMut(f64, f64)) {
+    pub(crate) fn run(&mut self, length: f64, mut on: impl FnMut(f64, f64)) {
         let mut at = 0.0;
         while at < length {
             let to = at + self.left;
@@ -128,10 +138,14 @@ impl Pattern {
                 return;
             }
             at = to;
-            self.index += 1;
-            self.left = self.lengths[self.index % self.lengths.len()];
+            self.advance();
         }
     }
+}
+
+/// Negative and NaN lengths count as 0.
+fn usable(length: f32) -> f64 {
+    f64::from(length.max(0.0))
 }
 
 /// A segment with the distances along the path at equal steps of its `t`.

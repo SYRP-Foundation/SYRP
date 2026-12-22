@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
 //! The state stack, transforms, clipping and transparency layers of [`Graphics`].
 
+use core::ops::{Deref, DerefMut};
 use std::cell::Cell;
 
 use syrp_geom::{AffineTransform, Coord, Point, Rect, RectList};
@@ -40,9 +41,10 @@ impl Scratch {
     }
 }
 
-impl Graphics<'_> {
+impl<'a> Graphics<'a> {
     /// Saves the current fill, transform and clip region. Every call needs a matching
-    /// [`restore_state`](Graphics::restore_state).
+    /// [`restore_state`](Graphics::restore_state);
+    /// [`scoped_save_state`](Graphics::scoped_save_state) does that by itself.
     /// ```
     /// use syrp_geom::Rect;
     /// let mut list = syrp_gfx_api::DisplayList::new();
@@ -74,6 +76,28 @@ impl Graphics<'_> {
     #[doc(alias = "restoreState")]
     pub fn restore_state(&mut self) -> Result<(), GraphicsError> {
         self.pop_frame(false, GraphicsError::NothingToRestore)
+    }
+
+    /// Saves the state and restores it when the returned guard goes out of scope. Draw through
+    /// the guard, which stands for this context.
+    /// ```
+    /// use syrp_geom::Rect;
+    /// let mut list = syrp_gfx_api::DisplayList::new();
+    /// let mut g = syrp_gfx::Graphics::new(&mut list, Rect::new(0, 0, 9, 9));
+    /// {
+    ///     let mut g = g.scoped_save_state();
+    ///     g.reduce_clip_region(Rect::new(0, 0, 3, 3));
+    /// }
+    /// assert_eq!(g.clip_bounds().width(), 9.0);
+    /// ```
+    #[doc(alias = "ScopedSaveState")]
+    pub fn scoped_save_state(&mut self) -> ScopedSaveState<'_, 'a> {
+        let depth = self.frames.len();
+        self.save_state();
+        ScopedSaveState {
+            graphics: self,
+            depth,
+        }
     }
 
     /// Draws into a layer that is then blended onto what is below with `opacity` (0 to 1; NaN is
@@ -337,5 +361,43 @@ impl Graphics<'_> {
         };
         self.state = frame.state;
         true
+    }
+}
+
+/// Restores a [`Graphics`] state when dropped, with anything saved after it that was not
+/// restored. Made by [`Graphics::scoped_save_state`], and used like the context itself.
+/// ```
+/// use syrp_geom::Rect;
+/// let mut list = syrp_gfx_api::DisplayList::new();
+/// let mut g = syrp_gfx::Graphics::new(&mut list, Rect::new(0, 0, 9, 9));
+/// let mut inner = g.scoped_save_state();
+/// inner.save_state(); // never restored
+/// inner.reduce_clip_region(Rect::new(0, 0, 1, 1));
+/// drop(inner);
+/// assert_eq!(g.clip_bounds().width(), 9.0);
+/// ```
+#[derive(Debug)]
+pub struct ScopedSaveState<'g, 'a> {
+    graphics: &'g mut Graphics<'a>,
+    /// How many states were saved before this one.
+    depth: usize,
+}
+
+impl<'a> Deref for ScopedSaveState<'_, 'a> {
+    type Target = Graphics<'a>;
+    fn deref(&self) -> &Graphics<'a> {
+        self.graphics
+    }
+}
+
+impl<'a> DerefMut for ScopedSaveState<'_, 'a> {
+    fn deref_mut(&mut self) -> &mut Graphics<'a> {
+        self.graphics
+    }
+}
+
+impl Drop for ScopedSaveState<'_, '_> {
+    fn drop(&mut self) {
+        while self.graphics.frames.len() > self.depth && self.graphics.unwind_one() {}
     }
 }

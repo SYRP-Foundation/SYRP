@@ -47,7 +47,7 @@ code = "SYRP-GFX-0150"
 title = "No saved graphics state to restore"
 severity = "error"
 cause = "Graphics::restore_state was called more often than save_state, or while a transparency layer begun after the matching save_state is still open."
-fix = "Pair every save_state with one restore_state. End open transparency layers with end_transparency_layer first."
+fix = "Pair every save_state with one restore_state, or use scoped_save_state, which restores by itself. End open transparency layers with end_transparency_layer first."
 
 [[error]]
 code = "SYRP-GFX-0151"
