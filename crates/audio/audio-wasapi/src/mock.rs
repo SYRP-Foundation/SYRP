@@ -2,10 +2,15 @@
 //! A scripted backend for tests on every OS.
 
 use std::cell::Cell;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use syrp_device_api::{DeviceError, DeviceId, DeviceInfo};
 
-use crate::endpoint::{Backend, DevicePeriods, Endpoint, EnginePeriods, Flow};
+use crate::endpoint::{
+    Backend, DevicePeriods, Endpoint, EnginePeriods, Flow, Packet, Sharing, Stream, Streaming,
+};
 use crate::format::{Encoding, WireFormat};
 use crate::{WasapiError, WasapiErrorKind};
 
@@ -19,6 +24,9 @@ pub(crate) struct MockEndpoint {
     pub(crate) exclusive: Result<Vec<(Encoding, u32)>, u32>,
     pub(crate) device: DevicePeriods,
     pub(crate) engine: EnginePeriods,
+    /// What the endpoint's streams go through.
+    pub(crate) script: Script,
+    pub(crate) log: Arc<Log>,
 }
 
 impl MockEndpoint {
@@ -43,6 +51,8 @@ impl MockEndpoint {
                 minimum: 144,
                 maximum: 480,
             },
+            script: Script::default(),
+            log: Arc::default(),
         }
     }
 }
@@ -79,6 +89,24 @@ impl Endpoint for MockEndpoint {
             "the engine range is read for the mix format"
         );
         Ok(self.engine)
+    }
+}
+
+impl Streaming for MockEndpoint {
+    type Stream = MockStream;
+
+    fn open(&self, format: &WireFormat, sharing: Sharing) -> Result<MockStream, WasapiError> {
+        let capacity = match sharing {
+            Sharing::Engine { buffer } => buffer,
+            Sharing::LowLatency { period } => period * 2,
+            Sharing::Exclusive { period } => period,
+        };
+        Ok(MockStream::new(
+            *format,
+            capacity,
+            self.script.clone(),
+            Arc::clone(&self.log),
+        ))
     }
 }
 
@@ -134,5 +162,162 @@ impl Backend for MockBackend {
         let found = self.endpoints.iter().find(|e| e.id == id.as_str());
         let kind = WasapiErrorKind::Contract(DeviceError::NotFound);
         found.cloned().ok_or(WasapiError::new(kind, "mock"))
+    }
+}
+
+/// One scripted packet of capture frames.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct MockPacket {
+    pub(crate) wire: Vec<u8>,
+    pub(crate) position: u64,
+    pub(crate) discontinuity: bool,
+    pub(crate) silent: bool,
+}
+
+/// One buffer event: when it fires, and what the endpoint did since the one before.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Event {
+    /// 100 ns units.
+    pub(crate) at: u64,
+    /// Render frames the endpoint played.
+    pub(crate) played: u32,
+    pub(crate) packets: Vec<MockPacket>,
+}
+
+/// The events of a stream. After the last one, waits time out.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Script {
+    pub(crate) events: Vec<Event>,
+    /// Once the events are used up, every call fails with this `HRESULT`.
+    pub(crate) then_fail: Option<u32>,
+}
+
+/// What a stream did, for tests to read.
+#[derive(Debug, Default)]
+pub(crate) struct Log {
+    /// The bytes written, up to the capacity a test reserves.
+    pub(crate) written: Mutex<Vec<u8>>,
+    /// Frames the endpoint wanted and did not find.
+    pub(crate) starved: AtomicU32,
+    pub(crate) starts: AtomicU32,
+    pub(crate) stops: AtomicU32,
+    /// Events fired so far.
+    pub(crate) events: AtomicU32,
+}
+
+/// A stream that follows its script. Allocates nothing once made.
+pub(crate) struct MockStream {
+    format: WireFormat,
+    capacity: u32,
+    script: Script,
+    log: Arc<Log>,
+    next_event: usize,
+    next_packet: usize,
+    now: u64,
+    queued: u32,
+    wire: Vec<u8>,
+}
+
+impl MockStream {
+    pub(crate) fn new(format: WireFormat, capacity: u32, script: Script, log: Arc<Log>) -> Self {
+        MockStream {
+            wire: vec![0xAA; capacity as usize * Self::frame(&format)],
+            format,
+            capacity,
+            script,
+            log,
+            next_event: 0,
+            next_packet: 0,
+            now: 0,
+            queued: 0,
+        }
+    }
+
+    fn frame(format: &WireFormat) -> usize {
+        usize::from(format.channels) * usize::from(format.encoding.bytes())
+    }
+
+    fn check(&self) -> Result<(), WasapiError> {
+        match self.script.then_fail {
+            Some(hr) if self.next_event == self.script.events.len() => {
+                Err(WasapiError::from_hresult("mock stream", hr as i32))
+            }
+            _ => Ok(()),
+        }
+    }
+}
+
+impl Stream for MockStream {
+    fn capacity(&self) -> u32 {
+        self.capacity
+    }
+
+    fn latency(&self) -> Result<i64, WasapiError> {
+        Ok(50_000)
+    }
+
+    fn start(&mut self) -> Result<(), WasapiError> {
+        self.log.starts.fetch_add(1, Ordering::Relaxed);
+        Ok(())
+    }
+
+    fn stop(&mut self) -> Result<(), WasapiError> {
+        self.log.stops.fetch_add(1, Ordering::Relaxed);
+        self.queued = 0;
+        Ok(())
+    }
+
+    fn wait(&mut self) -> Result<bool, WasapiError> {
+        let Some(event) = self.script.events.get(self.next_event) else {
+            std::thread::sleep(Duration::from_millis(1));
+            return Ok(false);
+        };
+        (self.now, self.next_packet) = (event.at, 0);
+        let starved = event.played.saturating_sub(self.queued);
+        self.log.starved.fetch_add(starved, Ordering::Relaxed);
+        self.queued = self.queued.saturating_sub(event.played);
+        self.next_event += 1;
+        self.log.events.fetch_add(1, Ordering::Relaxed);
+        Ok(true)
+    }
+
+    fn now(&self) -> u64 {
+        self.now
+    }
+
+    fn padding(&self) -> Result<u32, WasapiError> {
+        self.check()?;
+        Ok(self.queued)
+    }
+
+    fn write(&mut self, frames: u32, fill: impl FnOnce(&mut [u8])) -> Result<bool, WasapiError> {
+        assert!(
+            self.queued + frames <= self.capacity,
+            "wrote past the buffer"
+        );
+        let wire = &mut self.wire[..frames as usize * Self::frame(&self.format)];
+        fill(wire);
+        self.queued += frames;
+        let mut written = self.log.written.lock().unwrap();
+        if written.len() + wire.len() <= written.capacity() {
+            written.extend_from_slice(wire);
+        }
+        Ok(true)
+    }
+
+    fn read(&mut self, take: impl FnOnce(Packet<'_>)) -> Result<bool, WasapiError> {
+        let event = &self.script.events[self.next_event - 1];
+        let Some(packet) = event.packets.get(self.next_packet) else {
+            return Ok(false);
+        };
+        self.next_packet += 1;
+        take(Packet {
+            wire: &packet.wire,
+            frames: (packet.wire.len() / Self::frame(&self.format)) as u32,
+            position: packet.position,
+            discontinuity: packet.discontinuity,
+            silent: packet.silent,
+        });
+        Ok(true)
     }
 }

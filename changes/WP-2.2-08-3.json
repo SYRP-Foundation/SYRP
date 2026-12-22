@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-08", "kind": "added", "summary": "syrp-audio-wasapi increment 3 (internal): conversion between WASAPI sample formats and audio blocks, and the allocation-free event-driven render and capture loop with xrun counting, tested against scripted streams."}
