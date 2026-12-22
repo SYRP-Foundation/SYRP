@@ -154,6 +154,7 @@ severity = "error"
 cause = "The tag uses a feature Syrp does not read: an ID3v2.2 tag with the compression flag set, whose format the standard never defined."
 fix = "Re-tag the file as ID3v2.3 or 2.4."
 
+[[error]]
 code = "SYRP-FORMAT-0300"
 title = "Not an Ogg Opus stream"
 severity = "error"
