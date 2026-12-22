@@ -17,7 +17,12 @@ wp = "WP-2.2-10"
 syrp-audio-basics = { version = "0.0.1", path = "../audio-basics" }
 syrp-device-api = { version = "0.0.1", path = "../../contracts/device-api" }
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
+syrp-sys = { version = "0.0.1", path = "../../core/sys" }
 syrp-thread = { version = "0.0.1", path = "../../core/thread" }
+
+# Links the system's libasound (LGPL-2.1) dynamically; see AGENTS.md.
+[target.'cfg(target_os = "linux")'.dependencies]
+alsa-sys = "0.6.1"
 
 [dev-dependencies]
 syrp-audio-api = { version = "0.0.1", path = "../../contracts/audio-api" }

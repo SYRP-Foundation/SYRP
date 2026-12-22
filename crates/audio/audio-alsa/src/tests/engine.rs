@@ -115,6 +115,26 @@ fn b3_playback_prefills_silence_then_writes_every_block_in_order() {
 }
 
 #[test]
+fn b3_channel_masks_pick_channels_and_silence_the_rest() {
+    let mut wide = only(SampleFormat::Float32);
+    wide.caps.channels = (4, 4);
+    let mock = Mock::new(Some(counting(640)), Some(wide));
+    let second = none().with(1);
+    let mut engine = engine(&mock, &setup(second, none().with(1).with(3)), true);
+    assert!(engine.is_linked());
+    let (result, _) = run(&mut engine, 5, |i, mut o, position| {
+        assert_eq!((i.channels(), o.channels()), (1, 2));
+        assert_eq!(i.channel(0)[0], position as f32 + 0.5);
+        o.channel_mut(0).fill(1.0);
+        o.channel_mut(1).fill(3.0);
+    });
+    assert_eq!(result, Ok(()));
+    let written = floats(&mock.world().playback.as_ref().unwrap().data);
+    let last = &written[written.len() - 4..];
+    assert_eq!(last, [0.0, 1.0, 0.0, 3.0]);
+}
+
+#[test]
 fn b3_same_card_duplex_is_linked_and_starts_once() {
     let mock = Mock::new(Some(counting(6_400)), Some(only(SampleFormat::Float32)));
     let mut engine = engine(&mock, &setup(stereo(), stereo()), true);
@@ -129,6 +149,22 @@ fn b3_same_card_duplex_is_linked_and_starts_once() {
         world.playback.as_ref().unwrap(),
     );
     assert_eq!((c.starts, p.starts, p.linked), (1, 1, true));
+}
+
+#[test]
+fn b3_latency_is_the_buffer_plus_the_drivers_own_delay() {
+    let hidden = |delay| Sim {
+        hidden_delay: delay,
+        ..only(SampleFormat::Float32)
+    };
+    let mock = Mock::new(Some(hidden(7)), Some(hidden(11)));
+    let both = setup(stereo(), stereo());
+    let mut linked = engine(&mock, &both, true);
+    assert_eq!(linked.begin(), Ok((64 + 7, 3 * 64 + 11)));
+    drop(linked);
+    // Across two clocks the FIFO holds one more period.
+    let mut apart = engine(&mock, &both, false);
+    assert_eq!(apart.begin(), Ok((2 * 64 + 7, 3 * 64 + 11)));
 }
 
 #[test]

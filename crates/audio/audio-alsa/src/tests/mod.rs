@@ -2,6 +2,7 @@
 //! Behaviour tests for syrp-audio-alsa (WP-2.2-10), run on every OS against [`mock`]. The
 //! allocator guard is on, so the engine tests can prove the loop never allocates.
 
+mod device;
 mod engine;
 mod list;
 mod mock;
