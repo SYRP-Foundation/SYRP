@@ -1815,6 +1815,8 @@ dependencies = [
 name = "syrp-gfx"
 version = "0.0.1"
 dependencies = [
+ "proptest",
+ "syrp-error",
  "syrp-gfx-api",
 ]
 
