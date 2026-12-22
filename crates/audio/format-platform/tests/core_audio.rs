@@ -39,6 +39,8 @@ fn b2_wav_pcm_decodes_bit_exactly() {
             read_at(&mut r, 0, FRAMES) == audio,
             "{channels} channels differ"
         );
+        let part: Vec<_> = audio.iter().map(|c| c[20_000..23_000].to_vec()).collect();
+        assert!(read_at(&mut r, 20_000, 3000) == part, "after a seek");
     }
 }
 
