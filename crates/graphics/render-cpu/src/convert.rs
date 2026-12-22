@@ -2,10 +2,14 @@
 //! Contract types to `kurbo`, `peniko` and `vello_cpu` types.
 
 use syrp_geom::{AffineTransform, Point, Rect};
-use syrp_gfx_api::{BlendMode, Colour, FillRule};
+use syrp_gfx_api::{BlendMode, BrushKind, BrushRef, Cap, Colour, FillRule, Join};
+use vello_cpu::PaintType;
 use vello_cpu::color::{AlphaColor, Srgb};
 use vello_cpu::kurbo::{self, Affine};
-use vello_cpu::peniko::{Fill, Mix};
+use vello_cpu::peniko::{Fill, Gradient, Mix};
+
+/// Gradient geometry closer together than this has no direction (`vello_cpu`'s own threshold).
+const DEGENERATE: f64 = 1.0e-6;
 
 pub(crate) fn affine(t: &AffineTransform) -> Affine {
     Affine::new([t.m00, t.m10, t.m01, t.m11, t.m02, t.m12])
@@ -33,6 +37,22 @@ pub(crate) fn fill_rule(rule: FillRule) -> Fill {
     }
 }
 
+pub(crate) fn join(j: Join) -> kurbo::Join {
+    match j {
+        Join::Round => kurbo::Join::Round,
+        Join::Bevel => kurbo::Join::Bevel,
+        _ => kurbo::Join::Miter,
+    }
+}
+
+pub(crate) fn cap(c: Cap) -> kurbo::Cap {
+    match c {
+        Cap::Round => kurbo::Cap::Round,
+        Cap::Square => kurbo::Cap::Square,
+        _ => kurbo::Cap::Butt,
+    }
+}
+
 pub(crate) fn mix(blend: BlendMode) -> Mix {
     match blend {
         BlendMode::Multiply => Mix::Multiply,
@@ -52,4 +72,57 @@ pub(crate) fn mix(blend: BlendMode) -> Mix {
         BlendMode::Luminosity => Mix::Luminosity,
         _ => Mix::Normal,
     }
+}
+
+/// The paint for `brush`, or `None` when it paints nothing: a gradient without stops or with
+/// geometry that is not finite.
+///
+/// A gradient whose geometry has no extent (both ends in one place, a zero radius) is past its
+/// end everywhere, so it paints its last stop. `vello_cpu` would paint the first.
+pub(crate) fn paint(brush: BrushRef<'_>) -> Option<PaintType> {
+    let kind = brush.kind();
+    if let BrushKind::Solid(c) = kind {
+        return Some(PaintType::Solid(colour(c)));
+    }
+    let last = brush.stops().last()?.colour();
+    let same = |a: Point<f32>, b: Point<f32>| {
+        let d = point(a) - point(b);
+        d.x.abs() <= DEGENERATE && d.y.abs() <= DEGENERATE
+    };
+    let (gradient, finite, degenerate) = match kind {
+        BrushKind::Linear { start, end, .. } => (
+            Gradient::new_linear(point(start), point(end)),
+            point(start).is_finite() && point(end).is_finite(),
+            same(start, end),
+        ),
+        BrushKind::Radial { centre, radius, .. } => (
+            Gradient::new_radial(point(centre), radius),
+            point(centre).is_finite() && radius.is_finite(),
+            f64::from(radius) <= DEGENERATE,
+        ),
+        BrushKind::TwoPointConical {
+            start,
+            start_radius: r0,
+            end,
+            end_radius: r1,
+            ..
+        } => (
+            Gradient::new_two_point_radial(point(start), r0, point(end), r1),
+            point(start).is_finite() && point(end).is_finite() && (r0 + r1).is_finite(),
+            same(start, end) && f64::from((r0 - r1).abs()) <= DEGENERATE,
+        ),
+        _ => return None,
+    };
+    if !finite {
+        return None;
+    }
+    if degenerate || brush.stops().len() == 1 {
+        return Some(PaintType::Solid(colour(last)));
+    }
+    let stops: Vec<_> = brush
+        .stops()
+        .iter()
+        .map(|s| (s.offset(), colour(s.colour())))
+        .collect();
+    Some(PaintType::Gradient(gradient.with_stops(stops.as_slice())))
 }

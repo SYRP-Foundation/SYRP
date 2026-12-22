@@ -21,5 +21,8 @@ syrp-gfx-api = { version = "0.0.1", path = "../../contracts/gfx-api" }
 # every golden in its own PR.
 vello_cpu = { version = "=0.3.0", default-features = false, features = ["std", "u8_pipeline", "multithreading"] }
 
+[dev-dependencies]
+proptest = { version = "1.5", default-features = false, features = ["std"] }
+
 [lints]
 workspace = true

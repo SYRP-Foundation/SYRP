@@ -7,8 +7,8 @@ use common::{BLUE, GREEN, RED, draw, px};
 use syrp_error::Diagnostic;
 use syrp_geom::Rect;
 use syrp_gfx_api::{
-    BlendMode, Colour, DisplayList, FontHandle, Glyph, ImageHandle, Path, RenderError,
-    RenderTarget, Renderer, ResamplingQuality,
+    BlendMode, Brush, Colour, DisplayList, FontHandle, Glyph, GradientStop, ImageHandle, Path,
+    RenderError, RenderTarget, Renderer, ResamplingQuality,
 };
 use syrp_render_cpu::{CpuRenderError, CpuRenderer, RenderMode};
 
@@ -139,6 +139,8 @@ fn b1_the_longest_side_and_empty_targets_render() {
 #[test]
 fn b1_fast_mode_matches_deterministic_mode_within_rounding() {
     let mut list = DisplayList::new();
+    let stops = [GradientStop::new(0.0, RED), GradientStop::new(1.0, BLUE)];
+    let ramp = Brush::linear(Default::default(), syrp_geom::Point::new(90.0, 60.0), stops);
     for i in 0..60 {
         let i = i as f32;
         let mut p = Path::new();
@@ -147,7 +149,7 @@ fn b1_fast_mode_matches_deterministic_mode_within_rounding() {
         p.close();
         list.push_layer(0.7, BlendMode::Screen);
         list.push_clip_rect(Rect::new(i / 2.0, 5.25, 70.0, 80.0));
-        list.fill_path(&p, Colour::from_argb(0xc040_90e0 + 0x10 * i as u32));
+        list.fill_path(&p, &ramp);
         list.pop_all();
     }
     let mut reference = RenderTarget::with_pixels(100, 100, 1.0).unwrap();
