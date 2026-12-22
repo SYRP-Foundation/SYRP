@@ -162,3 +162,31 @@ title = "MIDI receive thread not started"
 severity = "error"
 cause = "The operating system refused the thread, or the pipe that stops it, that the backend receives MIDI on."
 fix = "Raise the limits on threads and open files, or close what is not used."
+
+[[error]]
+code = "SYRP-DEVICE-0909"
+title = "MIDI 2.0 not supported"
+severity = "error"
+cause = "The kernel or alsa-lib is too old for Universal MIDI Packets, or was built without them. Listing and opening endpoints needs alsa-lib 1.2.10; virtual endpoints need alsa-lib 1.2.13 and a kernel with CONFIG_SND_SEQ_UMP (6.5 or later)."
+fix = "Update the kernel and alsa-lib, or use the MIDI 1.0 ports."
+
+[[error]]
+code = "SYRP-DEVICE-0910"
+title = "UMP endpoint not opened"
+severity = "error"
+cause = "ALSA refused to open the kernel's UMP device. Only one program at a time can use each direction of it, and the user needs access to /dev/snd."
+fix = "Close other programs that use the endpoint, list the endpoints again, and check the user's groups."
+
+[[error]]
+code = "SYRP-DEVICE-0911"
+title = "Invalid UMP endpoint details"
+severity = "error"
+cause = "The name is empty or longer than 98 bytes, the product instance id is not up to 42 printable ASCII characters, an identity byte is above 127, there are more than 32 function blocks or one reaches past group 16, or a static block is inactive."
+fix = "Correct the name or the UmpEndpointDetails given to create_virtual_ump_endpoint."
+
+[[error]]
+code = "SYRP-DEVICE-0912"
+title = "Malformed Universal MIDI Packet received"
+severity = "error"
+cause = "A device or program sent words whose fields the packet's message type does not allow."
+fix = "Fix the sender. The packet was dropped; later ones are unaffected."
