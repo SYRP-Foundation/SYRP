@@ -1,0 +1,189 @@
+pub mod syrp_osc
+pub use syrp_osc::Diagnostic
+#[non_exhaustive] pub enum syrp_osc::OscError
+#[non_exhaustive] pub syrp_osc::OscError::Encode
+pub syrp_osc::OscError::Encode::reason: &'static str
+#[non_exhaustive] pub syrp_osc::OscError::Format
+pub syrp_osc::OscError::Format::offset: usize
+pub syrp_osc::OscError::Format::reason: &'static str
+#[non_exhaustive] pub syrp_osc::OscError::InvalidAddress
+pub syrp_osc::OscError::InvalidAddress::input: alloc::string::String
+pub syrp_osc::OscError::InvalidAddress::reason: &'static str
+#[non_exhaustive] pub syrp_osc::OscError::InvalidPattern
+pub syrp_osc::OscError::InvalidPattern::input: alloc::string::String
+pub syrp_osc::OscError::InvalidPattern::reason: &'static str
+pub syrp_osc::OscError::Network(syrp_net::error::NetError)
+pub syrp_osc::OscError::NotConnected
+pub syrp_osc::OscError::OutOfMemory
+#[non_exhaustive] pub syrp_osc::OscError::PacketTooLarge
+pub syrp_osc::OscError::PacketTooLarge::size: usize
+#[non_exhaustive] pub syrp_osc::OscError::Thread
+pub syrp_osc::OscError::Thread::kind: core::io::error::ErrorKind
+#[non_exhaustive] pub syrp_osc::OscError::UnknownHost
+pub syrp_osc::OscError::UnknownHost::host: alloc::string::String
+impl core::convert::From<syrp_net::error::NetError> for syrp_osc::OscError
+pub fn syrp_osc::OscError::from(syrp_net::error::NetError) -> Self
+impl core::error::Error for syrp_osc::OscError
+pub fn syrp_osc::OscError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Display for syrp_osc::OscError
+pub fn syrp_osc::OscError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_osc::OscError
+pub fn syrp_osc::OscError::code(&self) -> syrp_error::ErrorCode
+pub fn syrp_osc::OscError::hint(&self) -> core::option::Option<alloc::borrow::Cow<'static, str>>
+#[non_exhaustive] pub enum syrp_osc::OscPacket
+pub syrp_osc::OscPacket::Bundle(syrp_osc::OscBundle)
+pub syrp_osc::OscPacket::Message(syrp_osc::OscMessage)
+impl syrp_osc::OscPacket
+pub fn syrp_osc::OscPacket::decode(&[u8]) -> core::result::Result<Self, syrp_osc::OscError>
+pub fn syrp_osc::OscPacket::encode(&self) -> core::result::Result<alloc::vec::Vec<u8>, syrp_osc::OscError>
+impl core::convert::From<syrp_osc::OscBundle> for syrp_osc::OscPacket
+pub fn syrp_osc::OscPacket::from(syrp_osc::OscBundle) -> Self
+impl core::convert::From<syrp_osc::OscMessage> for syrp_osc::OscPacket
+pub fn syrp_osc::OscPacket::from(syrp_osc::OscMessage) -> Self
+#[non_exhaustive] pub enum syrp_osc::OscType
+pub syrp_osc::OscType::Blob
+pub syrp_osc::OscType::Colour
+pub syrp_osc::OscType::Float32
+pub syrp_osc::OscType::Int32
+pub syrp_osc::OscType::String
+impl syrp_osc::OscType
+pub const fn syrp_osc::OscType::tag(self) -> char
+pub struct syrp_osc::ListenerId(_)
+pub struct syrp_osc::OscAddress(_)
+impl syrp_osc::OscAddress
+pub fn syrp_osc::OscAddress::as_str(&self) -> &str
+pub fn syrp_osc::OscAddress::new(&str) -> core::result::Result<Self, syrp_osc::OscError>
+impl core::convert::From<syrp_osc::OscAddress> for syrp_osc::OscAddressPattern
+pub fn syrp_osc::OscAddressPattern::from(syrp_osc::OscAddress) -> Self
+impl core::fmt::Display for syrp_osc::OscAddress
+pub fn syrp_osc::OscAddress::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::str::traits::FromStr for syrp_osc::OscAddress
+pub type syrp_osc::OscAddress::Err = syrp_osc::OscError
+pub fn syrp_osc::OscAddress::from_str(&str) -> core::result::Result<Self, syrp_osc::OscError>
+pub struct syrp_osc::OscAddressPattern(_)
+impl syrp_osc::OscAddressPattern
+pub fn syrp_osc::OscAddressPattern::as_str(&self) -> &str
+pub fn syrp_osc::OscAddressPattern::contains_wildcards(&self) -> bool
+pub fn syrp_osc::OscAddressPattern::matches(&self, &syrp_osc::OscAddress) -> bool
+pub fn syrp_osc::OscAddressPattern::new(&str) -> core::result::Result<Self, syrp_osc::OscError>
+impl core::convert::From<syrp_osc::OscAddress> for syrp_osc::OscAddressPattern
+pub fn syrp_osc::OscAddressPattern::from(syrp_osc::OscAddress) -> Self
+impl core::fmt::Display for syrp_osc::OscAddressPattern
+pub fn syrp_osc::OscAddressPattern::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::str::traits::FromStr for syrp_osc::OscAddressPattern
+pub type syrp_osc::OscAddressPattern::Err = syrp_osc::OscError
+pub fn syrp_osc::OscAddressPattern::from_str(&str) -> core::result::Result<Self, syrp_osc::OscError>
+pub struct syrp_osc::OscArgument(_)
+impl syrp_osc::OscArgument
+pub fn syrp_osc::OscArgument::as_blob(&self) -> core::option::Option<&[u8]>
+pub fn syrp_osc::OscArgument::as_colour(&self) -> core::option::Option<syrp_osc::OscColour>
+pub fn syrp_osc::OscArgument::as_float32(&self) -> core::option::Option<f32>
+pub fn syrp_osc::OscArgument::as_int32(&self) -> core::option::Option<i32>
+pub fn syrp_osc::OscArgument::as_str(&self) -> core::option::Option<&str>
+pub fn syrp_osc::OscArgument::osc_type(&self) -> syrp_osc::OscType
+impl syrp_osc::OscArgument
+pub fn syrp_osc::OscArgument::blob(alloc::vec::Vec<u8>) -> Self
+pub fn syrp_osc::OscArgument::is_blob(&self) -> bool
+impl syrp_osc::OscArgument
+pub fn syrp_osc::OscArgument::colour(syrp_osc::OscColour) -> Self
+pub fn syrp_osc::OscArgument::is_colour(&self) -> bool
+impl syrp_osc::OscArgument
+pub fn syrp_osc::OscArgument::float32(f32) -> Self
+pub fn syrp_osc::OscArgument::is_float32(&self) -> bool
+impl syrp_osc::OscArgument
+pub fn syrp_osc::OscArgument::int32(i32) -> Self
+pub fn syrp_osc::OscArgument::is_int32(&self) -> bool
+impl syrp_osc::OscArgument
+pub fn syrp_osc::OscArgument::is_string(&self) -> bool
+pub fn syrp_osc::OscArgument::string(alloc::string::String) -> Self
+impl core::convert::From<&str> for syrp_osc::OscArgument
+pub fn syrp_osc::OscArgument::from(&str) -> Self
+impl core::convert::From<alloc::string::String> for syrp_osc::OscArgument
+pub fn syrp_osc::OscArgument::from(alloc::string::String) -> Self
+impl core::convert::From<alloc::vec::Vec<u8>> for syrp_osc::OscArgument
+pub fn syrp_osc::OscArgument::from(alloc::vec::Vec<u8>) -> Self
+impl core::convert::From<f32> for syrp_osc::OscArgument
+pub fn syrp_osc::OscArgument::from(f32) -> Self
+impl core::convert::From<i32> for syrp_osc::OscArgument
+pub fn syrp_osc::OscArgument::from(i32) -> Self
+impl core::convert::From<syrp_osc::OscColour> for syrp_osc::OscArgument
+pub fn syrp_osc::OscArgument::from(syrp_osc::OscColour) -> Self
+pub struct syrp_osc::OscBundle
+impl syrp_osc::OscBundle
+pub fn syrp_osc::OscBundle::add_element(&mut self, impl core::convert::Into<syrp_osc::OscPacket>) -> &mut Self
+pub fn syrp_osc::OscBundle::elements(&self) -> &[syrp_osc::OscPacket]
+pub fn syrp_osc::OscBundle::new(syrp_osc::OscTimeTag) -> Self
+pub fn syrp_osc::OscBundle::set_time_tag(&mut self, syrp_osc::OscTimeTag)
+pub fn syrp_osc::OscBundle::time_tag(&self) -> syrp_osc::OscTimeTag
+impl syrp_osc::OscBundle
+pub fn syrp_osc::OscBundle::encode(&self) -> core::result::Result<alloc::vec::Vec<u8>, syrp_osc::OscError>
+impl core::convert::From<syrp_osc::OscBundle> for syrp_osc::OscPacket
+pub fn syrp_osc::OscPacket::from(syrp_osc::OscBundle) -> Self
+pub struct syrp_osc::OscColour
+pub syrp_osc::OscColour::a: u8
+pub syrp_osc::OscColour::b: u8
+pub syrp_osc::OscColour::g: u8
+pub syrp_osc::OscColour::r: u8
+impl syrp_osc::OscColour
+pub const fn syrp_osc::OscColour::from_u32(u32) -> Self
+pub const fn syrp_osc::OscColour::to_u32(self) -> u32
+impl core::convert::From<syrp_osc::OscColour> for syrp_osc::OscArgument
+pub fn syrp_osc::OscArgument::from(syrp_osc::OscColour) -> Self
+pub struct syrp_osc::OscListeners(_)
+impl syrp_osc::OscListeners
+pub fn syrp_osc::OscListeners::add(&self, impl core::ops::function::FnMut(&syrp_osc::OscPacket) + core::marker::Send + 'static) -> syrp_osc::ListenerId
+pub fn syrp_osc::OscListeners::add_for_address(&self, syrp_osc::OscAddress, impl core::ops::function::FnMut(&syrp_osc::OscMessage) + core::marker::Send + 'static) -> syrp_osc::ListenerId
+pub fn syrp_osc::OscListeners::add_for_address_on_message_thread(&self, syrp_loop_api::TaskSender, syrp_osc::OscAddress, impl core::ops::function::FnMut(&syrp_loop_api::MessageThread<'_>, &syrp_osc::OscMessage) + core::marker::Send + 'static) -> syrp_osc::ListenerId
+pub fn syrp_osc::OscListeners::add_on_message_thread(&self, syrp_loop_api::TaskSender, impl core::ops::function::FnMut(&syrp_loop_api::MessageThread<'_>, &syrp_osc::OscPacket) + core::marker::Send + 'static) -> syrp_osc::ListenerId
+pub fn syrp_osc::OscListeners::remove(&self, syrp_osc::ListenerId) -> bool
+pub fn syrp_osc::OscListeners::set_format_error_handler(&self, impl core::ops::function::FnMut(&[u8], &syrp_osc::OscError) + core::marker::Send + 'static)
+impl core::fmt::Debug for syrp_osc::OscListeners
+pub fn syrp_osc::OscListeners::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct syrp_osc::OscMessage
+impl syrp_osc::OscMessage
+pub fn syrp_osc::OscMessage::add_argument(&mut self, syrp_osc::OscArgument) -> &mut Self
+pub fn syrp_osc::OscMessage::add_blob(&mut self, impl core::convert::Into<alloc::vec::Vec<u8>>) -> &mut Self
+pub fn syrp_osc::OscMessage::add_colour(&mut self, syrp_osc::OscColour) -> &mut Self
+pub fn syrp_osc::OscMessage::add_float32(&mut self, f32) -> &mut Self
+pub fn syrp_osc::OscMessage::add_int32(&mut self, i32) -> &mut Self
+pub fn syrp_osc::OscMessage::add_string(&mut self, impl core::convert::Into<alloc::string::String>) -> &mut Self
+pub fn syrp_osc::OscMessage::address_pattern(&self) -> &syrp_osc::OscAddressPattern
+pub fn syrp_osc::OscMessage::arguments(&self) -> &[syrp_osc::OscArgument]
+pub fn syrp_osc::OscMessage::new(syrp_osc::OscAddressPattern) -> Self
+pub fn syrp_osc::OscMessage::parse(&str) -> core::result::Result<Self, syrp_osc::OscError>
+impl syrp_osc::OscMessage
+pub fn syrp_osc::OscMessage::encode(&self) -> core::result::Result<alloc::vec::Vec<u8>, syrp_osc::OscError>
+impl core::convert::From<syrp_osc::OscMessage> for syrp_osc::OscPacket
+pub fn syrp_osc::OscPacket::from(syrp_osc::OscMessage) -> Self
+pub struct syrp_osc::OscReceiver
+impl syrp_osc::OscReceiver
+pub fn syrp_osc::OscReceiver::bound_port(&self) -> core::option::Option<u16>
+pub fn syrp_osc::OscReceiver::connect(&mut self, u16) -> core::result::Result<(), syrp_osc::OscError>
+pub fn syrp_osc::OscReceiver::connect_to_socket(&mut self, impl core::convert::Into<alloc::rcs::arc::Arc<syrp_net::datagram::DatagramSocket>>) -> core::result::Result<(), syrp_osc::OscError>
+pub fn syrp_osc::OscReceiver::disconnect(&mut self)
+pub fn syrp_osc::OscReceiver::listeners(&self) -> syrp_osc::OscListeners
+pub fn syrp_osc::OscReceiver::new() -> Self
+impl core::ops::drop::Drop for syrp_osc::OscReceiver
+pub fn syrp_osc::OscReceiver::drop(&mut self)
+pub struct syrp_osc::OscSender
+impl syrp_osc::OscSender
+pub fn syrp_osc::OscSender::connect(&mut self, &str, u16) -> core::result::Result<(), syrp_osc::OscError>
+pub fn syrp_osc::OscSender::connect_to_socket(&mut self, impl core::convert::Into<alloc::rcs::arc::Arc<syrp_net::datagram::DatagramSocket>>, &str, u16) -> core::result::Result<(), syrp_osc::OscError>
+pub fn syrp_osc::OscSender::disconnect(&mut self)
+pub fn syrp_osc::OscSender::is_connected(&self) -> bool
+pub fn syrp_osc::OscSender::new() -> Self
+pub fn syrp_osc::OscSender::send(&self, &syrp_osc::OscMessage) -> core::result::Result<(), syrp_osc::OscError>
+pub fn syrp_osc::OscSender::send_bundle(&self, &syrp_osc::OscBundle) -> core::result::Result<(), syrp_osc::OscError>
+pub fn syrp_osc::OscSender::send_to(&self, &str, u16, &syrp_osc::OscPacket) -> core::result::Result<(), syrp_osc::OscError>
+pub struct syrp_osc::OscTimeTag(_)
+impl syrp_osc::OscTimeTag
+pub const fn syrp_osc::OscTimeTag::from_raw(u64) -> Self
+pub fn syrp_osc::OscTimeTag::from_time(syrp_sys::time::Time) -> Self
+pub const fn syrp_osc::OscTimeTag::immediately() -> Self
+pub const fn syrp_osc::OscTimeTag::is_immediately(self) -> bool
+pub const fn syrp_osc::OscTimeTag::to_raw(self) -> u64
+pub fn syrp_osc::OscTimeTag::to_time(self) -> syrp_sys::time::Time
+impl core::default::Default for syrp_osc::OscTimeTag
+pub fn syrp_osc::OscTimeTag::default() -> Self
+pub const syrp_osc::MAX_BUNDLE_DEPTH: usize
+pub const syrp_osc::MAX_PACKET_SIZE: usize
