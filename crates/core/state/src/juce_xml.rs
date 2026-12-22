@@ -40,8 +40,9 @@ fn decode_block(text: &str) -> Result<Vec<u8>, StateError> {
     let (len, digits) = text.split_once('.').ok_or(BAD_XML)?;
     let canonical = len == "0" || !len.starts_with(['0', '+']);
     let len: usize = len.parse().map_err(|_| BAD_XML)?;
-    // The digits bound the length, so a forged one allocates nothing.
-    if !canonical || len / 3 * 4 + (len % 3 * 8).div_ceil(6) != digits.len() {
+    // Each byte needs more than one digit. Checked first, so that a forged length allocates
+    // nothing and the count of digits cannot overflow.
+    if !canonical || len > digits.len() || len / 3 * 4 + (len % 3 * 8).div_ceil(6) != digits.len() {
         return Err(BAD_XML);
     }
     let mut out = reserved(len)?;

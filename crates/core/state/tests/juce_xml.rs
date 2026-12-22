@@ -129,6 +129,10 @@ fn b3_damaged_memory_blocks_are_coded_errors() {
             "base64:p=\"+2.VrC\"",
             "base64:p=\"02.VrC\"",
             "base64:p=\"999999999.VrC\"",
+            "base64:p=\"18446744073709551615.VrCA\"",
+            "base64:p=\"18446744073709551615.\"",
+            "base64:p=\"9223372036854775808.VrCA\"",
+            "base64:p=\"4294967295.VrCA\"",
             "base64:p=\"99999999999999999999999.VrC\"",
             "base64:p=\"1.q+\"",
             "base64:=\"2.VrC\"",
@@ -211,6 +215,26 @@ proptest! {
                 let back = read(store, mt, &text).unwrap();
                 assert_text_of(store, node, &back);
                 assert_eq!(to_xml_string(store, &back).unwrap(), text);
+            }
+        });
+    }
+
+    #[test]
+    fn b3_any_block_length_is_read_or_refused(
+        len in prop_oneof![0..8u64, any::<u64>(), (0..4u64).prop_map(|n| u64::MAX - n)],
+        digits in "[.A-Za-z0-9+]{0,8}",
+    ) {
+        with_store(|store, mt| {
+            let text = format!("<T base64:p=\"{len}.{digits}\"/>");
+            match read(store, mt, &text) {
+                Ok(root) => {
+                    let block = store.property(&root, id("p")).unwrap().unwrap();
+                    assert_eq!(block.as_bytes().unwrap().len() as u64, len);
+                    let written = to_xml(store, &root).unwrap();
+                    let written = written.string_attribute("base64:p").unwrap();
+                    assert_eq!(written, format!("{len}.{digits}"));
+                }
+                Err(kind) => assert_eq!(kind, StateErrorKind::InvalidJuceXml),
             }
         });
     }
