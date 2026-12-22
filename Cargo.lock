@@ -2232,10 +2232,12 @@ name = "syrp-devices"
 version = "0.0.1"
 dependencies = [
  "syrp-audio-api",
+ "syrp-audio-basics",
  "syrp-device-api",
  "syrp-error",
  "syrp-events",
  "syrp-loop-api",
+ "syrp-rt",
 ]
 
 [[package]]

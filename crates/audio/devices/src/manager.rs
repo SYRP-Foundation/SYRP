@@ -7,25 +7,30 @@ use std::fmt;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use syrp_audio_api::{AudioBlock, AudioBlockMut};
 use syrp_device_api::{
-    AudioDevice, AudioDeviceType, DeviceChange, DeviceChangeNotifier, DeviceId, DeviceRtCtx,
+    AudioCallback, AudioDevice, AudioDeviceType, DeviceChange, DeviceChangeNotifier, DeviceId,
 };
 use syrp_events::{Broadcaster, ChangeBroadcaster, Subscription};
 use syrp_loop_api::{MessageThread, TaskSender};
 
-use crate::{DeviceSetup, DevicesError, wildcard};
+use crate::mixer::{CallbackId, Mixer};
+use crate::{DeviceSetup, DevicesError, LevelMeter, wildcard};
 
-/// Opens an audio device and follows it through changes of settings and hot-plugging.
+/// Opens an audio device, keeps the app's callbacks running on it, and follows it through
+/// changes of settings and hot-plugging.
 ///
 /// An app has one manager for its lifetime. It registers the platform's backends with
-/// [`add_device_type`](Self::add_device_type) and calls [`initialise`](Self::initialise).
+/// [`add_device_type`](Self::add_device_type), calls [`initialise`](Self::initialise), and adds
+/// its callbacks. The callbacks stay registered when the device is changed, closed or
+/// unplugged: each time they are told that audio stops and starts again.
 ///
 /// If the open device is unplugged, the manager closes it. If it was the one the user chose
 /// (see [`set_audio_device_setup`](Self::set_audio_device_setup)), the manager opens it again
 /// when it comes back.
 ///
-/// The manager lives on the message thread. Dropping it closes the device.
+/// The manager lives on the message thread. Dropping it closes the device. A device that goes
+/// while a guard from [`current_device`](Self::current_device) is held, in a loop that runs
+/// inside the caller's, still shows as open until the manager is changed next.
 ///
 /// ```
 /// use syrp_device_api::fake::{FakeAudioDeviceType, FakeAudioSpec};
@@ -98,6 +103,7 @@ struct State {
     chosen: Option<Choice>,
     /// The chosen device was open and got unplugged, so it is reopened when it comes back.
     chosen_is_missing: bool,
+    mixer: Arc<Mixer>,
     changes: Arc<ChangeBroadcaster>,
 }
 
@@ -143,7 +149,7 @@ impl State {
         self.current_type = Some(ty);
         self.changes.send(());
         let started = device.open(&resolved).and_then(|()| {
-            let started = device.start(Box::new(silence));
+            let started = device.start(self.mixer.engine());
             started.inspect_err(|_| device.close())
         });
         if let Err(error) = started {
@@ -229,9 +235,6 @@ impl State {
     }
 }
 
-/// Keeps the device running until callbacks can be registered (the next increments).
-fn silence(_: AudioBlock<'_, f32>, _: AudioBlockMut<'_, f32>, _: &mut DeviceRtCtx<'_>) {}
-
 fn stopped_and_closed(mut device: Box<dyn AudioDevice>) -> Box<dyn AudioDevice> {
     drop(device.stop());
     device.close();
@@ -266,6 +269,7 @@ impl AudioDeviceManager {
                 last: None,
                 chosen: None,
                 chosen_is_missing: false,
+                mixer: Mixer::new(),
                 changes: Arc::clone(&changes),
             }),
             unhandled: RefCell::default(),
@@ -421,8 +425,8 @@ impl AudioDeviceManager {
         })
     }
 
-    /// Opens a device, with at most `inputs` input and `outputs` output channels. Forgets what
-    /// the user chose before.
+    /// Opens a device, with at most `inputs` input and `outputs` output channels, and starts the
+    /// registered callbacks on it. Forgets what the user chose before.
     ///
     /// - With `preferred_setup`, opens that. A setup without a device means the default device.
     /// - Otherwise, with `preferred_device`, opens the first device whose name matches this
@@ -506,8 +510,9 @@ impl AudioDeviceManager {
     }
 
     /// Changes the device or its settings. The device must belong to the current type, or, if
-    /// no type is current yet, to any. If nothing would change, the device just goes on. A setup
-    /// without a device closes the current one.
+    /// no type is current yet, to any. The registered callbacks are stopped and then started
+    /// with the new settings; if nothing would change, they just go on. A setup without a
+    /// device closes the current one.
     ///
     /// With `treat_as_chosen`, the settings become the user's choice if the device opens: this
     /// is the device that is reopened when it comes back after being unplugged.
@@ -575,7 +580,7 @@ impl AudioDeviceManager {
         Ref::filter_map(self.shared.state.borrow(), |s| s.device.as_deref()).ok()
     }
 
-    /// Closes the device, if one is open.
+    /// Closes the device, if one is open. The callbacks stay registered.
     /// ```
     /// # use syrp_devices::AudioDeviceManager;
     /// # use syrp_loop_api::{ManualLoop, MessageLoop};
@@ -641,6 +646,149 @@ impl AudioDeviceManager {
         mut listener: impl FnMut(&MessageThread<'_>) + 'static,
     ) -> Subscription {
         self.changes.subscribe(mt, move |mt, ()| listener(mt))
+    }
+
+    /// Registers a callback, which runs on whatever device is open, now or later. If a device
+    /// is running, the callback's `about_to_start` is called before this returns.
+    ///
+    /// All callbacks get the same input, and their outputs are added up.
+    /// ```
+    /// use syrp_audio_api::{AudioBlock, AudioBlockMut};
+    /// use syrp_device_api::DeviceRtCtx;
+    /// # use syrp_devices::AudioDeviceManager;
+    /// # use syrp_loop_api::{ManualLoop, MessageLoop};
+    /// # let lp = ManualLoop::new();
+    /// # lp.with_token(|mt| {
+    /// # let mut manager = AudioDeviceManager::new(mt, lp.task_sender());
+    /// let id = manager.add_audio_callback(
+    ///     mt,
+    ///     Box::new(|_: AudioBlock<'_, f32>, mut out: AudioBlockMut<'_, f32>, _: &mut DeviceRtCtx<'_>| {
+    ///         out.fill(0.1);
+    ///     }),
+    /// );
+    /// assert!(manager.remove_audio_callback(mt, id).is_some());
+    /// # });
+    /// ```
+    #[doc(alias = "addAudioCallback")]
+    pub fn add_audio_callback(
+        &mut self,
+        _mt: &MessageThread<'_>,
+        callback: Box<dyn AudioCallback>,
+    ) -> CallbackId {
+        self.shared.edit(|state| state.mixer.add(callback))
+    }
+
+    /// Removes a callback and gives it back, or `None` if `id` is not registered. If a device
+    /// is running, the callback's `stopped` is called before this returns. Waits for the
+    /// audio thread to finish the callback's current block, if it is in one.
+    /// ```
+    /// # use syrp_audio_api::{AudioBlock, AudioBlockMut};
+    /// # use syrp_device_api::DeviceRtCtx;
+    /// # use syrp_devices::AudioDeviceManager;
+    /// # use syrp_loop_api::{ManualLoop, MessageLoop};
+    /// # let lp = ManualLoop::new();
+    /// # lp.with_token(|mt| {
+    /// # let mut manager = AudioDeviceManager::new(mt, lp.task_sender());
+    /// # let id = manager.add_audio_callback(mt, Box::new(
+    /// #     |_: AudioBlock<'_, f32>, _: AudioBlockMut<'_, f32>, _: &mut DeviceRtCtx<'_>| {}));
+    /// assert!(manager.remove_audio_callback(mt, id).is_some());
+    /// assert!(manager.remove_audio_callback(mt, id).is_none());
+    /// # });
+    /// ```
+    #[doc(alias = "removeAudioCallback")]
+    pub fn remove_audio_callback(
+        &mut self,
+        _mt: &MessageThread<'_>,
+        id: CallbackId,
+    ) -> Option<Box<dyn AudioCallback>> {
+        self.shared.edit(|state| state.mixer.remove(id))
+    }
+
+    /// The share of the available time that the callbacks use, from 0 to 1, and 0 while no
+    /// device runs. It is the time spent on a block over the block's duration, smoothed so that
+    /// it goes about two thirds of the way to a new value in 0.3 seconds.
+    /// ```
+    /// # use syrp_devices::AudioDeviceManager;
+    /// # use syrp_loop_api::{ManualLoop, MessageLoop};
+    /// # let lp = ManualLoop::new();
+    /// # lp.with_token(|mt| {
+    /// # let manager = AudioDeviceManager::new(mt, lp.task_sender());
+    /// assert_eq!(manager.cpu_usage(mt), 0.0);
+    /// # });
+    /// ```
+    #[doc(alias = "getCpuUsage")]
+    #[must_use]
+    pub fn cpu_usage(&self, _mt: &MessageThread<'_>) -> f64 {
+        self.shared.state.borrow().mixer.monitor.cpu_usage()
+    }
+
+    /// How many times the open device ran out of data or lost input since it was opened, and 0
+    /// if none is open. If the backend cannot tell, this counts the blocks whose callbacks took
+    /// longer than the block lasts.
+    /// ```
+    /// # use syrp_devices::AudioDeviceManager;
+    /// # use syrp_loop_api::{ManualLoop, MessageLoop};
+    /// # let lp = ManualLoop::new();
+    /// # lp.with_token(|mt| {
+    /// # let manager = AudioDeviceManager::new(mt, lp.task_sender());
+    /// assert_eq!(manager.xrun_count(mt), 0);
+    /// # });
+    /// ```
+    #[doc(alias = "getXRunCount")]
+    #[must_use]
+    pub fn xrun_count(&self, _mt: &MessageThread<'_>) -> u64 {
+        let state = self.shared.state.borrow();
+        let native = state.device.as_ref().and_then(|d| d.xrun_count());
+        native.unwrap_or_else(|| state.mixer.monitor.overruns())
+    }
+
+    /// A meter for what the device records.
+    /// ```
+    /// # use syrp_devices::AudioDeviceManager;
+    /// # use syrp_loop_api::{ManualLoop, MessageLoop};
+    /// # let lp = ManualLoop::new();
+    /// # lp.with_token(|mt| {
+    /// # let manager = AudioDeviceManager::new(mt, lp.task_sender());
+    /// let meter = manager.input_level(mt);
+    /// # });
+    /// ```
+    #[doc(alias = "getInputLevelGetter")]
+    #[must_use]
+    pub fn input_level(&self, _mt: &MessageThread<'_>) -> LevelMeter {
+        self.shared.state.borrow().mixer.monitor.input_level()
+    }
+
+    /// A meter for what the device plays: all callbacks together, and the test sound.
+    /// ```
+    /// # use syrp_devices::AudioDeviceManager;
+    /// # use syrp_loop_api::{ManualLoop, MessageLoop};
+    /// # let lp = ManualLoop::new();
+    /// # lp.with_token(|mt| {
+    /// # let manager = AudioDeviceManager::new(mt, lp.task_sender());
+    /// let meter = manager.output_level(mt);
+    /// # });
+    /// ```
+    #[doc(alias = "getOutputLevelGetter")]
+    #[must_use]
+    pub fn output_level(&self, _mt: &MessageThread<'_>) -> LevelMeter {
+        self.shared.state.borrow().mixer.monitor.output_level()
+    }
+
+    /// Plays a beep on every output channel, on top of the callbacks: half a second of a 440 Hz
+    /// sine at a quarter of full scale. Does nothing if no device is open.
+    /// ```
+    /// # use syrp_devices::AudioDeviceManager;
+    /// # use syrp_loop_api::{ManualLoop, MessageLoop};
+    /// # let lp = ManualLoop::new();
+    /// # lp.with_token(|mt| {
+    /// # let mut manager = AudioDeviceManager::new(mt, lp.task_sender());
+    /// manager.play_test_sound(mt);
+    /// # });
+    /// ```
+    #[doc(alias = "playTestSound")]
+    pub fn play_test_sound(&mut self, _mt: &MessageThread<'_>) {
+        self.shared
+            .edit(|state| state.mixer.monitor.request_test_sound());
     }
 }
 
