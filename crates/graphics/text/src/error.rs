@@ -56,6 +56,12 @@ pub enum TextError {
         /// What was wrong with the outline.
         reason: String,
     },
+    /// The collection has no family with this name (`SYRP-TEXT-0006`).
+    #[non_exhaustive]
+    NoSuchFamily {
+        /// The name asked for.
+        family: String,
+    },
 }
 
 impl fmt::Display for TextError {
@@ -76,6 +82,7 @@ impl fmt::Display for TextError {
                     glyph.to_u32()
                 )
             }
+            Self::NoSuchFamily { family } => write!(f, "there is no font family `{family}`"),
         }
     }
 }
@@ -90,6 +97,7 @@ impl Diagnostic for TextError {
             Self::Unreadable { .. } => "SYRP-TEXT-0003",
             Self::MissingTable { .. } => "SYRP-TEXT-0004",
             Self::BadOutline { .. } => "SYRP-TEXT-0005",
+            Self::NoSuchFamily { .. } => "SYRP-TEXT-0006",
         })
     }
 }
