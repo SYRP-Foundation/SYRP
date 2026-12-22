@@ -1,0 +1,11 @@
+id = "WP-2.3-02"
+title = "syrp-processors: processor runtime, bus layouts, typed parameters, smoothing and state"
+crate = "crates/audio/processors"
+depends_on = ["WP-0.2-06", "WP-2.1-03"]
+ledger_rows = ["juce_audio_processors_headless/AudioProcessor", "juce_audio_processors_headless/AudioProcessorListener", "juce_audio_processors_headless/AudioProcessorParameter", "juce_audio_processors_headless/AudioProcessorParameterWithID", "juce_audio_processors_headless/AudioProcessorParameterWithIDAttributes", "juce_audio_processors_headless/RangedAudioParameter", "juce_audio_processors_headless/RangedAudioParameterAttributes", "juce_audio_processors_headless/AudioParameterFloat", "juce_audio_processors_headless/AudioParameterFloatAttributes", "juce_audio_processors_headless/AudioParameterInt", "juce_audio_processors_headless/AudioParameterIntAttributes", "juce_audio_processors_headless/AudioParameterBool", "juce_audio_processors_headless/AudioParameterBoolAttributes", "juce_audio_processors_headless/AudioParameterChoice", "juce_audio_processors_headless/AudioParameterChoiceAttributes", "juce_audio_processors_headless/AudioProcessorParameterGroup"]
+spec = "work/specs/WP-2.3-02.md"
+risk = ["public-api", "rt-safety"]
+acceptance = "cargo syrp wp check WP-2.3-02 --json"
+platforms = ["linux", "macos", "windows"]
+role = "implementer"
+budget = { agent_hours = 40, max_review_rounds = 3, max_restarts = 2 }

@@ -17,6 +17,40 @@ pub const MAX_BUNDLE_DEPTH: usize = 32;
 
 const BUNDLE: &[u8] = b"#bundle\0";
 
+impl OscMessage {
+    /// The message as a packet's wire bytes.
+    ///
+    /// # Errors
+    /// As [`OscPacket::encode`].
+    ///
+    /// ```
+    /// assert_eq!(syrp_osc::OscMessage::parse("/a")?.encode()?, b"/a\0\0,\0\0\0");
+    /// # Ok::<(), syrp_osc::OscError>(())
+    /// ```
+    pub fn encode(&self) -> Result<Vec<u8>, OscError> {
+        let mut out = Vec::new();
+        encode_message(self, &mut out)?;
+        Ok(out)
+    }
+}
+
+impl OscBundle {
+    /// The bundle as a packet's wire bytes.
+    ///
+    /// # Errors
+    /// As [`OscPacket::encode`].
+    ///
+    /// ```
+    /// assert_eq!(syrp_osc::OscBundle::default().encode()?.len(), 16);
+    /// # Ok::<(), syrp_osc::OscError>(())
+    /// ```
+    pub fn encode(&self) -> Result<Vec<u8>, OscError> {
+        let mut out = Vec::new();
+        encode_bundle(self, 1, &mut out)?;
+        Ok(out)
+    }
+}
+
 impl OscPacket {
     /// The packet's wire bytes.
     ///
@@ -31,12 +65,10 @@ impl OscPacket {
     /// # Ok::<(), syrp_osc::OscError>(())
     /// ```
     pub fn encode(&self) -> Result<Vec<u8>, OscError> {
-        let mut out = Vec::new();
         match self {
-            Self::Message(m) => encode_message(m, &mut out)?,
-            Self::Bundle(b) => encode_bundle(b, 1, &mut out)?,
+            Self::Message(m) => m.encode(),
+            Self::Bundle(b) => b.encode(),
         }
-        Ok(out)
     }
 
     /// Reads one whole packet.

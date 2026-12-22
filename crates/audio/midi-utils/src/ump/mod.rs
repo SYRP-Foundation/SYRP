@@ -5,11 +5,14 @@
 //! - [`Midi1ToMidi2Translator`]: MIDI 1.0 channel voice packets (message type 2) to MIDI 2.0
 //!   channel voice packets (message type 4).
 //! - [`midi2_to_midi1`]: the stateless reverse.
+//! - [`BytestreamToUmpDispatcher`], [`U32ToUmpDispatcher`] and [`ToBytestreamDispatcher`]:
+//!   byte and word streams to packets for a [`Receiver`], and packets to MIDI 1.0 bytes for a
+//!   [`ByteReceiver`].
 //!
 //! The rules are those of the MIDI Association's UMP and MIDI 2.0 Protocol specification
 //! (M2-104-UM) and its default translation. Where that text leaves a case open, the item's
-//! documentation says what Syrp chose. Everything here is RT-safe: no call allocates, locks
-//! or blocks.
+//! documentation says what Syrp chose. Everything here is RT-safe: only the
+//! dispatchers' constructors allocate, and nothing locks or blocks.
 //!
 //! ```
 //! use syrp_midi::UmpPacket;
@@ -22,8 +25,13 @@
 //! # Ok::<(), syrp_midi::MidiError>(())
 //! ```
 
+mod dispatch;
 mod scale;
 mod translate;
 
+pub use dispatch::{
+    ByteReceiver, BytestreamToUmpDispatcher, MidiProtocol, Receiver, ToBytestreamDispatcher,
+    U32ToUmpDispatcher, UmpError,
+};
 pub use scale::{scale_down, scale_up};
 pub use translate::{Midi1ToMidi2Translator, midi2_to_midi1};

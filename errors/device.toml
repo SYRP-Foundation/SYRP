@@ -36,6 +36,20 @@ cause = "The device was unplugged or its driver went away while it was in use."
 fix = "Close it, list devices again, and open the same DeviceId when it comes back or choose another device."
 
 [[error]]
+code = "SYRP-DEVICE-0100"
+title = "CoreAudio not available"
+severity = "error"
+cause = "The CoreAudio backend was created on an operating system other than macOS. The crate builds everywhere so that its logic can be tested, but only macOS has the CoreAudio HAL."
+fix = "Use the backend for this platform (WASAPI, ASIO, ALSA, JACK or PipeWire), or create the CoreAudio one only under cfg(target_os = \"macos\")."
+
+[[error]]
+code = "SYRP-DEVICE-0101"
+title = "CoreAudio call failed"
+severity = "error"
+cause = "A CoreAudio HAL call returned an error status. The message names the operation and shows the OSStatus, as a four-character code when it is one."
+fix = "Look the status up in Apple's Core Audio documentation. '!obj' and '!dev' mean the device has gone: list the devices again. For other codes, check the device in Audio MIDI Setup and whether another app holds it exclusively."
+
+[[error]]
 code = "SYRP-DEVICE-0900"
 title = "ALSA sequencer unavailable"
 severity = "error"
