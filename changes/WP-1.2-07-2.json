@@ -1,0 +1,1 @@
+{"wp": "WP-1.2-07", "kind": "added", "summary": "syrp-state change messages, increment 2. sync::apply_change applies a message to a copy, checked before anything changes, undoable, and without an echo between two linked copies."}

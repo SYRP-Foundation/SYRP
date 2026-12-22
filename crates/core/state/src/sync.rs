@@ -2,7 +2,7 @@
 //!
 //! A [`Synchroniser`] turns every change under a root node into one byte message and hands it
 //! to a sink. The caller carries the messages, in order, to wherever the copy lives, for
-//! example another process.
+//! example another process, where [`apply_change`] makes the same changes.
 //!
 //! # Message layout
 //! The layout, version 1, is Syrp's own; it is not the format of JUCE's
@@ -43,12 +43,16 @@ use std::fmt;
 use std::rc::Rc;
 
 use syrp_loop_api::MessageThread;
+use syrp_var::{Identifier, Var};
 
-use crate::StateError;
-use crate::binary::{encode_tree, put_blob, put_count, put_property};
+use crate::binary::{
+    ReadLimits, Reader, decode_tree, encode_tree, put_blob, put_count, put_property,
+};
 use crate::log::Change;
 use crate::node::{NodeKey, NodeRef};
+use crate::persist::{Entry, install};
 use crate::store::{Inner, Store};
+use crate::{StateError, StateErrorKind, UndoManager};
 
 const MAGIC: [u8; 4] = *b"SyrM";
 const VERSION: u16 = 1;
@@ -59,6 +63,15 @@ const PROPERTY_REMOVED: u8 = 3;
 const CHILD_ADDED: u8 = 4;
 const CHILD_REMOVED: u8 = 5;
 const CHILD_MOVED: u8 = 6;
+
+/// The synchronisers an applied change is kept from.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Mute {
+    /// Every synchroniser of this root.
+    Root(NodeKey),
+    /// The synchroniser with this id.
+    One(u64),
+}
 
 /// The callback messages go to, shared so it can run without a borrow of the store.
 type Sink = Rc<RefCell<dyn FnMut(&MessageThread<'_>, &[u8])>>;
@@ -212,6 +225,41 @@ impl Synchroniser {
         Ok(())
     }
 
+    /// Applies a message from this synchroniser's peer to its root, as [`apply_change`] does.
+    ///
+    /// Only this synchroniser stays silent about the change. Others with the same root do send
+    /// it, so a node with one synchroniser per peer passes each peer's changes on to the rest.
+    ///
+    /// # Errors
+    /// As for [`apply_change`].
+    ///
+    /// ```
+    /// # syrp_loop_api::ManualLoop::new().with_token(|mt| {
+    /// use std::rc::Rc;
+    /// use syrp_state::{Store, sync::Synchroniser};
+    /// use syrp_var::Identifier;
+    /// let store = Store::new();
+    /// let [a, b] = [(); 2].map(|()| store.create(mt, Identifier::new("Root")));
+    /// let copy = Rc::new(Synchroniser::new(&store, mt, b.clone(), |_, _| {}).unwrap());
+    /// let to = Rc::clone(&copy);
+    /// let _sync = Synchroniser::new(&store, mt, a.clone(), move |mt, message| {
+    ///     to.apply_change(mt, message, None).unwrap();
+    /// })
+    /// .unwrap();
+    /// store.set_property(mt, &a, Identifier::new("x"), 1).unwrap();
+    /// assert!(store.is_equivalent(&a, &b).unwrap());
+    /// # });
+    /// ```
+    pub fn apply_change(
+        &self,
+        mt: &MessageThread<'_>,
+        message: &[u8],
+        undo: Option<&mut UndoManager>,
+    ) -> Result<(), StateError> {
+        let store = Store::from_rc(&self.root.store);
+        apply(&store, mt, &self.root, message, undo, Mute::One(self.id))
+    }
+
     /// Why the synchroniser stopped sending changes, or `None` while it is working. See
     /// [Changes that cannot be encoded](Self#changes-that-cannot-be-encoded).
     ///
@@ -318,7 +366,12 @@ impl Inner {
     /// it is under.
     pub(crate) fn queue_messages(&mut self, change: &Change) {
         let mut syncs = std::mem::take(&mut self.syncs);
-        for slot in syncs.iter_mut().filter(|s| s.error.is_none()) {
+        let muted = |s: &SyncSlot| match self.mute {
+            Some(Mute::Root(root)) => s.root == root,
+            Some(Mute::One(id)) => s.id == id,
+            None => false,
+        };
+        for slot in syncs.iter_mut().filter(|s| s.error.is_none() && !muted(s)) {
             match self.message(slot.root, change) {
                 Ok(Some(message)) => slot.pending.push_back((self.next_seq + 1, message)),
                 Ok(None) => {}
@@ -379,4 +432,227 @@ impl Inner {
         }
         Some(path)
     }
+}
+
+/// Applies one [message](self#message-layout) from a [`Synchroniser`] to the copy whose root is
+/// `target_root`.
+///
+/// Start the copy with a full sync, then apply every message once, in order. A full sync
+/// replaces the properties and children of `target_root` and keeps the node itself, with its
+/// handles, listeners and place in its own tree. Listeners hear the changes as usual. With
+/// `undo`, the change is recorded in the manager's current transaction.
+///
+/// Synchronisers whose root is `target_root` do not send the change, so two copies can each
+/// send to the other without an echo. Changes that listeners make in response are sent. To send
+/// a change on to further copies, use [`Synchroniser::apply_change`]. Two sides that change
+/// the same tree at once can still fall out of step: resolving that is up to the caller.
+///
+/// The message is checked completely before anything changes, against the default
+/// [`ReadLimits`]. Its names are interned as they are read and never freed, as for
+/// [`persist::from_bytes`](crate::persist::from_bytes). Removing a property the node does not
+/// have does nothing.
+///
+/// # Errors
+/// The copy is unchanged after any error:
+/// - `SYRP-STATE-0003` if `target_root` belongs to another store, and `SYRP-STATE-0007` if
+///   `undo` does.
+/// - `SYRP-STATE-0015` and `SYRP-STATE-0017` if the message exceeds the limits or the memory
+///   available.
+/// - `SYRP-STATE-0019` if the message is corrupt or cut short.
+/// - `SYRP-STATE-0020` if its version, or the kind of change, is unknown.
+/// - `SYRP-STATE-0021` if it names a node or child index the copy does not have.
+/// - `SYRP-STATE-0022` if it is a full sync for a root of another type.
+///
+/// ```
+/// use std::rc::Rc;
+/// use syrp_state::{Store, sync::{Synchroniser, apply_change}};
+/// use syrp_var::{Identifier, Var};
+///
+/// syrp_loop_api::ManualLoop::new().with_token(|mt| {
+///     let (source, name, gain) = (Store::new(), Identifier::new("Synth"), Identifier::new("gain"));
+///     let root = source.create(mt, name);
+///     source.set_property(mt, &root, gain, 0.5).unwrap();
+///
+///     let editor = Rc::new(Store::new()); // stands in for another process
+///     let copy = editor.create(mt, name);
+///     let (to, target) = (Rc::clone(&editor), copy.clone());
+///     let sync = Synchroniser::new(&source, mt, root.clone(), move |mt, message| {
+///         apply_change(&to, mt, &target, message, None).unwrap();
+///     })
+///     .unwrap();
+///     sync.send_full_sync(mt).unwrap();
+///     assert_eq!(editor.property(&copy, gain).unwrap(), Some(Var::from(0.5)));
+///     source.set_property(mt, &root, gain, 0.75).unwrap();
+///     assert_eq!(editor.property(&copy, gain).unwrap(), Some(Var::from(0.75)));
+/// });
+/// ```
+#[doc(alias = "applyChange")]
+pub fn apply_change(
+    store: &Store,
+    mt: &MessageThread<'_>,
+    target_root: &NodeRef,
+    message: &[u8],
+    undo: Option<&mut UndoManager>,
+) -> Result<(), StateError> {
+    let mute = Mute::Root(target_root.key);
+    apply(store, mt, target_root, message, undo, mute)
+}
+
+/// A decoded message.
+enum Message {
+    Full(Vec<Entry>),
+    /// A change to the node at this path.
+    At(Vec<usize>, Edit),
+}
+
+enum Edit {
+    Set(Identifier, Var),
+    Remove(Identifier),
+    Add(usize, Vec<Entry>),
+    RemoveChild(usize),
+    Move(usize, usize),
+}
+
+const INVALID: StateError = StateError::new(StateErrorKind::InvalidMessage);
+const UNSUPPORTED: StateError = StateError::new(StateErrorKind::UnsupportedMessage);
+const NOT_FOUND: StateError = StateError::new(StateErrorKind::MessagePathNotFound);
+
+fn decode(bytes: &[u8]) -> Result<Message, StateError> {
+    let limits = ReadLimits::new();
+    if bytes.len() > limits.max_bytes() {
+        return Err(StateError::new(StateErrorKind::ReadLimitExceeded));
+    }
+    let mut reader = Reader::bare(bytes, limits)?;
+    if reader.array()? != MAGIC {
+        return Err(INVALID);
+    }
+    if u16::from_le_bytes(reader.array()?) != VERSION {
+        return Err(UNSUPPORTED);
+    }
+    let [kind] = reader.array()?;
+    if kind == FULL_SYNC {
+        return Ok(Message::Full(decode_tree(reader.rest(), limits)?));
+    }
+    if !(PROPERTY_SET..=CHILD_MOVED).contains(&kind) {
+        return Err(UNSUPPORTED);
+    }
+    let path = reader.numbers()?;
+    let edit = match kind {
+        PROPERTY_SET => {
+            let (id, value) = reader.property()?;
+            Edit::Set(id, value)
+        }
+        PROPERTY_REMOVED => {
+            let name = reader.text()?;
+            reader.finish()?; // before the name is interned
+            Edit::Remove(Identifier::new(name))
+        }
+        CHILD_ADDED => {
+            let index = reader.number()?;
+            let tree = decode_tree(reader.rest(), limits)?;
+            return Ok(Message::At(path, Edit::Add(index, tree)));
+        }
+        CHILD_REMOVED => Edit::RemoveChild(reader.number()?),
+        _ => {
+            let (from, to) = (reader.number()?, reader.number()?);
+            if from == to {
+                return Err(INVALID); // Such a move is never logged.
+            }
+            Edit::Move(from, to)
+        }
+    };
+    reader.finish()?;
+    Ok(Message::At(path, edit))
+}
+
+/// [`decode`], with the codes of the binary format turned into those of messages.
+fn read_message(bytes: &[u8]) -> Result<Message, StateError> {
+    decode(bytes).map_err(|error| match error.kind() {
+        StateErrorKind::InvalidBinary => INVALID,
+        StateErrorKind::UnsupportedBinaryVersion => UNSUPPORTED,
+        _ => error,
+    })
+}
+
+fn apply(
+    store: &Store,
+    mt: &MessageThread<'_>,
+    target_root: &NodeRef,
+    message: &[u8],
+    undo: Option<&mut UndoManager>,
+    mute: Mute,
+) -> Result<(), StateError> {
+    let root = store.own(target_root)?;
+    let message = read_message(message)?;
+    // Everything the message names is checked here, before the first change.
+    let node = {
+        let inner = store.rc().borrow();
+        match &message {
+            Message::Full(entries) => {
+                if entries[0].ty != inner.node(root).node_type {
+                    return Err(StateError::new(StateErrorKind::RootTypeMismatch));
+                }
+                root
+            }
+            Message::At(path, edit) => {
+                let mut at = root;
+                for &index in path {
+                    at = *inner.node(at).children.get(index).ok_or(NOT_FOUND)?;
+                }
+                let len = inner.node(at).children.len();
+                let fits = match edit {
+                    Edit::Set(..) | Edit::Remove(_) => true,
+                    Edit::Add(index, _) => *index <= len,
+                    Edit::RemoveChild(index) => *index < len,
+                    Edit::Move(from, to) => *from < len && *to < len,
+                };
+                if !fits {
+                    return Err(NOT_FOUND);
+                }
+                at
+            }
+        }
+    };
+    let node = store.upgrade(node)?;
+    let change = || {
+        // Trees are built before the mute is set, so that it covers only this mutation. The
+        // mutation's `flush` clears it before any listener runs.
+        let mute = || store.rc().borrow_mut().mute = Some(mute);
+        match message {
+            Message::Full(entries) => {
+                let from = install(store, entries);
+                mute();
+                store.replace_contents(mt, node.key, &from);
+                Ok(())
+            }
+            Message::At(_, Edit::Set(id, value)) => {
+                mute();
+                store.set_property(mt, &node, id, value)
+            }
+            Message::At(_, Edit::Remove(id)) => {
+                mute();
+                store.remove_property(mt, &node, id).map(drop)
+            }
+            Message::At(_, Edit::Add(index, entries)) => {
+                let child = install(store, entries);
+                mute();
+                store.add_child(mt, &node, &child, Some(index))
+            }
+            Message::At(_, Edit::RemoveChild(index)) => {
+                let child = store.child(&node, index)?.ok_or(NOT_FOUND)?;
+                mute();
+                store.remove_child(mt, &node, &child)
+            }
+            Message::At(_, Edit::Move(from, to)) => {
+                mute();
+                store.move_child(mt, &node, from, to)
+            }
+        }
+    };
+    let result = match undo {
+        Some(undo) => store.recorded(undo, change),
+        None => change(),
+    };
+    store.rc().borrow_mut().mute = None; // left set by a mutation that changed nothing
+    result
 }
