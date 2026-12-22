@@ -10,8 +10,8 @@ use syrp_format_api::{AudioReader, FormatError};
 ///
 /// **Not real-time safe on its own.** Every block is read from the reader inside
 /// [`get_next_audio_block`](AudioSource::get_next_audio_block), so it does file I/O and decoding
-/// on the thread that asks. Use it for offline work, or behind something that reads ahead on
-/// another thread.
+/// on the thread that asks. Use it directly for offline work, and wrap it in a
+/// [`BufferingAudioSource`](crate::BufferingAudioSource) to play it on the audio thread.
 ///
 /// The audio is not resampled: the file plays at its own rate only on a device of that rate.
 /// Output channels the file does not have get a copy of its last channel, so a mono file plays
