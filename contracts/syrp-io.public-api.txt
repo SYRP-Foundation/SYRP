@@ -8,6 +8,7 @@ pub syrp_io::GzipFormat::Gzip
 pub syrp_io::GzipFormat::Zlib
 #[non_exhaustive] pub enum syrp_io::IoErrorKind
 pub syrp_io::IoErrorKind::BufferFull
+pub syrp_io::IoErrorKind::ChecksumMismatch
 pub syrp_io::IoErrorKind::EndOfStream
 pub syrp_io::IoErrorKind::InvalidData
 pub syrp_io::IoErrorKind::Io
@@ -553,6 +554,7 @@ pub fn syrp_io::ZipBuilder::add_file(&mut self, &syrp_io::File, u32, &str) -> co
 pub fn syrp_io::ZipBuilder::is_empty(&self) -> bool
 pub fn syrp_io::ZipBuilder::len(&self) -> usize
 pub fn syrp_io::ZipBuilder::new() -> Self
+pub fn syrp_io::ZipBuilder::store_permissions(&mut self, bool)
 pub fn syrp_io::ZipBuilder::write_to_stream(self, &mut dyn syrp_io::OutputStream, core::option::Option<&mut dyn core::ops::function::FnMut(f64)>) -> core::result::Result<(), syrp_io::IoError>
 pub struct syrp_io::ZipEntry
 impl syrp_io::ZipEntry
