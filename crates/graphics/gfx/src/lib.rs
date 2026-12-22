@@ -4,6 +4,8 @@
 //!
 //! - [`colour`]: [`ColourExt`], the behaviour of JUCE's `Colour` on the contract's
 //!   [`syrp_gfx_api::Colour`], and [`ColourError`].
+//! - `gradient`: [`ColourGradient`].
+//! - `fill`: [`FillType`].
 //! - [`colours`]: the named colours of JUCE's `Colours` namespace.
 //!
 //! ```
@@ -17,5 +19,9 @@
 
 pub mod colour;
 pub mod colours;
+pub mod fill;
+pub mod gradient;
 
 pub use colour::{ColourError, ColourExt, colour_from_name};
+pub use fill::FillType;
+pub use gradient::ColourGradient;
