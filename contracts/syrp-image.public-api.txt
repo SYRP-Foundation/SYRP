@@ -1,0 +1,242 @@
+pub mod syrp_image
+#[non_exhaustive] pub enum syrp_image::BitmapAccess
+pub syrp_image::BitmapAccess::ReadOnly
+pub syrp_image::BitmapAccess::ReadWrite
+pub syrp_image::BitmapAccess::WriteOnly
+#[non_exhaustive] pub enum syrp_image::ImageError
+#[non_exhaustive] pub syrp_image::ImageError::Decode
+pub syrp_image::ImageError::Decode::format: &'static str
+pub syrp_image::ImageError::Decode::reason: alloc::string::String
+#[non_exhaustive] pub syrp_image::ImageError::Io
+pub syrp_image::ImageError::Io::reason: alloc::string::String
+pub syrp_image::ImageError::NullImage
+#[non_exhaustive] pub syrp_image::ImageError::OutOfBounds
+pub syrp_image::ImageError::OutOfBounds::rect: [i32; 4]
+pub syrp_image::ImageError::OutOfBounds::size: [u32; 2]
+#[non_exhaustive] pub syrp_image::ImageError::TooLarge
+pub syrp_image::ImageError::TooLarge::height: u32
+pub syrp_image::ImageError::TooLarge::width: u32
+pub syrp_image::ImageError::UnknownFormat
+#[non_exhaustive] pub syrp_image::ImageError::Unsupported
+pub syrp_image::ImageError::Unsupported::format: &'static str
+pub syrp_image::ImageError::Unsupported::what: &'static str
+#[non_exhaustive] pub syrp_image::ImageError::ZeroSize
+pub syrp_image::ImageError::ZeroSize::height: u32
+pub syrp_image::ImageError::ZeroSize::width: u32
+impl core::error::Error for syrp_image::ImageError
+impl core::fmt::Display for syrp_image::ImageError
+pub fn syrp_image::ImageError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_image::ImageError
+pub fn syrp_image::ImageError::code(&self) -> syrp_error::ErrorCode
+#[non_exhaustive] pub enum syrp_image::PixelFormat
+pub syrp_image::PixelFormat::Argb
+pub syrp_image::PixelFormat::Rgb
+pub syrp_image::PixelFormat::SingleChannel
+impl syrp_image::PixelFormat
+pub const fn syrp_image::PixelFormat::bytes_per_pixel(self) -> usize
+pub const fn syrp_image::PixelFormat::has_alpha(self) -> bool
+pub struct syrp_image::BitmapData<'a>
+impl<'a> syrp_image::BitmapData<'a>
+pub fn syrp_image::BitmapData<'a>::format(&self) -> syrp_image::PixelFormat
+pub fn syrp_image::BitmapData<'a>::height(&self) -> u32
+pub fn syrp_image::BitmapData<'a>::line(&self, u32) -> &[u8]
+pub fn syrp_image::BitmapData<'a>::line_mut(&mut self, u32) -> core::option::Option<&mut [u8]>
+pub fn syrp_image::BitmapData<'a>::line_stride(&self) -> usize
+pub fn syrp_image::BitmapData<'a>::pixel(&self, u32, u32) -> syrp_gfx_api::brush::Colour
+pub fn syrp_image::BitmapData<'a>::pixel_stride(&self) -> usize
+pub fn syrp_image::BitmapData<'a>::read(&'a syrp_image::Image, syrp_geom::rect::Rect<i32>) -> core::result::Result<Self, syrp_image::ImageError>
+pub fn syrp_image::BitmapData<'a>::set_pixel(&mut self, u32, u32, syrp_gfx_api::brush::Colour) -> bool
+pub fn syrp_image::BitmapData<'a>::width(&self) -> u32
+pub fn syrp_image::BitmapData<'a>::write(&'a mut syrp_image::Image, syrp_geom::rect::Rect<i32>, syrp_image::BitmapAccess) -> core::result::Result<Self, syrp_image::ImageError>
+pub struct syrp_image::DropShadow
+pub syrp_image::DropShadow::colour: syrp_gfx_api::brush::Colour
+pub syrp_image::DropShadow::offset: syrp_geom::point::Point<i32>
+pub syrp_image::DropShadow::radius: f32
+impl syrp_image::DropShadow
+pub const fn syrp_image::DropShadow::new(syrp_gfx_api::brush::Colour, f32, syrp_geom::point::Point<i32>) -> Self
+pub fn syrp_image::DropShadow::render_for_image(&self, &syrp_image::Image) -> core::result::Result<syrp_image::Image, syrp_image::ImageError>
+pub fn syrp_image::DropShadow::render_for_rect(&self, u32, u32, syrp_geom::rect::Rect<i32>) -> core::result::Result<syrp_image::Image, syrp_image::ImageError>
+pub struct syrp_image::DropShadowEffect
+impl syrp_image::DropShadowEffect
+pub const fn syrp_image::DropShadowEffect::new(syrp_image::DropShadow) -> Self
+pub const fn syrp_image::DropShadowEffect::shadow(&self) -> syrp_image::DropShadow
+impl core::default::Default for syrp_image::DropShadowEffect
+pub fn syrp_image::DropShadowEffect::default() -> Self
+impl syrp_image::ImageEffectFilter for syrp_image::DropShadowEffect
+pub fn syrp_image::DropShadowEffect::apply(&self, &mut syrp_image::Image, f32, f32)
+pub struct syrp_image::GifFormat
+impl syrp_image::ImageFormat for syrp_image::GifFormat
+pub fn syrp_image::GifFormat::can_understand(&self, &[u8]) -> bool
+pub fn syrp_image::GifFormat::decode(&self, &mut dyn alloc::io::read::Read) -> core::result::Result<syrp_image::Image, syrp_image::ImageError>
+pub fn syrp_image::GifFormat::encode(&self, &syrp_image::Image, &mut dyn core::io::write::Write) -> core::result::Result<(), syrp_image::ImageError>
+pub fn syrp_image::GifFormat::name(&self) -> &'static str
+pub struct syrp_image::GlowEffect
+impl syrp_image::GlowEffect
+pub const fn syrp_image::GlowEffect::new(syrp_gfx_api::brush::Colour, f32) -> Self
+pub const fn syrp_image::GlowEffect::with_offset(self, syrp_geom::point::Point<i32>) -> Self
+impl syrp_image::ImageEffectFilter for syrp_image::GlowEffect
+pub fn syrp_image::GlowEffect::apply(&self, &mut syrp_image::Image, f32, f32)
+pub struct syrp_image::Image
+impl syrp_image::Image
+pub fn syrp_image::Image::bounds(&self) -> syrp_geom::rect::Rect<i32>
+pub fn syrp_image::Image::clear(&mut self, syrp_geom::rect::Rect<i32>, syrp_gfx_api::brush::Colour)
+pub fn syrp_image::Image::data_id(&self) -> core::option::Option<u64>
+pub fn syrp_image::Image::duplicate_if_shared(&mut self)
+pub fn syrp_image::Image::format(&self) -> core::option::Option<syrp_image::PixelFormat>
+pub fn syrp_image::Image::height(&self) -> u32
+pub fn syrp_image::Image::is_null(&self) -> bool
+pub fn syrp_image::Image::is_shared(&self) -> bool
+pub fn syrp_image::Image::multiply_all_alphas(&mut self, f32)
+pub fn syrp_image::Image::multiply_alpha_at(&mut self, i32, i32, f32)
+pub fn syrp_image::Image::new(syrp_image::PixelFormat, u32, u32, bool) -> core::result::Result<Self, syrp_image::ImageError>
+pub fn syrp_image::Image::null() -> Self
+pub fn syrp_image::Image::pixel_at(&self, i32, i32) -> syrp_gfx_api::brush::Colour
+pub fn syrp_image::Image::set_pixel_at(&mut self, i32, i32, syrp_gfx_api::brush::Colour)
+pub fn syrp_image::Image::shares_data_with(&self, &syrp_image::Image) -> bool
+pub fn syrp_image::Image::width(&self) -> u32
+impl syrp_image::Image
+pub fn syrp_image::Image::clipped(&self, syrp_geom::rect::Rect<i32>) -> core::result::Result<syrp_image::Image, syrp_image::ImageError>
+pub fn syrp_image::Image::converted_to_format(&self, syrp_image::PixelFormat) -> syrp_image::Image
+pub fn syrp_image::Image::desaturate(&mut self)
+pub fn syrp_image::Image::rescaled(&self, u32, u32, syrp_gfx_api::list::ResamplingQuality) -> core::result::Result<syrp_image::Image, syrp_image::ImageError>
+pub struct syrp_image::ImageCache
+impl syrp_image::ImageCache
+pub fn syrp_image::ImageCache::add_image_to_cache(&self, syrp_image::Image, u64)
+pub fn syrp_image::ImageCache::get_from_bytes(&self, &[u8]) -> core::result::Result<syrp_image::Image, syrp_image::ImageError>
+pub fn syrp_image::ImageCache::get_from_hash_code(&self, u64) -> core::option::Option<syrp_image::Image>
+pub fn syrp_image::ImageCache::get_from_path(&self, impl core::convert::AsRef<std::path::Path>) -> core::result::Result<syrp_image::Image, syrp_image::ImageError>
+pub fn syrp_image::ImageCache::hash_of_bytes(&[u8]) -> u64
+pub fn syrp_image::ImageCache::is_empty(&self) -> bool
+pub fn syrp_image::ImageCache::len(&self) -> usize
+pub fn syrp_image::ImageCache::new() -> Self
+pub fn syrp_image::ImageCache::release_unused_images(&self)
+pub fn syrp_image::ImageCache::set_cache_timeout(&self, u64)
+pub fn syrp_image::ImageCache::with_clock(alloc::rcs::arc::Arc<dyn syrp_image::Clock>) -> Self
+impl core::default::Default for syrp_image::ImageCache
+pub fn syrp_image::ImageCache::default() -> Self
+pub struct syrp_image::ImageConvolutionKernel
+impl syrp_image::ImageConvolutionKernel
+pub fn syrp_image::ImageConvolutionKernel::apply_to_image(&self, &mut syrp_image::Image, &syrp_image::Image, syrp_geom::rect::Rect<i32>)
+pub fn syrp_image::ImageConvolutionKernel::clear(&mut self)
+pub fn syrp_image::ImageConvolutionKernel::create_gaussian_blur(&mut self, f32)
+pub fn syrp_image::ImageConvolutionKernel::kernel_value(&self, usize, usize) -> f32
+pub fn syrp_image::ImageConvolutionKernel::new(usize) -> core::result::Result<Self, syrp_image::ImageError>
+pub fn syrp_image::ImageConvolutionKernel::rescale_all_values(&mut self, f32)
+pub fn syrp_image::ImageConvolutionKernel::set_kernel_value(&mut self, usize, usize, f32)
+pub fn syrp_image::ImageConvolutionKernel::set_overall_sum(&mut self, f32)
+pub fn syrp_image::ImageConvolutionKernel::size(&self) -> usize
+pub fn syrp_image::ImageConvolutionKernel::sum(&self) -> f32
+pub struct syrp_image::ImagePixels
+impl syrp_image::ImagePixels
+pub fn syrp_image::ImagePixels::bytes(&self) -> &[u8]
+pub fn syrp_image::ImagePixels::format(&self) -> syrp_image::PixelFormat
+pub fn syrp_image::ImagePixels::height(&self) -> u32
+pub fn syrp_image::ImagePixels::line_stride(&self) -> usize
+pub fn syrp_image::ImagePixels::width(&self) -> u32
+pub struct syrp_image::ImageRegistry
+impl syrp_image::ImageRegistry
+pub fn syrp_image::ImageRegistry::handle_for(&self, &syrp_image::Image) -> core::option::Option<syrp_gfx_api::ImageHandle>
+pub fn syrp_image::ImageRegistry::is_empty(&self) -> bool
+pub fn syrp_image::ImageRegistry::len(&self) -> usize
+pub fn syrp_image::ImageRegistry::new() -> Self
+pub fn syrp_image::ImageRegistry::resolve(&self, syrp_gfx_api::ImageHandle) -> core::option::Option<syrp_image::ImagePixels>
+pub struct syrp_image::JpegFormat
+impl syrp_image::JpegFormat
+pub const syrp_image::JpegFormat::DEFAULT_QUALITY: f32
+pub const fn syrp_image::JpegFormat::new() -> Self
+pub const fn syrp_image::JpegFormat::quality(&self) -> f32
+pub fn syrp_image::JpegFormat::with_quality(self, f32) -> Self
+impl core::default::Default for syrp_image::JpegFormat
+pub fn syrp_image::JpegFormat::default() -> Self
+impl syrp_image::ImageFormat for syrp_image::JpegFormat
+pub fn syrp_image::JpegFormat::can_understand(&self, &[u8]) -> bool
+pub fn syrp_image::JpegFormat::decode(&self, &mut dyn alloc::io::read::Read) -> core::result::Result<syrp_image::Image, syrp_image::ImageError>
+pub fn syrp_image::JpegFormat::encode(&self, &syrp_image::Image, &mut dyn core::io::write::Write) -> core::result::Result<(), syrp_image::ImageError>
+pub fn syrp_image::JpegFormat::name(&self) -> &'static str
+pub struct syrp_image::ManualClock(_)
+impl syrp_image::ManualClock
+pub fn syrp_image::ManualClock::advance(&self, u64)
+pub fn syrp_image::ManualClock::new() -> Self
+impl syrp_image::Clock for syrp_image::ManualClock
+pub fn syrp_image::ManualClock::now_ms(&self) -> u64
+pub struct syrp_image::PixelAlpha(_)
+impl syrp_image::PixelAlpha
+pub const fn syrp_image::PixelAlpha::alpha(self) -> u8
+pub const fn syrp_image::PixelAlpha::from_alpha(u8) -> Self
+pub fn syrp_image::PixelAlpha::to_colour(self) -> syrp_gfx_api::brush::Colour
+pub struct syrp_image::PixelArgb(_)
+impl syrp_image::PixelArgb
+pub const fn syrp_image::PixelArgb::alpha(self) -> u8
+pub const fn syrp_image::PixelArgb::blue(self) -> u8
+pub const fn syrp_image::PixelArgb::bytes(self) -> [u8; 4]
+pub const fn syrp_image::PixelArgb::from_bytes([u8; 4]) -> Self
+pub fn syrp_image::PixelArgb::from_colour(syrp_gfx_api::brush::Colour) -> Self
+pub const fn syrp_image::PixelArgb::green(self) -> u8
+pub const fn syrp_image::PixelArgb::red(self) -> u8
+pub fn syrp_image::PixelArgb::to_colour(self) -> syrp_gfx_api::brush::Colour
+pub struct syrp_image::PixelRgb(_)
+impl syrp_image::PixelRgb
+pub const fn syrp_image::PixelRgb::bytes(self) -> [u8; 3]
+pub const fn syrp_image::PixelRgb::from_bytes([u8; 3]) -> Self
+pub fn syrp_image::PixelRgb::from_colour(syrp_gfx_api::brush::Colour) -> Self
+pub fn syrp_image::PixelRgb::to_colour(self) -> syrp_gfx_api::brush::Colour
+pub struct syrp_image::PngFormat
+impl syrp_image::ImageFormat for syrp_image::PngFormat
+pub fn syrp_image::PngFormat::can_understand(&self, &[u8]) -> bool
+pub fn syrp_image::PngFormat::decode(&self, &mut dyn alloc::io::read::Read) -> core::result::Result<syrp_image::Image, syrp_image::ImageError>
+pub fn syrp_image::PngFormat::encode(&self, &syrp_image::Image, &mut dyn core::io::write::Write) -> core::result::Result<(), syrp_image::ImageError>
+pub fn syrp_image::PngFormat::name(&self) -> &'static str
+pub struct syrp_image::SystemClock(_)
+impl syrp_image::SystemClock
+pub fn syrp_image::SystemClock::new() -> Self
+impl core::default::Default for syrp_image::SystemClock
+pub fn syrp_image::SystemClock::default() -> Self
+impl syrp_image::Clock for syrp_image::SystemClock
+pub fn syrp_image::SystemClock::now_ms(&self) -> u64
+pub struct syrp_image::WebpFormat
+impl syrp_image::ImageFormat for syrp_image::WebpFormat
+pub fn syrp_image::WebpFormat::can_understand(&self, &[u8]) -> bool
+pub fn syrp_image::WebpFormat::decode(&self, &mut dyn alloc::io::read::Read) -> core::result::Result<syrp_image::Image, syrp_image::ImageError>
+pub fn syrp_image::WebpFormat::encode(&self, &syrp_image::Image, &mut dyn core::io::write::Write) -> core::result::Result<(), syrp_image::ImageError>
+pub fn syrp_image::WebpFormat::name(&self) -> &'static str
+pub trait syrp_image::Clock: core::marker::Send + core::marker::Sync
+pub fn syrp_image::Clock::now_ms(&self) -> u64
+impl syrp_image::Clock for syrp_image::ManualClock
+pub fn syrp_image::ManualClock::now_ms(&self) -> u64
+impl syrp_image::Clock for syrp_image::SystemClock
+pub fn syrp_image::SystemClock::now_ms(&self) -> u64
+pub trait syrp_image::ImageEffectFilter
+pub fn syrp_image::ImageEffectFilter::apply(&self, &mut syrp_image::Image, f32, f32)
+impl syrp_image::ImageEffectFilter for syrp_image::DropShadowEffect
+pub fn syrp_image::DropShadowEffect::apply(&self, &mut syrp_image::Image, f32, f32)
+impl syrp_image::ImageEffectFilter for syrp_image::GlowEffect
+pub fn syrp_image::GlowEffect::apply(&self, &mut syrp_image::Image, f32, f32)
+pub trait syrp_image::ImageFormat: core::marker::Send + core::marker::Sync
+pub fn syrp_image::ImageFormat::can_understand(&self, &[u8]) -> bool
+pub fn syrp_image::ImageFormat::decode(&self, &mut dyn alloc::io::read::Read) -> core::result::Result<syrp_image::Image, syrp_image::ImageError>
+pub fn syrp_image::ImageFormat::encode(&self, &syrp_image::Image, &mut dyn core::io::write::Write) -> core::result::Result<(), syrp_image::ImageError>
+pub fn syrp_image::ImageFormat::name(&self) -> &'static str
+impl syrp_image::ImageFormat for syrp_image::GifFormat
+pub fn syrp_image::GifFormat::can_understand(&self, &[u8]) -> bool
+pub fn syrp_image::GifFormat::decode(&self, &mut dyn alloc::io::read::Read) -> core::result::Result<syrp_image::Image, syrp_image::ImageError>
+pub fn syrp_image::GifFormat::encode(&self, &syrp_image::Image, &mut dyn core::io::write::Write) -> core::result::Result<(), syrp_image::ImageError>
+pub fn syrp_image::GifFormat::name(&self) -> &'static str
+impl syrp_image::ImageFormat for syrp_image::JpegFormat
+pub fn syrp_image::JpegFormat::can_understand(&self, &[u8]) -> bool
+pub fn syrp_image::JpegFormat::decode(&self, &mut dyn alloc::io::read::Read) -> core::result::Result<syrp_image::Image, syrp_image::ImageError>
+pub fn syrp_image::JpegFormat::encode(&self, &syrp_image::Image, &mut dyn core::io::write::Write) -> core::result::Result<(), syrp_image::ImageError>
+pub fn syrp_image::JpegFormat::name(&self) -> &'static str
+impl syrp_image::ImageFormat for syrp_image::PngFormat
+pub fn syrp_image::PngFormat::can_understand(&self, &[u8]) -> bool
+pub fn syrp_image::PngFormat::decode(&self, &mut dyn alloc::io::read::Read) -> core::result::Result<syrp_image::Image, syrp_image::ImageError>
+pub fn syrp_image::PngFormat::encode(&self, &syrp_image::Image, &mut dyn core::io::write::Write) -> core::result::Result<(), syrp_image::ImageError>
+pub fn syrp_image::PngFormat::name(&self) -> &'static str
+impl syrp_image::ImageFormat for syrp_image::WebpFormat
+pub fn syrp_image::WebpFormat::can_understand(&self, &[u8]) -> bool
+pub fn syrp_image::WebpFormat::decode(&self, &mut dyn alloc::io::read::Read) -> core::result::Result<syrp_image::Image, syrp_image::ImageError>
+pub fn syrp_image::WebpFormat::encode(&self, &syrp_image::Image, &mut dyn core::io::write::Write) -> core::result::Result<(), syrp_image::ImageError>
+pub fn syrp_image::WebpFormat::name(&self) -> &'static str
+pub fn syrp_image::find_format_for(&[u8]) -> core::option::Option<&'static dyn syrp_image::ImageFormat>
+pub fn syrp_image::load_from_bytes(&[u8]) -> core::result::Result<syrp_image::Image, syrp_image::ImageError>
+pub fn syrp_image::load_from_path(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<syrp_image::Image, syrp_image::ImageError>
+pub fn syrp_image::load_from_reader(&mut dyn alloc::io::read::Read) -> core::result::Result<syrp_image::Image, syrp_image::ImageError>
