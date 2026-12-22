@@ -1,0 +1,1 @@
+{"wp": "WP-1.2-08", "kind": "added", "summary": "syrp-state juce-compat feature, final increment. PropertiesFile reads JUCE's settings files and saves them with StorageFormat::JuceXml, JuceBinary and JuceCompressedBinary, and docs/migration/saved-state.md explains how a ported plugin loads its old sessions."}

@@ -13,7 +13,8 @@ semantics; the JUCE-shaped `ValueTree` lives in `syrp-compat-state` (WP-1.9-01),
 juce_data_structures/UndoManager, juce_data_structures/UndoableAction (WP-1.2-04),
 juce_data_structures/ValueTreeSynchroniser (WP-1.2-07), juce_core/PropertySet,
 juce_data_structures/PropertiesFile and juce_data_structures/ApplicationProperties (WP-1.2-06).
-`syrp-compat-state` owns the `juce_data_structures/ValueTree` rows.
+`syrp-compat-state` owns the `juce_data_structures/ValueTree` rows; the bytes and XML text behind
+their stream methods are `juce_compat` here (WP-1.2-08).
 
 ## Invariants
 - `persist` (WP-1.2-13) walks trees iteratively and sorts properties by name on write.
@@ -93,7 +94,7 @@ juce_data_structures/PropertiesFile and juce_data_structures/ApplicationProperti
   Lookups ask each set of a fallback chain once, so a cycle ends. A write that changes nothing
   (the same text, an empty key) runs no callback (Syrp's choice).
 - The XML layout of a property set is Syrp's, pinned by `b1_xml_layout_is_pinned`. The reader
-  accepts only what `create_xml` writes; JUCE's files are WP-1.2-08.
+  accepts only what `create_xml` writes; JUCE's settings files are in `juce_properties.rs`.
 - `PropertiesFileOptions::default_file` never leaves the base folder, whatever the names are.
 - `PropertiesFile` learns of changes through `PropertySet`'s crate-private hook, which runs before
   the user's callback, on any thread. The message-thread half (the subscription and the delay
@@ -143,11 +144,11 @@ Instructions per operation from `cargo bench -p syrp-state` (Callgrind, release,
 | `set_property` (`f64`), listener on node and parent | 902 | 922 | 942 |
 
 ## Known gaps
-WP-1.2-08 is in progress: `juce_compat` has the binary (B2) and XML (B3) forms but not yet
-settings files (B5). `juce_text.rs` writes XML because `syrp_var`'s writer lays text out
-differently. No scenario shows where JUCE wraps a long tag that directly follows text. JUCE reads
-an attribute whose name starts with a digit; `syrp_var` rejects it, so such a tree needs the
-binary form. The next free state code is 0031. CI's rustdoc run does not turn the feature on, so check its pages with
+WP-1.2-08 (B1-B6) is complete. `juce_text.rs` writes XML because `syrp_var`'s writer lays text out
+differently. No scenario shows where JUCE wraps a long tag that directly follows text. JUCE writes
+and reads XML names that start with a digit; `syrp_var` rejects them, so such a tree needs the
+binary form, and one settings value like `<3` makes JUCE's XML file unreadable here. The next free
+error code is `SYRP-STATE-0031`. CI's rustdoc run does not turn the feature on, so check its pages with
 `RUSTDOCFLAGS="-D warnings" cargo doc -p syrp-state --no-deps --features juce-compat`.
 WP-1.2-06 (B1-B6) is complete.
 `PropertiesFile::new` takes the message loop as well as the options, because delayed saves and

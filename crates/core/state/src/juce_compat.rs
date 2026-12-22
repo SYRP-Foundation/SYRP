@@ -66,6 +66,32 @@
 //! `line_wrapping.json`). An element directly after text stays on its line, and so does an end
 //! tag (`nested_text`).
 //!
+//! # Settings files
+//! With [`StorageFormat::JuceXml`](crate::StorageFormat), `JuceBinary` or `JuceCompressedBinary`, a
+//! [`PropertiesFile`](crate::PropertiesFile) saves what JUCE's `PropertiesFile` saves. The steps
+//! are in `properties_files.json` and `edge_cases.json`. With the feature on, JUCE's files are
+//! recognised whatever format the options name, so a JUCE user's settings open in a program that
+//! then saves them in a Syrp format.
+//!
+//! - Binary: `PROP`, the number of properties as a 32-bit number, then each key and value as text
+//!   (`order`).
+//! - Compressed: `CPRP`, then all of that but `PROP` in a zlib container (`one`).
+//! - XML: a `PROPERTIES` element with a `<VALUE name="key" val="value"/>` for each (`order`), laid
+//!   out as above. A value that is itself XML is put inside `VALUE` as an element (`xml_value`),
+//!   so it loses its comments, declaration and spacing (`set_nearly_xml`). It is read back as one
+//!   line.
+//!
+//! When reading, a key that comes twice keeps its place and takes the last value
+//! (`load_xml_name_twice`, `load_bin_key_twice`), and an entry without a key is skipped
+//! (`load_xml_no_name`). In XML, other elements and attributes are ignored
+//! (`load_xml_other_tags`), an element or text inside `VALUE` comes before `val`
+//! (`load_xml_val_and_child`), and no value at all is an empty one (`load_xml_no_val`).
+//!
+//! Syrp differs in three ways. JUCE also nests text that only starts like XML, such as `<3` or
+//! `<A/>x`, and loses the rest of it (`set_nearly_xml`); here it stays text. A file that is cut
+//! off, empty or not UTF-8 is invalid here, while JUCE reads what it can. And the root element
+//! must be in capitals, because `properties` is Syrp's own layout.
+//!
 //! # What does not survive
 //! - An object is written as void, as JUCE writes it (`object`, `object_between`).
 //! - JUCE reads an undefined value as void. Syrp keeps it undefined, so that writing it again

@@ -69,6 +69,8 @@ mod juce_binary;
 #[cfg(feature = "juce-compat")]
 pub mod juce_compat;
 #[cfg(feature = "juce-compat")]
+mod juce_properties;
+#[cfg(feature = "juce-compat")]
 mod juce_text;
 #[cfg(feature = "juce-compat")]
 mod juce_xml;

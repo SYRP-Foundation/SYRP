@@ -187,15 +187,19 @@ pub fn write_binary(store: &Store, node: &NodeRef) -> Result<Vec<u8>, StateError
 /// # });
 /// ```
 pub fn write_binary_gzip(store: &Store, node: &NodeRef) -> Result<Vec<u8>, StreamError> {
-    let bytes = write_binary(store, node)?;
+    deflate(&write_binary(store, node)?, None)
+}
+
+/// Packs `bytes` in a zlib container.
+pub(crate) fn deflate(bytes: &[u8], level: Option<u32>) -> Result<Vec<u8>, StreamError> {
     let out = MemoryOutputStream::new();
-    let mut zlib = GzipCompressorOutputStream::with_options(out, None, GzipFormat::Zlib);
-    zlib.write_all(&bytes).map_err(IoError::from)?;
-    Ok(zlib.finish()?.data().to_vec())
+    let mut packer = GzipCompressorOutputStream::with_options(out, level, GzipFormat::Zlib);
+    packer.write_all(bytes).map_err(IoError::from)?;
+    Ok(packer.finish()?.data().to_vec())
 }
 
 /// Unpacks a zlib container of at most `max_bytes`.
-fn inflate(bytes: &[u8], max_bytes: usize) -> Result<Vec<u8>, StateError> {
+pub(crate) fn inflate(bytes: &[u8], max_bytes: usize) -> Result<Vec<u8>, StateError> {
     let source = MemoryInputStream::new(bytes);
     let zlib = GzipDecompressorInputStream::new(source, GzipFormat::Zlib);
     let mut plain = Vec::new();
