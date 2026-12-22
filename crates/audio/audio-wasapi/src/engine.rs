@@ -124,7 +124,7 @@ impl<S: Stream> Input<S> {
             };
             let after_another = self.next_packet.replace(got.end()).is_some();
             let overflow = self.fifo.push(&self.packet.block(got.frames as usize));
-            glitches += u64::from(overflow || (got.discontinuity && after_another));
+            glitches += u64::from(overflow || got.cut > 0 || (got.discontinuity && after_another));
         }
     }
 }
@@ -132,6 +132,9 @@ impl<S: Stream> Input<S> {
 /// A packet that was copied into scratch space.
 struct Taken {
     frames: u32,
+    /// Frames beyond the endpoint buffer's size, which were dropped. Windows should never
+    /// send any.
+    cut: u32,
     position: u64,
     discontinuity: bool,
 }
@@ -139,7 +142,8 @@ struct Taken {
 impl Taken {
     /// Where the next packet should begin.
     fn end(&self) -> u64 {
-        self.position.saturating_add(u64::from(self.frames))
+        self.position
+            .saturating_add(u64::from(self.frames) + u64::from(self.cut))
     }
 }
 
@@ -162,6 +166,7 @@ fn take_packet<S: Stream>(
         }
         taken = Some(Taken {
             frames,
+            cut: packet.frames - frames,
             position: packet.position,
             discontinuity: packet.discontinuity,
         });
@@ -338,6 +343,9 @@ impl<S: Stream> Engine<S> {
                 self.xrun(got.position.saturating_sub(expected));
             }
             self.deliver(callback, got.frames);
+            if got.cut > 0 {
+                self.xrun(u64::from(got.cut));
+            }
         }
     }
 

@@ -312,6 +312,19 @@ fn b3_capture_splits_packets_and_counts_discontinuities() {
 }
 
 #[test]
+fn b3_a_packet_larger_than_the_endpoint_buffer_counts_an_xrun() {
+    let f = format(Encoding::I16, 1, 48_000);
+    let events = vec![Event {
+        packets: vec![packet(0, 500, false), packet(500, 10, false)],
+        ..Event::default()
+    }];
+    let done = run(config(Flow::Capture, f, 480, 480), 480, events);
+    assert_eq!(done.xruns, 1);
+    // The 20 frames that did not fit still move the position.
+    assert_eq!(done.recorder.calls, [(0, 480), (500, 10)]);
+}
+
+#[test]
 fn b3_a_silent_event_line_reports_a_lost_endpoint() {
     let f = format(Encoding::F32, 2, 48_000);
     let script = Script {
