@@ -1,0 +1,9 @@
+# Error catalogue: drawables and SVG import (syrp-drawable). Never renumber.
+# 0001-0049: WP-3.1-09.
+
+[[error]]
+code = "SYRP-DRAWABLE-0001"
+title = "Tiled image fill cannot be placed"
+severity = "error"
+cause = "A shape in the drawable is filled or stroked with a tiled image that has no tile size, or whose transform cannot be undone. The rest of the drawable was drawn."
+fix = "Give the fill its size with `FillType::with_tile_size` and a transform with a non-zero scale."

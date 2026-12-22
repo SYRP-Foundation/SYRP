@@ -1,0 +1,1 @@
+{"wp": "WP-3.1-09", "kind": "added", "summary": "syrp-drawable: a headless Drawable tree of composites and paths with names, transforms, opacity, fills, strokes and tight bounds, drawn through syrp_gfx::Graphics."}
