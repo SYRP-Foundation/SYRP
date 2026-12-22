@@ -1,6 +1,6 @@
 [package]
 name = "syrp-osc"
-description = "Open Sound Control for Syrp: addresses, patterns and argument values."
+description = "Open Sound Control for Syrp: addresses, patterns, arguments, messages, bundles and the wire format."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
