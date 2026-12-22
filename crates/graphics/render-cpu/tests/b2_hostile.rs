@@ -142,3 +142,26 @@ proptest! {
         prop_assert!(start.elapsed().as_secs() < 20, "took {:?}", start.elapsed());
     }
 }
+
+/// Inputs that proptest found, kept whatever its generator does later.
+#[test]
+fn b2_inputs_that_once_made_render_panic() {
+    // Dense dashes across the left edge overflowed the backend's count of edges there.
+    let far = [
+        0.0,
+        123.76958,
+        0.0,
+        -1.6864869e22,
+        0.0,
+        126.67711,
+        0.3136129,
+        -1.0e7,
+    ];
+    let line = [101.92366, -1.0e7, 0.0, 0.0, 0.0, 0.0, 46.081997, 0.0];
+    for (kinds, n, k) in [(&[8, 8][..], far, 78), (&[41], line, 69)] {
+        let mut list = DisplayList::new();
+        record(&mut list, 2, kinds, &n, k);
+        let mut target = RenderTarget::with_pixels(70, 50, 1.0e-12).unwrap();
+        CpuRenderer::new().render(&list, &mut target).unwrap();
+    }
+}

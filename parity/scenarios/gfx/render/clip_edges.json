@@ -1,0 +1,35 @@
+{
+  "id": "gfx/render/clip_edges",
+  "title": "Rectangular clips whose edges fall between pixels",
+  "juce_tag": "9.0.4",
+  "tolerance": "within_2",
+  "wp": "WP-3.1-07",
+  "ledger_rows": [
+    "juce_graphics/Graphics",
+    "juce_graphics/LowLevelGraphicsSoftwareRenderer"
+  ],
+  "docs": [
+    {
+      "page": "Graphics",
+      "member": "reduceClipRegion",
+      "says": "Intersects the clip region with a rectangle of whole numbers."
+    },
+    {
+      "page": "Graphics",
+      "member": "addTransform",
+      "says": "Later coordinates are transformed by the matrix, so a clip rectangle can end between pixels."
+    }
+  ],
+  "question": "Are the pixels on a fractional clip edge covered in part (ClipEdges::Smooth), or does the edge move to a pixel boundary (ClipEdges::WholePixels), and to which one?",
+  "cases": [
+    {"name": "moved_by_fractions", "width": 16, "height": 12, "calls": [{"call": "addTransform", "args": [1.0, 0.0, 0.5, 0.0, 1.0, 0.25]}, {"call": "reduceClipRegion", "args": [2, 2, 8, 6]}, {"call": "setColour", "args": ["ffff0000"]}, {"call": "fillAll", "args": []}]},
+    {"name": "moved_by_three_quarters", "width": 16, "height": 12, "calls": [{"call": "addTransform", "args": [1.0, 0.0, 0.75, 0.0, 1.0, 0.75]}, {"call": "reduceClipRegion", "args": [2, 2, 8, 6]}, {"call": "setColour", "args": ["ffff0000"]}, {"call": "fillAll", "args": []}]},
+    {"name": "scale_1_25", "width": 16, "height": 12, "calls": [{"call": "addTransform", "args": [1.25, 0.0, 0.0, 0.0, 1.25, 0.0]}, {"call": "reduceClipRegion", "args": [1, 1, 9, 7]}, {"call": "setColour", "args": ["ffff0000"]}, {"call": "fillAll", "args": []}]},
+    {"name": "scale_1_5", "width": 16, "height": 12, "calls": [{"call": "addTransform", "args": [1.5, 0.0, 0.0, 0.0, 1.5, 0.0]}, {"call": "reduceClipRegion", "args": [1, 1, 7, 5]}, {"call": "setColour", "args": ["ffff0000"]}, {"call": "fillAll", "args": []}]},
+    {"name": "narrower_than_a_pixel", "width": 16, "height": 12, "calls": [{"call": "addTransform", "args": [0.4, 0.0, 3.1, 0.0, 0.4, 3.1]}, {"call": "reduceClipRegion", "args": [0, 0, 1, 1]}, {"call": "setColour", "args": ["ffff0000"]}, {"call": "fillAll", "args": []}]},
+    {"name": "quarter_turn", "width": 16, "height": 12, "calls": [{"call": "addTransform", "args": [0.0, -1.0, 12.3, 1.0, 0.0, 1.6]}, {"call": "reduceClipRegion", "args": [1, 1, 7, 8]}, {"call": "setColour", "args": ["ffff0000"]}, {"call": "fillAll", "args": []}]},
+    {"name": "whole_pixels", "width": 16, "height": 12, "control": true, "calls": [{"call": "addTransform", "args": [1.0, 0.0, 3.0, 0.0, 1.0, 2.0]}, {"call": "reduceClipRegion", "args": [1, 1, 8, 6]}, {"call": "setColour", "args": ["ffff0000"]}, {"call": "fillAll", "args": []}]},
+    {"name": "scale_2", "width": 16, "height": 12, "control": true, "calls": [{"call": "addTransform", "args": [2.0, 0.0, 0.0, 0.0, 2.0, 0.0]}, {"call": "reduceClipRegion", "args": [1, 1, 5, 4]}, {"call": "setColour", "args": ["ffff0000"]}, {"call": "fillAll", "args": []}]},
+    {"name": "rotated", "width": 16, "height": 12, "control": true, "calls": [{"call": "addTransform", "args": [0.8, -0.6, 6.0, 0.6, 0.8, 0.0]}, {"call": "reduceClipRegion", "args": [2, 1, 7, 5]}, {"call": "setColour", "args": ["ffff0000"]}, {"call": "fillAll", "args": []}]}
+  ]
+}
