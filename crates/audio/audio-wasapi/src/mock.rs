@@ -2,7 +2,7 @@
 //! A scripted backend for tests on every OS.
 
 use std::cell::Cell;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -200,11 +200,16 @@ pub(crate) struct Script {
     pub(crate) events: Vec<Event>,
     /// Once the events are used up, every call fails with this `HRESULT`.
     pub(crate) then_fail: Option<u32>,
+    /// Packets that arrive at a time, for the capture half of a duplex device, whose own events
+    /// nobody waits for.
+    pub(crate) arrivals: Vec<(u64, MockPacket)>,
 }
 
 /// What a stream did, for tests to read.
 #[derive(Debug, Default)]
 pub(crate) struct Log {
+    /// The time of the last event, which duplex halves share by sharing the log.
+    pub(crate) clock: AtomicU64,
     /// The streams opened, in order.
     pub(crate) opened: Mutex<Vec<(WireFormat, Sharing)>>,
     /// The bytes written, up to the capacity a test reserves.
@@ -285,6 +290,7 @@ impl Stream for MockStream {
             return Ok(false);
         };
         (self.now, self.next_packet) = (event.at, 0);
+        self.log.clock.store(event.at, Ordering::Relaxed);
         let starved = event.played.saturating_sub(self.queued);
         self.log.starved.fetch_add(starved, Ordering::Relaxed);
         self.queued = self.queued.saturating_sub(event.played);
@@ -318,8 +324,18 @@ impl Stream for MockStream {
     }
 
     fn read(&mut self, take: impl FnOnce(Packet<'_>)) -> Result<bool, WasapiError> {
-        let event = &self.script.events[self.next_event - 1];
-        let Some(packet) = event.packets.get(self.next_packet) else {
+        self.check()?;
+        let now = self.log.clock.load(Ordering::Relaxed);
+        let packet = match self.next_event {
+            0 => self
+                .script
+                .arrivals
+                .get(self.next_packet)
+                .filter(|a| a.0 <= now)
+                .map(|a| &a.1),
+            n => self.script.events[n - 1].packets.get(self.next_packet),
+        };
+        let Some(packet) = packet else {
             return Ok(false);
         };
         self.next_packet += 1;

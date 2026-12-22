@@ -27,7 +27,9 @@ juce_audio_devices/AudioIODeviceType, juce_audio_devices/AudioIODevice
   advance the sample position.
 - Rates and sizes are read once, when a device is created (`src/caps.rs`). A device whose
   stream was lost while running therefore stays `Disconnected`; create a new one.
-
+- A duplex device is paced by its render stream. Capture packets go through `src/fifo.rs`,
+  which learns its usual level and corrects clock drift by dropping or repeating one frame, at
+  most one in 512. An empty FIFO is an xrun, played as silence.
 - COM objects never leave the thread that made them (`src/com.rs`). Every `unsafe` block has a
   `// SAFETY:` comment.
 
@@ -62,9 +64,14 @@ Syrp's choices, each pinned by a `..._syrp_choice` test:
   not document the limits of the engine's converter.
 - Exclusive buffer sizes: the minimum and default device period at every accepted rate, and
   every multiple of 32 frames between the shortest and the longest.
+- Duplex drift policy (`src/fifo.rs`): how much input is held back, how far the level may
+  wander before a correction, and single-frame corrections instead of resampling.
 
 ## Known gaps
-- Follow in WP-2.2-08: duplex devices, change notifications (the notifier is stored but never
+- Contract gap: `AudioDeviceType::create_device` takes one id, and WASAPI endpoints are either
+  inputs or outputs. Duplex devices therefore come from the inherent
+  `WasapiDeviceType::create_duplex`, and `create` does not accept their combined id.
+- Follow in WP-2.2-08: change notifications (the notifier is stored but never
   told anything), calling `stopped` as soon as a running device is lost (now at `stop`), and
   the device-lab tests.
 - Low-latency mode at a rate other than the mix rate runs at the engine's default period:

@@ -23,15 +23,36 @@ const EXCLUSIVE_STEP: u32 = 32;
 /// The most buffer sizes one device lists, whatever range a driver reports.
 const MAX_SIZES: usize = 1_024;
 
-/// What an endpoint offers in one mode, read once when the device is created.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Capabilities {
-    pub(crate) flow: Flow,
-    pub(crate) mix: WireFormat,
+/// The rates and buffer sizes a device offers.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Offer {
     /// Ascending, no duplicates.
     pub(crate) rates: Vec<u32>,
     /// Ascending, no duplicates. Every size is valid at every rate.
     pub(crate) sizes: Vec<u32>,
+}
+
+impl Offer {
+    /// What a capture endpoint offering `self` and a render endpoint offering `output` can do
+    /// together. A shared capture stream runs at its own period, so only the render sizes
+    /// count there; in the other modes both streams run at the size.
+    pub(crate) fn common(mut self, output: &Offer, mode: WasapiMode) -> Offer {
+        self.rates.retain(|r| output.rates.contains(r));
+        if mode == WasapiMode::Shared {
+            self.sizes.clone_from(&output.sizes);
+        } else {
+            self.sizes.retain(|s| output.sizes.contains(s));
+        }
+        self
+    }
+}
+
+/// What an endpoint is and offers in one mode, read once when the device is created.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Capabilities {
+    pub(crate) flow: Flow,
+    pub(crate) mix: WireFormat,
+    pub(crate) offer: Offer,
 }
 
 impl Capabilities {
@@ -69,8 +90,10 @@ impl Capabilities {
         Ok(Capabilities {
             flow: endpoint.flow()?,
             mix,
-            rates,
-            sizes: sizes.into_iter().filter(|&s| s > 0).collect(),
+            offer: Offer {
+                rates,
+                sizes: sizes.into_iter().filter(|&s| s > 0).collect(),
+            },
         })
     }
 }

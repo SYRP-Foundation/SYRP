@@ -96,6 +96,32 @@ impl WasapiDeviceType {
         let inner = self.inner.try_create(id)?;
         Ok(WasapiDevice { inner })
     }
+
+    /// Creates a closed device that records from the capture endpoint `input` while it plays
+    /// to the render endpoint `output`. The render endpoint paces the callback.
+    ///
+    /// The endpoints run on their own clocks, so the input goes through a buffer that adds
+    /// at least one period of latency (counted in `input_latency`) and that now and then drops
+    /// or repeats a single frame, at most one in 512. The device's id names both endpoints,
+    /// but only this method accepts them: `create` does not know the combined id.
+    ///
+    /// # Errors
+    /// `SYRP-DEVICE-0001` if `input` is not an active capture endpoint or `output` not an
+    /// active render endpoint, otherwise the Windows call that failed.
+    /// ```
+    /// # use syrp_audio_wasapi::{WasapiDeviceType, WasapiMode};
+    /// let ty = WasapiDeviceType::new(WasapiMode::Shared);
+    /// let nowhere = syrp_device_api::DeviceId::new("nope");
+    /// assert!(ty.create_duplex(&nowhere, &nowhere).is_err());
+    /// ```
+    pub fn create_duplex(
+        &self,
+        input: &DeviceId,
+        output: &DeviceId,
+    ) -> Result<WasapiDevice, WasapiError> {
+        let inner = self.inner.try_create_duplex(input, output)?;
+        Ok(WasapiDevice { inner })
+    }
 }
 
 impl fmt::Debug for WasapiDeviceType {
@@ -128,7 +154,8 @@ impl AudioDeviceType for WasapiDeviceType {
     }
 }
 
-/// One WASAPI endpoint, made by [`WasapiDeviceType::create_device`]. Windows only.
+/// One WASAPI endpoint, made by [`WasapiDeviceType::create_device`], or a pair of them, made by
+/// [`WasapiDeviceType::create_duplex`]. Windows only.
 ///
 /// The rates and buffer sizes are read when the device is created. Create it again to see a
 /// format the user has since changed in the Windows sound settings.

@@ -10,11 +10,12 @@ use syrp_device_api::{AudioCallback, ChannelMask, DeviceError, DeviceRtCtx};
 
 use crate::convert::{decode, encode};
 use crate::endpoint::{Flow, Stream};
+use crate::fifo::{Fifo, Popped};
 use crate::format::{WireFormat, frames_to_hns};
 use crate::{WasapiError, WasapiErrorKind};
 
 /// Planar scratch space whose channels start on SIMD boundaries.
-struct Planar {
+pub(crate) struct Planar {
     samples: Vec<f32>,
     /// Samples to skip so that channel 0 is aligned.
     offset: usize,
@@ -23,7 +24,7 @@ struct Planar {
 }
 
 impl Planar {
-    fn new(channels: usize, frames: usize) -> Result<Self, WasapiError> {
+    pub(crate) fn new(channels: usize, frames: usize) -> Result<Self, WasapiError> {
         const LANE: usize = SIMD_ALIGN / size_of::<f32>();
         let failed = WasapiError::new(WasapiErrorKind::CallFailed, "allocating the stream buffer");
         let stride = frames.next_multiple_of(LANE);
@@ -45,7 +46,7 @@ impl Planar {
     }
 
     /// The first `frames` frames of every channel.
-    fn block(&mut self, frames: usize) -> AudioBlockMut<'_, f32> {
+    pub(crate) fn block(&mut self, frames: usize) -> AudioBlockMut<'_, f32> {
         let samples = &mut self.samples[self.offset..];
         AudioBlockMut::new(samples, self.channels, frames, self.stride)
             .expect("the scratch buffer was sized for the endpoint buffer")
@@ -66,7 +67,109 @@ pub(crate) struct EngineConfig {
     pub(crate) exclusive: bool,
 }
 
-/// Drives one stream and one callback.
+/// The wire channel of each active channel.
+fn wire_channels(active: ChannelMask, format: &WireFormat) -> Vec<u16> {
+    let channels = active.iter().filter_map(|c| u16::try_from(c).ok());
+    channels.filter(|&c| c < format.channels).collect()
+}
+
+/// The capture half of a duplex device. The render event drives it; its own is ignored.
+pub(crate) struct Input<S> {
+    stream: S,
+    format: WireFormat,
+    active: Vec<u16>,
+    /// One packet, on its way into the FIFO.
+    packet: Planar,
+    /// One block, on its way to the callback.
+    block: Planar,
+    fifo: Fifo,
+    next_packet: Option<u64>,
+}
+
+impl<S: Stream> Input<S> {
+    /// `period` is the capture period, `render` the configuration it will run beside.
+    pub(crate) fn new(
+        stream: S,
+        format: WireFormat,
+        active: ChannelMask,
+        period: u32,
+        render: &EngineConfig,
+    ) -> Result<Self, WasapiError> {
+        let active = wire_channels(active, &format);
+        let channels = active.len();
+        Ok(Input {
+            packet: Planar::new(channels, stream.capacity() as usize)?,
+            block: Planar::new(channels, render.block as usize)?,
+            fifo: Fifo::new(channels, period, render.block, render.period)?,
+            stream,
+            format,
+            active,
+            next_packet: None,
+        })
+    }
+
+    /// Frames of latency the FIFO adds.
+    pub(crate) fn reserve(&self) -> u32 {
+        self.fifo.reserve()
+    }
+
+    /// Moves every waiting packet into the FIFO. Returns how many glitches it saw.
+    fn drain(&mut self) -> Result<u64, WasapiError> {
+        let mut glitches = 0;
+        loop {
+            let packet = &mut self.packet;
+            let Some(got) = take_packet(&mut self.stream, packet, &self.format, &self.active)?
+            else {
+                return Ok(glitches);
+            };
+            let after_another = self.next_packet.replace(got.end()).is_some();
+            let overflow = self.fifo.push(&self.packet.block(got.frames as usize));
+            glitches += u64::from(overflow || (got.discontinuity && after_another));
+        }
+    }
+}
+
+/// A packet that was copied into scratch space.
+struct Taken {
+    frames: u32,
+    position: u64,
+    discontinuity: bool,
+}
+
+impl Taken {
+    /// Where the next packet should begin.
+    fn end(&self) -> u64 {
+        self.position.saturating_add(u64::from(self.frames))
+    }
+}
+
+/// Copies the next packet out, so that it goes back to Windows before the callback runs.
+fn take_packet<S: Stream>(
+    stream: &mut S,
+    scratch: &mut Planar,
+    format: &WireFormat,
+    active: &[u16],
+) -> Result<Option<Taken>, WasapiError> {
+    let capacity = stream.capacity();
+    let mut taken = None;
+    stream.read(|packet| {
+        let frames = packet.frames.min(capacity);
+        let mut block = scratch.block(frames as usize);
+        if packet.silent {
+            block.fill(0.0);
+        } else {
+            decode(packet.wire, format, active, &mut block);
+        }
+        taken = Some(Taken {
+            frames,
+            position: packet.position,
+            discontinuity: packet.discontinuity,
+        });
+    })?;
+    Ok(taken)
+}
+
+/// Drives one stream, or a render stream with a capture stream beside it, and one callback.
 pub(crate) struct Engine<S> {
     stream: S,
     config: EngineConfig,
@@ -79,6 +182,8 @@ pub(crate) struct Engine<S> {
     last_event: Option<u64>,
     /// Where the next captured packet should begin; `None` before the first.
     next_packet: Option<u64>,
+    /// Set on a duplex device.
+    input: Option<Input<S>>,
 }
 
 impl<S: Stream> Engine<S> {
@@ -93,12 +198,7 @@ impl<S: Stream> Engine<S> {
             let kind = WasapiErrorKind::Contract(DeviceError::UnsupportedSetup);
             return Err(WasapiError::new(kind, "sizing the endpoint buffer"));
         }
-        let active: Vec<u16> = config
-            .active
-            .iter()
-            .filter_map(|c| u16::try_from(c).ok())
-            .collect();
-        debug_assert!(active.iter().all(|&c| c < config.format.channels));
+        let active = wire_channels(config.active, &config.format);
         Ok(Engine {
             scratch: Planar::new(active.len(), capacity as usize)?,
             stream,
@@ -108,12 +208,25 @@ impl<S: Stream> Engine<S> {
             position: 0,
             last_event: None,
             next_packet: None,
+            input: None,
         })
+    }
+
+    /// Makes a render engine duplex.
+    pub(crate) fn with_input(mut self, input: Input<S>) -> Self {
+        debug_assert_eq!(self.config.flow, Flow::Render);
+        self.input = Some(input);
+        self
     }
 
     /// Fills the first period of a render stream, then starts the clock.
     pub(crate) fn start(&mut self, callback: &mut dyn AudioCallback) -> Result<(), WasapiError> {
         (self.position, self.last_event, self.next_packet) = (0, None, None);
+        if let Some(input) = &mut self.input {
+            input.fifo.clear();
+            input.next_packet = None;
+            input.stream.start()?;
+        }
         if self.config.flow == Flow::Render {
             self.render(callback)?;
         }
@@ -121,7 +234,8 @@ impl<S: Stream> Engine<S> {
     }
 
     pub(crate) fn stop(&mut self) -> Result<(), WasapiError> {
-        self.stream.stop()
+        let input = self.input.as_mut().map_or(Ok(()), |i| i.stream.stop());
+        self.stream.stop().and(input)
     }
 
     /// Waits for one buffer event and moves the audio it announces.
@@ -133,7 +247,15 @@ impl<S: Stream> Engine<S> {
         match self.config.flow {
             Flow::Render => {
                 self.count_missed_periods();
-                self.render(callback)
+                if let Some(input) = &mut self.input {
+                    let glitches = input.drain()?;
+                    self.xruns.fetch_add(glitches, Ordering::Relaxed);
+                }
+                self.render(callback)?;
+                if let Some(input) = &mut self.input {
+                    input.fifo.end_pass();
+                }
+                Ok(())
             }
             Flow::Capture => self.capture(callback),
         }
@@ -184,13 +306,20 @@ impl<S: Stream> Engine<S> {
         let mut out = self.scratch.block(frames as usize);
         out.fill(0.0);
         let mut rt = DeviceRtCtx::new(self.position, f64::from(self.config.format.rate));
-        callback.process(no_channels(frames), out.reborrow(), &mut rt);
+        let mut dry = false;
+        if let Some(input) = &mut self.input {
+            let mut block = input.block.block(frames as usize);
+            dry = input.fifo.pop(&mut block) == Popped::Dry;
+            callback.process(block.into_block(), out.reborrow(), &mut rt);
+        } else {
+            callback.process(no_channels(frames), out.reborrow(), &mut rt);
+        }
         let (out, active, format) = (out.into_block(), &self.active, &self.config.format);
         let written = self
             .stream
             .write(frames, |wire| encode(&out, active, format, wire))?;
         self.position += u64::from(frames);
-        if !written {
+        if dry || !written {
             self.xrun(0);
         }
         Ok(())
@@ -198,30 +327,17 @@ impl<S: Stream> Engine<S> {
 
     fn capture(&mut self, callback: &mut dyn AudioCallback) -> Result<(), WasapiError> {
         loop {
-            let (scratch, active) = (&mut self.scratch, &self.active);
-            let (format, capacity) = (&self.config.format, self.stream.capacity());
-            let mut got = (0, 0, false);
-            // Copy the packet out first, so that it goes back to Windows before the callback runs.
-            let more = self.stream.read(|packet| {
-                let frames = packet.frames.min(capacity);
-                let mut block = scratch.block(frames as usize);
-                if packet.silent {
-                    block.fill(0.0);
-                } else {
-                    decode(packet.wire, format, active, &mut block);
-                }
-                got = (frames, packet.position, packet.discontinuity);
-            })?;
-            if !more {
+            let (format, active) = (&self.config.format, &self.active);
+            let Some(got) = take_packet(&mut self.stream, &mut self.scratch, format, active)?
+            else {
                 return Ok(());
-            }
-            let (frames, position, discontinuity) = got;
+            };
             // The first packet of a stream is often flagged; there is nothing before it to lose.
-            if let (true, Some(expected)) = (discontinuity, self.next_packet) {
-                self.xrun(position.saturating_sub(expected));
+            let expected = self.next_packet.replace(got.end());
+            if let (true, Some(expected)) = (got.discontinuity, expected) {
+                self.xrun(got.position.saturating_sub(expected));
             }
-            self.next_packet = Some(position.saturating_add(u64::from(frames)));
-            self.deliver(callback, frames);
+            self.deliver(callback, got.frames);
         }
     }
 

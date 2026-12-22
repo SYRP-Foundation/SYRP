@@ -7,13 +7,14 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender, SyncSender, channel, sync_channel};
 use std::time::Duration;
 
-use syrp_device_api::{AudioCallback, AudioDeviceSetup, DeviceError, DeviceId};
+use syrp_device_api::{AudioCallback, AudioDeviceSetup, DeviceError};
 use syrp_thread::{RealtimeOptions, Thread, ThreadHandle};
 
-use crate::caps::{Capabilities, exclusive_format};
+use crate::caps::exclusive_format;
+use crate::device::Side;
 use crate::endpoint::{Backend, Endpoint, Flow, Sharing, Stream, Streaming};
-use crate::engine::{Engine, EngineConfig};
-use crate::format::{Encoding, hns_to_frames, hns_to_frames_up};
+use crate::engine::{Engine, EngineConfig, Input};
+use crate::format::{Encoding, WireFormat, hns_to_frames, hns_to_frames_up};
 use crate::{WasapiError, WasapiErrorKind, WasapiMode};
 
 type Callback = Box<dyn AudioCallback>;
@@ -21,9 +22,10 @@ type EngineOf<B> = Engine<<<B as Backend>::Endpoint as Streaming>::Stream>;
 
 /// What to open.
 pub(crate) struct Plan {
-    pub(crate) id: DeviceId,
     pub(crate) mode: WasapiMode,
-    pub(crate) caps: Capabilities,
+    /// At least one of the two is set.
+    pub(crate) input: Option<Side>,
+    pub(crate) output: Option<Side>,
     pub(crate) setup: AudioDeviceSetup,
 }
 
@@ -32,7 +34,8 @@ pub(crate) struct Plan {
 struct Opened {
     /// The requested setup, with the buffer size an exclusive driver settled on.
     setup: AudioDeviceSetup,
-    latency: u32,
+    input_latency: u32,
+    output_latency: u32,
 }
 
 /// A callback to run, and where to send the news about it.
@@ -113,8 +116,11 @@ impl Session {
         self.opened.setup
     }
 
-    pub(crate) fn latency(&self) -> u32 {
-        self.opened.latency
+    pub(crate) fn latency(&self, flow: Flow) -> u32 {
+        match flow {
+            Flow::Capture => self.opened.input_latency,
+            Flow::Render => self.opened.output_latency,
+        }
     }
 
     pub(crate) fn xruns(&self) -> u64 {
@@ -222,18 +228,28 @@ fn serve<S: Stream>(mut engine: Engine<S>, inbox: &Receiver<Start>, status: &Sta
     }
 }
 
-/// Negotiates the format, opens the stream and allocates the loop.
-fn open_engine<B>(
+/// A stream and how it is paced.
+struct Opening<S> {
+    stream: S,
+    format: WireFormat,
+    block: u32,
+    period: u32,
+    /// The stream latency plus one period, in frames.
+    latency: u32,
+}
+
+/// Negotiates the format and opens a stream on one endpoint.
+fn open_stream<B>(
     backend: &B,
     plan: &Plan,
-    xruns: Arc<AtomicU64>,
-) -> Result<(EngineOf<B>, Opened), WasapiError>
+    side: &Side,
+) -> Result<Opening<<B::Endpoint as Streaming>::Stream>, WasapiError>
 where
     B: Backend<Endpoint: Streaming>,
 {
-    let endpoint = backend.endpoint(&plan.id)?;
+    let endpoint = backend.endpoint(&side.id)?;
     let mix = endpoint.mix_format()?;
-    if mix != plan.caps.mix {
+    if mix != side.mix {
         // What the device offers was read for another format.
         let changed = "open (the endpoint's format has changed)";
         return Err(WasapiError::new(WasapiErrorKind::Invalidated, changed));
@@ -261,30 +277,72 @@ where
         }
     };
     let stream = endpoint.open(&format, sharing)?;
-    let exclusive = plan.mode == WasapiMode::Exclusive;
     // An exclusive event always moves the whole buffer, whatever size was asked for.
-    let (block, period) = if exclusive {
-        (stream.capacity(), stream.capacity())
-    } else {
-        (block, period)
+    let (block, period) = match plan.mode {
+        WasapiMode::Exclusive => (stream.capacity(), stream.capacity()),
+        _ => (block, period),
     };
-    let active = match plan.caps.flow {
-        Flow::Render => plan.setup.outputs(),
-        Flow::Capture => plan.setup.inputs(),
-    };
-    let opened = Opened {
-        setup: AudioDeviceSetup::new(plan.setup.sample_rate(), block)
-            .with_inputs(plan.setup.inputs())
-            .with_outputs(plan.setup.outputs()),
+    Ok(Opening {
         latency: hns_to_frames(stream.latency()?, rate).saturating_add(period),
-    };
-    let config = EngineConfig {
-        flow: plan.caps.flow,
+        stream,
         format,
-        active,
         block,
         period,
-        exclusive,
+    })
+}
+
+/// Opens the streams and allocates the loop. With both an input and an output, the render
+/// stream paces the callback.
+fn open_engine<B>(
+    backend: &B,
+    plan: &Plan,
+    xruns: Arc<AtomicU64>,
+) -> Result<(EngineOf<B>, Opened), WasapiError>
+where
+    B: Backend<Endpoint: Streaming>,
+{
+    let open = |side: &Option<Side>| {
+        let side = side.as_ref();
+        side.map(|s| open_stream(backend, plan, s)).transpose()
     };
-    Ok((Engine::new(stream, config, xruns)?, opened))
+    let (input, output) = (open(&plan.input)?, open(&plan.output)?);
+    let mut opened = Opened {
+        setup: plan.setup,
+        input_latency: input.as_ref().map_or(0, |i| i.latency),
+        output_latency: output.as_ref().map_or(0, |o| o.latency),
+    };
+    let config = |flow, active, o: &Opening<_>| EngineConfig {
+        flow,
+        format: o.format,
+        active,
+        block: o.block,
+        period: o.period,
+        exclusive: plan.mode == WasapiMode::Exclusive,
+    };
+    let (inputs, outputs) = (plan.setup.inputs(), plan.setup.outputs());
+    let (block, engine) = match (input, output) {
+        (Some(i), Some(o)) => {
+            let config = config(Flow::Render, outputs, &o);
+            let input = Input::new(i.stream, i.format, inputs, i.period, &config)?;
+            opened.input_latency = opened.input_latency.saturating_add(input.reserve());
+            let engine = Engine::new(o.stream, config, xruns)?;
+            (o.block, engine.with_input(input))
+        }
+        (None, Some(o)) => {
+            let config = config(Flow::Render, outputs, &o);
+            (o.block, Engine::new(o.stream, config, xruns)?)
+        }
+        (Some(i), None) => {
+            let config = config(Flow::Capture, inputs, &i);
+            (i.block, Engine::new(i.stream, config, xruns)?)
+        }
+        (None, None) => {
+            let kind = WasapiErrorKind::Contract(DeviceError::NotFound);
+            return Err(WasapiError::new(kind, "open"));
+        }
+    };
+    opened.setup = AudioDeviceSetup::new(plan.setup.sample_rate(), block)
+        .with_inputs(inputs)
+        .with_outputs(outputs);
+    Ok((engine, opened))
 }

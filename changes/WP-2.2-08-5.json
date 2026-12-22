@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-08", "kind": "added", "summary": "syrp-audio-wasapi increment 5: WasapiDeviceType::create_duplex pairs a capture and a render endpoint in one callback, with single-frame clock-drift correction."}

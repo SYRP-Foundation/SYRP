@@ -5,7 +5,7 @@
 use syrp_device_api::{DeviceError, DeviceId};
 use syrp_error::Diagnostic;
 
-use crate::caps::{Capabilities, SHARED_RATES, exclusive_format};
+use crate::caps::{Capabilities, Offer, SHARED_RATES, exclusive_format};
 use crate::endpoint::{Backend, Endpoint, EnginePeriods, Flow};
 use crate::format::{Encoding, hns_to_frames};
 use crate::mock::{MockBackend, MockEndpoint};
@@ -14,8 +14,8 @@ use crate::{WasapiError, WasapiErrorKind, WasapiMode};
 const IN_USE: u32 = 0x8889_000A;
 const NOT_ALLOWED: u32 = 0x8889_000E;
 
-fn query(mode: WasapiMode, endpoint: &MockEndpoint) -> Capabilities {
-    Capabilities::query(endpoint, mode).unwrap()
+fn query(mode: WasapiMode, endpoint: &MockEndpoint) -> Offer {
+    Capabilities::query(endpoint, mode).unwrap().offer
 }
 
 #[test]

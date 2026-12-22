@@ -31,11 +31,14 @@ mod convert;
 mod device;
 #[cfg(test)]
 mod device_tests;
+#[cfg(test)]
+mod duplex_tests;
 mod endpoint;
 mod engine;
 #[cfg(test)]
 mod engine_tests;
 mod error;
+mod fifo;
 mod format;
 #[cfg(test)]
 mod mock;

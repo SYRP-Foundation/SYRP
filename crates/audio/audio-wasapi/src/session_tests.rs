@@ -272,6 +272,7 @@ fn b3_a_stream_that_cannot_start_returns_the_error() {
     endpoint.script = Script {
         events: Vec::new(),
         then_fail: Some(0x8889_0004),
+        ..Script::default()
     };
     let mut dev = device(WasapiMode::Shared, &endpoint);
     dev.open(&stereo_out(48e3, 480)).unwrap();

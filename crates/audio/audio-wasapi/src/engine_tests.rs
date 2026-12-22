@@ -94,6 +94,7 @@ fn run(config: EngineConfig, capacity: u32, events: Vec<Event>) -> Run {
     let script = Script {
         events,
         then_fail: None,
+        ..Script::default()
     };
     let stream = MockStream::new(config.format, capacity, script, Arc::clone(&log));
     let xruns = Arc::new(AtomicU64::new(0));
@@ -316,6 +317,7 @@ fn b3_a_silent_event_line_reports_a_lost_endpoint() {
     let script = Script {
         events: Vec::new(),
         then_fail: Some(0x8889_0004),
+        ..Script::default()
     };
     let stream = MockStream::new(f, 960, script, Arc::default());
     let config = config(Flow::Capture, f, 480, 480);
