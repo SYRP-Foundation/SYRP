@@ -1,0 +1,141 @@
+pub mod syrp_devices
+#[non_exhaustive] pub enum syrp_devices::DevicesError
+pub syrp_devices::DevicesError::Device(syrp_device_api::DeviceError)
+#[non_exhaustive] pub syrp_devices::DevicesError::DuplicateDeviceType
+pub syrp_devices::DevicesError::DuplicateDeviceType::name: alloc::string::String
+#[non_exhaustive] pub syrp_devices::DevicesError::InvalidState
+pub syrp_devices::DevicesError::InvalidState::reason: &'static str
+pub syrp_devices::DevicesError::NoDevice
+#[non_exhaustive] pub syrp_devices::DevicesError::UnknownDeviceType
+pub syrp_devices::DevicesError::UnknownDeviceType::name: alloc::string::String
+impl core::convert::From<syrp_device_api::DeviceError> for syrp_devices::DevicesError
+pub fn syrp_devices::DevicesError::from(syrp_device_api::DeviceError) -> Self
+impl core::error::Error for syrp_devices::DevicesError
+impl core::fmt::Display for syrp_devices::DevicesError
+pub fn syrp_devices::DevicesError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_devices::DevicesError
+pub fn syrp_devices::DevicesError::code(&self) -> syrp_error::ErrorCode
+pub struct syrp_devices::AudioDeviceManager
+impl syrp_devices::AudioDeviceManager
+pub fn syrp_devices::AudioDeviceManager::add_audio_callback(&mut self, &syrp_loop_api::MessageThread<'_>, alloc::boxed::Box<dyn syrp_device_api::audio::AudioCallback>) -> syrp_devices::CallbackId
+pub fn syrp_devices::AudioDeviceManager::add_change_listener(&self, &syrp_loop_api::MessageThread<'_>, impl core::ops::function::FnMut(&syrp_loop_api::MessageThread<'_>) + 'static) -> syrp_events::broadcast::Subscription
+pub fn syrp_devices::AudioDeviceManager::add_device_type(&mut self, &syrp_loop_api::MessageThread<'_>, alloc::boxed::Box<dyn syrp_device_api::audio::AudioDeviceType>) -> core::result::Result<(), syrp_devices::DevicesError>
+pub fn syrp_devices::AudioDeviceManager::audio_device_setup(&self, &syrp_loop_api::MessageThread<'_>) -> syrp_devices::DeviceSetup
+pub fn syrp_devices::AudioDeviceManager::close_audio_device(&mut self, &syrp_loop_api::MessageThread<'_>)
+pub fn syrp_devices::AudioDeviceManager::cpu_usage(&self, &syrp_loop_api::MessageThread<'_>) -> f64
+pub fn syrp_devices::AudioDeviceManager::current_device(&self, &syrp_loop_api::MessageThread<'_>) -> core::option::Option<core::cell::Ref<'_, dyn syrp_device_api::audio::AudioDevice>>
+pub fn syrp_devices::AudioDeviceManager::current_device_type(&self, &syrp_loop_api::MessageThread<'_>) -> core::option::Option<core::cell::Ref<'_, dyn syrp_device_api::audio::AudioDeviceType>>
+pub fn syrp_devices::AudioDeviceManager::device_types(&self, &syrp_loop_api::MessageThread<'_>) -> core::cell::Ref<'_, [alloc::boxed::Box<dyn syrp_device_api::audio::AudioDeviceType>]>
+pub fn syrp_devices::AudioDeviceManager::initialise(&mut self, &syrp_loop_api::MessageThread<'_>, u32, u32, core::option::Option<&syrp_var::xml::element::XmlElement>, bool, core::option::Option<&str>, core::option::Option<&syrp_devices::DeviceSetup>) -> core::result::Result<(), syrp_devices::DevicesError>
+pub fn syrp_devices::AudioDeviceManager::input_level(&self, &syrp_loop_api::MessageThread<'_>) -> syrp_devices::LevelMeter
+pub fn syrp_devices::AudioDeviceManager::new(&syrp_loop_api::MessageThread<'_>, syrp_loop_api::TaskSender) -> Self
+pub fn syrp_devices::AudioDeviceManager::output_level(&self, &syrp_loop_api::MessageThread<'_>) -> syrp_devices::LevelMeter
+pub fn syrp_devices::AudioDeviceManager::play_test_sound(&mut self, &syrp_loop_api::MessageThread<'_>)
+pub fn syrp_devices::AudioDeviceManager::remove_audio_callback(&mut self, &syrp_loop_api::MessageThread<'_>, syrp_devices::CallbackId) -> core::option::Option<alloc::boxed::Box<dyn syrp_device_api::audio::AudioCallback>>
+pub fn syrp_devices::AudioDeviceManager::restart_last_audio_device(&mut self, &syrp_loop_api::MessageThread<'_>) -> core::result::Result<(), syrp_devices::DevicesError>
+pub fn syrp_devices::AudioDeviceManager::set_audio_device_setup(&mut self, &syrp_loop_api::MessageThread<'_>, &syrp_devices::DeviceSetup, bool) -> core::result::Result<(), syrp_devices::DevicesError>
+pub fn syrp_devices::AudioDeviceManager::set_current_device_type(&mut self, &syrp_loop_api::MessageThread<'_>, &str, bool) -> core::result::Result<(), syrp_devices::DevicesError>
+pub fn syrp_devices::AudioDeviceManager::xrun_count(&self, &syrp_loop_api::MessageThread<'_>) -> u64
+impl syrp_devices::AudioDeviceManager
+pub fn syrp_devices::AudioDeviceManager::add_midi_device_type(&mut self, &syrp_loop_api::MessageThread<'_>, alloc::boxed::Box<dyn syrp_device_api::midi::MidiDeviceType>)
+pub fn syrp_devices::AudioDeviceManager::add_midi_input_device_callback(&mut self, &syrp_loop_api::MessageThread<'_>, core::option::Option<&syrp_device_api::DeviceId>, alloc::boxed::Box<dyn syrp_device_api::midi::MidiInputCallback>) -> syrp_devices::MidiCallbackId
+pub fn syrp_devices::AudioDeviceManager::default_midi_output(&mut self, &syrp_loop_api::MessageThread<'_>) -> core::option::Option<core::cell::RefMut<'_, (dyn syrp_device_api::midi::MidiOutput + 'static)>>
+pub fn syrp_devices::AudioDeviceManager::default_midi_output_id(&self, &syrp_loop_api::MessageThread<'_>) -> core::option::Option<syrp_device_api::DeviceId>
+pub fn syrp_devices::AudioDeviceManager::is_midi_input_device_enabled(&self, &syrp_loop_api::MessageThread<'_>, &syrp_device_api::DeviceId) -> bool
+pub fn syrp_devices::AudioDeviceManager::midi_device_types(&self, &syrp_loop_api::MessageThread<'_>) -> core::cell::Ref<'_, [alloc::boxed::Box<dyn syrp_device_api::midi::MidiDeviceType>]>
+pub fn syrp_devices::AudioDeviceManager::remove_midi_input_device_callback(&mut self, &syrp_loop_api::MessageThread<'_>, syrp_devices::MidiCallbackId) -> core::option::Option<alloc::boxed::Box<dyn syrp_device_api::midi::MidiInputCallback>>
+pub fn syrp_devices::AudioDeviceManager::set_default_midi_output_device(&mut self, &syrp_loop_api::MessageThread<'_>, core::option::Option<&syrp_device_api::DeviceId>) -> core::result::Result<(), syrp_device_api::DeviceError>
+pub fn syrp_devices::AudioDeviceManager::set_midi_input_device_enabled(&mut self, &syrp_loop_api::MessageThread<'_>, &syrp_device_api::DeviceId, bool) -> core::result::Result<(), syrp_device_api::DeviceError>
+impl syrp_devices::AudioDeviceManager
+pub fn syrp_devices::AudioDeviceManager::create_state_xml(&self, &syrp_loop_api::MessageThread<'_>) -> core::option::Option<syrp_var::xml::element::XmlElement>
+impl core::fmt::Debug for syrp_devices::AudioDeviceManager
+pub fn syrp_devices::AudioDeviceManager::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::ops::drop::Drop for syrp_devices::AudioDeviceManager
+pub fn syrp_devices::AudioDeviceManager::drop(&mut self)
+pub struct syrp_devices::AudioSourcePlayer
+impl syrp_devices::AudioSourcePlayer
+pub fn syrp_devices::AudioSourcePlayer::new() -> (syrp_devices::PlayerHandle, syrp_devices::AudioSourcePlayer)
+pub fn syrp_devices::AudioSourcePlayer::prepare_to_play(&mut self, f64, usize)
+impl core::fmt::Debug for syrp_devices::AudioSourcePlayer
+pub fn syrp_devices::AudioSourcePlayer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_device_api::audio::AudioCallback for syrp_devices::AudioSourcePlayer
+pub fn syrp_devices::AudioSourcePlayer::about_to_start(&mut self, &syrp_device_api::audio::AudioDeviceSetup)
+pub fn syrp_devices::AudioSourcePlayer::process(&mut self, syrp_audio_api::block::AudioBlock<'_, f32>, syrp_audio_api::block::AudioBlockMut<'_, f32>, &mut syrp_device_api::audio::DeviceRtCtx<'_>)
+pub fn syrp_devices::AudioSourcePlayer::stopped(&mut self)
+pub struct syrp_devices::AudioTransportSource
+impl syrp_devices::AudioTransportSource
+pub fn syrp_devices::AudioTransportSource::new(&syrp_loop_api::MessageThread<'_>, syrp_loop_api::TaskSender) -> (syrp_devices::TransportHandle, syrp_devices::AudioTransportSource)
+impl core::fmt::Debug for syrp_devices::AudioTransportSource
+pub fn syrp_devices::AudioTransportSource::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_audio_basics::sources::AudioSource for syrp_devices::AudioTransportSource
+pub fn syrp_devices::AudioTransportSource::get_next_audio_block(&mut self, &mut syrp_audio_basics::sources::AudioSourceChannelInfo<'_>)
+pub fn syrp_devices::AudioTransportSource::prepare_to_play(&mut self, usize, f64)
+pub fn syrp_devices::AudioTransportSource::release_resources(&mut self)
+impl syrp_audio_basics::sources::PositionableAudioSource for syrp_devices::AudioTransportSource
+pub fn syrp_devices::AudioTransportSource::is_looping(&self) -> bool
+pub fn syrp_devices::AudioTransportSource::next_read_position(&self) -> i64
+pub fn syrp_devices::AudioTransportSource::set_looping(&mut self, bool)
+pub fn syrp_devices::AudioTransportSource::set_next_read_position(&mut self, i64)
+pub fn syrp_devices::AudioTransportSource::total_length(&self) -> i64
+pub struct syrp_devices::CallbackId(_)
+pub struct syrp_devices::DeviceSetup
+impl syrp_devices::DeviceSetup
+pub fn syrp_devices::DeviceSetup::buffer_size(&self) -> u32
+pub fn syrp_devices::DeviceSetup::device(&self) -> core::option::Option<&syrp_device_api::DeviceId>
+pub fn syrp_devices::DeviceSetup::inputs(&self) -> core::option::Option<syrp_device_api::audio::ChannelMask>
+pub fn syrp_devices::DeviceSetup::new(syrp_device_api::DeviceId) -> Self
+pub fn syrp_devices::DeviceSetup::outputs(&self) -> core::option::Option<syrp_device_api::audio::ChannelMask>
+pub fn syrp_devices::DeviceSetup::sample_rate(&self) -> f64
+pub fn syrp_devices::DeviceSetup::with_buffer_size(self, u32) -> Self
+pub fn syrp_devices::DeviceSetup::with_default_channels(self) -> Self
+pub fn syrp_devices::DeviceSetup::with_device(self, core::option::Option<syrp_device_api::DeviceId>) -> Self
+pub fn syrp_devices::DeviceSetup::with_inputs(self, syrp_device_api::audio::ChannelMask) -> Self
+pub fn syrp_devices::DeviceSetup::with_outputs(self, syrp_device_api::audio::ChannelMask) -> Self
+pub fn syrp_devices::DeviceSetup::with_sample_rate(self, f64) -> Self
+pub struct syrp_devices::LevelMeter
+impl syrp_devices::LevelMeter
+pub fn syrp_devices::LevelMeter::current_level(&self) -> f32
+impl core::fmt::Debug for syrp_devices::LevelMeter
+pub fn syrp_devices::LevelMeter::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct syrp_devices::MidiCallbackId(_)
+pub struct syrp_devices::MidiCollectorReader
+impl syrp_devices::MidiCollectorReader
+pub fn syrp_devices::MidiCollectorReader::remove_next_block_of_messages(&mut self, &mut syrp_midi::buffer::MidiBuffer, u32)
+pub fn syrp_devices::MidiCollectorReader::reset(&mut self, f64)
+impl core::fmt::Debug for syrp_devices::MidiCollectorReader
+pub fn syrp_devices::MidiCollectorReader::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct syrp_devices::MidiMessageCollector
+impl syrp_devices::MidiMessageCollector
+pub fn syrp_devices::MidiMessageCollector::add_message_to_queue(&self, &syrp_midi::message::MidiMessage) -> bool
+pub fn syrp_devices::MidiMessageCollector::dropped_messages(&self) -> u64
+pub fn syrp_devices::MidiMessageCollector::new() -> (syrp_devices::MidiMessageCollector, syrp_devices::MidiCollectorReader)
+pub fn syrp_devices::MidiMessageCollector::with_capacity(usize) -> (syrp_devices::MidiMessageCollector, syrp_devices::MidiCollectorReader)
+pub fn syrp_devices::MidiMessageCollector::with_clock(usize, impl core::ops::function::Fn() -> f64 + core::marker::Send + core::marker::Sync + 'static) -> (syrp_devices::MidiMessageCollector, syrp_devices::MidiCollectorReader)
+impl core::fmt::Debug for syrp_devices::MidiMessageCollector
+pub fn syrp_devices::MidiMessageCollector::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_device_api::midi::MidiInputCallback for syrp_devices::MidiMessageCollector
+pub fn syrp_devices::MidiMessageCollector::message(&mut self, &syrp_midi::message::MidiMessage)
+pub struct syrp_devices::PlayerHandle
+impl syrp_devices::PlayerHandle
+pub fn syrp_devices::PlayerHandle::gain(&self) -> f32
+pub fn syrp_devices::PlayerHandle::has_source(&self) -> bool
+pub fn syrp_devices::PlayerHandle::set_gain(&self, f32)
+pub fn syrp_devices::PlayerHandle::set_source(&self, core::option::Option<alloc::boxed::Box<dyn syrp_audio_basics::sources::AudioSource>>) -> core::option::Option<alloc::boxed::Box<dyn syrp_audio_basics::sources::AudioSource>>
+impl core::fmt::Debug for syrp_devices::PlayerHandle
+pub fn syrp_devices::PlayerHandle::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct syrp_devices::TransportHandle
+impl syrp_devices::TransportHandle
+pub fn syrp_devices::TransportHandle::add_change_listener(&self, &syrp_loop_api::MessageThread<'_>, impl core::ops::function::FnMut(&syrp_loop_api::MessageThread<'_>) + 'static) -> syrp_events::broadcast::Subscription
+pub fn syrp_devices::TransportHandle::current_position(&self) -> f64
+pub fn syrp_devices::TransportHandle::gain(&self) -> f32
+pub fn syrp_devices::TransportHandle::has_stream_finished(&self) -> bool
+pub fn syrp_devices::TransportHandle::is_playing(&self) -> bool
+pub fn syrp_devices::TransportHandle::length_in_seconds(&self) -> f64
+pub fn syrp_devices::TransportHandle::set_gain(&self, f32)
+pub fn syrp_devices::TransportHandle::set_looping(&self, bool)
+pub fn syrp_devices::TransportHandle::set_position(&self, f64)
+pub fn syrp_devices::TransportHandle::set_source(&self, &syrp_loop_api::MessageThread<'_>, core::option::Option<alloc::boxed::Box<dyn syrp_audio_basics::sources::PositionableAudioSource>>, f64, usize) -> core::result::Result<core::option::Option<alloc::boxed::Box<dyn syrp_audio_basics::sources::PositionableAudioSource>>, syrp_audio_basics::sources::SourceError>
+pub fn syrp_devices::TransportHandle::start(&self, &dyn syrp_loop_api::MessageLoop, &syrp_loop_api::MessageThread<'_>)
+pub fn syrp_devices::TransportHandle::stop(&self, &syrp_loop_api::MessageThread<'_>)
+impl core::fmt::Debug for syrp_devices::TransportHandle
+pub fn syrp_devices::TransportHandle::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
