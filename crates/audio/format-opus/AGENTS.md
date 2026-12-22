@@ -3,14 +3,34 @@
 ## Purpose
 Ogg Opus files behind the `syrp-format-api` contract: `OpusAudioFormat` (JUCE's
 `OpusAudioFormat`, new in JUCE 9.0.3). Ogg pages (RFC 3533) and `OpusHead` (RFC 7845) are parsed
-here; decoding and encoding use libopus through `opus-codec` (decoding now, encoding in increment 3). Opus in
+here; decoding and encoding use libopus through `opus-codec`. Opus in
 Matroska/WebM, raw Opus packets, Ogg Vorbis (WP-2.2-01) and the format manager (WP-2.2-05) are
 out of scope.
 
 Modules: `lib.rs` (the format: name, extension, writable rates, `can_read`), `error.rs`
-(`OpusError`, codes `SYRP-FORMAT-0300` to `0305`), `ogg.rs` (pages, CRC, resync, packets),
+(`OpusError`, codes `SYRP-FORMAT-0300` to `0307`), `ogg.rs` (pages, CRC, resync, packets),
 `head.rs` (`OpusHead`), `toc.rs` (packet duration from the table of contents), `reader.rs`
-(spec, length, decoding, seeking, lost-page concealment).
+(spec, length, decoding, seeking, lost-page concealment), `tags.rs` (`OpusTags` and base64),
+`writer.rs` (20 ms frames, paged output).
+
+## Metadata mapping
+JUCE's `OpusAudioFormat` documentation names these metadata keys; Syrp reads and writes them as
+Vorbis comment fields (names case-insensitive on read):
+
+| JUCE key | Contract item | Field |
+|---|---|---|
+| `id3title` | `Tag::Title` | `TITLE` |
+| `id3artist` | `Tag::Artist` | `ARTIST` |
+| `id3album` | `Tag::Album` | `ALBUM` |
+| `id3comment` | `Tag::Comment` | `COMMENT` (`DESCRIPTION` also read) |
+| `id3date` | `Tag::Date` | `DATE` |
+| `id3genre` | `Tag::Genre` | `GENRE` |
+| `id3trackNumber` | `Tag::TrackNumber` | `TRACKNUMBER` |
+| `encoder` | `Tag::Encoder` | `ENCODER` |
+
+`COPYRIGHT` maps to `Tag::Copyright`; other fields (including `R128_TRACK_GAIN` and
+`R128_ALBUM_GAIN`, kept, not applied) are `Tag::Custom`; `METADATA_BLOCK_PICTURE` is
+`Other` holding the decoded block; the vendor string is `Other("vendor", bytes)`, first.
 
 ## Ledger rows
 juce_audio_formats/OpusAudioFormat. Scenarios (last increment): `parity/scenarios/formats/opus/`.
@@ -49,6 +69,8 @@ experimental.
 
 ## Syrp choices (`syrp_choice`)
 - Reader rate 48 kHz (the public docs say an Opus stream always decodes at 48000 Hz).
+- Writer: a stream serial fixed at `SYRP`, bitrate list, a tag Vorbis cannot name is skipped, a
+  field without `=` is skipped on read, tags are lossy UTF-8, R128 gains not applied.
 - Name `"Opus"`, extension `opus`, the bitrate list in `quality_options()`, writer rates
   8/12/16/24/48 kHz and 32-bit float only: the public documentation lists none of these.
 - Only the first logical stream is read. A first audio page with granule -1 gives start offset 0.
@@ -58,7 +80,7 @@ Whether JUCE's reader trims the pre-skip and applies the output gain (the public
 is silent); Syrp will do both, as RFC 7845 requires.
 
 ## Known gaps
-Tags and the encoder (increment 3), the remaining tests and parity scenarios (increment 4).
-`create_writer` is refused until then. JUCE's public documentation says its writer resamples
-input to 48 kHz; this crate rejects rates libopus cannot encode instead (board ruling), and
-resampling can follow once a resampler crate exists.
+Parity scenarios and the remaining tests (increment 4). JUCE's public documentation says its
+writer resamples input to 48 kHz; this crate rejects rates libopus cannot encode instead (board
+ruling), and resampling can follow once a resampler crate exists. The harness scenario will show
+the difference.

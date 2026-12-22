@@ -79,6 +79,8 @@ pub struct Build {
     /// Packets per page.
     pub per_page: usize,
     pub eos: bool,
+    /// A replacement `OpusTags` packet.
+    pub tags: Option<Vec<u8>>,
 }
 
 impl Build {
@@ -91,6 +93,7 @@ impl Build {
             start: 0,
             per_page: 25,
             eos: true,
+            tags: None,
         }
     }
 }
@@ -180,7 +183,13 @@ pub fn build(pcm: &[Vec<f32>], b: &Build) -> Built {
     );
     let mut pages = vec![0];
     pages.push(bytes.len());
-    bytes.extend(page(0, 0, serial, 1, &[tags()]));
+    bytes.extend(page(
+        0,
+        0,
+        serial,
+        1,
+        &[b.tags.clone().unwrap_or_else(tags)],
+    ));
     let total = (n + usize::from(pre_skip)) as u64;
     for (i, chunk) in packets.chunks(b.per_page).enumerate() {
         let done = ((i * b.per_page + chunk.len()) * FRAME) as u64;
@@ -240,5 +249,30 @@ pub fn open_code(bytes: Vec<u8>) -> String {
         }
         Err(e) => e.code().as_str().to_owned(),
         Ok(_) => "ok".to_owned(),
+    }
+}
+
+/// An in-memory output that stays readable after the writer is gone.
+#[derive(Clone, Default)]
+pub struct Sink(pub std::sync::Arc<std::sync::Mutex<std::io::Cursor<Vec<u8>>>>);
+
+impl std::io::Write for Sink {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().write(b)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl std::io::Seek for Sink {
+    fn seek(&mut self, p: std::io::SeekFrom) -> std::io::Result<u64> {
+        self.0.lock().unwrap().seek(p)
+    }
+}
+
+impl Sink {
+    pub fn bytes(&self) -> Vec<u8> {
+        self.0.lock().unwrap().get_ref().clone()
     }
 }

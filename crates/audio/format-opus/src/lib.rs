@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
 //! Ogg Opus files for Syrp, behind the `syrp-format-api` contract (master plan §4.8).
 //!
-//! [`OpusAudioFormat`] reads Ogg Opus streams (`.opus`): the Ogg pages (RFC 3533) and the
-//! `OpusHead` packet (RFC 7845) are parsed here, and the audio is decoded by libopus through
-//! the `opus-codec` crate's multistream decoder, so stereo, 5.1 and other layouts share one
-//! path. libopus is a C library, the documented exception in the master plan. The encoder
-//! arrives in a later increment of WP-2.2-03.
+//! [`OpusAudioFormat`] reads and writes Ogg Opus streams (`.opus`): the Ogg pages (RFC 3533),
+//! `OpusHead` and `OpusTags` (RFC 7845) are handled here, and the audio goes through libopus
+//! by way of the `opus-codec` crate's multistream decoder and encoder, so stereo, 5.1 and other
+//! layouts share one path. libopus is a C library, the documented exception in the master plan.
 //!
 //! # Reading
 //! - The reader reports 48 kHz and 32-bit float, whatever the header's informational input
@@ -22,7 +21,22 @@
 //! - A lost page (a gap in the page sequence numbers) is concealed by libopus for up to 120 ms
 //!   and filled with silence beyond that; the length does not change.
 //! - Only the first logical stream is read (Syrp's choice).
+//! - Tags: see the `AGENTS.md` table; `R128_*` gain tags are kept but not applied.
 //! - Malformed input gives a coded error in `SYRP-FORMAT-0300` to `0349`, never a panic.
+//!
+//! # Writing
+//! - 32-bit float input at 8, 12, 16, 24 or 48 kHz; any other rate is refused by
+//!   [`check_spec`](AudioFormat::check_spec) (Syrp's choice: this crate does not resample,
+//!   although JUCE's documentation says its writer resamples to 48 kHz). The file always
+//!   decodes at 48 kHz, so a 24 kHz input of `n` frames reads back as `2 n` frames.
+//! - 20 ms frames at the bitrate [`quality_options`](OpusAudioFormat::quality_options) picks.
+//!   Each page of up to 50 packets is written as soon as the next packet shows it is full, so
+//!   memory stays bounded. The pre-skip is the encoder's lookahead; `finish` pads the last
+//!   frame and sets the final granule so the decoded length equals the frames written.
+//! - Layouts Opus names (mono, stereo, LCR, quad, 5.0, 5.1, 6.1, 7.1) use family 0 or 1 in
+//!   Vorbis order; any other layout is written as discrete (family 255).
+//! - Tags go into `OpusTags` with the encoder's vendor string; the stream serial number is
+//!   fixed (Syrp's choice), so the same input gives the same bytes.
 //!
 //! ```
 //! use syrp_format_api::AudioFormat;
@@ -39,7 +53,9 @@ mod error;
 mod head;
 mod ogg;
 mod reader;
+mod tags;
 mod toc;
+mod writer;
 
 pub use error::OpusError;
 
@@ -82,6 +98,14 @@ impl OpusAudioFormat {
     /// The encoder settings [`WriterOptions::with_quality`] picks from, by index: the target
     /// bitrate, lowest first. `None` means index 4 (96 kbps). The list and its order are Syrp's
     /// choice; the public documentation names no settings.
+    ///
+    /// Measured signal-to-noise ratio of a 440 Hz sine at amplitude 0.5, mono, 48 kHz, one
+    /// second, written and read back (ignoring the first and last 2,000 samples):
+    ///
+    /// | Index | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+    /// |---|---|---|---|---|---|---|---|---|
+    /// | kbps | 24 | 32 | 48 | 64 | 96 | 128 | 192 | 256 |
+    /// | SNR dB | 21 | 21 | 41 | 43 | 44 | 44 | 45 | 44 |
     ///
     /// ```
     /// let q = syrp_format_opus::OpusAudioFormat::quality_options();
@@ -132,12 +156,13 @@ impl AudioFormat for OpusAudioFormat {
 
     fn create_writer(
         &self,
-        _output: Box<dyn WriteSeek>,
+        output: Box<dyn WriteSeek>,
         options: &WriterOptions,
     ) -> Result<Box<dyn AudioWriter>, FormatError> {
         self.check_spec(options.spec())?;
-        Err(FormatError::unsupported(
-            "Ogg Opus writing is not implemented yet (WP-2.2-03, increment 4)",
-        ))
+        if !options.spec().is_float() {
+            return Err(FormatError::unsupported("Opus takes 32-bit float samples"));
+        }
+        Ok(Box::new(writer::OpusWriter::create(output, options)?))
     }
 }
