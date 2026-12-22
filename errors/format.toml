@@ -153,3 +153,46 @@ title = "MP3 ID3v2 feature is not supported"
 severity = "error"
 cause = "The tag uses a feature Syrp does not read: an ID3v2.2 tag with the compression flag set, whose format the standard never defined."
 fix = "Re-tag the file as ID3v2.3 or 2.4."
+
+[[error]]
+code = "SYRP-FORMAT-0300"
+title = "Not an Ogg Opus stream"
+severity = "error"
+cause = "The input does not start with an Ogg page whose first packet is an OpusHead packet."
+fix = "Check that the file is an Ogg Opus (.opus) file; Opus in Matroska or WebM, and Ogg Vorbis, are other formats."
+
+[[error]]
+code = "SYRP-FORMAT-0301"
+title = "OpusHead packet holds impossible values"
+severity = "error"
+cause = "The OpusHead packet is too short, has zero channels, a channel mapping table that does not fit its stream and coupling counts, or a channel count its mapping family cannot have."
+fix = "The file header is corrupt; re-export the file from its source."
+
+[[error]]
+code = "SYRP-FORMAT-0302"
+title = "Opus stream feature is not supported"
+severity = "error"
+cause = "The OpusHead packet has a version this crate does not know, or a channel mapping family other than 0, 1 or 255 (such as ambisonics)."
+fix = "Convert the file to a mapping family 0, 1 or 255 stream with another tool."
+
+[[error]]
+code = "SYRP-FORMAT-0303"
+title = "Ogg pages are damaged"
+severity = "error"
+cause = "The stream has no audio page with a granule position, no tags packet after the header, or a page that cannot be read where the structure requires one."
+fix = "The file is truncated or corrupt; re-export or re-download it."
+
+[[error]]
+code = "SYRP-FORMAT-0304"
+title = "Opus audio packet is malformed"
+severity = "error"
+cause = "An audio packet is empty, has a table of contents whose frame count or duration is impossible, or libopus refused to decode it."
+fix = "The file is corrupt; re-export it, or open it with a tool that conceals the damaged packet."
+
+[[error]]
+code = "SYRP-FORMAT-0305"
+title = "Opus size needs more memory than is available"
+severity = "error"
+cause = "A count or size read from the Ogg Opus file needs an allocation that could not be reserved."
+fix = "Free memory, or check that the file is not corrupt; sizes are checked against the input length first."
+
