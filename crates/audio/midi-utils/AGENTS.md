@@ -12,14 +12,15 @@ Module and file owners (WP-2.1-08 and WP-2.1-09 never edit `Cargo.toml`, `lib.rs
 | Path | Owner |
 |---|---|
 | `src/message/`, `src/sequence.rs`, `src/keyboard.rs`, `src/rpn.rs`; `tests/message.rs`, `tests/sequence.rs`, `tests/keyboard.rs`, `tests/rpn.rs`, `tests/errors.rs` | WP-2.1-07 |
-| `src/file/`, `tests/file.rs` (stub until it lands) | WP-2.1-08 |
-| `src/ump/`, `tests/ump.rs`, `benches/ump.rs` (stubs until it lands) | WP-2.1-09 |
+| `src/file/`, `tests/file.rs` | WP-2.1-08 |
+| `src/ump/`, `tests/ump.rs`, `benches/ump.rs` | WP-2.1-09 |
 
 
 ## Ledger rows
 juce_audio_basics/MidiMessageSequence, juce_audio_basics/MidiKeyboardState,
 juce_audio_basics/MidiRPNDetector, juce_audio_basics/MidiRPNGenerator,
-juce_audio_basics/MidiRPNMessage (WP-2.1-07). WP-2.1-08 and WP-2.1-09 list their own.
+juce_audio_basics/MidiRPNMessage (WP-2.1-07); juce_audio_basics/MidiFile (WP-2.1-08). WP-2.1-09's
+UMP rows are listed with its parity scenarios.
 
 ## Invariants
 - Builders validate like the contract's constructors: out-of-range arguments give
@@ -46,6 +47,12 @@ juce_audio_basics/MidiRPNMessage (WP-2.1-07). WP-2.1-08 and WP-2.1-09 list their
 - Errors continue `errors/midi.toml`: this crate owns `SYRP-MIDI-0005` to `0007` and
   reuses `0002` and `0003` for the cases those entries describe.
 - Name tables follow the MIDI 1.0 and General MIDI Level 1 lists; the wording is Syrp's.
+- file: the byte layout follows the public Standard MIDI Files 1.0 specification; reading keeps
+  every event, including each track's end-of-track event. Errors are `SYRP-MIDIFILE-0001` to
+  `0011` (`errors/midifile.toml`).
+- ump: Midi1ToMidi2Translator holds fixed state per group and channel; the dispatchers allocate
+  only in their constructors and drop and count a SysEx above their capacity; errors are
+  SYRP-UMP-0001 and SYRP-MIDI-0002.
 
 ## Thread affinity
 `message`: builders allocate (they return `MidiMessage`), so message thread only; readers,
@@ -58,6 +65,8 @@ may wait for another UI thread). `new`, `add_listener`, `remove_listener`: messa
 Listener callbacks run on the thread that changed the state.
 `rpn`: all RT-safe (`MidiRpnDetector::try_parse` never allocates); the generator returns
 owned `MidiMessage`s, so it allocates.
+`file`: message thread only; everything allocates.
+`ump`: all RT-safe except the dispatchers' constructors and drops.
 
 ## Stability
 experimental
@@ -66,12 +75,18 @@ experimental
 ```sh
 cargo syrp test --crate syrp-midi-utils
 cargo syrp wp check WP-2.1-07
+cargo syrp wp check WP-2.1-08
+cargo syrp wp check WP-2.1-09
 ```
 Test binaries may install `syrp_rt::GuardedAllocator` (dev-dependency) to prove allocation-free
 paths with `syrp_rt::no_alloc`; `proptest` is a dev-dependency.
 
 ## Known gaps
-WP-2.1-07 is complete (B1 to B6). `MidiKeyboardState` has no `reset()`, and listeners
+WP-2.1-07, WP-2.1-08 and WP-2.1-09 are complete. `MidiKeyboardState` has no `reset()`, and listeners
 cannot be added after the state is shared. Data increment/decrement (96, 97) are not
 interpreted by the RPN detector. None of the Syrp's-choice behaviours above has been
 compared with JUCE by a parity scenario yet.
+file: the scenarios in `parity/scenarios/midi/midi_file/` need a `midi/midi_file` kind in the
+oracle harness before they can run.
+ump: not yet compared with JUCE; scenarios are in parity/scenarios/midi/ump/. The translation
+rules were not checked against M2-104-UM Appendix D directly.
