@@ -72,7 +72,7 @@ jobs:
             done < <(git diff --name-only "origin/$BASE_REF...HEAD")
           fi
           if [ "$macos" = true ]; then
-            echo 'os=["ubuntu-24.04","macos-15","windows-2025"]' >> "$GITHUB_OUTPUT"
+            echo 'os=["ubuntu-24.04","macos-26","windows-2025"]' >> "$GITHUB_OUTPUT"
           else
             echo 'os=["ubuntu-24.04","windows-2025"]' >> "$GITHUB_OUTPUT"
             echo "::notice::no platform code in this PR; macOS runs on main after merge (add the macos label to force it)"
