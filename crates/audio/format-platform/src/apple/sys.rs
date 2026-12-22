@@ -8,6 +8,9 @@ use std::ptr::{self, NonNull};
 use objc2_audio_toolbox as at;
 use objc2_core_audio_types::{AudioBuffer, AudioBufferList, AudioStreamBasicDescription};
 
+use syrp_format_api::{Metadata, MetadataItem};
+
+use super::meta;
 use crate::PlatformError;
 use crate::bridge::StreamBridge;
 use crate::layout::{self, RawLayout};
@@ -233,6 +236,19 @@ impl Decoder {
             TAG_USE_BITMAP => Some(layout::labels_of_mask(raw.bitmap)),
             tag => expand(tag),
         }
+    }
+
+    /// Tags, cue points, loops and the MIDI chunk. Metadata the OS cannot read is left out,
+    /// but a stream error while reading it is reported.
+    pub(super) fn metadata(&mut self) -> Result<Metadata, PlatformError> {
+        let id = self.file.id;
+        let mut metadata =
+            crate::info::metadata(meta::info(id), &meta::markers(id), &meta::regions(id));
+        if let Some(midi) = meta::midi(id) {
+            metadata.push(MetadataItem::Other("midi".to_owned(), midi));
+        }
+        self.check("AudioFileGetProperty", NO_ERR)?;
+        Ok(metadata)
     }
 
     /// Asks for decoded audio in `format`.

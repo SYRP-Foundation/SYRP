@@ -11,7 +11,8 @@ Windows and memory-mapped readers are out of scope.
 | `bridge.rs` | `StreamBridge`: a `ReadSeek` as positioned reads for OS callbacks |
 | `error.rs` | `PlatformError`, codes `SYRP-FORMAT-0400` to `0406` (range reserved to `0449`) |
 | `layout.rs` | Core Audio channel labels and `WAVEFORMATEXTENSIBLE` masks to a `ChannelSet` |
-| `apple/` | `CoreAudioFormat`; `sys.rs` holds the OS calls |
+| `info.rs` | Core Audio's info dictionary, markers and regions to `Metadata` |
+| `apple/` | `CoreAudioFormat`; `sys.rs` holds the decoding calls, `meta.rs` the metadata calls |
 
 ## Ledger rows
 juce_audio_formats/CoreAudioFormat, juce_audio_formats/WindowsMediaAudioFormat.
@@ -19,7 +20,7 @@ juce_audio_formats/CoreAudioFormat, juce_audio_formats/WindowsMediaAudioFormat.
 ## Bindings
 | Crate | Version | Licence | Target |
 |---|---|---|---|
-| `objc2-audio-toolbox`, `objc2-core-audio-types` | 0.3.2 | Zlib OR Apache-2.0 OR MIT | macOS, iOS |
+| `objc2-audio-toolbox`, `objc2-core-audio-types`, `objc2-core-foundation` | 0.3.2 | Zlib OR Apache-2.0 OR MIT | macOS, iOS |
 
 ## Minimum OS versions
 - macOS 10.4 and iOS 2.1: `ExtAudioFile` over `AudioFileOpenWithCallbacks`. Rust's own minimums
@@ -35,6 +36,16 @@ juce_audio_formats/CoreAudioFormat, juce_audio_formats/WindowsMediaAudioFormat.
   order; the reader then reorders. Anything else is discrete, in file order.
 - A seek in a lossy codec starts early (10 packets) and discards,
   so that the decoder's state at the target equals that of one long read.
+
+## CoreAudioFormat metadata keys
+The class documentation names four keys. Each is reported when the file has it:
+
+| Documented key | Where the contract has it |
+|---|---|
+| `midiDataBase64` | `MetadataItem::Other("midi", bytes)`: the CAF `midi` chunk, not Base64 |
+| `tempo` | `Tag::Custom("tempo")` |
+| `timeSig` | `Tag::Custom("time signature")` |
+| `keySig` | `Tag::Custom("key signature")` |
 
 ## Thread affinity
 Readers are `Send` and used by one thread at a time. Nothing here is RT-safe: reading decodes,
@@ -59,7 +70,7 @@ them.
 - `CoreAudioFormat` is read-only, because its documentation lists no writable rates or depths
   (`b3_format_is_read_only_syrp_choice`).
 - `can_read`: any `ftyp` header counts for Core Audio.
+- A Core Audio region's last marker is the loop's last frame.
 
 ## Known gaps
-- `CoreAudioFormat` reports no metadata, and its tests read WAV files only: both follow with B3.
 - `WindowsMediaAudioFormat` (B4) and the parity scenarios (B6) are not built yet.

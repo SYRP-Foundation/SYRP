@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-04", "kind": "added", "summary": "syrp-format-platform: CoreAudioFormat reports tags, cue points, loops and MIDI chunks, tested with files AudioToolbox encodes (increment 3: B3, B5 on macOS)."}

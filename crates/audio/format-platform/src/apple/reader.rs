@@ -103,6 +103,7 @@ impl CoreAudioReader {
         let length = u64::try_from(decoder.length()?).map_err(|_| PlatformError::Unsupported {
             reason: "its length is unknown",
         })?;
+        let metadata = decoder.metadata()?;
         decoder.set_client_format(AudioStreamBasicDescription {
             mSampleRate: format.mSampleRate,
             mFormatID: kAudioFormatLinearPCM,
@@ -127,7 +128,7 @@ impl CoreAudioReader {
             spec,
             dest,
             length,
-            metadata: Metadata::new(),
+            metadata,
             preroll: if independent {
                 0
             } else {

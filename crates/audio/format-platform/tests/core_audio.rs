@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! `CoreAudioFormat` against files `syrp-format-wav` writes (B2, B3).
+//! `CoreAudioFormat` against files AudioToolbox and `syrp-format-wav` write (B2, B3, B5).
 #![cfg(target_os = "macos")]
 
 mod common;
 
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
 
-use common::{RATE, read_at, tone16, wav16};
+use common::apple::{Kind, encode};
+use common::{RATE, read_at, snr, survives_damage, tone, tone16, wav16};
+use proptest::prelude::*;
 use syrp_audio_api::{AudioBlockMut, ChannelSet};
 use syrp_error::Diagnostic;
 use syrp_format_api::{
@@ -43,6 +45,43 @@ fn b2_wav_pcm_decodes_bit_exactly() {
 }
 
 #[test]
+fn b2_caf_float_and_apple_lossless_decode_exactly() {
+    for (kind, bits, sample) in [
+        (Kind::CafF32, 32, SampleKind::Float),
+        (Kind::Alac16M4a, 16, SampleKind::Int),
+    ] {
+        let audio = match kind {
+            Kind::CafF32 => tone(2, FRAMES),
+            _ => tone16(2, FRAMES),
+        };
+        let mut r = open(encode(kind, &audio));
+        assert_eq!(r.spec().channels(), ChannelSet::stereo());
+        assert_eq!(
+            (r.spec().bits_per_sample(), r.spec().sample_kind()),
+            (bits, sample)
+        );
+        assert_eq!(r.length(), FRAMES as u64, "{kind:?}");
+        assert!(read_at(&mut r, 0, FRAMES) == audio, "{kind:?} differs");
+    }
+}
+
+#[test]
+fn b2_aac_has_the_encoded_length_and_no_priming() {
+    let audio = tone(2, FRAMES);
+    let mut r = open(encode(Kind::AacM4a, &audio));
+    assert_eq!(r.spec().sample_rate(), RATE);
+    assert_eq!(
+        (r.spec().bits_per_sample(), r.spec().is_float()),
+        (32, true)
+    );
+    assert_eq!(r.length(), FRAMES as u64);
+    // Any leftover priming would shift the tones and drop the ratio below 10 dB.
+    let ratio = snr(&audio, &read_at(&mut r, 0, FRAMES));
+    println!("AAC SNR: {ratio:.1} dB");
+    assert!(ratio > 30.0, "{ratio:.1} dB");
+}
+
+#[test]
 fn b2_f64_blocks_and_fewer_channels_read_the_same_samples() {
     let audio = tone16(2, 1000);
     let mut r = open(wav16(&audio));
@@ -55,11 +94,38 @@ fn b2_f64_blocks_and_fewer_channels_read_the_same_samples() {
     assert!(out.iter().zip(&audio[0]).all(|(a, b)| *a == f64::from(*b)));
 }
 
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(12))]
+    #[test]
+    fn b5_reads_after_a_seek_equal_one_long_read(
+        reads in proptest::collection::vec((0..FRAMES as u64, 1usize..9000), 1..8)
+    ) {
+        for kind in [Kind::AacM4a, Kind::Alac16M4a, Kind::CafF32] {
+            let mut r = open(encode(kind, &tone16(2, FRAMES)));
+            let whole = read_at(&mut r, 0, FRAMES);
+            for &(start, n) in &reads {
+                let n = n.min(FRAMES - start as usize);
+                let part = read_at(&mut r, start, n);
+                for (p, w) in part.iter().zip(&whole) {
+                    let w = &w[start as usize..start as usize + n];
+                    let bad = p.iter().zip(w).position(|(a, b)| a != b);
+                    prop_assert!(bad.is_none(), "{kind:?} at {start}+{bad:?} of {n}");
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn b2_can_read_asks_audiotoolbox_about_the_header() {
     let format = CoreAudioFormat::new();
     let audio = tone16(2, FRAMES);
-    for (name, bytes) in [("wav", wav16(&audio))] {
+    for (name, bytes) in [
+        ("wav", wav16(&audio)),
+        ("aac", encode(Kind::AacM4a, &audio)),
+        ("alac", encode(Kind::Alac16M4a, &audio)),
+        ("caf", encode(Kind::CafF32, &audio)),
+    ] {
         assert!(format.can_read(&bytes), "{name}: whole file");
         for n in [64, 512, 4096] {
             let e = format
@@ -146,4 +212,14 @@ fn b3_format_is_read_only_syrp_choice() {
         .unwrap();
     assert_eq!(err.code().as_str(), "SYRP-FORMAT-0003");
     assert!(err.to_string().contains("SYRP-FORMAT-0404"), "{err}");
+}
+
+#[test]
+fn b5_damaged_files_never_crash() {
+    let format = CoreAudioFormat::new();
+    let audio = tone16(2, 20_000);
+    survives_damage(&format, &wav16(&audio));
+    for kind in [Kind::AacM4a, Kind::Alac16M4a, Kind::CafF32] {
+        survives_damage(&format, &encode(kind, &audio));
+    }
 }

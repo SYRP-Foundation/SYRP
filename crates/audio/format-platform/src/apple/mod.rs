@@ -8,6 +8,7 @@ use syrp_format_api::{
 
 use crate::PlatformError;
 
+mod meta;
 mod reader;
 mod sys;
 

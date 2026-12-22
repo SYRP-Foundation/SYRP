@@ -35,6 +35,14 @@ mod bridge;
 mod error;
 #[cfg_attr(
     not(any(target_os = "macos", target_os = "ios")),
+    allow(
+        dead_code,
+        reason = "only the Core Audio backend uses it; tested everywhere"
+    )
+)]
+mod info;
+#[cfg_attr(
+    not(any(target_os = "macos", target_os = "ios")),
     allow(dead_code, reason = "only the OS backends use it; tested everywhere")
 )]
 mod layout;
