@@ -29,6 +29,10 @@ juce_graphics/DropShadow, juce_graphics/DropShadowEffect, juce_graphics/GlowEffe
 - `desaturate` weights 0.299 / 0.587 / 0.114; Rgb conversions composite over black;
   single-channel colour is black.
 - `new(.., clear)` always zeroes.
+- Codecs: EXIF orientation is not applied and ICC profiles and gamma are ignored; JPEG default
+  quality is 0.85; PNG writes single-channel as grey+alpha (grey 0); a PNG or GIF with alpha
+  decodes to Argb, otherwise Rgb; GIF is the logical screen with the first frame placed on it;
+  input is capped at 1 GiB and images at 2^28 pixels.
 
 ## Thread affinity
 Any thread; nothing is RT-safe (allocation).
@@ -43,7 +47,14 @@ cargo syrp wp check WP-3.1-03
 ```
 
 ## Third-party crates
-None yet (`proptest` in dev-dependencies). Codec crates arrive with B3.
+- `png` 0.18 (MIT OR Apache-2.0): PNG decode and encode.
+- `zune-jpeg` 0.5 (MIT OR Apache-2.0 OR Zlib): JPEG decode; brings `zune-core`.
+- `jpeg-encoder` 0.7 (MIT OR Apache-2.0): JPEG encode, pure Rust.
+- `gif` 0.14 (MIT OR Apache-2.0): GIF decode (first frame).
+- `image-webp` 0.2 (MIT OR Apache-2.0): WebP decode. Its lossy path has no committed test
+  file yet (no clean-room lossy fixture could be written by hand); lossless is tested.
+- `proptest` (dev only).
+Each codec sits behind `ImageFormat`, so one can be replaced without an API change.
 
 ## Known gaps
 Codecs, `ImageCache`, convolution and effects (next increments); `NativeImageType` and GPU
