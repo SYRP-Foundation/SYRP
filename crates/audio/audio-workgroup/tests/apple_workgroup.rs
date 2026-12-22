@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! WP-2.3-11 B1 and B2 against real `os_workgroup` objects. They come from the public
+//! WP-2.3-11 B1, B2 and B5 against real `os_workgroup` objects. They come from the public
 //! `AudioWorkIntervalCreate`, so no audio device is needed.
 #![cfg(target_os = "macos")]
 
 use std::ffi::{c_char, c_void};
 use std::time::Duration;
 
-use syrp_audio_workgroup::{AudioWorkgroup, WorkgroupError, WorkgroupToken};
+use syrp_audio_workgroup::{AudioWorkgroup, RealtimeRequest, WorkgroupError, WorkgroupToken};
 use syrp_thread::{RealtimeOptions, promote_current_thread};
 
 /// `OS_CLOCK_MACH_ABSOLUTE_TIME` from <os/clock.h>.
@@ -120,4 +120,26 @@ fn b2_a_cancelled_workgroup_refuses_new_threads() {
         drop(token); // leaving is still allowed
         assert_eq!(workgroup.join().unwrap_err(), WorkgroupError::Cancelled);
     });
+}
+
+#[test]
+fn b5_promotion_joins_the_workgroup_and_drop_leaves_it() {
+    std::thread::spawn(|| {
+        let (workgroup, _) = new_workgroup();
+        let request = RealtimeRequest::for_audio(48_000.0, 480)
+            .unwrap()
+            .with_workgroup(workgroup.clone());
+        let promotion = syrp_audio_workgroup::promote_current_thread(&request).unwrap();
+        assert!(promotion.in_workgroup());
+        assert_eq!(
+            syrp_audio_workgroup::promote_current_thread(&request).unwrap_err(),
+            WorkgroupError::AlreadyJoined
+        );
+        assert!(promotion.in_workgroup());
+        drop(promotion);
+        let again = syrp_audio_workgroup::promote_current_thread(&request).unwrap();
+        assert!(again.in_workgroup());
+    })
+    .join()
+    .unwrap();
 }

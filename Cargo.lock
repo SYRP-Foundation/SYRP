@@ -1638,6 +1638,7 @@ dependencies = [
  "libc",
  "syrp-error",
  "syrp-thread",
+ "windows-sys",
 ]
 
 [[package]]
