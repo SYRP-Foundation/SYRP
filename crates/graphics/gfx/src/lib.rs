@@ -8,7 +8,8 @@
 //! - `fill`: [`FillType`].
 //! - [`path`]: [`PathExt`] and [`PathQuery`], building and measuring the contract's
 //!   [`syrp_gfx_api::Path`].
-//! - [`stroke`]: [`stroke_to_path`], the outline of a stroked path.
+//! - [`stroke`]: [`stroke_to_path`], the outline of a stroked path, with [`dashed`] and
+//!   [`stroke_with_arrowheads`].
 //! - [`colours`]: the named colours of JUCE's `Colours` namespace.
 //!
 //! ```
@@ -34,4 +35,4 @@ pub use path::{
     FlatSegment, NearestPoint, PathExt, PathFlattener, PathQuery, RectCorners,
     TOLERANCE_FOR_MEASUREMENT, TOLERANCE_FOR_TESTING,
 };
-pub use stroke::stroke_to_path;
+pub use stroke::{Arrowhead, dashed, stroke_to_path, stroke_with_arrowheads};

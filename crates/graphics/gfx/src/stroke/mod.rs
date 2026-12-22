@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! Turning a stroked path into the outline of its stroke: [`stroke_to_path`].
+//! Turning a stroked path into the outline of its stroke: [`stroke_to_path`],
+//! [`stroke_with_arrowheads`] and [`dashed`].
 
+mod arrow;
+mod dash;
 mod outline;
 
 use syrp_geom::AffineTransform;
 use syrp_gfx_api::{Path, PathView, StrokeRef};
+
+pub use arrow::{Arrowhead, stroke_with_arrowheads};
+pub use dash::dashed;
+use outline::Pen;
 
 /// The outline of `path` drawn with `stroke`: filling the result under its (non-zero) fill rule
 /// paints what the stroke covers.
@@ -22,6 +29,7 @@ use syrp_gfx_api::{Path, PathView, StrokeRef};
 /// - A subpath that is drawn but has no length gives a dot with `Round` (a circle) and `Square`
 ///   (an upright square) caps, and nothing with `Butt`. One that is only a starting point, and
 ///   a stroke of width 0, give nothing.
+/// - Dashes are cut first, by the rules of [`dashed`], and each is stroked with the caps above.
 /// - A cusp inside a curve is rounded, whatever the join.
 ///
 /// The outline can overlap itself on the inside of a corner. The overlaps are always inside the
@@ -47,7 +55,29 @@ pub fn stroke_to_path<'p, 's>(
     transform: &AffineTransform,
     tolerance: f32,
 ) -> Path {
+    let stroke = stroke.into();
     let mut out = Path::new();
-    outline::Pen::new(stroke.into(), tolerance).stroke(path.into(), transform, &mut out);
+    let pen = Pen::new(stroke, tolerance);
+    stroke_view(path.into(), stroke, pen, transform, tolerance, &mut out);
     out
+}
+
+/// Strokes `path` with `pen` after cutting it into the dashes of `stroke`, if it has any.
+fn stroke_view(
+    path: PathView<'_>,
+    stroke: StrokeRef<'_>,
+    mut pen: Pen,
+    transform: &AffineTransform,
+    tolerance: f32,
+    out: &mut Path,
+) {
+    if stroke.dashes().iter().any(|d| *d > 0.0) {
+        // Every dash has the stroke's own caps.
+        (pen.start_cap, pen.end_cap) = (stroke.cap(), stroke.cap());
+        let (lengths, offset) = (stroke.dashes(), stroke.dash_offset());
+        let dashes = dashed(path, lengths, offset, transform, tolerance);
+        pen.stroke(dashes.as_view(), &AffineTransform::IDENTITY, out);
+    } else {
+        pen.stroke(path, transform, out);
+    }
 }

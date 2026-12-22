@@ -26,6 +26,17 @@ pub enum ProcessorError {
     /// The processor accepts neither the requested layout nor an alternative
     /// (`SYRP-PROCESSOR-0002`).
     LayoutRejected,
+    /// Audio was passed to a runtime that is not prepared (`SYRP-PROCESSOR-0003`).
+    NotPrepared,
+    /// The block's sample type is not the prepared precision (`SYRP-PROCESSOR-0004`).
+    PrecisionMismatch,
+    /// The block has fewer channels than the bus layout needs (`SYRP-PROCESSOR-0005`).
+    TooFewChannels,
+    /// A block above the prepared size carries more events than can be split
+    /// (`SYRP-PROCESSOR-0006`).
+    TooManyEvents,
+    /// Memory for processing could not be allocated (`SYRP-PROCESSOR-0007`).
+    OutOfMemory,
     /// The processor or the plugin contract failed; the code is the inner error's.
     Plugin(PluginError),
 }
@@ -37,6 +48,17 @@ impl fmt::Display for ProcessorError {
                 "the bus layout cannot change while the processor is prepared"
             }
             ProcessorError::LayoutRejected => "the processor does not support the bus layout",
+            ProcessorError::NotPrepared => "the processor is not prepared",
+            ProcessorError::PrecisionMismatch => {
+                "the block's sample type is not the prepared precision"
+            }
+            ProcessorError::TooFewChannels => {
+                "the block has fewer channels than the bus layout needs"
+            }
+            ProcessorError::TooManyEvents => {
+                "a block above the prepared size carries too many events to split"
+            }
+            ProcessorError::OutOfMemory => "out of memory while preparing the processor",
             ProcessorError::Plugin(inner) => return inner.fmt(f),
         })
     }
@@ -49,6 +71,11 @@ impl Diagnostic for ProcessorError {
         ErrorCode::new(match self {
             ProcessorError::LayoutWhilePrepared => "SYRP-PROCESSOR-0001",
             ProcessorError::LayoutRejected => "SYRP-PROCESSOR-0002",
+            ProcessorError::NotPrepared => "SYRP-PROCESSOR-0003",
+            ProcessorError::PrecisionMismatch => "SYRP-PROCESSOR-0004",
+            ProcessorError::TooFewChannels => "SYRP-PROCESSOR-0005",
+            ProcessorError::TooManyEvents => "SYRP-PROCESSOR-0006",
+            ProcessorError::OutOfMemory => "SYRP-PROCESSOR-0007",
             ProcessorError::Plugin(inner) => return inner.code(),
         })
     }

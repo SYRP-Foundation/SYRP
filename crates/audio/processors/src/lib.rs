@@ -7,9 +7,9 @@
 //! follows the same rules.
 //!
 //! ```
-//! use syrp_audio_api::ProcessConfig;
+//! use syrp_audio_api::{AudioBlockMut, ProcessConfig};
 //! use syrp_plugin_api::*;
-//! use syrp_processors::ProcessorRuntime;
+//! use syrp_processors::{EventIo, ProcessorRuntime};
 //!
 //! struct Silence;
 //! impl Processor for Silence {
@@ -21,15 +21,21 @@
 //!
 //! let mut runtime = ProcessorRuntime::new(Silence)?;
 //! runtime.prepare(&ProcessConfig::new(48_000.0, 512)?)?;
-//! assert!(runtime.is_prepared());
+//!
+//! let mut samples = [1.0f32; 2 * 64];
+//! let audio = AudioBlockMut::new(&mut samples, 2, 64, 64)?;
+//! runtime.process_f32(audio, 2, EventIo::none(), &ParamChanges::new(), None)?;
+//! assert_eq!(samples, [0.0; 2 * 64]);
 //! runtime.release();
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
 mod error;
 mod layout;
+mod process;
 mod runtime;
 
 pub use error::ProcessorError;
 pub use layout::{BusDirection, BusRef};
+pub use process::EventIo;
 pub use runtime::ProcessorRuntime;

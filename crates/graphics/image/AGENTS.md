@@ -29,6 +29,8 @@ juce_graphics/DropShadow, juce_graphics/DropShadowEffect, juce_graphics/GlowEffe
 - `desaturate` weights 0.299 / 0.587 / 0.114; Rgb conversions composite over black;
   single-channel colour is black.
 - `new(.., clear)` always zeroes.
+- Cache and kernel: no timer thread, idle images drop on use or `release_unused_images`; hashes are
+  FNV-1a (bytes, path text); kernel edges read as transparent; Gaussian sigma is radius / 2.
 - Codecs: EXIF orientation is not applied and ICC profiles and gamma are ignored; JPEG default
   quality is 0.85; PNG writes single-channel as grey+alpha (grey 0); a PNG or GIF with alpha
   decodes to Argb, otherwise Rgb; GIF is the logical screen with the first frame placed on it;

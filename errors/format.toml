@@ -293,3 +293,17 @@ title = "Read-ahead buffer cannot be allocated"
 severity = "error"
 cause = "The channel count times the number of frames to buffer needs more memory than is available."
 fix = "Ask for fewer frames; a few seconds of audio is usually enough."
+
+[[error]]
+code = "SYRP-FORMAT-0306"
+title = "OpusTags packet is malformed"
+severity = "error"
+cause = "The OpusTags packet has no marker, or its vendor string, comment count or a comment length runs past the packet."
+fix = "The file's tags are corrupt; strip them with another tool or re-export the file."
+
+[[error]]
+code = "SYRP-FORMAT-0307"
+title = "Opus encoder failed"
+severity = "error"
+cause = "libopus refused to create the encoder or to encode a frame, for example because of the channel layout or an allocation failure."
+fix = "Check the channel count (at most 255) and the sample rate (8, 12, 16, 24 or 48 kHz); retry with less memory pressure."

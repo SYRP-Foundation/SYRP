@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
 //! B1: ownership and lifecycle.
 
-use syrp_audio_api::{Precision, ProcessConfig};
+use syrp_audio_api::ProcessConfig;
 use syrp_error::Diagnostic;
 use syrp_plugin_api::{
     ParamLayout, ParamRange, ParamSpec, Params, PluginError, PrepareCtx, ProcessIo, Processor,
@@ -117,11 +117,6 @@ fn b1_contract_errors_are_wrapped_with_their_own_code() {
     let error = ProcessorRuntime::new(probe).unwrap_err();
     assert_eq!(error.code(), PluginError::DuplicateParamId.code());
     assert_eq!(error.to_string(), PluginError::DuplicateParamId.to_string());
-
-    let mut runtime = ProcessorRuntime::new(Probe::default()).unwrap();
-    let double = config(48_000.0).with_precision(Precision::Double);
-    let error = runtime.prepare(&double).unwrap_err();
-    assert_eq!(error, PluginError::PrecisionUnsupported.into());
 }
 
 #[test]
@@ -148,6 +143,11 @@ fn b1_every_error_code_is_catalogued() {
     for error in [
         ProcessorError::LayoutWhilePrepared,
         ProcessorError::LayoutRejected,
+        ProcessorError::NotPrepared,
+        ProcessorError::PrecisionMismatch,
+        ProcessorError::TooFewChannels,
+        ProcessorError::TooManyEvents,
+        ProcessorError::OutOfMemory,
     ] {
         let line = format!("code = \"{}\"", error.code().as_str());
         assert!(catalogue.lines().any(|l| l == line), "{line}");

@@ -4,19 +4,21 @@
 use std::fmt;
 use std::sync::Arc;
 
-use syrp_audio_api::ProcessConfig;
+use syrp_audio_api::{Precision, ProcessConfig};
 use syrp_plugin_api::{
     ParamHandles, ParamLayout, Params, Prepared, Processor, Tail, prepare_processor,
 };
 
 use crate::ProcessorError;
 use crate::layout::LayoutState;
+use crate::process::Engine;
 
 /// What a successful `prepare` leaves behind until `release`.
-#[derive(Debug, Clone, Copy)]
-struct Active {
-    config: ProcessConfig,
+#[derive(Debug)]
+pub(crate) struct Active {
+    pub(crate) config: ProcessConfig,
     prepared: Prepared,
+    pub(crate) engine: Engine,
 }
 
 /// Owns a processor and drives it for a host.
@@ -54,11 +56,11 @@ struct Active {
 /// ```
 #[doc(alias = "AudioProcessor")]
 pub struct ProcessorRuntime<P: Processor + ?Sized> {
-    param_layout: Arc<ParamLayout>,
-    params: Arc<Params>,
+    pub(crate) param_layout: Arc<ParamLayout>,
+    pub(crate) params: Arc<Params>,
     pub(crate) buses: LayoutState,
-    active: Option<Active>,
-    processor: Box<P>,
+    pub(crate) active: Option<Active>,
+    pub(crate) processor: Box<P>,
 }
 
 impl<P: Processor> ProcessorRuntime<P> {
@@ -85,10 +87,10 @@ impl<P: Processor + ?Sized> ProcessorRuntime<P> {
     pub fn from_box(mut processor: Box<P>) -> Result<Self, ProcessorError> {
         let mut layout = ParamLayout::new();
         processor.register_params(&mut layout)?;
-        let params = Params::new(&layout)?;
+        let params = Arc::new(Params::new(&layout)?);
         Ok(Self {
             param_layout: Arc::new(layout),
-            params: Arc::new(params),
+            params,
             buses: LayoutState::new(processor.default_layout()),
             active: None,
             processor,
@@ -100,10 +102,12 @@ impl<P: Processor + ?Sized> ProcessorRuntime<P> {
     /// Calling it again while prepared prepares again at the new configuration, without a
     /// [`release`](Self::release) in between.
     ///
-    /// Fails with whatever [`Processor::prepare`] returns, and with
-    /// [`PluginError::PrecisionUnsupported`](syrp_plugin_api::PluginError::PrecisionUnsupported)
-    /// for double precision on a processor without it. After a failure the runtime is released,
-    /// even if it was prepared before, because the processor may have changed part of its state.
+    /// A processor without double precision can still be prepared for it: it is then prepared for
+    /// single precision, and [`process_f64`](Self::process_f64) converts.
+    ///
+    /// Fails with whatever [`Processor::prepare`] returns, or with
+    /// [`ProcessorError::OutOfMemory`]. After a failure the runtime is released, even if it was
+    /// prepared before, because the processor may have changed part of its state.
     /// ```
     /// # use syrp_plugin_api::*; use syrp_audio_api::ProcessConfig; struct P; impl Processor for P { fn prepare(&mut self, _: &ProcessConfig, _: &mut PrepareCtx<'_>) -> Result<(), PluginError> { Ok(()) } fn process(&mut self, _: &mut ProcessIo<'_>, _: &Params, _: &mut RtCtx<'_>) {} }
     /// let mut runtime = syrp_processors::ProcessorRuntime::new(P).unwrap();
@@ -114,10 +118,19 @@ impl<P: Processor + ?Sized> ProcessorRuntime<P> {
     #[doc(alias = "prepareToPlay")]
     pub fn prepare(&mut self, config: &ProcessConfig) -> Result<(), ProcessorError> {
         self.active = None;
-        let prepared = prepare_processor(&mut *self.processor, config, &self.param_layout)?;
+        let double = config.precision() == Precision::Double;
+        let converts = double && !self.processor.supports_double_precision();
+        let native = if converts {
+            config.with_precision(Precision::Single)
+        } else {
+            *config
+        };
+        let prepared = prepare_processor(&mut *self.processor, &native, &self.param_layout)?;
+        let changes = prepared.param_change_capacity();
         self.active = Some(Active {
             config: *config,
             prepared,
+            engine: Engine::new(&native, converts, self.layout(), changes)?,
         });
         Ok(())
     }
@@ -157,7 +170,7 @@ impl<P: Processor + ?Sized> ProcessorRuntime<P> {
     #[doc(alias = "getBlockSize")]
     #[must_use]
     pub fn config(&self) -> Option<ProcessConfig> {
-        Some(self.active?.config)
+        Some(self.active.as_ref()?.config)
     }
 
     /// The capacity to give the block's [`ParamChanges`](syrp_plugin_api::ParamChanges) stream,
@@ -172,6 +185,7 @@ impl<P: Processor + ?Sized> ProcessorRuntime<P> {
     #[must_use]
     pub fn param_change_capacity(&self) -> usize {
         self.active
+            .as_ref()
             .map_or(0, |active| active.prepared.param_change_capacity())
     }
 
