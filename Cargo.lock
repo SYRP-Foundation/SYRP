@@ -1532,6 +1532,7 @@ dependencies = [
  "sha2",
  "syrp-error",
  "syrp-io",
+ "syrp-maths",
  "whirlpool",
 ]
 
