@@ -215,7 +215,7 @@ impl fmt::Debug for MixerInputs {
 ///
 /// [`new`](Self::new) returns the mixer, which goes to the audio thread, and a [`MixerInputs`]
 /// handle that adds and removes inputs while it plays. Rendering never locks, allocates or
-/// frees. Each input renders into a silent block, and nothing limits or scales the sum.
+/// frees. Every input is handed a silent block to render into, and nothing limits or scales the sum.
 /// Channels from [`MAX_CHANNELS`] up are silent, and so is an unprepared mixer. Drop the mixer
 /// off the audio thread.
 ///

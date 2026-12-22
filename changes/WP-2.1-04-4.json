@@ -1,0 +1,1 @@
+{"wp":"WP-2.1-04","kind":"added","summary":"syrp-audio-basics adds ResamplingAudioSource, and the WindowedSinc interpolator is about seven times faster."}
