@@ -160,3 +160,24 @@ title = "Invalid stored properties"
 severity = "error"
 cause = "The data is not a property set that Syrp stored: it is corrupt, cut short, repeats a name, or was written by another program such as a JUCE application."
 fix = "Restore the file from a backup or delete it to start with empty settings, and pass restore_from_xml only elements that create_xml made."
+
+[[error]]
+code = "SYRP-STATE-0024"
+title = "No application name for the settings file"
+severity = "error"
+cause = "The options' application name is empty, or has no characters that a file name can hold."
+fix = "Pass the application's name to PropertiesFileOptions::new."
+
+[[error]]
+code = "SYRP-STATE-0025"
+title = "No library sub-folder for the settings file"
+severity = "error"
+cause = "The options' macOS library sub-folder was set to an empty name, and settings files must not sit directly in Library."
+fix = "Keep the default, or call PropertiesFileOptions::with_osx_library_sub_folder with Application Support or Preferences."
+
+[[error]]
+code = "SYRP-STATE-0026"
+title = "No settings folder"
+severity = "error"
+cause = "The platform did not give a folder for application settings, for example because the user has no home folder."
+fix = "Set HOME for the process, or choose the folder yourself with PropertiesFileOptions::with_base_directory."

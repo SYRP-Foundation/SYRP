@@ -29,7 +29,7 @@
 //! subtree elsewhere, such as in another process.
 //!
 //! Application settings are separate from the store: a [`PropertySet`] is a thread-safe set of
-//! named strings.
+//! named strings, and [`PropertiesFileOptions`] say where a settings file belongs.
 //!
 //! ```
 //! use syrp_state::Store;
@@ -60,6 +60,7 @@ mod error;
 mod log;
 mod node;
 pub mod persist;
+mod properties_options;
 mod property_set;
 mod store;
 pub mod sync;
@@ -70,6 +71,7 @@ pub use delivery::Subscription;
 pub use error::{StateError, StateErrorKind, StreamError};
 pub use log::{Change, LogCursor, LogRecord};
 pub use node::{NodeKey, NodeRef, Properties};
+pub use properties_options::{PropertiesFileOptions, StorageFormat};
 pub use property_set::{PropertySet, PropertyText};
 pub use store::Store;
 pub use syrp_error::Diagnostic;
