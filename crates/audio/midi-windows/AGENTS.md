@@ -2,8 +2,8 @@
 
 ## Purpose
 Layer L3 Windows MIDI backends (master plan §6), implementing `syrp-device-api`'s MIDI traits
-for what JUCE documents as MidiInput, MidiOutput and MidiDeviceInfo. So far: the OS-neutral
-port logic for WinMM. Written from Microsoft's public documentation.
+for what JUCE documents as MidiInput, MidiOutput and MidiDeviceInfo. WinMM is here; Windows
+MIDI Services follows. Written from Microsoft's public documentation.
 
 | Path | What |
 |---|---|
@@ -11,14 +11,15 @@ port logic for WinMM. Written from Microsoft's public documentation.
 | `src/driver.rs`, `src/mock.rs` | The private `WinMmDriver` seam and its test double |
 | `src/input.rs` | Input sink, buffer cycle, `MidiInput` |
 | `src/ports.rs`, `src/backend.rs` | Ids and names; `MidiDeviceType`, outputs, hot-plug (B2) |
+| `src/winmm.rs` | Windows only: the FFI and `WinMmDeviceType` |
 | `src/error.rs` | `WindowsMidiError`, `SYRP-DEVICE-0800` to `0899` in `errors/device.toml` |
 
 ## Ledger rows
 juce_audio_devices/MidiInput, juce_audio_devices/MidiOutput
 
 ## Invariants
-- All logic sits above `WinMmDriver` and is tested with the mock on every OS. The
-  driver implementation only translates calls, and will hold all the `unsafe`.
+- All logic sits above `WinMmDriver` and is tested with the mock on every OS; `winmm.rs` only
+  translates calls. Every `unsafe` is in `winmm.rs`.
 - Nothing reached from `InputSink::handle` calls WinMM, which can deadlock inside its callback.
   Returned buffers go to a refill thread, which is joined before the port closes. Microsoft
   advises plenty of buffers for this design, hence `BUFFER_COUNT` of 32.
@@ -36,7 +37,13 @@ experimental
 ## How to test
 ```sh
 cargo syrp test --crate syrp-midi-windows
+cargo clippy -p syrp-midi-windows --all-targets --target x86_64-pc-windows-msvc
+cargo test -p syrp-midi-windows -- --ignored   # device lab: a loopback cable, an unplug
 ```
+
+## Dependencies
+`windows-sys` 0.61 (MIT OR Apache-2.0; Microsoft, active; already used by syrp-io and others;
+import libraries only, no build script). Raw bindings are enough for WinMM's C API.
 
 ## Open questions
 Syrp's choices, where the documentation is silent:
@@ -48,8 +55,8 @@ Syrp's choices, where the documentation is silent:
 - A SysEx send waits for the driver, up to about three times the DIN cable time plus 1 s.
 
 ## Known gaps
-- The WinMM driver (B2), Windows MIDI Services (B3), UMP and virtual endpoints (B4) and their tests (B5): the next
+- Windows MIDI Services (B3), UMP and virtual endpoints (B4) and their tests (B5): the next
   increments of WP-2.2-13.
 - `DeviceError` has no variant for a driver error or a port in use elsewhere, so trait methods
-  return the nearest one.
+  return the nearest one; `WinMmDeviceType::last_error` has the Windows code.
 - `DeviceChange` cannot say whether a change is of an input or an output; the id's prefix does.

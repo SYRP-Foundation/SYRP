@@ -17,7 +17,7 @@ const MIDIERR_NOTREADY: u32 = 67;
 /// What went wrong in a Windows MIDI backend, catalogued in `errors/device.toml`.
 ///
 /// The `syrp-device-api` traits can only return a [`DeviceError`], so each value maps to the
-/// nearest one through `From`.
+/// nearest one through `From`; `WinMmDeviceType::last_error` has the original.
 /// ```
 /// use syrp_device_api::DeviceError;
 /// use syrp_midi_windows::WindowsMidiError;
