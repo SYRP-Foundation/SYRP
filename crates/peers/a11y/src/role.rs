@@ -119,7 +119,7 @@ impl Role {
         Self::Unspecified,
     ];
 
-    /// The AccessKit role this one becomes. In a tree it is refined
+    /// The AccessKit role this one becomes. [`TreeBuilder`](crate::TreeBuilder) refines it
     /// for text: a protected [`Role::EditableText`] becomes a password input, one with
     /// several lines a multi-line input, and an editable [`Role::ComboBox`] an editable
     /// combo box.

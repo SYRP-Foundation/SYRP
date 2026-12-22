@@ -14,8 +14,10 @@ layer = "L3"
 wp = "WP-3.1-13"
 
 [dependencies]
+syrp-error = { version = "0.0.1", path = "../../foundation/error" }
 syrp-geom = { version = "0.0.1", path = "../../foundation/geom" }
 syrp-peer-api = { version = "0.0.1", path = "../../contracts/peer-api" }
+unicode-segmentation = "1.12"
 
 [lints]
 workspace = true

@@ -1,0 +1,9 @@
+# Error catalogue: accessibility (syrp-a11y). Never renumber.
+# 0001-0049: platform adapters. 0050 and up: the element model and the headless reader.
+
+[[error]]
+code = "SYRP-ACCESS-0050"
+title = "Two accessible elements share an id"
+severity = "error"
+cause = "The element tree given to TreeBuilder::update holds the same ElementId twice. Ids name one element for its whole lifetime, so assistive technology could not tell the two apart. The builder kept its previous tree."
+fix = "Derive each ElementId from something unique to the component, such as its ComponentId, and add every component to the tree once."
