@@ -7,11 +7,13 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::thread;
 
-use syrp_events::{ActionBroadcaster, Broadcaster, ChangeBroadcaster, EventLoop, Subscription};
+use syrp_events::{
+    ActionBroadcaster, Broadcaster, ChangeBroadcaster, EventLoop, Subscription, Timer, Updater,
+};
 use syrp_loop_api::{ManualLoop, MessageThread, TaskSender};
 
 mod common;
-use common::Driver;
+use common::{Driver, ms};
 
 type Log<T> = Rc<RefCell<Vec<T>>>;
 
@@ -264,4 +266,60 @@ fn dropping_action_broadcaster<D: Driver>() {
 fn b5_dropping_the_action_broadcaster_drops_undelivered_messages() {
     dropping_action_broadcaster::<ManualLoop>();
     dropping_action_broadcaster::<EventLoop>();
+}
+
+fn timer_updater_broadcaster_chain<D: Driver>() {
+    let lp = D::create();
+    let b = Arc::new(Broadcaster::new(lp.task_sender()));
+    let log: Log<(char, u32)> = Rc::default();
+    let _s = lp.token(|mt| b.subscribe(mt, logger(&log, 'a')));
+    // A worker thread's trigger reaches the updater, which broadcasts; a timer stops it all.
+    let bb = b.clone();
+    let up = Arc::new(Updater::new(lp.task_sender(), move |_| bb.send(7)));
+    let u = up.clone();
+    thread::spawn(move || (0..100).for_each(|_| u.trigger()))
+        .join()
+        .unwrap();
+    let done = Rc::new(std::cell::Cell::new(false));
+    let d = done.clone();
+    let t = Timer::new(move |_| d.set(true));
+    lp.token(|mt| t.start(&lp, mt, ms(20)));
+    while !done.get() {
+        lp.pass_time(ms(5));
+    }
+    lp.token(|mt| t.stop(mt));
+    lp.settle();
+    assert_eq!(*log.borrow(), [('a', 7)]);
+}
+
+#[test]
+fn b6_timer_updater_and_broadcaster_work_together_on_both_loops() {
+    timer_updater_broadcaster_chain::<ManualLoop>();
+    timer_updater_broadcaster_chain::<EventLoop>();
+}
+
+#[test]
+fn b7_the_migration_page_maps_every_juce_class() {
+    let page = include_str!("../../../../docs/migration/timers-and-broadcasters.md");
+    let table: Vec<&str> = page.lines().filter(|l| l.starts_with("| `")).collect();
+    for juce in [
+        "Timer",
+        "MultiTimer",
+        "TimedCallback",
+        "Timer::callAfterDelay",
+        "AsyncUpdater",
+        "LockingAsyncUpdater",
+        "ChangeBroadcaster",
+        "ChangeListener",
+        "ActionBroadcaster",
+        "ActionListener",
+    ] {
+        let row = format!("`{juce}");
+        assert!(
+            table.iter().any(|l| l.starts_with(&format!("| {row}"))),
+            "{juce} has no row"
+        );
+    }
+    assert!(page.contains("Coalescer"));
+    assert!(page.contains("## Why a Syrp timer needs a loop and a token"));
 }
