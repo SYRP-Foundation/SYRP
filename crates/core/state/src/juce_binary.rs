@@ -2,14 +2,19 @@
 //! documentation.
 
 use std::collections::HashSet;
+use std::io::{Read, Write};
 
+use syrp_io::{
+    GzipCompressorOutputStream, GzipDecompressorInputStream, GzipFormat, IoError,
+    MemoryInputStream, MemoryOutputStream,
+};
 use syrp_loop_api::MessageThread;
 use syrp_var::{Identifier, Var, VarView};
 
 use crate::binary::reserved;
 use crate::persist::{Entry, MAX_VALUE_DEPTH, ReadLimits, install};
 use crate::store::Node;
-use crate::{NodeRef, StateError, StateErrorKind, Store};
+use crate::{NodeRef, StateError, StateErrorKind, Store, StreamError};
 
 const INT: u8 = 1;
 const TRUE: u8 = 2;
@@ -161,6 +166,46 @@ pub fn write_binary(store: &Store, node: &NodeRef) -> Result<Vec<u8>, StateError
         stack.extend(slot.children.iter().rev());
     }
     Ok(out)
+}
+
+/// [`write_binary`] in a zlib container, which JUCE's `ValueTree::readFromGZIPData` reads.
+///
+/// The compressed bytes may differ from JUCE's, because they depend on the compressor; what they
+/// unpack to does not.
+///
+/// # Errors
+/// [`StreamError::State`] as for [`write_binary`], or [`StreamError::Io`] from the compressor.
+///
+/// ```
+/// # syrp_loop_api::ManualLoop::new().with_token(|mt| {
+/// use syrp_state::{Store, juce_compat::{read_binary_gzip, write_binary_gzip}, persist::ReadLimits};
+/// let store = Store::new();
+/// let root = store.create(mt, syrp_var::Identifier::new("Root"));
+/// let bytes = write_binary_gzip(&store, &root).unwrap();
+/// let copy = read_binary_gzip(&store, mt, &bytes, ReadLimits::new()).unwrap();
+/// assert!(store.is_equivalent(&root, &copy).unwrap());
+/// # });
+/// ```
+pub fn write_binary_gzip(store: &Store, node: &NodeRef) -> Result<Vec<u8>, StreamError> {
+    let bytes = write_binary(store, node)?;
+    let out = MemoryOutputStream::new();
+    let mut zlib = GzipCompressorOutputStream::with_options(out, None, GzipFormat::Zlib);
+    zlib.write_all(&bytes).map_err(IoError::from)?;
+    Ok(zlib.finish()?.data().to_vec())
+}
+
+/// Unpacks a zlib container of at most `max_bytes`.
+fn inflate(bytes: &[u8], max_bytes: usize) -> Result<Vec<u8>, StateError> {
+    let source = MemoryInputStream::new(bytes);
+    let zlib = GzipDecompressorInputStream::new(source, GzipFormat::Zlib);
+    let mut plain = Vec::new();
+    zlib.take((max_bytes as u64).saturating_add(1))
+        .read_to_end(&mut plain)
+        .map_err(|_| INVALID)?;
+    if plain.len() > max_bytes {
+        return Err(LIMIT);
+    }
+    Ok(plain)
 }
 
 struct Reader<'a> {
@@ -379,4 +424,32 @@ pub fn read_binary(
         values: limits.max_values(),
     };
     Ok(install(store, reader.tree(limits.max_depth())?))
+}
+
+/// Reads [`write_binary`]'s layout from a zlib container, as JUCE's
+/// `ValueTree::readFromGZIPData` does.
+///
+/// # Errors
+/// As for [`read_binary`]. [`ReadLimits::max_bytes`] applies before and after unpacking, and a
+/// damaged or cut-off container is `SYRP-STATE-0013`.
+///
+/// ```
+/// # syrp_loop_api::ManualLoop::new().with_token(|mt| {
+/// use syrp_state::{StateErrorKind, Store, juce_compat::read_binary_gzip, persist::ReadLimits};
+/// let error = read_binary_gzip(&Store::new(), mt, b"T\0\0\0", ReadLimits::new()).unwrap_err();
+/// assert_eq!(error.kind(), StateErrorKind::InvalidBinary);
+/// # });
+/// ```
+#[doc(alias = "readFromGZIPData")]
+pub fn read_binary_gzip(
+    store: &Store,
+    mt: &MessageThread<'_>,
+    bytes: &[u8],
+    limits: ReadLimits,
+) -> Result<NodeRef, StateError> {
+    if bytes.len() > limits.max_bytes() {
+        return Err(LIMIT);
+    }
+    let plain = inflate(bytes, limits.max_bytes())?;
+    read_binary(store, mt, &plain, limits)
 }

@@ -614,6 +614,7 @@ impl Store {
         let mut inner = self.inner.borrow_mut();
         let source = inner.node_mut(from.key);
         let props = std::mem::take(&mut source.props);
+        source.added.clear();
         let children = std::mem::take(&mut source.children);
         let old: Vec<_> = inner.node(target).props.iter().map(|p| p.0).collect();
         for id in old {

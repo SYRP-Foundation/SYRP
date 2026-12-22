@@ -143,8 +143,11 @@ Instructions per operation from `cargo bench -p syrp-state` (Callgrind, release,
 | `set_property` (`f64`), listener on node and parent | 902 | 922 | 942 |
 
 ## Known gaps
-WP-1.2-08 is in progress: `juce_compat` has the plain binary layout (B2) but not yet its compressed
-form, XML (B3) or settings files (B5). CI's rustdoc run does not turn the feature on, so check its pages with
+WP-1.2-08 is in progress: `juce_compat` has the binary (B2) and XML (B3) forms but not yet
+settings files (B5). `juce_text.rs` writes XML because `syrp_var`'s writer lays text out
+differently. No scenario shows where JUCE wraps a long tag that directly follows text. JUCE reads
+an attribute whose name starts with a digit; `syrp_var` rejects it, so such a tree needs the
+binary form. CI's rustdoc run does not turn the feature on, so check its pages with
 `RUSTDOCFLAGS="-D warnings" cargo doc -p syrp-state --no-deps --features juce-compat`.
 WP-1.2-06 (B1-B6) is complete.
 `PropertiesFile::new` takes the message loop as well as the options, because delayed saves and

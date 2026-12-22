@@ -113,10 +113,13 @@ pub fn build(store: &Store, mt: &MessageThread<'_>, step: &Var, lossy: bool) -> 
     nodes.into_iter().next()
 }
 
-/// Every `write_tree` step with the record of what JUCE wrote for it.
-pub fn write_trees() -> Vec<(String, Var, Var)> {
-    let steps = items(&field(&json::parse(WRITE_TREES).unwrap(), "steps"));
-    let written = items(&json::parse(FIXTURES).unwrap());
+pub fn steps(scenario: &str) -> Vec<Var> {
+    items(&field(&json::parse(scenario).unwrap(), "steps"))
+}
+
+/// Pairs steps with their records in a fixture.
+pub fn with_names(steps: Vec<Var>, written: &str) -> Vec<(String, Var, Var)> {
+    let written = items(&json::parse(written).unwrap());
     assert_eq!(steps.len(), written.len());
     let steps = steps.into_iter().zip(written);
     steps
@@ -128,14 +131,15 @@ pub fn write_trees() -> Vec<(String, Var, Var)> {
         .collect()
 }
 
+/// Every step of `write_trees.json` with the record of what JUCE wrote for it.
+pub fn write_trees() -> Vec<(String, Var, Var)> {
+    with_names(steps(WRITE_TREES), FIXTURES)
+}
+
 /// Whether `ours` is what JUCE wrote; `encode` gives the form a short output is recorded in.
 pub fn is_recorded(ours: &[u8], recorded: &str, encode: impl Fn(&[u8]) -> String) -> bool {
     match recorded.strip_prefix("sha256:") {
         Some(hash) => syrp_crypto::Sha256::from_bytes(ours).to_hex_string() == hash,
         None => encode(ours) == recorded,
     }
-}
-
-pub fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }

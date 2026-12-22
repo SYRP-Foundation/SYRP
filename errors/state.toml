@@ -202,3 +202,10 @@ title = "JUCE's layout cannot hold a name or value"
 severity = "error"
 cause = "A node type or property name is empty, a name or string contains a zero character, or a value or list is 2 GiB or larger."
 fix = "Change the name or value before writing it with juce_compat, or save with syrp_state::persist, which holds any tree."
+
+[[error]]
+code = "SYRP-STATE-0030"
+title = "The XML is not as JUCE writes a ValueTree"
+severity = "error"
+cause = "A base64: attribute has a length that does not fit its digits, a digit JUCE does not use, or no property name, or an element gives one property both as a memory block and as text."
+fix = "Check whether the file was edited or cut, and load an undamaged copy."
