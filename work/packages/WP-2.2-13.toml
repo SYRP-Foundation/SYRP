@@ -1,0 +1,10 @@
+id = "WP-2.2-13"
+title = "syrp-midi-windows: WinMM and Windows MIDI Services backends"
+crate = "crates/audio/midi-windows"
+depends_on = ["WP-0.2-03", "WP-0.2-05"]
+spec = "work/specs/WP-2.2-13.md"
+risk = ["public-api", "unsafe", "ffi", "supply-chain"]
+acceptance = "cargo syrp wp check WP-2.2-13 --json"
+platforms = ["windows"]
+role = "implementer"
+budget = { agent_hours = 40, max_review_rounds = 3, max_restarts = 2 }
