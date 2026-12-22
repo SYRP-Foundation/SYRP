@@ -68,41 +68,39 @@ fn reseal(bytes: &mut [u8]) {
     }
 }
 
-#[test]
-fn scan() {
-    let mut meta = Metadata::new();
-    meta.push(MetadataItem::Tag(Tag::Title, "t".into()));
-    let data = vec![sine(44_100.0, 30_000), noise_burst(30_000, 1000)];
-    let orig = write_ogg(44_100.0, &data, Some(5), meta).unwrap();
-    for (pos, mask) in (0..4400).flat_map(|p| [22u8, 0xFF, 0x80, 1].map(|m| (p, m))) {
-        let mut bytes = orig.clone();
-        bytes[pos] ^= mask;
-        reseal(&mut bytes);
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 48, ..ProptestConfig::default() })]
 
+    #[test]
+    fn b5_damaged_streams_never_panic_or_over_allocate(
+        flips in prop::collection::vec((any::<prop::sample::Index>(), 1u8..), 0..6),
+        keep in any::<prop::sample::Index>(),
+        sealed in any::<bool>(),
+        start in 0i64..30_000,
+    ) {
+        let mut meta = Metadata::new();
+        meta.push(MetadataItem::Tag(Tag::Title, "t".into()));
+        let data = vec![sine(44_100.0, 30_000), noise_burst(30_000, 1000)];
+        let mut bytes = write_ogg(44_100.0, &data, Some(5), meta).unwrap();
+        for (at, mask) in flips {
+            let i = at.index(bytes.len());
+            bytes[i] ^= mask;
+        }
+        if sealed {
+            reseal(&mut bytes);
+        }
+        let keep = keep.index(bytes.len() + 1);
+        if keep < bytes.len() && !sealed {
+            bytes.truncate(keep);
+        }
+        let len = bytes.len();
+        PEAK.store(LIVE.load(Relaxed), Relaxed);
         let base = LIVE.load(Relaxed);
-        PEAK.store(base, Relaxed);
         if let Ok(mut r) = open(bytes) {
-            let _ = read(&mut *r, 0, 4000);
+            let _ = read(&mut *r, start, 4000);
             let _ = read(&mut *r, 0, 30_000);
         }
         let used = PEAK.load(Relaxed).saturating_sub(base);
-        if used > 3_000_000 {
-            eprintln!("POS {pos} used {used}");
-        }
+        prop_assert!(used <= FIXED + 64 * len, "{used} bytes for {len} input bytes");
     }
-}
-
-#[test]
-fn one() {
-    let data = vec![sine(44_100.0, 30_000), noise_burst(30_000, 1000)];
-    let orig = write_ogg(44_100.0, &data, Some(5), Metadata::new()).unwrap();
-    let mut bytes = orig.clone();
-    bytes[110] ^= 22;
-    reseal(&mut bytes);
-    eprintln!("page1 head {:?}", &bytes[58..110]);
-    let pk = &bytes[103..103 + 64];
-    eprintln!("packet {:?}", pk);
-    eprintln!("opening");
-    let r = open(bytes);
-    eprintln!("opened {}", r.is_ok());
 }

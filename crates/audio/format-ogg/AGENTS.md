@@ -13,6 +13,7 @@ written as `Tag`s. Opus, FLAC in Ogg and the format manager are out of scope.
 | `reader.rs` | `OggReader`: headers, length by bisection, granule-aligned decoding |
 | `writer.rs` | `OggWriter`: float blocks to `vorbis_rs` in 4,096-frame chunks, VBR quality, tags |
 | `tags.rs` | Vorbis comment names to and from `Tag` |
+| `setup_check.rs` | Size checks on setup-header codebooks before `lewton` allocates from them |
 | `error.rs` | `OggError` (`SYRP-FORMAT-0100` to `0111`), converts to `FormatError` |
 
 ## Ledger rows
@@ -29,6 +30,9 @@ length and tags compared exactly.
   window early, so its output runs ahead of the granule position by up to
   `(long - short) / 4` frames at a page end; `OggReader::pending` accounts for it exactly.
 - A page is checksum-checked before use; page sequence gaps are `0107`.
+- `lewton` reserves memory from header counts before reading the data, and an allocation failure
+  aborts the process. `setup_check.rs` (codebooks) and `comment_lengths_fit` (comments) refuse
+  counts the header cannot hold, found by `tests/damaged.rs`'s fuzzing.
 - Sizes are checked against the input length before allocating; growth uses `try_reserve`.
 
 ## Metadata keys (for WP-1.9's compat layer)
