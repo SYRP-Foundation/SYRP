@@ -23,6 +23,7 @@ const SOURCES: &[(&str, &str)] = &[
         "conductor",
         include_str!("../../../../errors/conductor.toml"),
     ),
+    ("crypto", include_str!("../../../../errors/crypto.toml")),
     ("device", include_str!("../../../../errors/device.toml")),
     ("doc", include_str!("../../../../errors/doc.toml")),
     ("dsp", include_str!("../../../../errors/dsp.toml")),
