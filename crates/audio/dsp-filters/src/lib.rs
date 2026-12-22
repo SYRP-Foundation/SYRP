@@ -11,6 +11,7 @@
 //! - [`LinkwitzRileyFilter`]: a crossover whose bands sum flat.
 //! - [`LadderFilter`]: a saturating four-pole ladder.
 //! - [`BallisticsFilter`]: an envelope follower with attack and release.
+//! - [`DelayLine`]: a fractional delay with four interpolation types.
 //! - [`CoefficientsPublisher`] swaps the coefficients of running filters from another thread
 //!   without locking or freeing on the audio thread.
 //!
@@ -35,6 +36,7 @@
 //! ```
 
 mod ballistics;
+mod delay_line;
 mod design;
 mod error;
 mod fir;
@@ -47,6 +49,7 @@ mod shared;
 mod tpt;
 
 pub use ballistics::{BallisticsFilter, BallisticsLevelType};
+pub use delay_line::{DelayLine, interpolation};
 pub use design::{FilterDesign, PolyphaseAllpass};
 pub use error::FilterError;
 pub use fir::{FirCoefficients, FirFilter};
