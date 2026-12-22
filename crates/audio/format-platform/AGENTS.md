@@ -28,7 +28,7 @@ juce_audio_formats/CoreAudioFormat, juce_audio_formats/WindowsMediaAudioFormat. 
 `windows::core::implement` (a macro of that crate) makes `ComStream` a COM object.
 
 ## Minimum OS versions
-- macOS 10.5 and iOS 2.1: `ExtAudioFile` over `AudioFileOpenWithCallbacks`. Rust's own minimums
+- macOS 10.4 and iOS 2.1: `ExtAudioFile` over `AudioFileOpenWithCallbacks`. Rust's own minimums
   are higher.
 - Windows 7: the source reader. Media Foundation is loaded at run time, so an application still
   starts on editions without it, and opening a file fails with `SYRP-FORMAT-0406`.
@@ -89,3 +89,4 @@ Foundation is missing.
 - Media Foundation reports whole packets for the MPEG-4 files it writes, so the length of such
   a file can exceed the encoded audio by up to one packet.
 - Tags need a property handler: a Windows without one for the file's kind reports none.
+- Windows' MPEG-4 property handler does not report the iTunes copyright item (`cprt`).

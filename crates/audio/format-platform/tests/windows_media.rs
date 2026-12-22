@@ -69,14 +69,13 @@ fn b4_mpeg4_tags_are_reported() {
     if !available() {
         return;
     }
-    let texts: [(&[u8; 4], &str, Tag); 7] = [
+    let texts: [(&[u8; 4], &str, Tag); 6] = [
         (b"\xA9nam", "Tone", Tag::Title),
         (b"\xA9ART", "Søren", Tag::Artist),
         (b"\xA9alb", "Test files", Tag::Album),
         (b"\xA9gen", "Sine", Tag::Genre),
         (b"\xA9day", "2026", Tag::Date),
         (b"\xA9cmt", "two tones", Tag::Comment),
-        (b"cprt", "nobody", Tag::Copyright),
     ];
     let raw = texts.clone().map(|(name, text, _)| (name, text));
     let r = open(add_tags(encode_aac(&tone16(2, 5000)), &raw, 3));
@@ -94,21 +93,39 @@ fn b4_wav_and_mp3_tags_are_reported() {
     if !available() {
         return;
     }
+    let expect = |r: &WindowsMediaReader, tags: &[(Tag, &str)]| {
+        let m = r.metadata();
+        let missing: Vec<_> = tags.iter().filter(|(t, v)| m.tag(t) != Some(*v)).collect();
+        assert!(missing.is_empty(), "missing {missing:?} in {m:?}");
+    };
     let mut wav = wav16(&tone16(1, 5000));
-    wav.extend(b"LIST\x12\0\0\0INFOINAM\x06\0\0\0Tones\0");
+    wav.extend(b"LIST\x20\0\0\0INFOINAM\x06\0\0\0Tones\0ICOP\x06\0\0\0No one");
     let riff = (wav.len() - 8) as u32;
     wav[4..8].copy_from_slice(&riff.to_le_bytes());
-    assert_eq!(open(wav).metadata().tag(&Tag::Title), Some("Tones"));
+    let tags = [(Tag::Title, "Tones"), (Tag::Copyright, "No one")];
+    expect(&open(wav), &tags);
 
-    let mut mp3 = b"ID3\x03\0\0\0\0\0\x1ETIT2\0\0\0\x06\0\0\0TonesTPE1\0\0\0\x04\0\0\0Joe".to_vec();
-    assert_eq!(mp3.len(), 10 + 0x1E);
+    let tags = [
+        (b"TIT2", Tag::Title, "Tones"),
+        (b"TPE1", Tag::Artist, "Joe"),
+        (b"TCOP", Tag::Copyright, "2026 Joe"),
+        (b"TENC", Tag::Encoder, "syrp tests"),
+    ];
+    let frames: Vec<u8> = tags
+        .iter()
+        .flat_map(|(id, _, text)| {
+            let head = [0, 0, 0, text.len() as u8 + 1, 0, 0, 0];
+            [&id[..], &head, text.as_bytes()].concat()
+        })
+        .collect();
+    assert!(frames.len() < 128, "the size takes one byte");
+    let mut mp3 = [&b"ID3\x03\0\0\0\0\0"[..], &[frames.len() as u8], &frames].concat();
     // Silent MPEG-1 layer 3 frames: 128 kbit/s at 44.1 kHz.
     let mut frame = [0u8; 417];
     frame[..4].copy_from_slice(&[0xFF, 0xFB, 0x90, 0x64]);
     mp3.extend(frame.repeat(100));
     let mut r = open(mp3);
-    assert_eq!(r.metadata().tag(&Tag::Title), Some("Tones"));
-    assert_eq!(r.metadata().tag(&Tag::Artist), Some("Joe"));
+    expect(&r, &tags.map(|(_, tag, text)| (tag, text)));
     assert_eq!(r.spec().sample_rate(), 44_100.0);
     assert!(read_at(&mut r, 0, 1000).iter().flatten().all(|&v| v == 0.0));
 }
