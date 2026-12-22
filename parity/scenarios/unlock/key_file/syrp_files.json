@@ -1,0 +1,21 @@
+{
+  "id": "unlock/key_file/syrp_files",
+  "title": "Key files that Syrp generated, applied by JUCE",
+  "juce_tag": "9.0.4",
+  "tolerance": "exact",
+  "wp": "WP-1.2-12",
+  "ledger_rows": [
+    "juce_product_unlocking/KeyGeneration"
+  ],
+  "docs": [
+    {
+      "page": "classjuce_1_1OnlineUnlockStatus.html",
+      "member": "applyKeyFile",
+      "says": "Attempts to perform an unlock using a block of key-file data provided."
+    }
+  ],
+  "notes": "The texts come from syrp_unlock::key_generation, created at 1797940800000 ms in UTC, with the private keys of generate.json.",
+  "steps": [
+    
+  ]
+}
