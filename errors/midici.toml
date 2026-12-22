@@ -25,7 +25,7 @@ fix = "Answer with a NAK of status 0x02. The sender must use message format vers
 code = "SYRP-MIDICI-0004"
 title = "Value does not fit its MIDI-CI field"
 severity = "error"
-cause = "A MIDI-CI field holds 7, 14 or 28 bits. A byte was 0x80 or above, a number or a length was too large for its field, a channel was outside 1 to 16, or a message format version was not between 1 and 15."
+cause = "A MIDI-CI field holds 7, 14 or 28 bits. A byte was 0x80 or above, a number or a length was too large for its field, a channel was outside 1 to 16, a message format version was not between 1 and 15, or DeviceOptions held a value that it does not allow."
 fix = "Clamp the value into range. Encode 8-bit data with syrp_midi_ci::Encoding first, and split property bodies into chunks."
 
 [[error]]
@@ -48,3 +48,10 @@ title = "Decoded property data too large"
 severity = "error"
 cause = "The data decodes to more bytes than the limit the caller gave. A small zlib body can expand to a very large one, so decoding always has a limit."
 fix = "Raise the limit if the resource is really that large. Otherwise treat the message as hostile or damaged and drop it."
+
+[[error]]
+code = "SYRP-MIDICI-0008"
+title = "MIDI-CI message too large for the receiver"
+severity = "error"
+cause = "The message is larger than the SysEx size the receiving device declared in its discovery message, or than DeviceOptions::max_send_size. It was not sent."
+fix = "Send less data at once. Raise max_send_size only if the transport can carry larger messages; the receiver's own limit cannot be changed."

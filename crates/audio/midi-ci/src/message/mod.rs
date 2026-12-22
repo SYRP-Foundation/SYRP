@@ -9,6 +9,7 @@ mod codec;
 mod fields;
 
 pub use address::{ChannelAddress, ChannelInGroup, Header, Muid};
+pub(crate) use codec::split;
 pub use fields::{DeviceFeatures, DeviceIdentity, DeviceInfo, Profile};
 
 /// A message with its header, as [`Message::parse`] returns it.
