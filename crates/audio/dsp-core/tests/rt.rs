@@ -151,3 +151,17 @@ fn b7_every_error_code_is_in_the_dsp_catalogue() {
         assert!(!err.to_string().is_empty());
     }
 }
+
+/// Processors in other crates report a failed allocation through the public constructor.
+#[test]
+fn b7_cannot_allocate_is_constructible_outside_the_crate() {
+    use syrp_error::Diagnostic;
+    let err = syrp_dsp_core::DspError::cannot_allocate("state", 3);
+    assert_eq!(
+        err,
+        syrp_dsp_core::DspError::cannot_allocate("state", 3),
+        "the constructor is deterministic"
+    );
+    assert_eq!(err.code().as_str(), "SYRP-DSP-0001");
+    assert!(err.to_string().contains("state"));
+}

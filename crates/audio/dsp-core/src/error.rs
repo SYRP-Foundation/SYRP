@@ -51,6 +51,26 @@ pub enum DspError {
     MatrixShape,
 }
 
+impl DspError {
+    /// A failed allocation (`SYRP-DSP-0001`), for processors outside this crate that
+    /// allocate in [`DspProcessor::prepare`](crate::DspProcessor::prepare).
+    ///
+    /// The variant is `#[non_exhaustive]`, so other crates build it with this constructor.
+    ///
+    /// ```
+    /// use syrp_dsp_core::DspError;
+    /// use syrp_error::Diagnostic;
+    ///
+    /// let err = DspError::cannot_allocate("filter state", 1 << 40);
+    /// assert!(matches!(err, DspError::CannotAllocate { what: "filter state", .. }));
+    /// assert_eq!(err.code().as_str(), "SYRP-DSP-0001");
+    /// ```
+    #[must_use]
+    pub const fn cannot_allocate(what: &'static str, len: usize) -> Self {
+        Self::CannotAllocate { what, len }
+    }
+}
+
 impl fmt::Display for DspError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match *self {
