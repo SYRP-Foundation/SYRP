@@ -32,7 +32,7 @@ impl Arrowhead {
     };
 
     /// An arrowhead of the given size. Negative and NaN sizes become 0, and a head with either
-    /// size 0 is not drawn.
+    /// size 0 or infinite is not drawn.
     /// ```
     /// assert_eq!(syrp_gfx::Arrowhead::new(-1.0, f32::NAN), syrp_gfx::Arrowhead::NONE);
     /// ```
@@ -61,7 +61,8 @@ impl Arrowhead {
     }
 
     fn is_drawn(self) -> bool {
-        self.width > 0.0 && self.length > 0.0 && self.width.is_finite()
+        let usable = |size: f32| size > 0.0 && size.is_finite();
+        usable(self.width) && usable(self.length)
     }
 }
 
