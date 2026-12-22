@@ -8,6 +8,7 @@ use syrp_device_api::{
 };
 
 use crate::caps;
+use crate::duplex::is_ours;
 use crate::hal::{Direction, Hal, HalResult, ObjectId};
 use crate::watch::Watch;
 use crate::{CoreAudioDevice, CoreAudioError};
@@ -118,6 +119,58 @@ impl CoreAudioDeviceType {
         Ok(CoreAudioDevice::new(Arc::clone(&self.hal), info))
     }
 
+    /// Creates a closed device that records from one device and plays to another.
+    ///
+    /// Its inputs are the input device's and its outputs are the output device's; it offers the
+    /// rates and buffer sizes that both have. While it is open the two run as one private
+    /// aggregate device, which other apps and [`devices`](AudioDeviceType::devices) do not see:
+    /// the output device is the clock, and the input device is resampled to follow it. With the
+    /// same id twice this is [`try_create`](Self::try_create).
+    ///
+    /// The new device's [`DeviceId`] joins the two ids. It names the pair for display and
+    /// logging; [`create`](AudioDeviceType::create) does not accept it, so save the two ids.
+    ///
+    /// # Errors
+    /// - [`DeviceError::NotFound`] (as [`CoreAudioError::Device`]) if either device is missing.
+    /// - [`CoreAudioError::ChannelsMissing`] if the input device has no inputs or the output
+    ///   device no outputs.
+    /// - [`CoreAudioError::Status`] if a HAL call fails.
+    /// ```
+    /// use syrp_device_api::{DeviceError, DeviceId};
+    /// if let Ok(ty) = syrp_audio_coreaudio::CoreAudioDeviceType::new() {
+    ///     let (mic, speakers) = (DeviceId::new("no such mic"), DeviceId::new("no such speakers"));
+    ///     let error = ty.create_duplex(&mic, &speakers).unwrap_err();
+    ///     assert_eq!(error, DeviceError::NotFound.into());
+    /// }
+    /// ```
+    pub fn create_duplex(
+        &self,
+        input_id: &DeviceId,
+        output_id: &DeviceId,
+    ) -> Result<CoreAudioDevice, CoreAudioError> {
+        if input_id == output_id {
+            return self.try_create(input_id);
+        }
+        let find = |id: &DeviceId, side| {
+            let device = self.hal.find(id.as_str())?.ok_or(DeviceError::NotFound)?;
+            let info = describe(&*self.hal, device).ok_or(DeviceError::NotFound)?;
+            match caps::channel_count(&*self.hal, device, side)? {
+                0 => Err(CoreAudioError::ChannelsMissing {
+                    needed: 1,
+                    available: 0,
+                }),
+                _ => Ok(info),
+            }
+        };
+        let input = find(input_id, Direction::Input)?;
+        let output = find(output_id, Direction::Output)?;
+        Ok(CoreAudioDevice::pair(
+            Arc::clone(&self.hal),
+            &input,
+            &output,
+        ))
+    }
+
     /// [`set_change_notifier`](AudioDeviceType::set_change_notifier), keeping the reason when it
     /// fails.
     ///
@@ -149,13 +202,14 @@ impl CoreAudioDeviceType {
     }
 }
 
-/// The id and name of a device with at least one channel; `None` for any other object.
+/// The id and name of a device with at least one channel; `None` for any other object and for
+/// the aggregates of [`CoreAudioDeviceType::create_duplex`].
 fn describe(hal: &dyn Hal, device: ObjectId) -> Option<DeviceInfo> {
     let count = |side| caps::channel_count(hal, device, side).unwrap_or(0);
     if count(Direction::Input) == 0 && count(Direction::Output) == 0 {
         return None;
     }
-    let uid = hal.uid(device).ok()?;
+    let uid = hal.uid(device).ok().filter(|u| !is_ours(u))?;
     let name = hal.name(device).ok().filter(|n| !n.is_empty());
     let name = name.unwrap_or_else(|| uid.clone());
     Some(DeviceInfo::new(DeviceId::new(uid), name))

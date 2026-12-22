@@ -40,11 +40,55 @@ pub(crate) fn buffer_sizes((lo, hi): (u32, u32)) -> Vec<u32> {
     out
 }
 
+/// The device object behind each side: the same one twice, unless this is a duplex pair.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Sides {
+    pub(crate) input: ObjectId,
+    pub(crate) output: ObjectId,
+}
+
+impl Sides {
+    pub(crate) fn of(self, side: Direction) -> ObjectId {
+        match side {
+            Direction::Input => self.input,
+            Direction::Output => self.output,
+        }
+    }
+
+    /// The rates both devices offer.
+    pub(crate) fn rates(self, hal: &dyn Hal) -> HalResult<Vec<f64>> {
+        let mut shared = rates(&hal.rate_ranges(self.output)?);
+        let input = rates(&hal.rate_ranges(self.input)?);
+        shared.retain(|r| input.contains(r));
+        Ok(shared)
+    }
+
+    /// The buffer sizes in both devices' ranges.
+    pub(crate) fn buffer_sizes(self, hal: &dyn Hal) -> HalResult<Vec<u32>> {
+        let (a, b) = (
+            hal.buffer_size_range(self.input)?,
+            hal.buffer_size_range(self.output)?,
+        );
+        Ok(buffer_sizes((a.0.max(b.0), a.1.min(b.1))))
+    }
+
+    /// The larger of the devices' current buffer sizes.
+    pub(crate) fn buffer_size(self, hal: &dyn Hal) -> HalResult<u32> {
+        Ok(hal
+            .buffer_size(self.input)?
+            .max(hal.buffer_size(self.output)?))
+    }
+}
+
+/// The channels on one side.
+pub(crate) fn total_channels(hal: &dyn Hal, device: ObjectId, side: Direction) -> HalResult<u32> {
+    let streams = hal.stream_channels(device, side)?;
+    Ok(streams.iter().fold(0_u32, |a, c| a.saturating_add(*c)))
+}
+
 /// The channels on one side, at most what a [`ChannelMask`] can name.
 pub(crate) fn channel_count(hal: &dyn Hal, device: ObjectId, side: Direction) -> HalResult<u32> {
-    let streams = hal.stream_channels(device, side)?;
-    let total = streams.iter().fold(0_u32, |a, c| a.saturating_add(*c));
-    Ok(total.min(ChannelMask::MAX_CHANNELS))
+    Ok(total_channels(hal, device, side)?.min(ChannelMask::MAX_CHANNELS))
 }
 
 /// One name per channel: the driver's, or `Input 1`, `Output 1` and so on where it gives none.

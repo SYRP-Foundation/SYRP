@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-07", "kind": "added", "summary": "syrp-audio-coreaudio: CoreAudioDeviceType::create_duplex runs separate input and output devices as one private, drift-corrected aggregate, with device-lab tests (increment 5, final: B5-B6)."}

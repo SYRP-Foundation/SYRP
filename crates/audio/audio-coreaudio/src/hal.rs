@@ -51,6 +51,20 @@ pub(crate) enum Event {
     DeviceList,
     /// Of [`SYSTEM_OBJECT`].
     DefaultOutput,
+    /// The streams on either side.
+    Streams,
+}
+
+/// A private aggregate device to build: the output device first, as the clock, then the input
+/// device with drift correction.
+#[derive(Debug, Clone)]
+pub(crate) struct Aggregate {
+    pub(crate) uid: String,
+    pub(crate) name: String,
+    /// The output device's UID.
+    pub(crate) output: String,
+    /// The input device's UID.
+    pub(crate) input: String,
 }
 
 /// Runs on a HAL thread when a property may have changed: read the property to find out.
@@ -118,6 +132,10 @@ pub(crate) trait Hal: Send + Sync {
     /// Starts calling `gate` on the HAL's IO thread, once per cycle. Dropping the subscription
     /// stops that; it must not happen on the IO thread.
     fn start_io(&self, device: ObjectId, gate: Arc<IoGate>) -> HalResult<Subscription>;
+    /// Creates a device; its streams may appear only later ([`Event::Streams`]).
+    fn create_aggregate(&self, aggregate: &Aggregate) -> HalResult<ObjectId>;
+    /// Removes a device made by [`create_aggregate`](Self::create_aggregate).
+    fn destroy_aggregate(&self, device: ObjectId) -> HalResult<()>;
     /// The latency of the device itself on one side, in frames.
     fn device_latency(&self, device: ObjectId, side: Direction) -> HalResult<u32>;
     /// How close to the hardware's position the HAL may read or write, in frames.

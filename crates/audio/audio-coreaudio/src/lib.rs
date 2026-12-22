@@ -41,6 +41,7 @@
 mod caps;
 mod device;
 mod device_type;
+mod duplex;
 mod error;
 mod hal;
 mod io;

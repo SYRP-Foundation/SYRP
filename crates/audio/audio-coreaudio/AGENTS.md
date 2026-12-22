@@ -16,6 +16,7 @@ The macOS audio backend (master plan §6): `CoreAudioDeviceType` and `CoreAudioD
 | `xruns.rs` | Overload counting |
 | `session.rs` | One open device's run, shared with the HAL's notification thread |
 | `watch.rs` | Added, removed and default-device notifications |
+| `duplex.rs` | The private aggregate behind `create_duplex` |
 | `device_type.rs`, `device.rs` | The two public types |
 | `error.rs` | `CoreAudioError` with the `OSStatus` |
 
@@ -36,6 +37,9 @@ juce_audio_devices/AudioIODeviceType, juce_audio_devices/AudioIODevice (the Core
 - A HAL listener never stops a device or runs a callback's code: `Session::lose` uses a thread.
 - `Session` holds its lock across neither HAL calls nor callbacks, and every `open` makes a new
   one, so late notifications about an earlier `open` do nothing.
+- An aggregate exists only while its duplex device is open. Its UID starts with
+  `dev.syrp.duplex.`, which `devices()` leaves out. The output device comes first in it, so the
+  input device's channels start after the output device's own inputs.
 - `CoreAudioDeviceType::new` is `Err(Unavailable)` on every OS but macOS.
 
 ## Thread affinity
@@ -50,6 +54,7 @@ experimental
 cargo syrp test --crate syrp-audio-coreaudio
 cargo clippy -p syrp-audio-coreaudio --all-targets --target aarch64-apple-darwin -- -D warnings
 ```
+`tests/device_lab.rs` needs cables and `SYRP_LAB_...` variables; its header says how to run it.
 `tests/real_hal.rs` runs on macOS only and passes on machines without audio hardware.
 
 ## Dependencies
@@ -57,7 +62,7 @@ macOS only; each 0.3.2, Zlib OR Apache-2.0 OR MIT, generated from Apple's header
 script or C compiler needed. `objc2-core-audio` has every binding used here, so `coreaudio-rs`
 and `coreaudio-sys` are not needed.
 - `objc2-core-audio`, `objc2-core-audio-types`: HAL functions, constants and structures.
-- `objc2-core-foundation`: `CFString` for UIDs and names.
+- `objc2-core-foundation`: UIDs, names and aggregate descriptions.
 
 ## Open questions (Syrp's choices, for the parity harness)
 - A channel without a driver name is `Input 1`, `Output 1` and so on.
@@ -73,10 +78,15 @@ and `coreaudio-sys` are not needed.
   sets the rate back. `stop` still returns the callback of a run that ended this way.
 - Changes are reported as removed, added, then default. A device that is unplugged and back
   before the HAL reports it is not reported.
+- A duplex pair's id is both ids joined by ` + `; `create` does not accept it.
+- While a pair is open its latency is the aggregate's own; closed, each device's. Whether the HAL
+  counts the drift correction there is for the loopback lab test to show.
 - The device type is named `CoreAudio`, as the public `AudioIODeviceType` documentation says.
 
 ## Known gaps
 - Contract gap: `DeviceError` cannot carry an `OSStatus`; use the `try_...` methods to see it.
-- Duplex pairs (B5) are a later increment of WP-2.2-07.
+- Contract gap: `AudioDeviceType::create` takes one `DeviceId`, so `AudioDeviceManager` has to
+  call the inherent `create_duplex` for separate input and output devices.
+- The device-lab tests have not been run on hardware yet.
 - Input streams stay switched on for output-only setups, so macOS may ask for microphone access.
 - Exclusive (hog) mode and system volume are not covered.

@@ -81,3 +81,39 @@ fn b6_real_hal_runs_fifty_blocks_on_the_default_output() {
     dev.close();
     assert!(dev.current_setup().is_none());
 }
+
+#[test]
+fn b5_real_hal_opens_and_destroys_a_duplex_pair() {
+    let ty = CoreAudioDeviceType::new().unwrap();
+    let devices = ty.try_devices().unwrap();
+    let with = |inputs: bool| {
+        devices.iter().map(|i| i.id()).filter(move |id| {
+            let dev = CoreAudioDeviceType::new().unwrap().try_create(id).unwrap();
+            match inputs {
+                true => !dev.input_channel_names().is_empty(),
+                false => !dev.output_channel_names().is_empty(),
+            }
+        })
+    };
+    let pair = with(true).find_map(|i| with(false).find(|o| *o != i).map(|o| (i, o)));
+    let Some((input, output)) = pair else {
+        println!("skipped: this machine has no two devices to pair");
+        return;
+    };
+    let mut dev = ty.create_duplex(input, output).unwrap();
+    let (rates, sizes) = (dev.available_sample_rates(), dev.available_buffer_sizes());
+    let (Some(rate), Some(size)) = (rates.last(), sizes.last()) else {
+        println!("skipped: {input} and {output} share no rate or buffer size");
+        return;
+    };
+    let setup = AudioDeviceSetup::new(*rate, *size)
+        .with_inputs(ChannelMask::first(1))
+        .with_outputs(ChannelMask::first(1));
+    dev.try_open(&setup).unwrap();
+    assert_eq!(
+        ty.try_devices().unwrap(),
+        devices,
+        "the aggregate is not listed"
+    );
+    dev.close();
+}

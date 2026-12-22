@@ -6,7 +6,8 @@ use std::thread;
 use std::time::Duration;
 
 use crate::hal::{
-    Direction, Event, Hal, HalError, HalResult, Listener, ObjectId, SYSTEM_OBJECT, Subscription,
+    Aggregate, Direction, Event, Hal, HalError, HalResult, Listener, ObjectId, SYSTEM_OBJECT,
+    Subscription,
 };
 use crate::io::{IoGate, RawBuffer};
 
@@ -108,6 +109,10 @@ struct Registration {
 struct State {
     devices: Vec<(ObjectId, MockDevice)>,
     default_output: Option<ObjectId>,
+    /// Every aggregate asked for.
+    aggregates: Vec<Aggregate>,
+    /// How an aggregate gets its streams; `None` is at once.
+    on_aggregate: Option<Answer>,
     /// Devices plugged in so far.
     last_id: ObjectId,
     fail_list: Option<i32>,
@@ -159,6 +164,14 @@ impl MockHal {
     /// Makes reading the device list fail with `status`.
     pub(crate) fn fail_list(&self, status: impl Into<Option<i32>>) {
         self.state().fail_list = status.into();
+    }
+
+    pub(crate) fn aggregates(&self) -> Vec<Aggregate> {
+        self.state().aggregates.clone()
+    }
+
+    pub(crate) fn on_aggregate(&self, answer: Answer) {
+        self.state().on_aggregate = Some(answer);
     }
 
     /// How many listeners are registered.
@@ -367,6 +380,36 @@ impl Hal for MockHal {
             return Err(HalError { operation, status });
         }
         Ok(self.subscribe(|st, token| st.io.push((token, device, gate))))
+    }
+
+    fn create_aggregate(&self, aggregate: &Aggregate) -> HalResult<ObjectId> {
+        let part = |uid: &str| self.with(self.find(uid)?.unwrap_or(0), |d| d.clone());
+        let (output, input) = (part(&aggregate.output)?, part(&aggregate.input)?);
+        let join = |side| [&output.side(side).streams[..], &input.side(side).streams].concat();
+        let (inputs, outputs) = (join(Direction::Input), join(Direction::Output));
+        let mut device = MockDevice::new(&aggregate.uid, &[], &[]);
+        device.name.clone_from(&aggregate.name);
+        device.rate = output.rate;
+        device.size = output.size;
+        let answer = {
+            let mut st = self.state();
+            st.aggregates.push(aggregate.clone());
+            st.on_aggregate.unwrap_or(Answer::AtOnce)
+        };
+        let id = self.plug(device);
+        let build = move |d: &mut MockDevice| {
+            d.input = Side::streams(&inputs);
+            d.output = Side::streams(&outputs);
+            d.output.latency = 1000;
+        };
+        self.answer(id, Event::Streams, answer, build)?;
+        Ok(id)
+    }
+
+    fn destroy_aggregate(&self, device: ObjectId) -> HalResult<()> {
+        self.with(device, |_| ())?;
+        self.unplug(device);
+        Ok(())
     }
 
     fn device_latency(&self, device: ObjectId, side: Direction) -> HalResult<u32> {

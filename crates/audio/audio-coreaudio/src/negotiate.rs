@@ -5,44 +5,60 @@ use std::time::{Duration, Instant};
 
 use syrp_device_api::AudioDeviceSetup;
 
+use crate::CoreAudioError;
+use crate::caps::{self, Sides};
 use crate::hal::{Direction, Event, Hal, HalResult, ObjectId};
-use crate::{CoreAudioError, caps};
 
 /// How long a device may take to confirm one setting. Syrp's choice: hardware that has to
 /// relock its clock can need more than a second.
 pub(crate) const CONFIRM_TIMEOUT: Duration = Duration::from_secs(3);
 
-/// Checks `setup` against what `device` offers, then sets the rate and the buffer size.
-/// Nothing is changed when the check fails.
-pub(crate) fn apply(
+/// Checks `setup` against what the devices offer.
+pub(crate) fn check(
     hal: &dyn Hal,
-    device: ObjectId,
+    sides: Sides,
     setup: &AudioDeviceSetup,
-    timeout: Duration,
 ) -> Result<(), CoreAudioError> {
     for (side, mask) in [
         (Direction::Input, setup.inputs()),
         (Direction::Output, setup.outputs()),
     ] {
-        let (needed, available) = (mask.span(), caps::channel_count(hal, device, side)?);
+        let (needed, available) = (mask.span(), caps::channel_count(hal, sides.of(side), side)?);
         if needed > available {
             return Err(CoreAudioError::ChannelsMissing { needed, available });
         }
     }
     let (rate, frames) = (setup.sample_rate(), setup.buffer_size());
-    if !caps::rates(&hal.rate_ranges(device)?).contains(&rate) {
+    if !sides.rates(hal)?.contains(&rate) {
         return Err(CoreAudioError::RateNotOffered { rate });
     }
-    if !caps::buffer_sizes(hal.buffer_size_range(device)?).contains(&frames) {
+    if !sides.buffer_sizes(hal)?.contains(&frames) {
         return Err(CoreAudioError::BufferSizeNotOffered { frames });
     }
+    Ok(())
+}
+
+pub(crate) fn set_rate(
+    hal: &dyn Hal,
+    device: ObjectId,
+    rate: f64,
+    timeout: Duration,
+) -> Result<(), CoreAudioError> {
     confirm(
         hal,
         (device, Event::NominalRate, "sample rate"),
         timeout,
         || Ok(hal.nominal_rate(device)? == rate),
         || hal.set_nominal_rate(device, rate),
-    )?;
+    )
+}
+
+pub(crate) fn set_buffer_size(
+    hal: &dyn Hal,
+    device: ObjectId,
+    frames: u32,
+    timeout: Duration,
+) -> Result<(), CoreAudioError> {
     confirm(
         hal,
         (device, Event::BufferSize, "buffer size"),
@@ -56,7 +72,7 @@ pub(crate) fn apply(
 ///
 /// The listener is registered first, so a change between `set` and the wait is not missed.
 /// Nothing is set when `done` already holds.
-fn confirm(
+pub(crate) fn confirm(
     hal: &dyn Hal,
     (device, event, setting): (ObjectId, Event, &'static str),
     timeout: Duration,

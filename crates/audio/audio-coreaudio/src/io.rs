@@ -48,14 +48,19 @@ fn cycle_frames(list: &[RawBuffer]) -> Option<usize> {
     list.iter().find(|b| b.channels > 0).map(RawBuffer::frames)
 }
 
-/// Every active channel in the list, in ascending order: its buffer and its place in it.
-fn active(list: &[RawBuffer], mask: ChannelMask) -> impl Iterator<Item = (RawBuffer, usize)> {
+/// Every active channel in the list, in ascending order: its buffer and its place in it. The
+/// mask's channel 0 is the list's channel `first`.
+fn active(
+    list: &[RawBuffer],
+    mask: ChannelMask,
+    first: u32,
+) -> impl Iterator<Item = (RawBuffer, usize)> {
     let limit = ChannelMask::MAX_CHANNELS;
     let channels = list
         .iter()
-        .flat_map(move |b| (0..b.channels.min(limit)).map(move |c| (*b, c as usize)));
+        .flat_map(move |b| (0..b.channels).map(move |c| (*b, c as usize)));
     (0..limit)
-        .zip(channels)
+        .zip(channels.skip(first as usize))
         .filter(move |(channel, _)| mask.contains(*channel))
         .map(|(_, place)| place)
 }
@@ -77,13 +82,14 @@ unsafe fn silence(list: &[RawBuffer]) {
 /// One side's planar samples for the callback, one channel per active mask bit.
 struct Planar {
     mask: ChannelMask,
+    first: u32,
     channels: usize,
     stride: usize,
     samples: Vec<f32>,
 }
 
 impl Planar {
-    fn new(mask: ChannelMask, frames: usize) -> Result<Self, CoreAudioError> {
+    fn new(mask: ChannelMask, first: u32, frames: usize) -> Result<Self, CoreAudioError> {
         let (channels, stride) = (mask.count() as usize, frames.next_multiple_of(16));
         let mut samples = Vec::new();
         let len = channels * stride;
@@ -93,6 +99,7 @@ impl Planar {
         samples.resize(len, 0.0);
         Ok(Planar {
             mask,
+            first,
             channels,
             stride,
             samples,
@@ -106,7 +113,7 @@ impl Planar {
     unsafe fn gather(&mut self, list: &[RawBuffer], start: usize, frames: usize) {
         self.samples.fill(0.0);
         let rows = self.samples.chunks_exact_mut(self.stride);
-        for (row, (b, offset)) in rows.zip(active(list, self.mask)) {
+        for (row, (b, offset)) in rows.zip(active(list, self.mask, self.first)) {
             let step = b.channels as usize;
             for frame in start..b.usable_frames().min(start + frames) {
                 // SAFETY: `frame` is below the buffer's frame count and `offset` below its
@@ -122,7 +129,7 @@ impl Planar {
     /// As for [`silence`].
     unsafe fn scatter(&self, list: &[RawBuffer], start: usize, frames: usize) {
         let rows = self.samples.chunks_exact(self.stride);
-        for (row, (b, offset)) in rows.zip(active(list, self.mask)) {
+        for (row, (b, offset)) in rows.zip(active(list, self.mask, self.first)) {
             let step = b.channels as usize;
             for frame in start..b.usable_frames().min(start + frames) {
                 // SAFETY: as in `gather`, and the buffer is writable (caller).
@@ -171,11 +178,12 @@ pub(crate) struct IoBuffers {
 }
 
 impl IoBuffers {
-    pub(crate) fn new(setup: &AudioDeviceSetup) -> Result<Self, CoreAudioError> {
+    /// `first_input` is the HAL's input channel that is the setup's channel 0.
+    pub(crate) fn new(setup: &AudioDeviceSetup, first_input: u32) -> Result<Self, CoreAudioError> {
         let frames = setup.buffer_size() as usize;
         Ok(IoBuffers {
-            input: Planar::new(setup.inputs(), frames)?,
-            output: Planar::new(setup.outputs(), frames)?,
+            input: Planar::new(setup.inputs(), first_input, frames)?,
+            output: Planar::new(setup.outputs(), 0, frames)?,
             frames,
             rate: setup.sample_rate(),
         })

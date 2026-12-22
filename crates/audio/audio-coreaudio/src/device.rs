@@ -4,15 +4,20 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
-use syrp_device_api::{AudioCallback, AudioDevice, AudioDeviceSetup, DeviceError, DeviceInfo};
+use syrp_device_api::{
+    AudioCallback, AudioDevice, AudioDeviceSetup, DeviceError, DeviceId, DeviceInfo,
+};
 
+use crate::caps::Sides;
+use crate::duplex::Duplex;
 use crate::hal::{Direction, Event, Hal, HalResult, Listener, ObjectId, Subscription};
 use crate::io::{IoBuffers, IoGate};
 use crate::session::{Run, Session};
 use crate::xruns::Xruns;
 use crate::{CoreAudioError, caps, negotiate};
 
-/// One CoreAudio device, made by [`CoreAudioDeviceType`](crate::CoreAudioDeviceType).
+/// One CoreAudio device, or an input and an output device used as one, made by
+/// [`CoreAudioDeviceType`](crate::CoreAudioDeviceType).
 ///
 /// Its channels, rates, sizes and latency are read from the HAL on every call, so they follow
 /// changes made in Audio MIDI Setup. They are empty or 0 once the device has gone.
@@ -35,6 +40,8 @@ use crate::{CoreAudioError, caps, negotiate};
 pub struct CoreAudioDevice {
     hal: Arc<dyn Hal>,
     info: DeviceInfo,
+    /// The UIDs behind the input and the output side, equal unless this is a duplex pair.
+    uids: (DeviceId, DeviceId),
     /// How long the device may take to confirm each setting.
     pub(crate) confirm_timeout: Duration,
     open: Option<Open>,
@@ -42,34 +49,52 @@ pub struct CoreAudioDevice {
 
 /// What `open` set up.
 struct Open {
+    /// The device that runs: the aggregate for a duplex pair.
     object: ObjectId,
+    first_input: u32,
     setup: AudioDeviceSetup,
     /// `None` if the HAL does not report overloads for this device.
     xruns: Option<Xruns>,
     session: Arc<Session>,
-    /// Ends the session when the device goes away or changes its rate.
-    _watching: [Subscription; 2],
+    /// Ends the session when a device goes away or changes its rate.
+    _watching: Vec<Subscription>,
+    /// Last, so that the aggregate is destroyed after everything that uses it.
+    _duplex: Option<Duplex>,
 }
 
 impl Open {
     fn new(
         hal: &Arc<dyn Hal>,
-        object: ObjectId,
+        sides: Sides,
+        duplex: Option<Duplex>,
         setup: AudioDeviceSetup,
     ) -> Result<Self, CoreAudioError> {
+        let mut devices = vec![sides.output];
+        if let Some(duplex) = &duplex {
+            devices.extend([sides.input, duplex.object]);
+        }
+        let object = duplex.as_ref().map_or(sides.output, |d| d.object);
+        let first_input = duplex.as_ref().map_or(0, |d| d.first_input);
         let session = Arc::<Session>::default();
         let (watched, hal_then) = (Arc::downgrade(&session), Arc::clone(hal));
-        // Looks at the device instead of trusting the event, so that a late notification about
+        let expected = devices.clone();
+        // Looks at the devices instead of trusting the event, so that a late notification about
         // the change `open` made itself does nothing.
         let check: Listener = Arc::new(move || {
-            let fits = hal_then.is_alive(object) == Ok(true)
-                && hal_then.nominal_rate(object) == Ok(setup.sample_rate());
+            let fits = expected.iter().all(|d| {
+                hal_then.is_alive(*d) == Ok(true)
+                    && hal_then.nominal_rate(*d) == Ok(setup.sample_rate())
+            });
             if let (false, Some(session)) = (fits, watched.upgrade()) {
                 session.lose();
             }
         });
-        let listen = |event| hal.listen(object, event, Arc::clone(&check));
-        let watching = [listen(Event::Alive)?, listen(Event::NominalRate)?];
+        let mut watching = Vec::new();
+        for device in devices {
+            for event in [Event::Alive, Event::NominalRate] {
+                watching.push(hal.listen(device, event, Arc::clone(&check))?);
+            }
+        }
         // The device may have changed before the listeners were in place.
         check();
         if session.is_lost() {
@@ -77,19 +102,34 @@ impl Open {
         }
         Ok(Open {
             object,
+            first_input,
             setup,
             xruns: Xruns::watch(&**hal, object).ok(),
             session,
             _watching: watching,
+            _duplex: duplex,
         })
     }
 }
 
 impl CoreAudioDevice {
     pub(crate) fn new(hal: Arc<dyn Hal>, info: DeviceInfo) -> Self {
+        let uids = (info.id().clone(), info.id().clone());
+        Self::with_uids(hal, info, uids)
+    }
+
+    /// Two different devices as one.
+    pub(crate) fn pair(hal: Arc<dyn Hal>, input: &DeviceInfo, output: &DeviceInfo) -> Self {
+        let id = DeviceId::new(format!("{} + {}", input.id(), output.id()));
+        let info = DeviceInfo::new(id, format!("{} + {}", input.name(), output.name()));
+        Self::with_uids(hal, info, (input.id().clone(), output.id().clone()))
+    }
+
+    fn with_uids(hal: Arc<dyn Hal>, info: DeviceInfo, uids: (DeviceId, DeviceId)) -> Self {
         CoreAudioDevice {
             hal,
             info,
+            uids,
             confirm_timeout: negotiate::CONFIRM_TIMEOUT,
             open: None,
         }
@@ -121,10 +161,21 @@ impl CoreAudioDevice {
     /// ```
     pub fn try_open(&mut self, setup: &AudioDeviceSetup) -> Result<(), CoreAudioError> {
         self.close();
-        let object = self.hal.find(self.info.id().as_str())?;
-        let object = object.ok_or(DeviceError::Disconnected)?;
-        negotiate::apply(&*self.hal, object, setup, self.confirm_timeout)?;
-        self.open = Some(Open::new(&self.hal, object, *setup)?);
+        let (hal, timeout) = (&*self.hal, self.confirm_timeout);
+        let sides = self.sides()?.ok_or(DeviceError::Disconnected)?;
+        negotiate::check(hal, sides, setup)?;
+        negotiate::set_rate(hal, sides.output, setup.sample_rate(), timeout)?;
+        let mut object = sides.output;
+        let mut duplex = None;
+        if sides.input != sides.output {
+            negotiate::set_rate(hal, sides.input, setup.sample_rate(), timeout)?;
+            let uids = (self.uids.0.as_str(), self.uids.1.as_str());
+            let made = duplex.insert(Duplex::new(&self.hal, sides, uids, timeout)?);
+            object = made.object;
+            negotiate::set_rate(hal, object, setup.sample_rate(), timeout)?;
+        }
+        negotiate::set_buffer_size(hal, object, setup.buffer_size(), timeout)?;
+        self.open = Some(Open::new(&self.hal, sides, duplex, *setup)?);
         Ok(())
     }
 
@@ -165,10 +216,6 @@ impl CoreAudioDevice {
         if open.session.is_running() {
             return Err(DeviceError::AlreadyRunning.into());
         }
-        // A replugged device has a new object, which this setup was never applied to.
-        if self.hal.find(self.info.id().as_str())? != Some(open.object) {
-            return Err(DeviceError::Disconnected.into());
-        }
         for (side, mask) in [
             (Direction::Input, open.setup.inputs()),
             (Direction::Output, open.setup.outputs()),
@@ -177,7 +224,7 @@ impl CoreAudioDevice {
                 return Err(CoreAudioError::NotFloat);
             }
         }
-        let buffers = IoBuffers::new(&open.setup)?;
+        let buffers = IoBuffers::new(&open.setup, open.first_input)?;
         callback.about_to_start(&open.setup);
         let gate = Arc::new(IoGate::new(buffers, callback));
         let io = match self.hal.start_io(open.object, Arc::clone(&gate)) {
@@ -196,16 +243,33 @@ impl CoreAudioDevice {
         Ok(())
     }
 
-    /// Runs `read` on the device object that has this UID now, or gives the default.
-    fn read<T: Default>(&self, read: impl FnOnce(&dyn Hal, ObjectId) -> HalResult<T>) -> T {
-        let device = self.hal.find(self.info.id().as_str()).ok().flatten();
-        device
-            .and_then(|d| read(&*self.hal, d).ok())
+    /// The device objects that have the UIDs now; `None` if either has gone.
+    fn sides(&self) -> HalResult<Option<Sides>> {
+        let (input, output) = &self.uids;
+        let output = self.hal.find(output.as_str())?;
+        let input = match self.uids.0 == self.uids.1 {
+            true => output,
+            false => self.hal.find(input.as_str())?,
+        };
+        Ok(input
+            .zip(output)
+            .map(|(input, output)| Sides { input, output }))
+    }
+
+    /// Runs `read` on the devices as they are now, or gives the default.
+    fn read<T: Default>(&self, read: impl FnOnce(&dyn Hal, Sides) -> HalResult<T>) -> T {
+        let sides = self.sides().ok().flatten();
+        sides
+            .and_then(|s| read(&*self.hal, s).ok())
             .unwrap_or_default()
     }
 
+    /// Of the device that runs when open, so that an aggregate's own latency counts.
     fn latency(&self, side: Direction) -> u32 {
-        self.read(|hal, d| caps::latency(hal, d, side, hal.buffer_size(d)?))
+        self.read(|hal, sides| match &self.open {
+            Some(open) => caps::latency(hal, open.object, side, open.setup.buffer_size()),
+            None => caps::latency(hal, sides.of(side), side, sides.buffer_size(hal)?),
+        })
     }
 }
 
@@ -223,19 +287,19 @@ impl AudioDevice for CoreAudioDevice {
     }
 
     fn input_channel_names(&self) -> Vec<String> {
-        self.read(|hal, d| caps::channel_names(hal, d, Direction::Input))
+        self.read(|hal, s| caps::channel_names(hal, s.input, Direction::Input))
     }
 
     fn output_channel_names(&self) -> Vec<String> {
-        self.read(|hal, d| caps::channel_names(hal, d, Direction::Output))
+        self.read(|hal, s| caps::channel_names(hal, s.output, Direction::Output))
     }
 
     fn available_sample_rates(&self) -> Vec<f64> {
-        self.read(|hal, d| Ok(caps::rates(&hal.rate_ranges(d)?)))
+        self.read(|hal, s| s.rates(hal))
     }
 
     fn available_buffer_sizes(&self) -> Vec<u32> {
-        self.read(|hal, d| Ok(caps::buffer_sizes(hal.buffer_size_range(d)?)))
+        self.read(|hal, s| s.buffer_sizes(hal))
     }
 
     fn open(&mut self, setup: &AudioDeviceSetup) -> Result<(), DeviceError> {

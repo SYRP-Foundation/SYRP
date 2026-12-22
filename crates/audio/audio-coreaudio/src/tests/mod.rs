@@ -10,6 +10,7 @@ use crate::mock::{MockDevice, MockHal};
 use crate::{CoreAudioDevice, CoreAudioDeviceType};
 
 mod changes;
+mod duplex;
 mod enumerate;
 mod open;
 mod run;

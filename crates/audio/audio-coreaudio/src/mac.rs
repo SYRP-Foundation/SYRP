@@ -1,7 +1,7 @@
 //! [`Hal`] on macOS: the audio-object property API of Core Audio.
 
 use std::collections::BTreeMap;
-use std::ffi::c_void;
+use std::ffi::{CStr, c_void};
 use std::mem::{MaybeUninit, offset_of, size_of};
 use std::ptr::{self, NonNull};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -9,30 +9,35 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use objc2_core_audio::{
     AudioDeviceCreateIOProcID, AudioDeviceDestroyIOProcID, AudioDeviceIOProcID, AudioDeviceStart,
-    AudioDeviceStop, AudioObjectAddPropertyListener, AudioObjectGetPropertyData,
-    AudioObjectGetPropertyDataSize, AudioObjectPropertyAddress, AudioObjectPropertyElement,
-    AudioObjectPropertyListenerProc, AudioObjectPropertyScope, AudioObjectPropertySelector,
-    AudioObjectRemovePropertyListener, AudioObjectSetPropertyData, kAudioDeviceProcessorOverload,
-    kAudioDevicePropertyAvailableNominalSampleRates, kAudioDevicePropertyBufferFrameSize,
-    kAudioDevicePropertyBufferFrameSizeRange, kAudioDevicePropertyDeviceIsAlive,
-    kAudioDevicePropertyDeviceUID, kAudioDevicePropertyLatency,
+    AudioDeviceStop, AudioHardwareCreateAggregateDevice, AudioHardwareDestroyAggregateDevice,
+    AudioObjectAddPropertyListener, AudioObjectGetPropertyData, AudioObjectGetPropertyDataSize,
+    AudioObjectPropertyAddress, AudioObjectPropertyElement, AudioObjectPropertyListenerProc,
+    AudioObjectPropertyScope, AudioObjectPropertySelector, AudioObjectRemovePropertyListener,
+    AudioObjectSetPropertyData, kAudioAggregateDeviceIsPrivateKey,
+    kAudioAggregateDeviceMainSubDeviceKey, kAudioAggregateDeviceNameKey,
+    kAudioAggregateDeviceSubDeviceListKey, kAudioAggregateDeviceUIDKey,
+    kAudioDeviceProcessorOverload, kAudioDevicePropertyAvailableNominalSampleRates,
+    kAudioDevicePropertyBufferFrameSize, kAudioDevicePropertyBufferFrameSizeRange,
+    kAudioDevicePropertyDeviceIsAlive, kAudioDevicePropertyDeviceUID, kAudioDevicePropertyLatency,
     kAudioDevicePropertyNominalSampleRate, kAudioDevicePropertySafetyOffset,
     kAudioDevicePropertyStreamConfiguration, kAudioDevicePropertyStreams,
     kAudioHardwareBadPropertySizeError, kAudioHardwarePropertyDefaultOutputDevice,
     kAudioHardwarePropertyDevices, kAudioHardwarePropertyTranslateUIDToDevice,
     kAudioObjectPropertyElementMain, kAudioObjectPropertyElementName, kAudioObjectPropertyName,
     kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyScopeInput,
-    kAudioObjectPropertyScopeOutput, kAudioObjectSystemObject, kAudioObjectUnknown,
-    kAudioStreamPropertyLatency, kAudioStreamPropertyVirtualFormat,
+    kAudioObjectPropertyScopeOutput, kAudioObjectPropertyScopeWildcard, kAudioObjectSystemObject,
+    kAudioObjectUnknown, kAudioStreamPropertyLatency, kAudioStreamPropertyVirtualFormat,
+    kAudioSubDeviceDriftCompensationKey, kAudioSubDeviceUIDKey,
 };
 use objc2_core_audio_types::{
     AudioBuffer, AudioBufferList, AudioStreamBasicDescription, AudioTimeStamp, AudioTimeStampFlags,
     AudioValueRange, kAudioFormatFlagIsBigEndian, kAudioFormatFlagIsFloat, kAudioFormatLinearPCM,
 };
-use objc2_core_foundation::{CFRetained, CFString};
+use objc2_core_foundation::{CFArray, CFDictionary, CFNumber, CFRetained, CFString, CFType};
 
 use crate::hal::{
-    Direction, Event, Hal, HalError, HalResult, Listener, ObjectId, SYSTEM_OBJECT, Subscription,
+    Aggregate, Direction, Event, Hal, HalError, HalResult, Listener, ObjectId, SYSTEM_OBJECT,
+    Subscription,
 };
 use crate::io::{IoGate, RawBuffer};
 
@@ -353,6 +358,15 @@ fn streams(device: ObjectId, side: Direction) -> HalResult<Vec<ObjectId>> {
     .get_all()
 }
 
+/// A dictionary from the HAL's C-string keys.
+fn dictionary(entries: &[(&CStr, &CFType)]) -> CFRetained<CFDictionary<CFString, CFType>> {
+    let key = |(k, _): &(&CStr, _)| CFString::from_str(&k.to_string_lossy());
+    let keys: Vec<_> = entries.iter().map(key).collect();
+    let keys: Vec<&CFString> = keys.iter().map(|k| &**k).collect();
+    let values: Vec<&CFType> = entries.iter().map(|(_, v)| *v).collect();
+    CFDictionary::from_slices(&keys, &values)
+}
+
 fn known(device: ObjectId) -> Option<ObjectId> {
     (device != kAudioObjectUnknown).then_some(device)
 }
@@ -482,8 +496,12 @@ impl Hal for MacHal {
             Event::Alive => kAudioDevicePropertyDeviceIsAlive,
             Event::DeviceList => kAudioHardwarePropertyDevices,
             Event::DefaultOutput => kAudioHardwarePropertyDefaultOutputDevice,
+            Event::Streams => kAudioDevicePropertyStreams,
         };
-        let property = Property::new(device, selector, "listen for changes");
+        let mut property = Property::new(device, selector, "listen for changes");
+        if event == Event::Streams {
+            property.address.mScope = kAudioObjectPropertyScopeWildcard;
+        }
         let token = LAST_TOKEN.fetch_add(1, Ordering::Relaxed) + 1;
         listeners().insert(token, listener);
         let forget = move || {
@@ -561,6 +579,40 @@ impl Hal for MacHal {
         // SAFETY: `id` is a live procedure of `device`.
         check("start a device", unsafe { AudioDeviceStart(device, id) })?;
         Ok(stop)
+    }
+
+    fn create_aggregate(&self, aggregate: &Aggregate) -> HalResult<ObjectId> {
+        let text = |s: &str| CFString::from_str(s);
+        let (uid, name) = (text(&aggregate.uid), text(&aggregate.name));
+        let (output, input) = (text(&aggregate.output), text(&aggregate.input));
+        let yes = CFNumber::new_i32(1);
+        let output_part = dictionary(&[(kAudioSubDeviceUIDKey, &output)]);
+        let input_part = dictionary(&[
+            (kAudioSubDeviceUIDKey, &input),
+            (kAudioSubDeviceDriftCompensationKey, &yes),
+        ]);
+        let parts = CFArray::from_objects(&[&*output_part, &*input_part]);
+        let description = dictionary(&[
+            (kAudioAggregateDeviceUIDKey, &uid),
+            (kAudioAggregateDeviceNameKey, &name),
+            (kAudioAggregateDeviceSubDeviceListKey, &parts),
+            (kAudioAggregateDeviceMainSubDeviceKey, &output),
+            (kAudioAggregateDeviceIsPrivateKey, &yes),
+        ]);
+        let mut device = kAudioObjectUnknown;
+        // SAFETY: the dictionary has the documented keys with values of their documented types,
+        // and `device` is a live local.
+        let status = unsafe {
+            AudioHardwareCreateAggregateDevice(description.as_opaque(), NonNull::from(&mut device))
+        };
+        check("create an aggregate device", status)?;
+        Ok(device)
+    }
+
+    fn destroy_aggregate(&self, device: ObjectId) -> HalResult<()> {
+        // SAFETY: takes any id, and answers an error for one that is not an aggregate device.
+        let status = unsafe { AudioHardwareDestroyAggregateDevice(device) };
+        check("destroy an aggregate device", status)
     }
 
     fn device_latency(&self, device: ObjectId, side: Direction) -> HalResult<u32> {
