@@ -2,21 +2,24 @@
 //! [`ParamTree`]: a processor's parameters mirrored into a state store.
 
 use std::fmt;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
+use std::time::Duration;
 
-use syrp_loop_api::MessageThread;
+use syrp_loop_api::{MessageLoop, MessageThread, TimerGuard};
 use syrp_plugin_api::{ParamHandles, ParamIndex, ParamSpec, Processor};
-use syrp_state::{NodeKey, NodeRef, Store};
-use syrp_var::Identifier;
+use syrp_state::{NodeKey, NodeRef, StateError, Store, Subscription, UndoManager};
+use syrp_var::{Identifier, Var, VarView};
 
 use crate::ProcessorRuntime;
 
 mod error;
 mod layout;
+mod mirror;
 
 pub use error::ParamTreeError;
 use layout::Item;
 pub use layout::{ParamTreeGroup, ParamTreeLayout};
+use mirror::{Live, Mirror, legal};
 
 /// The names used in the store.
 struct Names {
@@ -37,14 +40,16 @@ impl Names {
     }
 }
 
-/// One parameter and its place in the store.
+/// One parameter: its place in the store and the state of the exchange.
 struct Slot {
     index: ParamIndex,
     /// As the tree's layout gave it.
     spec: ParamSpec,
     node: NodeRef,
+    mirror: Mirror,
 }
 
+/// What the timer and the store's listeners share with the [`ParamTree`]. They hold it weakly.
 struct Tree {
     store: Rc<Store>,
     root: NodeRef,
@@ -53,9 +58,21 @@ struct Tree {
     slots: Vec<Slot>,
     /// For each `ParamIndex`, the position in `slots`.
     by_index: Vec<usize>,
+    value: Identifier,
 }
 
 /// A processor's parameters as a tree in a [`Store`], for saving, undo, listeners and editors.
+///
+/// Audio code keeps reading the runtime's own values, which are plain atomics. The tree holds a
+/// copy of each in the store, and keeps the two the same from the message thread:
+///
+/// - A value that the host or the audio thread writes is found by a timer, which runs every
+///   [`TICK`](Self::TICK), and put into the store. Of several values since the last look only
+///   the latest is.
+/// - [`set`](Self::set) writes the processor's value and then the store, at once.
+/// - A `value` property that is changed in the store by other means, such as undo or a ported
+///   `ValueTree`, is given to the processor at once. If it is no number the parameter can have,
+///   the next look puts the store right.
 ///
 /// In the store, the root has one child per parameter or group, in the order of the layout. A
 /// parameter is a node of type `Param` with the properties `id` (text) and `value` (`f64`, the
@@ -63,8 +80,8 @@ struct Tree {
 /// The names of the two types are Syrp's own choice. The root is yours too: give it further
 /// properties and children, and attach it anywhere in the store.
 ///
-/// The nodes have the values that the parameters had when the tree was made. Keeping the two the
-/// same comes with the next increment of WP-2.3-03.
+/// The tree can outlive the runtime, or sit on the message thread while the runtime is on the
+/// audio thread. Dropping it stops the exchange and leaves the nodes to whoever holds them.
 /// ```
 /// use std::rc::Rc;
 /// # use syrp_audio_api::ProcessConfig;
@@ -86,37 +103,54 @@ struct Tree {
 ///     // ...
 /// }
 ///
-/// ManualLoop::new().with_token(|mt| {
+/// let lp = ManualLoop::new();
+/// lp.with_token(|mt| {
 ///     let runtime = ProcessorRuntime::new(Amp).unwrap();
 ///     let store = Rc::new(Store::new());
-///     let tree = ParamTree::new(mt, &runtime, &store, "Amp".into(), layout()).unwrap();
+///     let tree = ParamTree::new(mt, &lp, &runtime, &store, "Amp".into(), layout()).unwrap();
 ///     let gain = tree.param("gain").unwrap();
-///     assert_eq!(gain.value(), 1.0);
-///     assert_eq!(store.property(gain.node(), "value".into()).unwrap(), Some(1.0.into()));
+///
+///     tree.set(mt, "gain", 0.5, None).unwrap();
+///     assert_eq!(runtime.params().get(gain.index()), 0.5);
+///
+///     runtime.params().set(gain.index(), 1.5); // as automation does
+///     lp.advance(ParamTree::TICK);
+///     assert_eq!(store.property(gain.node(), "value".into()).unwrap(), Some(1.5.into()));
 /// });
 /// ```
 #[doc(alias = "AudioProcessorValueTreeState")]
 pub struct ParamTree {
     tree: Rc<Tree>,
+    _subscriptions: Vec<Subscription>,
+    _timer: TimerGuard,
 }
 
 impl ParamTree {
+    /// How often the store is brought up to date with values written elsewhere: 50 times a
+    /// second.
+    /// ```
+    /// assert_eq!(syrp_processors::ParamTree::TICK.as_millis(), 20);
+    /// ```
+    pub const TICK: Duration = Duration::from_millis(20);
+
     /// Builds the tree for `runtime`'s parameters under a new, parentless root of type
-    /// `root_type` in `store`. The parameters keep the values they have.
+    /// `root_type` in `store`, and starts its timer on `lp`. The parameters keep the values they
+    /// have.
     ///
     /// `layout` must have exactly the runtime's parameters, each with the same name, range,
     /// default and unit, in any order and grouping. Conversions to and from text cannot be
     /// compared; the tree uses those of `layout`. On any difference this fails with a
     /// [`ParamTreeError`] and creates nothing.
     /// ```
-    /// # use syrp_loop_api::MessageThread; use syrp_processors::*;
-    /// # fn f<P: syrp_plugin_api::Processor>(mt: &MessageThread<'_>, runtime: &ProcessorRuntime<P>, layout: ParamTreeLayout) -> Result<(), ParamTreeError> {
+    /// # use syrp_loop_api::{MessageLoop, MessageThread}; use syrp_processors::*;
+    /// # fn f<P: syrp_plugin_api::Processor>(mt: &MessageThread<'_>, lp: &dyn MessageLoop, runtime: &ProcessorRuntime<P>, layout: ParamTreeLayout) -> Result<(), ParamTreeError> {
     /// let store = std::rc::Rc::new(syrp_state::Store::new());
-    /// let tree = ParamTree::new(mt, runtime, &store, "Params".into(), layout)?;
+    /// let tree = ParamTree::new(mt, lp, runtime, &store, "Params".into(), layout)?;
     /// # Ok(()) }
     /// ```
     pub fn new<P: Processor + ?Sized>(
         mt: &MessageThread<'_>,
+        lp: &dyn MessageLoop,
         runtime: &ProcessorRuntime<P>,
         store: &Rc<Store>,
         root_type: Identifier,
@@ -146,8 +180,23 @@ impl ParamTree {
             handles,
             slots,
             by_index,
+            value: names.value,
         });
-        Ok(Self { tree })
+        let subscriptions = subscribe(mt, &tree)?;
+        let weak = Rc::downgrade(&tree);
+        let timer = lp.timer(
+            Self::TICK,
+            Box::new(move |mt| {
+                if let Some(tree) = weak.upgrade() {
+                    tree.publish(mt);
+                }
+            }),
+        );
+        Ok(Self {
+            tree,
+            _subscriptions: subscriptions,
+            _timer: timer,
+        })
     }
 
     /// The parameter with this id.
@@ -209,6 +258,43 @@ impl ParamTree {
     #[must_use]
     pub fn store(&self) -> &Rc<Store> {
         &self.tree.store
+    }
+
+    /// Sets a parameter to the nearest value its range allows: first the processor's value, then
+    /// the store's. Listeners of the store hear of one change, and of none if the store has that
+    /// value already.
+    ///
+    /// With an undo manager the change can be undone. A value that the host wrote just before
+    /// and that the store does not have yet is then put there first, as a change of its own that
+    /// is not recorded, so that undoing leads back to it.
+    ///
+    /// Fails with [`ParamTreeError::UnknownParam`], or with [`ParamTreeError::State`] if the
+    /// undo manager belongs to another store. Nothing has changed then.
+    /// ```
+    /// # fn f(mt: &syrp_loop_api::MessageThread<'_>, tree: &syrp_processors::ParamTree, undo: &mut syrp_state::UndoManager) -> Result<(), syrp_processors::ParamTreeError> {
+    /// tree.set(mt, "gain", 0.5, Some(undo))?;
+    /// # Ok(()) }
+    /// ```
+    pub fn set(
+        &self,
+        mt: &MessageThread<'_>,
+        id: &str,
+        value: f64,
+        undo: Option<&mut UndoManager>,
+    ) -> Result<(), ParamTreeError> {
+        let slot = self.tree.slot(id);
+        let slot = slot.ok_or_else(|| ParamTreeError::UnknownParam(id.to_owned()))?;
+        Ok(self.tree.set(mt, slot, value, undo)?)
+    }
+
+    /// Brings the store up to date now instead of at the next tick, for example before saving.
+    /// ```
+    /// # fn f(mt: &syrp_loop_api::MessageThread<'_>, tree: &syrp_processors::ParamTree) {
+    /// tree.publish(mt);
+    /// # }
+    /// ```
+    pub fn publish(&self, mt: &MessageThread<'_>) {
+        self.tree.publish(mt);
     }
 }
 
@@ -274,7 +360,7 @@ impl<'a> ParamRef<'a> {
         &self.slot.spec
     }
 
-    /// The processor's present value.
+    /// The processor's present value. The store may be up to one tick behind it.
     /// ```
     /// # fn f(gain: syrp_processors::ParamRef<'_>) { println!("{}", gain.value()); }
     /// ```
@@ -328,6 +414,77 @@ impl Tree {
         let index = self.handles.index_of(id)?;
         self.slots.get(self.by_index[index.as_usize()])
     }
+
+    fn live(&self, slot: &Slot) -> Live<'_> {
+        Live {
+            handles: &self.handles,
+            index: slot.index,
+        }
+    }
+
+    /// Puts one parameter's latest value into the store if it is a new one.
+    fn pull(&self, mt: &MessageThread<'_>, slot: &Slot) {
+        if let Some(value) = slot.mirror.pull(&self.live(slot), slot.spec.range()) {
+            let value = f64::from(value);
+            let written = self.store.set_property(mt, &slot.node, self.value, value);
+            written.expect("the node is in this store");
+        }
+    }
+
+    fn publish(&self, mt: &MessageThread<'_>) {
+        for slot in &self.slots {
+            self.pull(mt, slot);
+        }
+    }
+
+    fn set(
+        &self,
+        mt: &MessageThread<'_>,
+        slot: &Slot,
+        value: f64,
+        undo: Option<&mut UndoManager>,
+    ) -> Result<(), StateError> {
+        let value = legal(slot.spec.range(), value);
+        let live = self.live(slot);
+        let new = f64::from(value);
+        let Some(undo) = undo else {
+            slot.mirror.push(&live, value);
+            return self.store.set_property(mt, &slot.node, self.value, new);
+        };
+        // Setting what is there already changes and records nothing, but it fails if the undo
+        // manager belongs to another store. That has to come out before anything is written.
+        let (store, node) = (&self.store, &slot.node);
+        match store.property(node, self.value)? {
+            Some(now) => store.set_property_with_undo(mt, undo, node, self.value, now)?,
+            None => drop(store.remove_property_with_undo(mt, undo, node, self.value)?),
+        }
+        self.pull(mt, slot);
+        slot.mirror.push(&live, value);
+        store.set_property_with_undo(mt, undo, node, self.value, new)
+    }
+
+    /// Takes over the store's value of a parameter, if it did not come from here.
+    fn adopt(&self, at: usize) {
+        let slot = &self.slots[at];
+        // The present value, not the one in the change: listeners may have made more changes
+        // before this one was delivered.
+        let now = self.store.property(&slot.node, self.value);
+        let number = now.ok().flatten().as_ref().and_then(number);
+        slot.mirror
+            .adopt(&self.live(slot), slot.spec.range(), number);
+    }
+}
+
+/// The finite number in a property. Text counts, because XML keeps no types.
+fn number(value: &Var) -> Option<f64> {
+    let number = match value.as_view() {
+        VarView::Bool(_) | VarView::Int(_) | VarView::Int64(_) | VarView::Double(_) => {
+            value.as_f64()
+        }
+        VarView::Str(text) => text.trim().parse().ok()?,
+        _ => return None,
+    };
+    number.is_finite().then_some(number)
 }
 
 /// Makes the nodes for `items` under `parent`.
@@ -347,14 +504,14 @@ fn build(
                 let index = handles.index_of(id);
                 let index = index.ok_or_else(|| ParamTreeError::UnknownParam(id.to_owned()))?;
                 let node = store.create(mt, names.param);
-                // Whatever was written into `Params`, the store gets a value from the range.
-                let value = spec.range().snap(f64::from(handles.get(index))) as f32;
+                let (mirror, value) = Mirror::new(&Live { handles, index }, spec.range());
                 store.set_property(mt, &node, names.id, id)?;
                 store.set_property(mt, &node, names.value, f64::from(value))?;
                 slots.push(Slot {
                     index,
                     spec: ParamSpec::clone(spec),
                     node: node.clone(),
+                    mirror,
                 });
                 node
             }
@@ -368,4 +525,20 @@ fn build(
         store.add_child(mt, parent, &node, None)?;
     }
     Ok(())
+}
+
+/// Listens to each parameter's own node, before anyone else can, so that later listeners find
+/// the processor's value already changed.
+fn subscribe(mt: &MessageThread<'_>, tree: &Rc<Tree>) -> Result<Vec<Subscription>, ParamTreeError> {
+    let mut subscriptions = Vec::with_capacity(tree.slots.len());
+    for (at, slot) in tree.slots.iter().enumerate() {
+        let weak: Weak<Tree> = Rc::downgrade(tree);
+        let listener = move |_: &Store, _: &MessageThread<'_>, _: &syrp_state::Change| {
+            if let Some(tree) = weak.upgrade() {
+                tree.adopt(at);
+            }
+        };
+        subscriptions.push(tree.store.subscribe(mt, &slot.node, listener)?);
+    }
+    Ok(subscriptions)
 }

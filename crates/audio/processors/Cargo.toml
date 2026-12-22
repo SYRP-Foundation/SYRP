@@ -27,6 +27,8 @@ syrp-thread = { version = "0.0.1", path = "../../core/thread" }
 syrp-var = { version = "0.0.1", path = "../../core/var" }
 
 [dev-dependencies]
+# Used without `--cfg loom`: the models in `src/param_tree/mirror.rs` name its atomics directly.
+loom = "0.7.2"
 proptest = { version = "1.5", default-features = false, features = ["std"] }
 
 [[bench]]
