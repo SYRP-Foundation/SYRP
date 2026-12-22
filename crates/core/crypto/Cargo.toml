@@ -1,0 +1,31 @@
+[package]
+name = "syrp-crypto"
+description = "Syrp's hashes and compatibility ciphers: MD5, SHA-256, Whirlpool and Blowfish, as in JUCE's juce_cryptography."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "AGPL-3.0-only OR BUSL-1.1"
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[package.metadata.syrp]
+layer = "L2"
+wp = "WP-1.2-09"
+
+[dependencies]
+syrp-error = { version = "0.0.1", path = "../../foundation/error" }
+syrp-io = { version = "0.0.1", path = "../io" }
+# RustCrypto, pure Rust. No default features: `alloc` and `oid` are not needed.
+md-5 = { version = "0.11", default-features = false }
+sha2 = { version = "0.11", default-features = false }
+whirlpool = { version = "0.11", default-features = false }
+# `bcrypt` only exposes the key schedule without RustCrypto's 4..=56 byte key limit; JUCE
+# documents keys of up to 72 bytes.
+blowfish = { version = "0.10", default-features = false, features = ["bcrypt"] }
+
+[dev-dependencies]
+proptest = { version = "1.5", default-features = false, features = ["std"] }
+
+[lints]
+workspace = true
