@@ -1,0 +1,43 @@
+# Error catalogue: processes, inter-process locks and dynamic libraries (syrp-process). Codes are permanent: never reuse or renumber one.
+
+[[error]]
+code = "SYRP-PROCESS-0001"
+title = "No program given"
+severity = "error"
+cause = "ChildProcess::start was given an empty argument list or an empty first argument, or start_command_line was given a line with no arguments in it."
+fix = "Pass the program's name or path as the first argument."
+
+[[error]]
+code = "SYRP-PROCESS-0002"
+title = "Unterminated quote in a command line"
+severity = "error"
+cause = "The text given to ChildProcess::start_command_line has a double quote that is never closed. The message gives its byte offset."
+fix = "Close the quote. An argument that contains a double quote cannot be written in a command line; pass the arguments as a list to ChildProcess::start."
+
+[[error]]
+code = "SYRP-PROCESS-0003"
+title = "Child process could not be started"
+severity = "error"
+cause = "The OS refused to start the program: it does not exist, is not on the PATH, is not executable, an argument contains a NUL character, or a process, pipe or thread limit was reached."
+fix = "The message carries the OS's reason. Check the program's path and permissions, or pass an absolute path."
+
+[[error]]
+code = "SYRP-PROCESS-0004"
+title = "Reading a child's output failed"
+severity = "error"
+cause = "The pipe that carries the child's output returned an error, or there was no memory left to buffer the output. Bytes from before the failure can still be read with read_process_output."
+fix = "The message carries the OS's reason. For a child that writes a great deal, read its output while it runs instead of after it has finished."
+
+[[error]]
+code = "SYRP-PROCESS-0005"
+title = "Child process could not be killed"
+severity = "error"
+cause = "The OS refused to end the child, usually because it now runs with other privileges than this process."
+fix = "The message carries the OS's reason. End the process with the privileges it runs under."
+
+[[error]]
+code = "SYRP-PROCESS-0006"
+title = "Process operation unsupported on this target"
+severity = "error"
+cause = "The operation needs an operating-system facility that this target does not have (for example starting a process on wasm32)."
+fix = "Build for Linux, macOS or Windows, or avoid the operation on this target."
