@@ -23,8 +23,9 @@ None of its own; it implements juce_audio_devices/AudioIODeviceType and AudioIOD
 - Error codes are SYRP-DEVICE-0400 to 0499 in `errors/device.toml`; a test counts them.
 
 ## Thread affinity
-`AlsaDevice` methods: any thread but the audio thread. A running device has two threads:
-`syrp-alsa-audio` (real-time if allowed) and `syrp-alsa-keeper` (waits for it).
+`AlsaDevice` methods: any thread but the audio thread. Three threads: `syrp-alsa-audio`
+(real-time if allowed), `syrp-alsa-keeper` (waits for it), `syrp-alsa-watch` (hot-plug, while a
+notifier is installed).
 
 ## Stability
 experimental
@@ -42,7 +43,7 @@ SYRP_LAB_ALSA_DEVICE=hw:CARD=X,DEV=0 cargo test -p syrp-audio-alsa lab -- --igno
   through pkg-config; nothing of alsa-lib is copied or linked statically. The project owner
   approved this on PR #213. The `alsa` wrapper crate is not used: it cannot open a PCM from a
   configuration text, which the `file` plugin tests need.
-- `libc` (MIT OR Apache-2.0), Linux only, for `free`.
+- `libc` (MIT OR Apache-2.0), Linux only, for inotify and `free`.
 
 ## Open questions
 Where the documentation is silent, these are Syrp's choices, each pinned by a test:
@@ -56,9 +57,9 @@ Where the documentation is silent, these are Syrp's choices, each pinned by a te
   plus the delay the driver reports beyond the frames known to be queued.
 - Across two clocks the input FIFO aims to hold one period and drops or repeats
   `1 + period / 1024` frames in a block when it is more than half a period off.
+- Hot-plug uses inotify on `/dev/snd`, then compares lists 100 ms after the last event.
 
 ## Known gaps
-- Increment 4 of 5: hot-plug (B4) comes last. Until then `set_change_notifier` only logs.
 - Contract: `DeviceError` has no OS error (use `last_error` and the `try_` methods), and one
   `DeviceId` cannot name separate input and output devices (use `create_duplex`).
 - Not run on hardware yet: the device-lab tests have never been executed.

@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-10", "kind": "added", "summary": "syrp-audio-alsa: hot-plug: AlsaDeviceType::set_change_notifier watches /dev/snd through inotify and posts removed, added and default-changed devices to the message loop (increment 5, final: B4)."}

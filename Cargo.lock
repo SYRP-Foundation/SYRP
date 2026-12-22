@@ -2280,6 +2280,7 @@ dependencies = [
  "syrp-audio-basics",
  "syrp-device-api",
  "syrp-error",
+ "syrp-loop-api",
  "syrp-rt",
  "syrp-sys",
  "syrp-thread",

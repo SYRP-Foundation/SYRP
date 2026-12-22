@@ -27,6 +27,7 @@ alsa-sys = "0.6.1"
 libc = { version = "0.2.186", default-features = false }
 
 [dev-dependencies]
+syrp-loop-api = { version = "0.0.1", path = "../../contracts/loop-api" }
 syrp-rt = { version = "0.0.1", path = "../../foundation/rt" }
 
 [lints]

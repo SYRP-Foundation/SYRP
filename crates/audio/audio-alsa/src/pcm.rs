@@ -9,6 +9,7 @@ use syrp_audio_basics::convert::SampleFormat;
 use syrp_device_api::DeviceId;
 
 use crate::AlsaError;
+use crate::watch::CardWatch;
 
 /// A negative errno, exactly as alsa-lib returned it. The named values are Linux's generic
 /// ones, so scripted errors mean the same thing on every OS the mock tests run on.
@@ -150,6 +151,8 @@ pub(crate) trait Backend: Send + Sync + 'static {
     fn cards(&self) -> Result<Vec<CardPcm>, AlsaError>;
     fn hints(&self) -> Result<Vec<Hint>, AlsaError>;
     fn open(&self, source: &PcmSource, direction: Direction) -> Result<Self::Pcm, Errno>;
+    /// Starts noticing cards that come and go.
+    fn watch(&self) -> Result<Box<dyn CardWatch>, Errno>;
 }
 
 /// The card part of an id such as `hw:CARD=PCH,DEV=0`, if it names one.
