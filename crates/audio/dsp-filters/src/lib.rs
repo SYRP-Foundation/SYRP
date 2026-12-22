@@ -7,7 +7,8 @@
 //! - FIR: [`FirCoefficients`], run by [`FirFilter`].
 //! - [`FilterDesign`]: linear-phase FIR and high-order IIR low-passes from specifications.
 //! - [`StateVariableTptFilter`] and [`FirstOrderTptFilter`]: topology-preserving filters whose
-//!   parameters can move at audio rate.
+//!   parameters can move at audio rate, and the older [`StateVariableFilter`].
+//! - [`LinkwitzRileyFilter`]: a crossover whose bands sum flat.
 //! - [`CoefficientsPublisher`] swaps the coefficients of running filters from another thread
 //!   without locking or freeing on the audio thread.
 //!
@@ -36,6 +37,7 @@ mod error;
 mod fir;
 mod iir;
 mod lanes;
+mod linkwitz_riley;
 mod response;
 mod shared;
 mod tpt;
@@ -44,8 +46,9 @@ pub use design::{FilterDesign, PolyphaseAllpass};
 pub use error::FilterError;
 pub use fir::{FirCoefficients, FirFilter};
 pub use iir::{ArrayCoefficients, BUTTERWORTH_Q, IirCoefficients, IirFilter};
+pub use linkwitz_riley::{LinkwitzRileyFilter, LinkwitzRileyFilterType};
 pub use shared::{Coefficients, CoefficientsPublisher, CoefficientsSource};
 pub use tpt::{
-    FirstOrderTptFilter, FirstOrderTptFilterType, StateVariableTptFilter,
-    StateVariableTptFilterType,
+    FirstOrderTptFilter, FirstOrderTptFilterType, StateVariableFilter, StateVariableParameters,
+    StateVariableTptFilter, StateVariableTptFilterType,
 };

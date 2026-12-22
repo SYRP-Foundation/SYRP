@@ -4,13 +4,15 @@
 Layer L3: the filters of JUCE's `juce_dsp` (master plan §4.9; WP-2.1-11) on `syrp-dsp-core`'s
 processor model. Done: IIR (B1) and FIR (B2) coefficients and filters,
 `FilterDesign` (B3),
-TPT state-variable and first-order filters (B4).
+TPT state-variable and first-order filters and the legacy
+`StateVariableFilter` (B4), Linkwitz-Riley (B5).
 
 ## Ledger rows
 juce_dsp/dsp::IIR::Coefficients, juce_dsp/dsp::IIR::ArrayCoefficients,
 juce_dsp/dsp::IIR::Filter, juce_dsp/dsp::FIR::Coefficients, juce_dsp/dsp::FIR::Filter,
 juce_dsp/dsp::FilterDesign, juce_dsp/dsp::StateVariableTPTFilter,
-juce_dsp/dsp::FirstOrderTPTFilter
+juce_dsp/dsp::FirstOrderTPTFilter, juce_dsp/dsp::StateVariableFilter::Filter,
+juce_dsp/dsp::StateVariableFilter::Parameters, juce_dsp/dsp::LinkwitzRileyFilter
 
 ## Invariants
 - ADR 0003: no public fields; filters are generic over `S: DspSample`, one channel per lane.
@@ -38,6 +40,7 @@ juce_dsp/dsp::FirstOrderTPTFilter
 - The TPT filters (Zavalishin) keep one integrator state per pack of channels, allocated in
   `prepare`; channel `c` is lane `c % LANES` of pack `c / LANES`. Their parameters clamp instead
   of failing (cutoff 0.001 Hz to 0.499 of the rate), because they may change every sample.
+- Linkwitz-Riley always computes both bands; its all-pass is the closed form of their sum.
 - Kernels reached from `dispatch!` are `#[inline(always)]`.
 
 ## Open questions
@@ -58,6 +61,7 @@ choices for the parity harness to confirm:
   squares adds a 1e-13 ridge; even-order equiripple passbands peak at 0 dB; the polyphase
   delayed path starts with a pure one-sample delay section.
 - TPT defaults (low-pass, 1 kHz, Q 0.707) and clamping; the band-pass peaks at Q.
+  Linkwitz-Riley starts at 2 kHz, low-pass.
 
 ## Thread affinity
 Any thread. RT-safe: `process`, `process_sample`, `reset`, `snap_to_zero`,
@@ -78,5 +82,4 @@ Responses are checked with the `filter` profile (±0.01 dB, ±0.1°, 20 Hz to 20
 sample rates). RT tests install `syrp_rt::GuardedAllocator`.
 
 ## Known gaps
-The legacy `StateVariableFilter`, Linkwitz-Riley, ladder and ballistics (B5) and `DelayLine`
-(B6) arrive in later increments of WP-2.1-11.
+Ladder and ballistics (B5) and `DelayLine` (B6) arrive in later increments of WP-2.1-11.

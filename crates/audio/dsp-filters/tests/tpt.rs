@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! WP-2.1-11 B4 (TPT state-variable and first-order filters) and B7 for them.
+//! WP-2.1-11 B4 (state-variable and first-order filters) and B7 for them.
 
 mod common;
 
@@ -8,10 +8,11 @@ use std::f64::consts::PI;
 use common::{SAMPLE_RATES, assert_filter_profile, audio_band, dtft, noise, run, spec};
 use proptest::prelude::*;
 use syrp_audio_api::{AudioBlock, AudioBlockMut};
-use syrp_dsp_core::{Complex, DspProcessor, DspSample, ProcessContext};
+use syrp_dsp_core::{Complex, DspProcessor, DspSample, ProcessContext, ProcessorDuplicator};
 use syrp_dsp_filters::{
-    BUTTERWORTH_Q, FirstOrderTptFilter, FirstOrderTptFilterType as First, StateVariableTptFilter,
-    StateVariableTptFilterType as Svf,
+    BUTTERWORTH_Q, CoefficientsPublisher, CoefficientsSource, FirstOrderTptFilter,
+    FirstOrderTptFilterType as First, StateVariableFilter, StateVariableParameters,
+    StateVariableTptFilter, StateVariableTptFilterType as Svf,
 };
 use syrp_error::Diagnostic;
 use syrp_rt::no_alloc;
@@ -65,6 +66,9 @@ fn b4_state_variable_responses_match_their_prototypes() {
                 f.set_cutoff_frequency(f0);
                 f.set_resonance(q);
                 check_response(&mut f, fs, f0, &format!("TPT {kind:?}"), prototype);
+                let p = StateVariableParameters::new(kind, fs, f0, q).unwrap();
+                let mut f = StateVariableFilter::<f64>::new(p);
+                check_response(&mut f, fs, f0, &format!("legacy {kind:?}"), prototype);
             }
         }
     }
@@ -156,6 +160,16 @@ proptest! {
         go(a, &mut scalar, block);
         go(b, &mut packed, block);
         prop_assert!(scalar == packed);
+
+        let p = StateVariableParameters::<f32>::new(kind, 48_000.0, hz, q).unwrap();
+        let source = CoefficientsSource::from(p);
+        let mut scalar = noise::<f32>(seed, 11 * 300);
+        let mut packed = scalar.clone();
+        for channel in scalar.chunks_mut(300) {
+            run(&mut StateVariableFilter::<f32>::new(p), channel, 1, block);
+        }
+        go(ProcessorDuplicator::new(source, StateVariableFilter::<F32x8>::default), &mut packed, block);
+        prop_assert!(scalar == packed);
     }
 }
 
@@ -198,6 +212,33 @@ fn b4_out_of_range_parameters_are_held_to_the_range() {
 }
 
 #[test]
+fn b4_legacy_parameters_are_validated_and_swapped_live() {
+    let mut p = StateVariableParameters::<f32>::default();
+    let before = p;
+    let error = p
+        .set_cut_off_frequency(48_000.0, 24_000.0, 1.0)
+        .unwrap_err();
+    assert_eq!(error.code().as_str(), "SYRP-DSP-0005");
+    let error = p.set_cut_off_frequency(48_000.0, 100.0, 0.0).unwrap_err();
+    assert_eq!(error.code().as_str(), "SYRP-DSP-0006");
+    assert_eq!(p, before);
+    let mut publisher = CoefficientsPublisher::new(p);
+    let mut f = StateVariableFilter::<f32>::new(publisher.source());
+    p.set_cut_off_frequency(48_000.0, 9_000.0, 2.0).unwrap();
+    publisher.publish(p).unwrap();
+    let mut out = noise::<f32>(2, 128);
+    let mut expected = out.clone();
+    no_alloc(|| run(&mut f, &mut out, 1, 64));
+    run(
+        &mut StateVariableFilter::<f32>::new(p),
+        &mut expected,
+        1,
+        64,
+    );
+    assert_eq!(out, expected);
+}
+
+#[test]
 fn b4_bypass_reset_and_failed_prepare() {
     let input = noise::<f32>(3, 64);
     let make = || {
@@ -226,12 +267,14 @@ fn b4_bypass_reset_and_failed_prepare() {
 fn b7_tpt_audio_calls_are_allocation_free() {
     let mut svf = StateVariableTptFilter::<F32x8>::new();
     let mut first = FirstOrderTptFilter::<F32x8>::new();
+    let mut legacy = StateVariableFilter::<F32x8>::default();
     svf.prepare(&spec(48_000.0, 11)).unwrap();
     first.prepare(&spec(48_000.0, 11)).unwrap();
     let mut data = noise::<f32>(4, 11 * 128);
     no_alloc(|| {
         run(&mut svf, &mut data, 11, 50);
         run(&mut first, &mut data, 11, 50);
+        run(&mut legacy, &mut data[..8 * 128], 8, 50);
         let x = F32x8::from_array([0.1; 8]);
         svf.set_type(Svf::HighPass);
         svf.set_cutoff_frequency(x);
@@ -240,10 +283,14 @@ fn b7_tpt_audio_calls_are_allocation_free() {
         first.set_cutoff_frequency(x);
         svf.process_sample(1, x);
         first.process_sample(1, x);
+        legacy.process_sample(x);
         svf.snap_to_zero();
         first.snap_to_zero();
+        legacy.snap_to_zero();
+        legacy.update_parameters();
         svf.reset();
         first.reset();
+        DspProcessor::reset(&mut legacy);
     });
     assert!(data.iter().all(|x| x.is_finite()));
 }
