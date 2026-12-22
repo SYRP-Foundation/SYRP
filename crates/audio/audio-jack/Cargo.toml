@@ -20,5 +20,8 @@ syrp-error = { version = "0.0.1", path = "../../foundation/error" }
 [target.'cfg(target_os = "linux")'.dependencies]
 libloading = "0.9"
 
+[dev-dependencies]
+syrp-rt = { version = "0.0.1", path = "../../foundation/rt" }
+
 [lints]
 workspace = true

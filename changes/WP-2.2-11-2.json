@@ -1,0 +1,1 @@
+{"wp":"WP-2.2-11","kind":"added","summary":"syrp-audio-jack: JackDeviceType finds a JACK server, lists its ports, and connects and disconnects them."}

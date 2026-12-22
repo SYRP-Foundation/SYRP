@@ -14,11 +14,12 @@ pub enum PortDirection {
     Output,
 }
 
-/// One audio port on a JACK server.
+/// One audio port on a JACK server, from
+/// [`JackDeviceType::ports`](crate::JackDeviceType::ports).
 /// ```
-/// use syrp_audio_jack::JackPort;
-/// fn describe(port: &JackPort) -> String {
-///     format!("{} ({:?}, hardware: {})", port.name(), port.direction(), port.is_physical())
+/// use syrp_audio_jack::JackDeviceType;
+/// for port in JackDeviceType::new().ports().unwrap_or_default() {
+///     println!("{} ({:?}, hardware: {})", port.name(), port.direction(), port.is_physical());
 /// }
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -37,11 +38,11 @@ impl JackPort {
         }
     }
 
-    /// The full name, `client:port`.
+    /// The full name, `client:port`, which
+    /// [`connect`](crate::JackDeviceType::connect) takes.
     /// ```
-    /// fn client(port: &syrp_audio_jack::JackPort) -> Option<&str> {
-    ///     port.name().split(':').next()
-    /// }
+    /// let ports = syrp_audio_jack::JackDeviceType::new().ports().unwrap_or_default();
+    /// assert!(ports.iter().all(|p| p.name().contains(':')));
     /// ```
     #[must_use]
     pub fn name(&self) -> &str {
@@ -50,10 +51,9 @@ impl JackPort {
 
     /// Which way audio flows through it.
     /// ```
-    /// use syrp_audio_jack::{JackPort, PortDirection};
-    /// fn is_source(port: &JackPort) -> bool {
-    ///     port.direction() == PortDirection::Output
-    /// }
+    /// # use syrp_audio_jack::{JackDeviceType, PortDirection};
+    /// let ports = JackDeviceType::new().ports().unwrap_or_default();
+    /// let _sources = ports.iter().filter(|p| p.direction() == PortDirection::Output).count();
     /// ```
     #[must_use]
     pub fn direction(&self) -> PortDirection {
@@ -62,9 +62,8 @@ impl JackPort {
 
     /// Whether the port stands for a hardware connector.
     /// ```
-    /// fn hardware(ports: &[syrp_audio_jack::JackPort]) -> usize {
-    ///     ports.iter().filter(|p| p.is_physical()).count()
-    /// }
+    /// let ports = syrp_audio_jack::JackDeviceType::new().ports().unwrap_or_default();
+    /// let _hardware = ports.iter().filter(|p| p.is_physical()).count();
     /// ```
     #[must_use]
     pub fn is_physical(&self) -> bool {

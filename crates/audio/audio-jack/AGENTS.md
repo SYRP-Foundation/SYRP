@@ -2,15 +2,17 @@
 
 ## Purpose
 The JACK audio backend (master plan §6), covering the JACK device type behind JUCE's
-`AudioIODeviceType::createAudioIODeviceType_JACK`. So far: `JackError`, `JackPort`, the private
-server seam and the libjack binding.
+`AudioIODeviceType::createAudioIODeviceType_JACK`. So far: `JackError`,
+`JackDeviceType` with a server's ports and connections, the private server seam, the libjack
+binding and a mock server.
 
 ## Ledger rows
 juce_audio_devices/AudioIODeviceType (JACK part)
 
 ## Invariants
 - Device logic talks only to the private `JackServer`, `JackClient` and `ClientEvents` traits
-  (`server`). `sys` implements them with libjack on Linux.
+  (`server`). `sys` implements them with libjack on Linux,
+  `mock` in memory for tests on every OS.
 - libjack 2 keeps process-wide state about one server and frees all clients of a dead one on
   the next open. `sys` therefore keeps every handle in one locked table, closes them before it
   opens anything once the server is gone, and refuses a second server (`SYRP-DEVICE-0506`).
@@ -40,6 +42,5 @@ workspace would need the JACK headers.
 ## Known gaps
 - `DeviceError` has no room for backend codes, so contract trait methods will return the nearest
   variant; inherent methods return `JackError`.
-- The device type and its listing (B2), devices and playback (B2), change notifications and
-  routing (B3), and tests against a real server (B6) come in the next increments of WP-2.2-11.
+- The device listing, devices and playback (B2), change notifications (B3), and tests against a real server (B6) come in the next increments of WP-2.2-11.
   JACK MIDI is not covered.

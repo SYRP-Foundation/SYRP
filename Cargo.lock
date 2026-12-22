@@ -1520,6 +1520,7 @@ dependencies = [
  "libloading",
  "syrp-device-api",
  "syrp-error",
+ "syrp-rt",
 ]
 
 [[package]]
