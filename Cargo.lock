@@ -2049,8 +2049,12 @@ version = "0.0.1"
 dependencies = [
  "proptest",
  "syrp-audio-api",
+ "syrp-audio-basics",
  "syrp-error",
+ "syrp-midi",
  "syrp-plugin-api",
+ "syrp-rt",
+ "syrp-simd",
 ]
 
 [[package]]
