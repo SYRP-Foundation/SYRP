@@ -17,6 +17,22 @@ pub const MAX_SYSEX_BYTES: usize = 16 * 1024 * 1024;
 /// SysEx buffers larger than this are given back once their message is complete.
 const KEPT_BYTES: usize = 64 * 1024;
 
+/// Calls `f` with each packet in `words`, or with `None` where one is malformed or cut short.
+/// Reads to the end whatever `f` returns, and gives back its first error.
+pub(crate) fn read_packets(
+    mut words: &[u32],
+    mut f: impl FnMut(Option<UmpPacket>) -> Result<(), CoreMidiError>,
+) -> Result<(), CoreMidiError> {
+    let mut result = Ok(());
+    while let Some(first) = words.first() {
+        let size = UmpMessageType::from_nibble((first >> 28) as u8).word_count();
+        let packet = UmpPacket::read(words).ok().map(|(packet, _)| packet);
+        words = words.get(size..).unwrap_or_default();
+        result = result.and(f(packet));
+    }
+    result
+}
+
 /// Rebuilds MIDI 1.0 messages from the words of CoreMIDI event packets.
 ///
 /// Feed it the words of each packet as they arrive. A SysEx may span any number of packets and
@@ -83,27 +99,17 @@ impl UmpDecoder {
     /// ```
     pub fn feed(
         &mut self,
-        mut words: &[u32],
+        words: &[u32],
         timestamp: f64,
         mut emit: impl FnMut(&MidiMessage),
     ) -> Result<(), CoreMidiError> {
-        let mut result = Ok(());
-        while let Some(first) = words.first() {
-            let step = match UmpPacket::read(words) {
-                Ok((packet, rest)) => {
-                    words = rest;
-                    self.packet(packet, timestamp, &mut emit)
-                }
-                Err(_) => {
-                    let size = UmpMessageType::from_nibble((first >> 28) as u8).word_count();
-                    words = words.get(size..).unwrap_or_default();
-                    self.reset();
-                    Err(CoreMidiError::MalformedUmp)
-                }
-            };
-            result = result.and(step);
-        }
-        result
+        read_packets(words, |packet| match packet {
+            Some(packet) => self.packet(packet, timestamp, &mut emit),
+            None => {
+                self.reset();
+                Err(CoreMidiError::MalformedUmp)
+            }
+        })
     }
 
     fn packet(

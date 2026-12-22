@@ -202,4 +202,8 @@ fn b1_errors_carry_a_catalogued_code_and_the_status() {
         assert_eq!(error.os_status(), has_status.then_some(status));
         assert_eq!(error.to_string().contains("-10834"), has_status);
     }
+    let gone = CoreMidiError::Device(DeviceError::Disconnected);
+    assert_eq!(gone.code(), DeviceError::Disconnected.code());
+    assert_eq!(gone.to_string(), DeviceError::Disconnected.to_string());
+    assert_eq!(DeviceError::from(gone), DeviceError::Disconnected);
 }
