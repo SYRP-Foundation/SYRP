@@ -35,6 +35,7 @@ const SOURCES: &[(&str, &str)] = &[
     ("maths", include_str!("../../../../errors/maths.toml")),
     ("midi", include_str!("../../../../errors/midi.toml")),
     ("net", include_str!("../../../../errors/net.toml")),
+    ("osc", include_str!("../../../../errors/osc.toml")),
     ("peer", include_str!("../../../../errors/peer.toml")),
     ("plugin", include_str!("../../../../errors/plugin.toml")),
     ("pr", include_str!("../../../../errors/pr.toml")),
