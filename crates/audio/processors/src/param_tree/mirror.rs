@@ -60,6 +60,11 @@ impl Mirror {
         (mirror, value)
     }
 
+    /// The last value seen in or written to the shared place, as a legal one.
+    pub(super) fn known(&self, range: &ParamRange) -> f32 {
+        legal(range, f64::from(f32::from_bits(self.seen.get())))
+    }
+
     /// Looks for a change of the shared value. Returns the value to write to the store, if any;
     /// it counts as written.
     pub(super) fn pull(&self, shared: &impl Shared, range: &ParamRange) -> Option<f32> {

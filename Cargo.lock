@@ -2741,6 +2741,7 @@ dependencies = [
  "proptest",
  "syrp-audio-api",
  "syrp-audio-basics",
+ "syrp-compat-state",
  "syrp-error",
  "syrp-loop-api",
  "syrp-midi",

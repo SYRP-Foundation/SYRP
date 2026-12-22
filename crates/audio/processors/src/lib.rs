@@ -33,6 +33,7 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
+mod attach;
 mod bypass;
 mod error;
 mod graph;
@@ -45,6 +46,7 @@ mod runtime;
 mod smoothing;
 mod state;
 
+pub use attach::ParamAttachment;
 pub use bypass::BypassSwitch;
 pub use error::ProcessorError;
 pub use graph::{

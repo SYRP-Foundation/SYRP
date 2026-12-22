@@ -26,12 +26,13 @@ Plugin wrappers, `ParamTree`, `ProcessorGraph` and hosted plugins drive processo
 | `src/param_tree/state.rs`; `tests/param_tree_state.rs` | `state`, `replace_state`, `BoundState` (WP-2.3-03 B4) |
 | `src/param_tree/layout.rs` | `ParamTreeLayout`, `ParamTreeGroup` (WP-2.3-03 B1) |
 | `src/param_tree/mirror.rs` | The exchange of one value between atomic and store, with its loom models (WP-2.3-03 B2) |
+| `src/attach.rs`; `tests/param_attach.rs` | `ParamAttachment` (WP-2.3-03 B5); the tree as a `syrp-compat-state` `ValueTree` (B6) |
 | `benches/graph.rs` | Compile and block times of a 200-node graph (WP-2.3-04 B8) |
 | `src/error.rs`, `errors/processor.toml` | `ProcessorError`, `SYRP-PROCESSOR-0001` onwards; `GraphError` from 0100; `ParamTreeError` from 0200 |
 
 ## Ledger rows
-All are juce_audio_processors_headless classes, except AudioProcessorValueTreeState, which is in
-juce_audio_processors.
+All are juce_audio_processors_headless classes, except AudioProcessorValueTreeState and
+ParameterAttachment, which are in juce_audio_processors.
 
 | JUCE | Syrp |
 |---|---|
@@ -44,6 +45,7 @@ juce_audio_processors.
 | AudioProcessorGraph, its Node, Connection and NodeAndChannel | `ProcessorGraph`, `GraphNode`, `Connection`, `NodeChannel` |
 | AudioProcessorGraph::AudioGraphIOProcessor | `IoNode`, `IoKind` |
 | AudioProcessorValueTreeState and its ParameterLayout | `ParamTree`, `ParamTreeLayout` |
+| ParameterAttachment | `ParamAttachment` |
 
 ## Invariants
 - `register_params` runs once, in the constructor. `ParamLayout` and `Params` never change
@@ -107,6 +109,12 @@ juce_audio_processors.
   the loom models run the shipped code; they are part of `cargo test`, without `--cfg loom`.
 - `replace_state` and `BoundState::load` work out a `Plan` that cannot fail before they change
   anything. The payload is documented on `BoundState::save`; change it only with a new version.
+- A `ParamAttachment` listens to the parameter's node, so it hears what the store hears. It passes
+  on the mirror's value, not the one in the change, and remembers it: an illegal store edit, the
+  tick that puts it right and changes the function makes itself lead to one call per new value.
+  It ends only a gesture that it started, at the latest when it is dropped.
+- The tree has no code for `syrp-compat-state`, which is a dev-dependency only: `ValueTree::from_handle`
+  with `ParamTree::store` and `root` is all a port needs.
 - Nothing here names `syrp-ui`; `NodeHandle` and `EditorHost` stay in `syrp-plugin-api`.
 
 ## Thread affinity
@@ -174,6 +182,10 @@ on the build machine, 0.4 ms to edit, compile and render once, and 0.13 ms for 5
 - `replace_state` sets the state's root properties over the present ones, and its other children
   replace the present ones only if it has any
   (`b4_what_the_caller_added_stays_unless_the_state_has_its_own_syrp_choice`).
+- An attachment does not call its function until something changes or `send_initial_update` is
+  called (`b5_the_initial_update_is_sent_on_request`). A complete gesture during another gesture on
+  the same parameter is a part of that one
+  (`b5_gestures_reach_the_host_and_the_undo_manager`).
 - UMP does not pass through a graph (known gap); nodes and I/O nodes carry `MidiBuffer`s only.
 - If a graph's latency grows after its own runtime was prepared, bypassing the whole graph delays
   by the prepared latency only, until the host prepares it again (known gap).
@@ -185,7 +197,9 @@ on the build machine, 0.4 ms to edit, compile and render once, and 0.13 ms for 5
 - The runtime does not compare bus counts itself: `supports_layout` decides.
 
 ## Known gaps
-- `ParamTree` (WP-2.3-03) has no attachments yet. `ProcessorRuntime::save_state`
+- There are no attachments for sliders, buttons and combo boxes: they belong to
+  `syrp-processors-ui`, on top of `ParamAttachment`.
+- `ProcessorRuntime::save_state`
   alone saves the parameters but not what the caller added to the tree; `ParamTree::bind_state` saves
   both, on the message thread. What was added inside group and parameter nodes is saved but not
   restored. `ParamTree::new` takes the message loop, for
