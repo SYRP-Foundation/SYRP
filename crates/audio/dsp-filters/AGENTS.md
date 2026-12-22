@@ -6,7 +6,7 @@ processor model. Done: IIR (B1) and FIR (B2) coefficients and filters,
 `FilterDesign` (B3),
 TPT state-variable and first-order filters and the legacy
 `StateVariableFilter` (B4), Linkwitz-Riley, ladder and
-ballistics (B5).
+ballistics (B5), `DelayLine` (B6).
 
 ## Ledger rows
 juce_dsp/dsp::IIR::Coefficients, juce_dsp/dsp::IIR::ArrayCoefficients,
@@ -14,7 +14,8 @@ juce_dsp/dsp::IIR::Filter, juce_dsp/dsp::FIR::Coefficients, juce_dsp/dsp::FIR::F
 juce_dsp/dsp::FilterDesign, juce_dsp/dsp::StateVariableTPTFilter,
 juce_dsp/dsp::FirstOrderTPTFilter, juce_dsp/dsp::StateVariableFilter::Filter,
 juce_dsp/dsp::StateVariableFilter::Parameters, juce_dsp/dsp::LinkwitzRileyFilter,
-juce_dsp/dsp::LadderFilter, juce_dsp/dsp::BallisticsFilter
+juce_dsp/dsp::LadderFilter, juce_dsp/dsp::BallisticsFilter, juce_dsp/dsp::DelayLine,
+juce_dsp/dsp::DelayLineInterpolationTypes
 
 ## Invariants
 - ADR 0003: no public fields; filters are generic over `S: DspSample`, one channel per lane.
@@ -45,6 +46,8 @@ juce_dsp/dsp::LadderFilter, juce_dsp/dsp::BallisticsFilter
 - Linkwitz-Riley always computes both bands; its all-pass is the closed form of their sum.
 - The ladder solves its loop without a delay, then saturates the loop input with
   `FastMathApproximations::tanh`; cutoff and resonance glide per pack.
+- `DelayLine`: a delay is a kernel of up to 4 taps (plus one feedback term for Thiran) computed
+  in `f64` when it changes; the read pointer moves only on a pop that updates it.
 - Kernels reached from `dispatch!` are `#[inline(always)]`.
 
 ## Open questions
@@ -69,13 +72,15 @@ choices for the parity harness to confirm:
 - Ladder: topology and saturation curve, 50 ms linear glide, band-pass mixes with a peak of 1,
   passband loss with resonance, defaults (LPF12, 200 Hz). Ballistics: a time is one time
   constant (63.2 %, of the square for RMS), RMS output is the root, defaults 1 ms and 100 ms.
+- `DelayLine` (`b6_syrp_choices_rounding_clamping_and_latency`): delays clamp, `None` rounds to
+  nearest, no type adds latency, Thiran keeps its all-pass delay in 0.618..1.618 where it can.
 
 ## Thread affinity
 Any thread. RT-safe: `process`, `process_sample`, `reset`, `snap_to_zero`,
 `update_coefficients`, `CoefficientsSource::{current, latest}`, every `make_*` design,
 `set_coefficients` with an existing source that fits, and all accessors. Not RT-safe: building a filter, source or
-`FilterDesign`, `CoefficientsPublisher` methods, and
-dropping any of them.
+`FilterDesign`, `CoefficientsPublisher` methods, `prepare`,
+`DelayLine::set_maximum_delay_in_samples`, and dropping any of them.
 
 ## Stability
 experimental
@@ -89,4 +94,5 @@ Responses are checked with the `filter` profile (±0.01 dB, ±0.1°, 20 Hz to 20
 sample rates). RT tests install `syrp_rt::GuardedAllocator`.
 
 ## Known gaps
-`DelayLine` (B6) arrives in the last increment of WP-2.1-11.
+None against the WP. The parity scenarios for the `filter` and `nonlinear` profiles need the
+harness (WP-0.1-11).
