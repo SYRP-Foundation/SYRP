@@ -99,6 +99,13 @@ pub struct FontMatch {
 }
 
 impl FontMatch {
+    pub(crate) fn new(typeface: Typeface, variations: Vec<FontVariation>) -> Self {
+        FontMatch {
+            typeface,
+            variations,
+        }
+    }
+
     /// The typeface.
     /// ```
     /// # fn f(found: &syrp_text::FontMatch) {
