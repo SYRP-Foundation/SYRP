@@ -74,8 +74,9 @@ struct Known {
     device: DiscoveredDevice,
     replies: u32,
     profiles: ProfileStates,
-    /// Its property exchange limits.
+    /// Its property exchange limits, and whether this device has asked for them.
     properties: Option<PropertyCapabilities>,
+    properties_asked: bool,
 }
 
 /// A MIDI-CI device: it finds other devices, answers their inquiries and keeps its MUID
@@ -433,12 +434,11 @@ impl Device {
             Message::EndpointReply { status, data } => {
                 self.notify(|l| l.endpoint_received(muid, status, &data));
             }
-            Message::Nak(nak) => {
-                self.property_refused(muid, &nak);
-                self.notify(|l| l.nak_received(muid, &nak));
+            Message::Nak(ref nak) => {
+                self.notify(|l| l.nak_received(muid, nak));
+                self.property_acknowledged(from, &message);
             }
-            // Nothing waits for an ACK yet.
-            Message::Ack(_) => {}
+            Message::Ack(_) => self.property_acknowledged(from, &message),
             message => {
                 let left = self.handle_profile_message(from, message);
                 let left = left.and_then(|message| self.handle_property_message(from, message));
@@ -469,6 +469,7 @@ impl Device {
                         replies,
                         profiles: ProfileStates::default(),
                         properties: None,
+                        properties_asked: false,
                     },
                 );
                 self.notify(|l| l.device_added(&device));

@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! Property replies, and the trait that answers the requests of other devices.
+//! Results of property requests, and the trait that answers those of other devices.
+
+use std::fmt;
+
+use syrp_error::{Diagnostic, ErrorCode};
 
 use super::{PropertyReplyHeader, PropertyRequestHeader, status};
-use crate::Muid;
+use crate::{Acknowledgement, Muid, RequestId};
 
 /// The answer to a property request.
 /// ```
@@ -31,6 +35,111 @@ impl PropertyReply {
             header: PropertyReplyHeader::with_status(status),
             body: Vec::new(),
         }
+    }
+}
+
+/// How a property request ended.
+/// ```
+/// use syrp_midi_ci::property::PropertyExchangeResult;
+/// fn text(result: PropertyExchangeResult) -> Option<String> {
+///     let reply = result.ok().filter(|reply| reply.header.is_success())?;
+///     String::from_utf8(reply.body).ok()
+/// }
+/// ```
+#[doc(alias = "midi_ci::PropertyExchangeResult")]
+pub type PropertyExchangeResult = Result<PropertyReply, PropertyExchangeError>;
+
+/// Why a property request has no usable reply.
+/// ```
+/// use syrp_error::Diagnostic;
+/// use syrp_midi_ci::property::PropertyExchangeError;
+/// assert_eq!(PropertyExchangeError::Timeout.code().as_str(), "SYRP-MIDICI-0014");
+/// ```
+#[doc(alias = "PropertyExchangeResult::Error")]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum PropertyExchangeError {
+    /// The device handles as many requests as it can. Try again (`SYRP-MIDICI-0013`).
+    TooManyRequests,
+    /// The reply, or its next chunk, did not come in time (`SYRP-MIDICI-0014`).
+    Timeout,
+    /// The device refused the message with this NAK (`SYRP-MIDICI-0015`).
+    Refused(Acknowledgement),
+    /// The device ended the request (`SYRP-MIDICI-0016`).
+    Terminated,
+    /// The reply is damaged, incomplete or in an unknown encoding (`SYRP-MIDICI-0017`).
+    Damaged,
+    /// The reply is larger than
+    /// [`max_property_size`](crate::DeviceOptions::max_property_size) (`SYRP-MIDICI-0007`).
+    TooLarge,
+    /// The MUID of the device, or of this one, is no longer valid (`SYRP-MIDICI-0018`).
+    DeviceLost,
+}
+
+impl fmt::Display for PropertyExchangeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            PropertyExchangeError::TooManyRequests => "the device handles too many requests",
+            PropertyExchangeError::Timeout => "the device did not answer in time",
+            PropertyExchangeError::Refused(nak) => {
+                return write!(f, "the device refused the request: NAK {:#04x}", nak.status);
+            }
+            PropertyExchangeError::Terminated => "the device ended the request",
+            PropertyExchangeError::Damaged => "the reply is damaged",
+            PropertyExchangeError::TooLarge => "the reply exceeds the size limit",
+            PropertyExchangeError::DeviceLost => "the device is gone",
+        })
+    }
+}
+
+impl std::error::Error for PropertyExchangeError {}
+
+impl Diagnostic for PropertyExchangeError {
+    fn code(&self) -> ErrorCode {
+        ErrorCode::new(match self {
+            PropertyExchangeError::TooLarge => "SYRP-MIDICI-0007",
+            PropertyExchangeError::TooManyRequests => "SYRP-MIDICI-0013",
+            PropertyExchangeError::Timeout => "SYRP-MIDICI-0014",
+            PropertyExchangeError::Refused(_) => "SYRP-MIDICI-0015",
+            PropertyExchangeError::Terminated => "SYRP-MIDICI-0016",
+            PropertyExchangeError::Damaged => "SYRP-MIDICI-0017",
+            PropertyExchangeError::DeviceLost => "SYRP-MIDICI-0018",
+        })
+    }
+}
+
+/// Names one request that this device sent.
+/// [`Device::abort_property_request`](crate::Device::abort_property_request) takes it.
+/// ```
+/// use syrp_midi_ci::property::RequestKey;
+/// fn show(key: RequestKey) -> String { format!("{} to {:?}", key.id().get(), key.muid()) }
+/// ```
+#[doc(alias = "midi_ci::RequestKey")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct RequestKey {
+    pub(crate) muid: Muid,
+    pub(crate) id: RequestId,
+    /// Request ids are used again, so they do not tell an old request from a new one.
+    pub(crate) serial: u64,
+}
+
+impl RequestKey {
+    /// The device that was asked.
+    /// ```
+    /// fn to(key: syrp_midi_ci::property::RequestKey) -> syrp_midi_ci::Muid { key.muid() }
+    /// ```
+    #[must_use]
+    pub const fn muid(self) -> Muid {
+        self.muid
+    }
+
+    /// The request id in the messages.
+    /// ```
+    /// fn number(key: syrp_midi_ci::property::RequestKey) -> u8 { key.id().get() }
+    /// ```
+    #[must_use]
+    pub const fn id(self) -> RequestId {
+        self.id
     }
 }
 

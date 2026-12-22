@@ -8,7 +8,9 @@ mod header;
 
 pub(crate) use chunks::{Assembly, Broken, split};
 pub(crate) use exchange::NoProperties;
-pub use exchange::{PropertyDelegate, PropertyReply};
+pub use exchange::{
+    PropertyDelegate, PropertyExchangeError, PropertyExchangeResult, PropertyReply, RequestKey,
+};
 pub use header::{
     Extended, Pagination, PropertyReplyHeader, PropertyRequestHeader, PropertySubscriptionHeader,
     SubscriptionCommand,
