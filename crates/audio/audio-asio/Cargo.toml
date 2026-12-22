@@ -1,0 +1,37 @@
+[package]
+name = "syrp-audio-asio"
+description = "The Syrp ASIO audio backend for Windows, built against an ASIO SDK the user supplies."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "AGPL-3.0-only OR BUSL-1.1"
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[package.metadata.syrp]
+layer = "L3"
+wp = "WP-2.2-09"
+
+[features]
+# Calls real drivers. Windows only; needs the user's own ASIO SDK at SYRP_ASIO_SDK_DIR.
+asio-sdk = ["dep:cc"]
+
+[dependencies]
+syrp-audio-api = { version = "0.0.1", path = "../../contracts/audio-api" }
+syrp-device-api = { version = "0.0.1", path = "../../contracts/device-api" }
+syrp-error = { version = "0.0.1", path = "../../foundation/error" }
+syrp-loop-api = { version = "0.0.1", path = "../../contracts/loop-api" }
+syrp-simd = { version = "0.0.1", path = "../../foundation/simd" }
+
+[target.'cfg(windows)'.dependencies]
+windows-registry = "0.6.1"
+
+[build-dependencies]
+cc = { version = "1.2", optional = true }
+
+[dev-dependencies]
+syrp-rt = { version = "0.0.1", path = "../../foundation/rt" }
+
+[lints]
+workspace = true

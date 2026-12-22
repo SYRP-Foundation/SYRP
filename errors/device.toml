@@ -34,3 +34,68 @@ title = "Device disconnected"
 severity = "error"
 cause = "The device was unplugged or its driver went away while it was in use."
 fix = "Close it, list devices again, and open the same DeviceId when it comes back or choose another device."
+
+# WP-2.2-09 (syrp-audio-asio): 0300 to 0399.
+
+[[error]]
+code = "SYRP-DEVICE-0300"
+title = "Built without the ASIO SDK"
+severity = "error"
+cause = "syrp-audio-asio was compiled without its asio-sdk feature. Such a build lists the installed ASIO drivers but contains no code that can load one, because Syrp cannot ship Steinberg's SDK."
+fix = "Get the ASIO SDK from Steinberg under its licence, set SYRP_ASIO_SDK_DIR to its folder and build for Windows with the asio-sdk feature."
+
+[[error]]
+code = "SYRP-DEVICE-0301"
+title = "ASIO driver could not be loaded"
+severity = "error"
+cause = "Windows could not create the driver's COM object. The message gives the HRESULT. The driver may be half uninstalled, or built for another architecture than this process."
+fix = "Reinstall the driver from the manufacturer, and check that it supports this process's architecture."
+
+[[error]]
+code = "SYRP-DEVICE-0302"
+title = "ASIO driver did not initialise"
+severity = "error"
+cause = "The driver loaded but refused to start up, usually because its hardware is missing or another application holds it."
+fix = "Connect the interface, close other audio applications and try again."
+
+[[error]]
+code = "SYRP-DEVICE-0303"
+title = "ASIO driver call failed"
+severity = "error"
+cause = "The driver returned an error. The message names the call and gives the driver's ASIO error number."
+fix = "Close and reopen the device. If it persists, look at the driver's control panel, where a clock source or an exclusive mode may be set that blocks the call."
+
+[[error]]
+code = "SYRP-DEVICE-0304"
+title = "ASIO hardware not present"
+severity = "error"
+cause = "The driver is installed but reports that its hardware is not there."
+fix = "Connect the interface, switch it on, then open the device again."
+
+[[error]]
+code = "SYRP-DEVICE-0305"
+title = "Another ASIO device is open"
+severity = "error"
+cause = "ASIO drivers do not say which device they call the host for, so a process can have one ASIO device open at a time. A device whose control panel was shown counts as open until it is closed."
+fix = "Close or drop the other ASIO device first."
+
+[[error]]
+code = "SYRP-DEVICE-0306"
+title = "ASIO sample type not supported"
+severity = "error"
+cause = "An active channel uses a sample type that is neither integer nor float, such as one-bit DSD."
+fix = "Switch the driver to PCM in its control panel, or leave that channel out of the setup."
+
+[[error]]
+code = "SYRP-DEVICE-0307"
+title = "ASIO driver reported an impossible value"
+severity = "error"
+cause = "The driver returned success with a value that cannot be right, such as a negative buffer size, a minimum above the maximum or a missing buffer."
+fix = "Update the driver. If the newest one does the same, report it to the manufacturer."
+
+[[error]]
+code = "SYRP-DEVICE-0308"
+title = "ASIO backend thread failed"
+severity = "error"
+cause = "The system could not start one of the backend's own threads, or that thread has ended, usually because the process ran out of memory or threads."
+fix = "Free resources, close the device and open it again."
