@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
 //! B1 tests, and tests of the page layer. Pages are built from RFC 3533's layout.
 
-use std::io::Cursor;
+use std::io::{Cursor, Seek, SeekFrom, Write};
+use std::sync::{Arc, Mutex};
 
 use std::num::{NonZeroU8, NonZeroU32};
 use syrp_error::Diagnostic;
 
-use syrp_audio_api::{AudioBlockMut, ChannelSet};
-use syrp_format_api::{AudioFormat, AudioReader, FormatError, ReadSeek, SampleKind};
+use syrp_audio_api::{AudioBlock, AudioBlockMut, ChannelSet};
+use syrp_format_api::{
+    AudioFormat, AudioReader, AudioSpec, FormatError, MetadataItem, ReadSeek, SampleKind, Tag,
+    WriterOptions,
+};
 use vorbis_rs::VorbisEncoderBuilder;
 
 use crate::OggError;
@@ -479,4 +483,253 @@ fn b2_every_error_code_is_in_the_reserved_range() {
     for e in errors {
         assert!(("SYRP-FORMAT-0100"..="SYRP-FORMAT-0149").contains(&e.code().as_str()));
     }
+}
+
+/// A sink the test can look into while the writer owns it.
+#[derive(Clone, Default)]
+struct Sink(Arc<Mutex<Vec<u8>>>);
+
+impl Write for Sink {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(buf);
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl Seek for Sink {
+    fn seek(&mut self, _: SeekFrom) -> std::io::Result<u64> {
+        Ok(0)
+    }
+}
+
+fn spec(rate: f64, channels: ChannelSet) -> AudioSpec {
+    AudioSpec::new(rate, channels, 32, SampleKind::Float).unwrap()
+}
+
+/// Writes `data` (planar) in blocks of `block` frames and returns the file. (The binding keeps
+/// the mutex guard from outliving the sink.)
+#[allow(clippy::let_and_return)]
+fn write_ogg(options: &WriterOptions, data: &[Vec<f32>], block: usize) -> Vec<u8> {
+    let sink = Sink::default();
+    let mut w = OggVorbisAudioFormat::new()
+        .create_writer(Box::new(sink.clone()), options)
+        .unwrap();
+    let frames = data[0].len();
+    for from in (0..frames).step_by(block) {
+        let n = block.min(frames - from);
+        let flat: Vec<f32> = data
+            .iter()
+            .flat_map(|c| c[from..from + n].iter().copied())
+            .collect();
+        w.write(AudioBlock::new(&flat, data.len(), n, n).unwrap().into())
+            .unwrap();
+    }
+    w.finish().unwrap();
+    let bytes = sink.0.lock().unwrap().clone();
+    bytes
+}
+
+fn encode_with_tags(fields: &[(&str, &str)]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut builder = VorbisEncoderBuilder::new_with_serial(
+        NonZeroU32::new(44_100).unwrap(),
+        NonZeroU8::new(1).unwrap(),
+        &mut out,
+        3,
+    );
+    builder.comment_tags(fields.iter().copied()).unwrap();
+    let mut enc = builder.build().unwrap();
+    enc.encode_audio_block(signal(1, 2000)).unwrap();
+    enc.finish().unwrap();
+    out
+}
+
+fn tags_of(bytes: Vec<u8>) -> Vec<(Tag, String)> {
+    let r = open(bytes).unwrap();
+    let items = r.metadata().items();
+    assert!(matches!(&items[0], MetadataItem::Other(n, v) if n == "vendor" && !v.is_empty()));
+    items
+        .iter()
+        .filter_map(|i| match i {
+            MetadataItem::Tag(t, v) => Some((t.clone(), v.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn b3_fields_map_to_tags_case_insensitively_in_file_order() {
+    let got = tags_of(encode_with_tags(&[
+        ("title", "T"),
+        ("ARTIST", "A"),
+        ("Description", "D"),
+        ("MyKey", "k1"),
+        ("genre", "G"),
+        ("mykey", "k2"),
+        ("TrackNumber", "3/12"),
+    ]));
+    let custom = |n: &str| Tag::Custom(n.into());
+    let want = [
+        (Tag::Title, "T"),
+        (Tag::Artist, "A"),
+        (Tag::Comment, "D"),
+        (custom("MyKey"), "k1"),
+        (Tag::Genre, "G"),
+        (custom("mykey"), "k2"),
+        (Tag::TrackNumber, "3/12"),
+    ];
+    assert_eq!(got, want.map(|(t, v)| (t, v.to_owned())));
+}
+
+#[test]
+fn b3_every_tag_round_trips_through_the_writer() {
+    let all = [
+        (Tag::Title, "Song"),
+        (Tag::Artist, "Someone"),
+        (Tag::Album, "Record"),
+        (Tag::Genre, "Noise"),
+        (Tag::Date, "2026-12-22"),
+        (Tag::Comment, "hello = world"),
+        (Tag::TrackNumber, "3/12"),
+        (Tag::Copyright, "(c) nobody"),
+        (Tag::Encoder, "tests"),
+        (Tag::Custom("X-Mood".into()), "grüße"),
+    ];
+    let mut meta = syrp_format_api::Metadata::new();
+    for (t, v) in &all {
+        meta.push(MetadataItem::Tag(t.clone(), (*v).into()));
+    }
+    let options = WriterOptions::new(spec(44_100.0, ChannelSet::mono())).with_metadata(meta);
+    let got = tags_of(write_ogg(&options, &signal(1, 3000), 1000));
+    assert_eq!(got, all.map(|(t, v)| (t, v.to_owned())));
+}
+
+#[test]
+fn b4_custom_tags_vorbis_cannot_hold_are_skipped_syrp_choice() {
+    let mut meta = syrp_format_api::Metadata::new();
+    for name in ["", "A=B", "näme", "tab\t"] {
+        meta.push(MetadataItem::Tag(Tag::Custom(name.into()), "v".into()));
+    }
+    meta.push(MetadataItem::Tag(Tag::Title, "kept".into()));
+    let options = WriterOptions::new(spec(44_100.0, ChannelSet::mono())).with_metadata(meta);
+    assert_eq!(
+        tags_of(write_ogg(&options, &signal(1, 3000), 3000)),
+        [(Tag::Title, "kept".into())]
+    );
+}
+
+#[test]
+fn b4_equal_input_gives_equal_bytes_with_the_default_serial() {
+    let options = WriterOptions::new(spec(48_000.0, ChannelSet::stereo()));
+    let (a, b) = (
+        write_ogg(&options, &signal(2, 9000), 1500),
+        write_ogg(&options, &signal(2, 9000), 1500),
+    );
+    assert_eq!(a, b);
+    assert_eq!(
+        u32::from_le_bytes(a[14..18].try_into().unwrap()),
+        0x5359_5250
+    );
+}
+
+#[test]
+fn b4_written_frame_count_and_f64_input_round_trip() {
+    let options = WriterOptions::new(spec(44_100.0, ChannelSet::stereo()));
+    let r = open(write_ogg(&options, &signal(2, 12_345), 1000)).unwrap();
+    assert_eq!((r.length(), r.spec().channel_count()), (12_345, 2));
+    let sink = Sink::default();
+    let mut w = OggVorbisAudioFormat::new()
+        .create_writer(Box::new(sink.clone()), &options)
+        .unwrap();
+    let wide = vec![0.25f64; 2 * 5000];
+    w.write(AudioBlock::new(&wide, 2, 5000, 5000).unwrap().into())
+        .unwrap();
+    w.finish().unwrap();
+    let bytes = sink.0.lock().unwrap().clone();
+    assert_eq!(open(bytes).unwrap().length(), 5000);
+}
+
+#[test]
+fn b4_pages_reach_the_sink_as_blocks_arrive() {
+    let options = WriterOptions::new(spec(44_100.0, ChannelSet::mono()));
+    let sink = Sink::default();
+    let mut w = OggVorbisAudioFormat::new()
+        .create_writer(Box::new(sink.clone()), &options)
+        .unwrap();
+    let before = sink.0.lock().unwrap().len();
+    let noise: Vec<f32> = (0..44_100u32)
+        .map(|i| ((i.wrapping_mul(2_654_435_761) >> 8) as f32 / 8_388_608.0) - 1.0)
+        .collect();
+    for _ in 0..4 {
+        w.write(AudioBlock::new(&noise, 1, 44_100, 44_100).unwrap().into())
+            .unwrap();
+    }
+    assert!(
+        sink.0.lock().unwrap().len() > before + 20_000,
+        "audio pages are written before finish"
+    );
+    w.finish().unwrap();
+}
+
+#[test]
+fn b4_unsupported_specs_are_refused_before_any_byte() {
+    let f = OggVorbisAudioFormat::new();
+    let sink = Sink::default();
+    for bad in [
+        spec(44_100.0, ChannelSet::discrete(9)),
+        spec(7_000.0, ChannelSet::mono()),
+    ] {
+        let err = f
+            .create_writer(Box::new(sink.clone()), &WriterOptions::new(bad))
+            .err()
+            .unwrap();
+        assert!(err.to_string().contains("SYRP-FORMAT-0104"), "{err}");
+    }
+    assert!(sink.0.lock().unwrap().is_empty());
+}
+
+#[test]
+fn b4_quality_index_is_checked_and_defaults_to_the_documented_one() {
+    let f = OggVorbisAudioFormat::new();
+    let base = WriterOptions::new(spec(44_100.0, ChannelSet::mono()));
+    let sink = || Box::new(Sink::default());
+    assert!(f.create_writer(sink(), &base).is_ok());
+    assert!(
+        f.create_writer(sink(), &base.clone().with_quality(11))
+            .is_ok()
+    );
+    let err = f
+        .create_writer(sink(), &base.with_quality(12))
+        .err()
+        .unwrap();
+    assert!(err.to_string().contains("SYRP-FORMAT-0110"), "{err}");
+    assert_eq!(OggVorbisAudioFormat::quality_options().len(), 12);
+}
+
+#[test]
+fn b4_channels_are_written_in_vorbis_order() {
+    // The canonical 5.1 order is L R C LFE Ls Rs; a tone only on C must come back only on C.
+    let mut data = vec![vec![0.0f32; 8000]; 6];
+    data[2] = signal(1, 8000).remove(0);
+    let options = WriterOptions::new(spec(44_100.0, ChannelSet::surround_5_1()));
+    let mut r = open(write_ogg(&options, &data, 2000)).unwrap();
+    let got = read(&mut *r, 0, 8000);
+    let energy = |ch: usize| {
+        got[ch * 8000..(ch + 1) * 8000]
+            .iter()
+            .map(|v| v * v)
+            .sum::<f32>()
+    };
+    assert!(energy(2) > 100.0 * (0..6).filter(|&c| c != 2).map(energy).sum::<f32>());
+}
+
+#[test]
+fn b4_non_finite_samples_become_silence() {
+    let options = WriterOptions::new(spec(44_100.0, ChannelSet::mono()));
+    let bad = vec![vec![f32::NAN; 3000]];
+    let mut r = open(write_ogg(&options, &bad, 3000)).unwrap();
+    assert!(read(&mut *r, 0, 3000).iter().all(|v| v.abs() < 1e-3));
 }

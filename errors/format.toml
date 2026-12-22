@@ -328,3 +328,17 @@ title = "Opus encoder failed"
 severity = "error"
 cause = "libopus refused to create the encoder or to encode a frame, for example because of the channel layout or an allocation failure."
 fix = "Check the channel count (at most 255) and the sample rate (8, 12, 16, 24 or 48 kHz); retry with less memory pressure."
+
+[[error]]
+code = "SYRP-FORMAT-0110"
+title = "Ogg Vorbis quality index out of range"
+severity = "error"
+cause = "WriterOptions::quality is not an index into OggVorbisAudioFormat::quality_options."
+fix = "Pick an index below the length of quality_options(), or leave the quality unset for the default."
+
+[[error]]
+code = "SYRP-FORMAT-0111"
+title = "Ogg Vorbis encoding failed"
+severity = "error"
+cause = "libvorbis refused the stream or its settings, or the output sink failed while the encoder wrote pages."
+fix = "Check the output (disk space, permissions) and that the sample rate and channel count are ones the format lists."
