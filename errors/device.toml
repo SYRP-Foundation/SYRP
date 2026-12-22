@@ -34,3 +34,54 @@ title = "Device disconnected"
 severity = "error"
 cause = "The device was unplugged or its driver went away while it was in use."
 fix = "Close it, list devices again, and open the same DeviceId when it comes back or choose another device."
+
+# 0500-0549: syrp-audio-jack.
+
+[[error]]
+code = "SYRP-DEVICE-0500"
+title = "JACK not available"
+severity = "error"
+cause = "The JACK client library (libjack.so.0) could not be loaded, or the program runs on a platform where Syrp has no JACK backend. libjack is loaded at run time, so the program itself still works."
+fix = "On Linux install JACK (for example the jackd2 package) or PipeWire's JACK replacement, or use another audio backend."
+
+[[error]]
+code = "SYRP-DEVICE-0501"
+title = "JACK server not running"
+severity = "error"
+cause = "libjack is installed but no server answers under the requested name. Syrp never starts a server by itself."
+fix = "Start the server (jackd, or qjackctl), or check the name given to JackOptions::with_server_name against jackd's -n option."
+
+[[error]]
+code = "SYRP-DEVICE-0502"
+title = "JACK client refused"
+severity = "error"
+cause = "A server is running but did not accept the client. The status in the message is JACK's own bit set: for example a protocol mismatch between the library and the server, or shared memory that cannot be reached."
+fix = "Check that the server runs as the same user and that libjack and the server come from the same JACK version."
+
+[[error]]
+code = "SYRP-DEVICE-0503"
+title = "JACK port not registered"
+severity = "error"
+cause = "The server could not create one of the client's ports, usually because its port limit is reached."
+fix = "Open fewer channels, close other clients, or start jackd with a higher --port-max."
+
+[[error]]
+code = "SYRP-DEVICE-0504"
+title = "JACK client not activated"
+severity = "error"
+cause = "The client was accepted but could not join the server's process graph, usually because its audio thread could not be created or the server stopped meanwhile."
+fix = "Check that the server is still running and that the user may create real-time threads, then open the device again."
+
+[[error]]
+code = "SYRP-DEVICE-0505"
+title = "JACK connection failed"
+severity = "error"
+cause = "Two ports could not be connected or disconnected: one of them does not exist (its client may have quit), the directions do not match, or they were not connected."
+fix = "List the ports again and use a source port that sends audio and a destination port that receives it. To route by hand, open devices with JackOptions::with_auto_connect(false)."
+
+[[error]]
+code = "SYRP-DEVICE-0506"
+title = "Another JACK server in use"
+severity = "error"
+cause = "The process has clients on one JACK server and asked for another. libjack keeps one server's state per process, so mixing servers would corrupt it."
+fix = "Drop every JackDeviceType and JackDevice of the first server before using the second, or run one process per server."
