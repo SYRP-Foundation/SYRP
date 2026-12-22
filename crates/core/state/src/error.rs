@@ -67,6 +67,8 @@ pub enum StateErrorKind {
     MissingLibrarySubFolder,
     /// `SYRP-STATE-0026`: the platform gives no folder for settings.
     NoSettingsFolder,
+    /// `SYRP-STATE-0027`: application settings were asked for before their options were set.
+    NoStorageParameters,
 }
 
 impl StateErrorKind {
@@ -105,6 +107,7 @@ impl StateErrorKind {
             Self::MissingApplicationName => "SYRP-STATE-0024",
             Self::MissingLibrarySubFolder => "SYRP-STATE-0025",
             Self::NoSettingsFolder => "SYRP-STATE-0026",
+            Self::NoStorageParameters => "SYRP-STATE-0027",
         })
     }
 
@@ -138,6 +141,7 @@ impl StateErrorKind {
             Self::MissingApplicationName => "the settings file options have no application name",
             Self::MissingLibrarySubFolder => "the settings file options have no library sub-folder",
             Self::NoSettingsFolder => "the platform gives no folder for settings",
+            Self::NoStorageParameters => "the application settings have no storage parameters",
         }
     }
 }
