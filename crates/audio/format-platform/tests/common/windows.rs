@@ -149,3 +149,37 @@ fn memory_buffer(bytes: &[u8]) -> IMFMediaBuffer {
         buffer
     }
 }
+
+/// One MPEG-4 box.
+fn mp4_box(name: &[u8; 4], body: &[u8]) -> Vec<u8> {
+    let size = (body.len() as u32 + 8).to_be_bytes();
+    [&size[..], name, body].concat()
+}
+
+/// Adds iTunes-style tags to an MPEG-4 file whose `moov` box comes last, so that nothing the
+/// file points at moves. `track` is the track number.
+pub fn add_tags(mut file: Vec<u8>, texts: &[(&[u8; 4], &str)], track: u8) -> Vec<u8> {
+    let data = |kind: u32, value: &[u8]| {
+        mp4_box(b"data", &[&kind.to_be_bytes()[..], &[0; 4], value].concat())
+    };
+    let mut items: Vec<u8> = texts
+        .iter()
+        .flat_map(|(name, text)| mp4_box(name, &data(1, text.as_bytes())))
+        .collect();
+    items.extend(mp4_box(b"trkn", &data(0, &[0, 0, 0, track, 0, 0, 0, 0])));
+    let handler = mp4_box(b"hdlr", &[&[0; 8][..], b"mdirappl", &[0; 9]].concat());
+    let meta = [&[0; 4][..], &handler, &mp4_box(b"ilst", &items)].concat();
+    let user_data = mp4_box(b"udta", &mp4_box(b"meta", &meta));
+    let mut at = 0;
+    loop {
+        let size = u32::from_be_bytes(file[at..at + 4].try_into().unwrap()) as usize;
+        if &file[at + 4..at + 8] == b"moov" {
+            assert_eq!(at + size, file.len(), "moov is not the last box");
+            let grown = (size + user_data.len()) as u32;
+            file[at..at + 4].copy_from_slice(&grown.to_be_bytes());
+            file.extend(user_data);
+            return file;
+        }
+        at += size;
+    }
+}

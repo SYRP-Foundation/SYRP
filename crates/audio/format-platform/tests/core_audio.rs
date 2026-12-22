@@ -7,7 +7,7 @@ mod common;
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
 
 use common::apple::{Kind, encode};
-use common::{RATE, read_at, snr, tone, tone16, wav16};
+use common::{RATE, read_at, snr, survives_damage, tone, tone16, wav16};
 use proptest::prelude::*;
 use syrp_audio_api::{AudioBlockMut, ChannelSet};
 use syrp_error::Diagnostic;
@@ -210,4 +210,14 @@ fn b3_format_is_read_only_syrp_choice() {
         .unwrap();
     assert_eq!(err.code().as_str(), "SYRP-FORMAT-0003");
     assert!(err.to_string().contains("SYRP-FORMAT-0404"), "{err}");
+}
+
+#[test]
+fn b5_damaged_files_never_crash() {
+    let format = CoreAudioFormat::new();
+    let audio = tone16(2, 20_000);
+    survives_damage(&format, &wav16(&audio));
+    for kind in [Kind::AacM4a, Kind::Alac16M4a, Kind::CafF32] {
+        survives_damage(&format, &encode(kind, &audio));
+    }
 }

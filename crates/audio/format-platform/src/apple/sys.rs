@@ -13,7 +13,7 @@ use syrp_format_api::{Metadata, MetadataItem};
 use super::meta;
 use crate::PlatformError;
 use crate::bridge::StreamBridge;
-use crate::layout::RawLayout;
+use crate::layout::{self, RawLayout};
 
 const NO_ERR: i32 = 0;
 /// `AudioChannelLayout` data larger than this is treated as absent: 1,024 descriptions fit.
@@ -233,8 +233,8 @@ impl Decoder {
         })?;
         match raw.tag {
             TAG_USE_DESCRIPTIONS => Some(raw.labels),
-            TAG_USE_BITMAP => expand(at::kAudioFormatProperty_ChannelLayoutForBitmap, raw.bitmap),
-            tag => expand(at::kAudioFormatProperty_ChannelLayoutForTag, tag),
+            TAG_USE_BITMAP => Some(layout::labels_of_mask(raw.bitmap)),
+            tag => expand(tag),
         }
     }
 
@@ -321,11 +321,12 @@ fn fetch_layout(
     RawLayout::parse(bytes.get(..size as usize)?)
 }
 
-/// Has AudioToolbox spell out a layout tag or bitmap as channel labels.
-fn expand(property: u32, mut specifier: u32) -> Option<Vec<u32>> {
-    let specifier = ptr::from_mut(&mut specifier).cast::<c_void>().cast_const();
+/// Has AudioToolbox spell out a layout tag as channel labels.
+fn expand(mut tag: u32) -> Option<Vec<u32>> {
+    let property = at::kAudioFormatProperty_ChannelLayoutForTag;
+    let specifier = ptr::from_mut(&mut tag).cast::<c_void>().cast_const();
     let mut size = 0;
-    // SAFETY: the specifier for both properties is a UInt32, live for this call, and the size
+    // SAFETY: the specifier for this property is a UInt32, live for this call, and the size
     // pointer is valid.
     let status =
         unsafe { at::AudioFormatGetPropertyInfo(property, 4, specifier, NonNull::from(&mut size)) };

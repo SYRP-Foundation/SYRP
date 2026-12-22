@@ -82,3 +82,28 @@ pub fn snr(want: &[Vec<f32>], got: &[Vec<f32>]) -> f64 {
     }
     10.0 * (signal / noise).log10()
 }
+
+/// Opens damaged copies of `bytes` with `format` and reads each through: the result does not
+/// matter, but nothing may panic, crash or hang.
+pub fn survives_damage(format: &dyn AudioFormat, bytes: &[u8]) {
+    let mut copies = Vec::new();
+    for i in 0..24 {
+        // The header region, where damage matters most, then spots over the whole file.
+        for at in [i * 7, i * bytes.len() / 24] {
+            let mut copy = bytes.to_vec();
+            copy[at] ^= 0xFF;
+            copies.push(copy);
+        }
+        copies.push(bytes[..i * bytes.len() / 24].to_vec());
+    }
+    for copy in copies {
+        let Ok(mut r) = format.create_reader(Box::new(std::io::Cursor::new(copy))) else {
+            continue;
+        };
+        let mut out = vec![0.0f32; r.spec().channel_count() * 4096];
+        for start in [0, r.length() / 2, r.length().saturating_sub(100)] {
+            let block = AudioBlockMut::new(&mut out, r.spec().channel_count(), 4096, 4096);
+            let _ = r.read(block.unwrap().into(), start as i64);
+        }
+    }
+}

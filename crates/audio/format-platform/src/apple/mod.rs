@@ -176,9 +176,10 @@ impl AudioFormat for CoreAudioFormat {
     }
 
     /// Asks AudioToolbox to open `header` as if it were the whole file. A header it recognises
-    /// but finds cut short counts as readable.
+    /// but finds cut short counts as readable, and so does any MPEG-4 header (`ftyp`), because
+    /// AudioToolbox cannot identify one whose index lies further on.
     fn can_read(&self, header: &[u8]) -> bool {
-        sys::recognises(header, self.hint.file_type())
+        header.get(4..8) == Some(b"ftyp") || sys::recognises(header, self.hint.file_type())
     }
 
     fn create_reader(&self, input: Box<dyn ReadSeek>) -> Result<Box<dyn AudioReader>, FormatError> {
