@@ -2,9 +2,9 @@
 //! Pull-based audio sources (WP-2.1-04), in the role of JUCE's `AudioSource` family.
 //!
 //! An [`AudioSource`] fills the active region of an [`AudioSourceChannelInfo`] each time it is
-//! asked. Sources compose: [`ChannelRemappingAudioSource`], [`IirFilterAudioSource`] and
-//! [`ReverbAudioSource`] each own an input source and change what it produces, and
-//! [`MixerAudioSource`] adds up any number of them.
+//! asked. Sources compose: [`ChannelRemappingAudioSource`], [`IirFilterAudioSource`],
+//! [`ReverbAudioSource`] and [`ResamplingAudioSource`] each own an input source and change what
+//! it produces, and [`MixerAudioSource`] adds up any number of them.
 //!
 //! Setters take `&mut self`. To steer a source that already plays on the audio thread, wrap it
 //! in your own source and apply values from [`syrp_rt::RtHandoff`] or an atomic at the start of
@@ -32,6 +32,7 @@ mod iir;
 mod memory;
 mod mixer;
 mod remap;
+mod resampling;
 mod reverb;
 mod tone;
 
@@ -39,6 +40,7 @@ pub use iir::IirFilterAudioSource;
 pub use memory::MemoryAudioSource;
 pub use mixer::{MixerAudioSource, MixerInputId, MixerInputs};
 pub use remap::ChannelRemappingAudioSource;
+pub use resampling::{MAX_RESAMPLING_RATIO, RESAMPLING_LOOK_AHEAD, ResamplingAudioSource};
 pub use reverb::ReverbAudioSource;
 pub use tone::{DEFAULT_AMPLITUDE, DEFAULT_FREQUENCY, ToneGeneratorAudioSource};
 
@@ -70,6 +72,13 @@ pub enum SourceError {
         /// The requested channel count.
         channels: usize,
     },
+    /// A resampling ratio that is not above 0 and at most [`MAX_RESAMPLING_RATIO`]
+    /// (`SYRP-AUDIO-0017`).
+    #[non_exhaustive]
+    InvalidRatio {
+        /// The requested ratio.
+        ratio: f64,
+    },
 }
 
 impl fmt::Display for SourceError {
@@ -78,6 +87,10 @@ impl fmt::Display for SourceError {
             Self::TooManyChannels { channels } => write!(
                 f,
                 "an audio source cannot process {channels} channels (the limit is {MAX_CHANNELS})"
+            ),
+            Self::InvalidRatio { ratio } => write!(
+                f,
+                "a resampling ratio must be above 0 and at most {MAX_RESAMPLING_RATIO}, not {ratio}"
             ),
         }
     }
@@ -89,6 +102,7 @@ impl Diagnostic for SourceError {
     fn code(&self) -> ErrorCode {
         ErrorCode::new(match self {
             Self::TooManyChannels { .. } => "SYRP-AUDIO-0016",
+            Self::InvalidRatio { .. } => "SYRP-AUDIO-0017",
         })
     }
 }
