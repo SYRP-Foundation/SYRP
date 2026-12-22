@@ -1,0 +1,29 @@
+# Error catalogue: licence key files (syrp-unlock). Never renumber.
+
+[[error]]
+code = "SYRP-UNLOCK-0001"
+title = "Text is not a key file"
+severity = "error"
+cause = "decode_key_file was given text without an encoded key block, or whose block cannot be read. Usually the wrong file was opened, or only part of the text was pasted."
+fix = "Pass the whole key file, exactly as the vendor sent it."
+
+[[error]]
+code = "SYRP-UNLOCK-0002"
+title = "The public key is not valid"
+severity = "error"
+cause = "decode_key_file was called with a default (empty) RsaKey."
+fix = "Load the product's public key with RsaKey::from_string before decoding."
+
+[[error]]
+code = "SYRP-UNLOCK-0003"
+title = "Key file made for another key, or edited"
+severity = "error"
+cause = "The encoded block did not decode to key-file details with this public key. Either it was made with the private key of another pair, or some of its characters were changed or lost."
+fix = "Check that the product's public key belongs to the private key that made the file, and use an unmodified copy of the file."
+
+[[error]]
+code = "SYRP-UNLOCK-0004"
+title = "Key file detail missing or malformed"
+severity = "error"
+cause = "The block decoded with this public key, but the detail the message names is absent or is not in the expected form. A different tool, or a faulty one, made the file."
+fix = "Make the key file again with generate_key_file or generate_expiring_key_file."
