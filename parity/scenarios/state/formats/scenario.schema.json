@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "parity/scenarios/state/formats/scenario.schema.json",
+  "title": "ValueTree and PropertiesFile storage scenario",
+  "description": "Inputs only; expected outputs come solely from harness runs. Bytes are recorded as lower-case hex and text as exact strings, line endings included. A dump of a ValueTree lists its nodes in pre-order as {type, parent, properties}, where properties is the list of [name, value] pairs in the order getPropertyName(0..n) gives them, each value in the notation of $defs/value according to what the var reports itself to be (a value of a kind the notation lacks is recorded as {\"other\": toString()}); a tree that is not valid is recorded as []. A write_tree step builds the tree with setProperty, removeProperty and appendChild, without an UndoManager (with undo_last, the last entry of sets is applied inside a transaction of an UndoManager, which is then undone once), and records: binary (writeToStream into a MemoryOutputStream), gzip (the same bytes through a GZIPCompressorOutputStream with default arguments, flushed), xml (toXmlString() with the default format), xml_line (toXmlString (XmlElement::TextFormat().singleLine().withoutHeader())), and dumps of readFromData (binary), readFromGZIPData (gzip) and fromXml (xml). A read_tree step records the dump of fromXml (String) for xml; otherwise it takes bytes, or the named form of the named write_trees step, keeps half of it (rounded down) when keep_half, adds append, and records the dump of readFromData or readFromGZIPData, chosen by read_as or else by form. With every_prefix it records one dump per length from 0 to the full length less one. A write_properties step makes a PropertiesFile (File, Options) on a new temporary file for each storageFormat (xml, binary, compressed_binary), with millisecondsBeforeSaving -1, no process lock and ignoreCaseOfKeyNames from ignore_case (default false), applies sets with setValue or removeValue, calls save, and records its result, the file's bytes, and for a new PropertiesFile opened on that file with each of the three storageFormat options, isValidFile and getAllProperties as a list of [key, value] in order. A load_properties step opens a file holding text (UTF-8), or bytes, or the bytes the named write_properties step wrote in the given form plus append, with storageFormat xml, and records isValidFile and the properties; every_prefix is as for read_tree. A step that crashes, hangs or asserts is recorded as such.",
+  "type": "object",
+  "required": ["id", "title", "juce_tag", "tolerance", "wp", "ledger_rows", "docs", "steps"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"type": "string"},
+    "title": {"type": "string"},
+    "juce_tag": {"const": "9.0.4"},
+    "tolerance": {"const": "exact"},
+    "wp": {"const": "WP-1.2-08"},
+    "ledger_rows": {"type": "array", "items": {"type": "string"}},
+    "docs": {"type": "array", "items": {"type": "object", "required": ["page", "member", "says"]}},
+    "notes": {"type": "string"},
+    "steps": {"type": "array", "minItems": 1, "items": {"oneOf": [{"$ref": "#/$defs/write_tree"}, {"$ref": "#/$defs/read_tree"}, {"$ref": "#/$defs/write_properties"}, {"$ref": "#/$defs/load_properties"}]}}
+  },
+  "$defs": {
+    "hex": {"type": "string", "pattern": "^([0-9a-f]{2})*$"},
+    "value": {
+      "description": "int is var (int); int64 is decimal text; double is its IEEE 754 bits, most significant digit first; binary is a MemoryBlock in hex; object is a DynamicObject with its properties set in order; string_fill and binary_fill are [length, unit], the unit repeated and cut to that many characters or bytes; xml is text parsed to an XmlElement and passed to setValue (key, const XmlElement*).",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "void": {"const": true},
+        "undefined": {"const": true},
+        "int": {"type": "integer", "minimum": -2147483648, "maximum": 2147483647},
+        "int64": {"type": "string", "pattern": "^-?[0-9]+$"},
+        "bool": {"type": "boolean"},
+        "double": {"type": "string", "pattern": "^[0-9a-f]{16}$"},
+        "string": {"type": "string"},
+        "binary": {"$ref": "#/$defs/hex"},
+        "array": {"type": "array", "items": {"$ref": "#/$defs/value"}},
+        "object": {"type": "array", "items": {"type": "array", "prefixItems": [{"type": "string"}, {"$ref": "#/$defs/value"}], "minItems": 2, "maxItems": 2}},
+        "string_fill": {"type": "array", "prefixItems": [{"type": "integer"}, {"type": "string"}], "minItems": 2, "maxItems": 2},
+        "binary_fill": {"type": "array", "prefixItems": [{"type": "integer"}, {"$ref": "#/$defs/hex"}], "minItems": 2, "maxItems": 2},
+        "xml": {"type": "string"}
+      }
+    },
+    "sets": {"description": "Applied in order: [name, value] sets, [name] removes.", "type": "array", "items": {"type": "array", "prefixItems": [{"type": "string"}, {"$ref": "#/$defs/value"}], "minItems": 1, "maxItems": 2}},
+    "write_tree": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "name", "about", "nodes"],
+      "properties": {
+        "op": {"const": "write_tree"},
+        "name": {"type": "string"},
+        "about": {"type": "string"},
+        "undo_last": {"const": true},
+        "nodes": {
+          "description": "The root first, then each node after its parent (parent is an index into this list); siblings are appended in list order. An empty list is ValueTree().",
+          "type": "array",
+          "items": {"type": "object", "additionalProperties": false, "required": ["type"], "properties": {"type": {"type": "string"}, "parent": {"type": "integer"}, "sets": {"$ref": "#/$defs/sets"}}}
+        }
+      }
+    },
+    "read_tree": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "name", "about"],
+      "oneOf": [{"required": ["xml"]}, {"required": ["tree", "form"]}, {"required": ["bytes", "form"]}],
+      "properties": {
+        "op": {"const": "read_tree"},
+        "name": {"type": "string"},
+        "about": {"type": "string"},
+        "xml": {"type": "string"},
+        "tree": {"type": "string"},
+        "bytes": {"$ref": "#/$defs/hex"},
+        "form": {"enum": ["binary", "gzip"]},
+        "read_as": {"enum": ["binary", "gzip"]},
+        "keep_half": {"const": true},
+        "append": {"$ref": "#/$defs/hex"},
+        "every_prefix": {"const": true}
+      }
+    },
+    "write_properties": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "name", "about", "sets"],
+      "properties": {"op": {"const": "write_properties"}, "name": {"type": "string"}, "about": {"type": "string"}, "sets": {"$ref": "#/$defs/sets"}, "ignore_case": {"type": "boolean"}}
+    },
+    "load_properties": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "name", "about"],
+      "oneOf": [{"required": ["text"]}, {"required": ["bytes"]}, {"required": ["from", "form"]}],
+      "properties": {
+        "op": {"const": "load_properties"},
+        "name": {"type": "string"},
+        "about": {"type": "string"},
+        "text": {"type": "string"},
+        "bytes": {"$ref": "#/$defs/hex"},
+        "from": {"type": "string"},
+        "form": {"enum": ["xml", "binary", "compressed_binary"]},
+        "append": {"$ref": "#/$defs/hex"},
+        "every_prefix": {"const": true}
+      }
+    }
+  }
+}

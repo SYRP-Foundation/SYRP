@@ -1,0 +1,15 @@
+{
+  "id": "devices/playback/transport_ends_on_a_block",
+  "title": "A stream whose length is a whole number of blocks: which block reports the end",
+  "juce_tag": "9.0.4",
+  "tolerance": "f32-arith",
+  "wp": "WP-2.2-06",
+  "ledger_rows": ["juce_audio_devices/AudioTransportSource"],
+  "docs": [{"page": "AudioTransportSource", "member": "hasStreamFinished", "says": "True if the player stopped because its input ran out of data."}],
+  "steps": [
+    {"op": "source", "frames": 128, "correct_for": 0, "looping": false},
+    {"op": "prepare", "block": 64, "rate": 1000},
+    {"op": "start"},
+    {"op": "render", "frames": 64, "blocks": 4}
+  ]
+}

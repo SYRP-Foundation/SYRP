@@ -1,0 +1,11 @@
+id = "WP-3.1-09"
+title = "syrp-drawable: the Drawable tree (paths, images, composites, rectangles) and SVG import through usvg"
+crate = "crates/graphics/drawable"
+depends_on = ["WP-3.1-01", "WP-3.1-02", "WP-3.1-03"]
+ledger_rows = ["juce_graphics/Drawable", "juce_graphics/DrawableComposite", "juce_graphics/DrawablePath", "juce_graphics/DrawableShape", "juce_graphics/DrawableImage", "juce_graphics/DrawableRectangle", "juce_graphics/SVGParser"]
+spec = "work/specs/WP-3.1-09.md"
+risk = ["public-api", "supply-chain"]
+acceptance = "cargo syrp wp check WP-3.1-09 --json"
+platforms = ["linux", "macos", "windows"]
+role = "implementer"
+budget = { agent_hours = 30, max_review_rounds = 3, max_restarts = 2 }

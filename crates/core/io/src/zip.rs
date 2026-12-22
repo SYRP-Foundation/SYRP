@@ -5,6 +5,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use syrp_sys::Time;
 
+use crate::zip_crc::CrcCheckedStream;
 use crate::{
     File, FileInputSource, GzipDecompressorInputStream, GzipFormat, InputSource, InputStream,
     IoError, SubregionStream,
@@ -71,6 +72,10 @@ pub struct ZipEntry {
     modification_time: Time,
     is_symlink: bool,
     external_attributes: u32,
+    /// The Unix mode, or 0 when the entry was not made on Unix.
+    #[cfg_attr(not(unix), allow(dead_code))]
+    unix_mode: u32,
+    crc32: u32,
     method: u16,
     flags: u16,
     local_header_offset: u64,
@@ -126,6 +131,12 @@ impl ZipEntry {
     #[must_use]
     pub fn external_attributes(&self) -> u32 {
         self.external_attributes
+    }
+
+    /// The permission bits to give an extracted file: `0o777` of the Unix mode, else 0.
+    #[cfg(unix)]
+    pub(crate) fn unix_permissions(&self) -> u32 {
+        self.unix_mode & 0o777
     }
 
     /// Whether the name ends in `/`, which marks a directory.
@@ -351,6 +362,12 @@ impl ZipFile {
     /// [`GzipDecompressorInputStream`] does (forward by skipping, backward by restarting). A bad
     /// index is `SYRP-IO-0004`.
     ///
+    /// The stream computes the CRC-32 of what it reads. When the data ends and does not match the
+    /// stored value, the read that would have returned end-of-stream fails with `SYRP-IO-0007`,
+    /// and so does every read after it. A caller that stops early sees no error, including one
+    /// that reads exactly [`uncompressed_size`](ZipEntry::uncompressed_size) bytes and asks for
+    /// no more. After a forward seek, the skipped bytes are read back at the end to check them.
+    ///
     /// ```
     /// # fn f(z: &syrp_io::ZipFile) -> Result<(), syrp_io::IoError> {
     /// let mut s = z.create_stream_for_entry(0)?;
@@ -379,12 +396,13 @@ impl ZipFile {
                         "a stored zip entry has two different sizes",
                     ));
                 }
-                Ok(Box::new(raw))
+                Ok(Box::new(CrcCheckedStream::new(raw, entry.crc32)))
             }
-            8 => Ok(Box::new(
+            8 => Ok(Box::new(CrcCheckedStream::new(
                 GzipDecompressorInputStream::new(raw, GzipFormat::Deflate)
                     .with_uncompressed_length(entry.uncompressed_size),
-            )),
+                entry.crc32,
+            ))),
             _ => Err(IoError::not_supported(
                 "this zip compression method is not supported (only stored and deflate)",
             )),
@@ -500,6 +518,7 @@ fn parse_central_entry(dir: &[u8], at: usize) -> Result<(ZipEntry, usize), IoErr
         truncated(le16(dir, at + 12))?,
         truncated(le16(dir, at + 14))?,
     );
+    let crc32 = truncated(le32(dir, at + 16))?;
     let mut compressed = u64::from(truncated(le32(dir, at + 20))?);
     let mut uncompressed = u64::from(truncated(le32(dir, at + 24))?);
     let name_len = usize::from(truncated(le16(dir, at + 28))?);
@@ -561,6 +580,8 @@ fn parse_central_entry(dir: &[u8], at: usize) -> Result<(ZipEntry, usize), IoErr
             modification_time: dos_to_time(date, time),
             is_symlink: unix_mode & 0o170_000 == 0o120_000,
             external_attributes,
+            unix_mode,
+            crc32,
             method,
             flags,
             local_header_offset: offset,

@@ -102,6 +102,9 @@ fn b2_invalid_values_are_coded() {
     for (attribute, value) in [
         ("uid", "xyz"),
         ("uid", "123456789"),
+        ("uid", "+ff"),
+        ("uid", "000000001"),
+        ("numInputs", "+5"),
         ("deprecatedUid", ""),
         ("numInputs", "-1"),
         ("numOutputs", "two"),

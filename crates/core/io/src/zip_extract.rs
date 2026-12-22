@@ -3,7 +3,10 @@
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
-use crate::{File, FileOutputStream, InputStream, IoError, OutputStream, ZipEntry, ZipFile};
+use crate::{
+    File, FileOutputStream, InputStream, IoError, OutputStream, TemporaryFile,
+    TemporaryFileOptions, ZipEntry, ZipFile,
+};
 
 /// Whether extraction replaces files that already exist.
 ///
@@ -89,6 +92,16 @@ impl ZipFile {
     /// Extraction stops at the first error; entries before it stay on disk. Modification times
     /// are restored when the platform allows.
     ///
+    /// Every entry is read to its end and checked against its stored CRC-32; a mismatch is
+    /// `SYRP-IO-0007`. Each file is written beside its target and renamed over it only once it is
+    /// complete and checked, so a failed entry leaves no partial file, and an existing file it
+    /// would have replaced is kept.
+    ///
+    /// On Unix, an entry made on Unix gets its stored permission bits (`0o777` only; set-uid,
+    /// set-gid and sticky are never applied), whatever the umask. An entry with no permission
+    /// bits, and a symlink extracted as a regular file, get the usual permissions of a new file
+    /// (Syrp's choice).
+    ///
     /// ```no_run
     /// use syrp_io::{File, FollowSymlinks, OverwriteFiles, ZipFile};
     /// let zip = ZipFile::from_file(&File::from_cwd_relative("a.zip")?)?;
@@ -147,22 +160,40 @@ impl ZipFile {
         }
         target.parent_directory().create_directory()?;
         let mut data = self.create_stream_for_entry(index)?;
-        if exists {
+        if entry.is_symlink() && follow_symlinks == FollowSymlinks::Yes && cfg!(unix) {
+            // Reading the whole link text checks its CRC before the old file goes.
+            let text = data.read_entire_stream_as_string()?;
             target.delete_file()?;
+            return make_link(&text, &target);
         }
-        if entry.is_symlink()
-            && follow_symlinks == FollowSymlinks::Yes
-            && make_link(&mut *data, &target)?
-        {
-            return Ok(());
-        }
-        let mut out = FileOutputStream::new(&target)?;
+        let temporary = TemporaryFile::for_target(&target, TemporaryFileOptions::default())?;
+        let mut out = FileOutputStream::new(temporary.file())?;
         out.write_from_input_stream(&mut *data, None)?;
         std::io::Write::flush(&mut out)?;
         drop(out);
-        restore_time(entry, &target);
-        Ok(())
+        restore_time(entry, temporary.file());
+        restore_permissions(entry, temporary.file())?;
+        // A rename replaces a file or link, but not a folder (only an empty one is removed).
+        if fs::symlink_metadata(&target).is_ok_and(|m| m.is_dir()) {
+            target.delete_file()?;
+        }
+        temporary.overwrite_target_file_with_temporary()
     }
+}
+
+#[cfg(unix)]
+fn restore_permissions(entry: &ZipEntry, file: &File) -> Result<(), IoError> {
+    use std::os::unix::fs::PermissionsExt;
+    let mode = entry.unix_permissions();
+    if entry.is_symlink() || mode == 0 {
+        return Ok(());
+    }
+    fs::set_permissions(file, fs::Permissions::from_mode(mode)).map_err(|e| file.at(e))
+}
+
+#[cfg(not(unix))]
+fn restore_permissions(_entry: &ZipEntry, _file: &File) -> Result<(), IoError> {
+    Ok(())
 }
 
 fn restore_time(entry: &ZipEntry, target: &File) {
@@ -171,13 +202,11 @@ fn restore_time(entry: &ZipEntry, target: &File) {
 }
 
 #[cfg(unix)]
-fn make_link(data: &mut dyn InputStream, target: &File) -> Result<bool, IoError> {
-    let text = data.read_entire_stream_as_string()?;
-    std::os::unix::fs::symlink(text, target).map_err(|e| target.at(e))?;
-    Ok(true)
+fn make_link(text: &str, target: &File) -> Result<(), IoError> {
+    std::os::unix::fs::symlink(text, target).map_err(|e| target.at(e))
 }
 
 #[cfg(not(unix))]
-fn make_link(_data: &mut dyn InputStream, _target: &File) -> Result<bool, IoError> {
-    Ok(false)
+fn make_link(_text: &str, _target: &File) -> Result<(), IoError> {
+    Ok(())
 }

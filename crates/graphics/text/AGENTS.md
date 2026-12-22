@@ -3,12 +3,15 @@
 ## Purpose
 Fonts and text (master plan §4.7, §5.7). WP-3.1-04 covers fonts: JUCE's `Typeface`,
 `TypefaceMetrics`, `FontVariableSetting` (`FontVariation`), `FontOptions`, `Font`, the static
-lookups of `Font` (`FontCollection`), and fallback (`FallbackResolver`). Shaping is WP-3.1-05,
-layout is WP-3.1-06.
+lookups of `Font` (`FontCollection`), and fallback (`FallbackResolver`). WP-3.1-05 adds
+`FontFeatureSetting` (`FontFeature`), shaping (`shape`), text in both directions broken into
+lines (`ShapedParagraph`, `break_lines`), justification (`Line::glyph_offsets`) and measurement
+(`Font::string_width`, `Font::glyph_positions`). Layout is WP-3.1-06.
 
 ## Ledger rows
 juce_graphics/Typeface, juce_graphics/TypefaceMetrics, juce_graphics/Font,
-juce_graphics/FontOptions, juce_graphics/FontVariableSetting
+juce_graphics/FontOptions, juce_graphics/FontVariableSetting, juce_graphics/FontFeatureSetting,
+juce_graphics/ShapedText, juce_graphics/JustifiedText
 
 ## Invariants
 - A `Typeface` is an immutable shared handle. Equality is identity, never content.
@@ -17,7 +20,7 @@ juce_graphics/FontOptions, juce_graphics/FontVariableSetting
 - `size` is always an em size in pixels (JUCE's "point height"), not JUCE's font height.
 - Outlines are drawn in font units and scaled in `PathPen`: unhinted, y down, exactly linear in
   size. Every renderer must take outlines from here, or CPU and GPU pictures drift apart.
-- No type of skrifa or read-fonts appears in the public API.
+- No type of skrifa, read-fonts, harfrust or unicode-bidi appears in the public API.
 - `TypefaceMetrics` stores proportions of the em. `ascent`, `descent` and `line_gap` are JUCE's
   proportions of the height; the `em_` accessors are the font's values over its units per em.
 - A `FontCollection` hands out one `Typeface` per face (file path or data, and face index) for
@@ -28,6 +31,8 @@ juce_graphics/FontOptions, juce_graphics/FontVariableSetting
 - `Font` finds its typeface once. `resized` may share a found typeface because size never affects
   the lookup; anything else must make a new `Font`.
 - A typeface comes before name and style; variations set by hand replace the style.
+- `Font::metrics` and the fallback faces apply the font's variations. `Typeface` answers for the
+  default instance unless a method takes variations (`glyph_advance_at`, `metrics_at`).
 - `FontRegistry` handles are typeface plus normalised variations (`Typeface::supported`), never size.
 - Test fonts are built in `tests/common` with `write-fonts`. Commit no font files.
 
@@ -43,6 +48,9 @@ The first source in the row whose ascent and descent are not both 0 is used.
 Microsoft's OpenType recommendations document the GDI (win, external leading) and Macintosh
 (`hhea`) sources. JUCE's documentation names no tables for either kind.
 
+In a variable font, `MVAR` moves typo (`hasc`, `hdsc`, `hlgp`) and win (`hcla`, `hcld`), as
+OpenType says. `hhea` has no tags of its own: Syrp moves it with the typo ones.
+
 ## Fallback order
 `FallbackResolver` gives each grapheme cluster to the first face that has all its visible characters:
 
@@ -53,8 +61,29 @@ Microsoft's OpenType recommendations document the GDI (win, external leading) an
    cluster shown as emoji (`U+FE0F`, or emoji by default and no `U+FE0E`), else after them;
 4. the font's own typeface, for its missing-glyph box.
 
+A fallback face gets the settings that make up the style, then the font's own variations for the
+axes it has. Variations set by hand replace the style here too.
+
 With fallback disabled everything stays on the font's own typeface, as JUCE documents. Test fonts
 have no system answer, so tests reach step 3 through `set_script_fallback`.
+
+## Shaping rules
+- A text is split where the face changes (`FallbackResolver`) and where the script changes, never
+  inside a grapheme cluster. Each part sees the text around it, so Arabic joins across faces.
+- `ShapedRun` holds glyphs in drawing order, left to right: clusters go down in right-to-left text.
+- Sizes are harfrust's whole font units times pixels per unit. y points down, as for outlines.
+- `shape` never fails; `try_shape` reports the parts that harfrust gave up on.
+
+## Line rules
+- `ShapedParagraph` keeps shaped items in text order; `break_lines` puts each line in drawing order
+  (UAX 9, rules L1 and L2). Embedding levels change only between grapheme clusters.
+- A `Unit` is the least a line can hold. Lines end where UAX 14 allows, else between two units.
+- A line reuses the paragraph's glyphs. Where harfrust says that a cut changes them (kerning,
+  joined letters), the item is shaped again with the whole text still as its context.
+- `Line::glyph_offsets` moves glyphs and never reshapes. Only the last glyph of a space between
+  words is widened, so marks, ligatures and joined letters stay together.
+- `Font::string_width` is the width of the whole text as one line, equal to the sum of its shaped
+  advances. Any other way to measure text must give the same number.
 
 ## Thread affinity
 Everything is `Send + Sync` and any-thread. A `FontCollection`'s first lookup lists the installed
@@ -67,7 +96,7 @@ experimental
 ## How to test
 ```sh
 cargo syrp test --crate syrp-text
-cargo syrp wp check WP-3.1-04
+cargo syrp wp check WP-3.1-05
 ```
 
 ## Third-party crates
@@ -78,9 +107,16 @@ cargo syrp wp check WP-3.1-04
   DirectWrite on Windows, CoreText on Apple systems, and on Linux the system's `libfontconfig`
   (MIT-style licence) with `dlopen`, through its `fontconfig-dlopen` feature. Without that
   library the installed-font list is empty. It memory-maps font files.
-- `icu_segmenter` 2.4 (Unicode-3.0, Unicode): grapheme clusters, without its line-break models.
+- `icu_segmenter` 2.4 (Unicode-3.0, Unicode): grapheme clusters and line breaks. Its `lstm`
+  feature finds words in Thai, Lao, Khmer and Burmese; it adds `core_maths` and `libm` (MIT),
+  and the models' data to the binary.
+  parley was not used: it wants to do fallback and shaping itself.
 - `icu_properties` 2.4 (Unicode-3.0, Unicode): scripts, emoji and invisible characters. Not in the
   spec's list: fontique looks system fallback up by script, but does not say a character's script.
+- `harfrust` 0.15 (MIT, HarfBuzz project): shaping, following HarfBuzz 15.0.0. 0.15 because it is
+  built on read-fonts 0.46; 0.16 needs 0.47. No unsafe code of its own.
+- `unicode-bidi` 0.3.18 (MIT OR Apache-2.0, Servo): the bidi algorithm. Its data comes from `icu_properties`,
+  so that both have one Unicode version.
 - `write-fonts` 0.55 (MIT OR Apache-2.0): tests only.
 
 ## Open questions (Syrp's choices; the public documentation is silent)
@@ -99,17 +135,28 @@ Pinned by `*_syrp_choice` tests:
 - registry handles count up from 1 in registration order;
 - `has_glyphs_for` ignores joiners and variation selectors;
 - characters shared between scripts take the script of the text before them, else after them;
-- line breaks and other invisible characters stay in the run before them.
+- line breaks and other invisible characters stay in the run before them;
+- control characters take no space, and a tab is as wide as a space;
+- the kerning factor adds its space after every cluster, the last one too, and turns `liga` and
+  `clig` off unless the options set them. The horizontal scale stretches that space as well;
+- white space at the end of a line hangs past the width and is not measured. It goes to the far
+  side in the paragraph's direction. White space at the start of a text counts;
+- a line break at the end of a text leaves an empty line, and an empty text has one;
+- a justified line is stretched whichever line of its paragraph it is: the caller decides about the
+  last one. A line without spaces between words, or too wide, starts at its paragraph's edge;
+- every paragraph separator starts a new paragraph for `Direction::Auto`.
 
 ## Known gaps
-- Advances and metrics ignore variations (`HVAR`, `MVAR`): `glyph_advance` and `metrics` answer
-  for the default instance. WP-3.1-05's shaper needs varied advances.
+- No vertical text, no optical size chosen from the font's size, and no `trak` tracking (Apple's
+  system fonts have it). A kerning factor pulls joined letters apart. Shape plans are not cached.
+- Justification widens spaces only: Han and kana text without spaces, and Arabic, are not stretched.
+- A line broken at a soft hyphen (`U+00AD`) shows no hyphen.
 - Not covered: named instances, glyph bounds, colour glyph formats and layers (WP-3.1-06),
   hinting (never), WOFF and `.dfont` files.
 - `Font` has no ascent and descent overrides, no `setHeightWithoutChangingWidth`, no string form
-  and no Direct2D hinting switch. Font features are WP-3.1-06.
-- Fallback faces come without variations, so a variable fallback family draws its default
-  instance even for bold text. The system names one family per script: characters that it lacks
+  and no Direct2D hinting switch.
+- A fallback family of static faces ignores a weight set as a variation: it gives its regular
+  face. The system names one family per script: characters that it lacks
   are not searched for in every other installed font. Han text without a locale uses the
   system's default for Han, even next to kana.
 - No synthetic bold or slant: a family without the style gives its nearest face.

@@ -1,0 +1,1 @@
+{"wp": "WP-1.2-08", "kind": "added", "summary": "syrp-state juce-compat feature, increment 3. juce_compat::to_xml, to_xml_string and from_xml match JUCE's ValueTree XML text, and write_binary_gzip and read_binary_gzip handle the compressed form."}

@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-08", "kind": "added", "summary": "syrp-audio-wasapi increment 2: WasapiDeviceType and WasapiDevice (Windows only) list active endpoints, find the console default and create devices with their rates, buffer sizes and channel names, through MMDevice and WASAPI on threads of their own."}

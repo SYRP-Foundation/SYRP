@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! Fonts for Syrp (master plan §4.7 and §5.7).
+//! Fonts and shaped text for Syrp (master plan §4.7 and §5.7).
 //!
 //! - [`Typeface`]: a shared, immutable font face made from bytes or a file, with its character
 //!   map, advances, unhinted outlines and variable axes ([`VariationAxis`], [`FontVariation`]);
@@ -10,7 +10,12 @@
 //! - [`Font`]: a typeface at a size, described by [`FontOptions`], and [`FontRegistry`], which
 //!   gives fonts the handles that display lists draw with;
 //! - [`FallbackResolver`]: which typeface draws which part of a text, when one font does not
-//!   have every character.
+//!   have every character;
+//! - [`shape`]: a text as positioned glyphs ([`ShapedRun`]), with the font's ligatures, kerning
+//!   and mark placement, and the [`FontFeature`]s its options ask for;
+//! - [`ShapedParagraph`] and [`break_lines`]: text that mixes directions, in lines of a width,
+//!   which [`Line::glyph_offsets`] places left, right, centred or justified;
+//! - [`Font::string_width`]: how wide a text is.
 //!
 //! Tables and outlines are read with `skrifa`, so every renderer that asks a [`Typeface`] for
 //! an outline gets the same path.
@@ -22,25 +27,33 @@
 //! assert_eq!(err.code().as_str(), "SYRP-TEXT-0001");
 //! ```
 
+mod bidi;
 mod collection;
 mod error;
 mod fallback;
+mod features;
 mod font;
+mod lines;
 mod metrics;
 #[cfg(test)]
 mod metrics_tests;
 mod options;
 mod registry;
+mod shape;
 mod style;
 mod typeface;
 mod variation;
 
+pub use bidi::ShapedParagraph;
 pub use collection::{DefaultFamily, FontCollection, FontMatch};
 pub use error::TextError;
 pub use fallback::FallbackResolver;
+pub use features::FontFeature;
 pub use font::Font;
+pub use lines::{Line, break_lines};
 pub use metrics::{TypefaceMetrics, TypefaceMetricsKind};
 pub use options::FontOptions;
 pub use registry::FontRegistry;
+pub use shape::{Direction, GlyphRun, Script, ShapedGlyph, ShapedRun, shape, try_shape};
 pub use typeface::{GlyphId, Typeface};
 pub use variation::{FontTag, FontVariation, VariationAxis};

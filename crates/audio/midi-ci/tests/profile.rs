@@ -152,7 +152,7 @@ fn b5_whole_blocks_and_version_1_have_no_channel_count() {
     assert_eq!(b.device.profile_host().state(piano), state(4, 1));
 }
 
-/// Grants two channels at most, never turns the organ off.
+/// Grants two channels at most, never turns the organ off, and knows one detail.
 struct Picky;
 impl ProfileDelegate for Picky {
     fn enablement_requested(&mut self, request: &EnablementRequest) -> u16 {
@@ -160,6 +160,9 @@ impl ProfileDelegate for Picky {
             ORGAN => request.state.active,
             _ => request.channels.min(2),
         }
+    }
+    fn details(&mut self, at: ProfileAtAddress, target: u8) -> Option<Vec<u8>> {
+        (target == 0x40).then(|| vec![at.profile.0[0], 9])
     }
 }
 
@@ -184,6 +187,29 @@ fn b5_the_delegate_decides_and_the_result_is_reported() {
         "profile 2 on 1",
     ];
     assert_eq!(a.events.take(), heard);
+
+    a.device
+        .send_profile_details_inquiry(id, piano, 0x40)
+        .unwrap();
+    a.device
+        .send_profile_details_inquiry(id, piano, 0x41)
+        .unwrap();
+    a.device
+        .send_profile_specific_data(id, piano, &[5])
+        .unwrap();
+    let peer = a.muid();
+    b.device
+        .send_profile_specific_data(peer, piano, &[6])
+        .unwrap();
+    exchange(&mut a, &mut b);
+    let refused = format!("nak {} 0x28 0x0", id.get());
+    let mut heard = a.events.take();
+    heard.sort();
+    assert_eq!(
+        heard,
+        [&refused, "profile 1 data [6]", "profile 1 detail 64 [1, 9]"]
+    );
+    assert_eq!(b.events.take(), ["profile 1 data [5]"]);
 }
 
 #[test]
@@ -194,8 +220,11 @@ fn b5_profiles_that_are_not_there_get_a_nak() {
     let elsewhere = at(PIANO, channel(2));
     a.device.request_profile_on(id, elsewhere, 1).unwrap();
     a.device.request_profile_off(id, elsewhere).unwrap();
+    a.device
+        .send_profile_details_inquiry(id, elsewhere, 0)
+        .unwrap();
     let log = exchange(&mut a, &mut b);
-    for (message, sub_id) in log[2..].iter().zip([0x22, 0x23]) {
+    for (message, sub_id) in log[3..].iter().zip([0x22, 0x23, 0x28]) {
         let Message::Nak(nak) = message else {
             panic!("{message:?}")
         };
@@ -267,6 +296,10 @@ fn b5_bad_calls_are_coded_errors() {
     assert_eq!(unknown, Err(MidiCiError::UnknownProfile));
     let disabled = a.device.add_profile(first, 1);
     assert_eq!(disabled, Err(MidiCiError::FeatureDisabled));
+    let large = a
+        .device
+        .send_profile_specific_data(b.muid(), first, &[0; 5000]);
+    assert_eq!(large, Err(MidiCiError::MessageTooLarge));
 }
 
 /// 1024 for each device. More are not remembered.

@@ -1,0 +1,38 @@
+{
+  "id": "gfx/render/gradient_space",
+  "title": "Gradients between stops of different opacity",
+  "juce_tag": "9.0.4",
+  "tolerance": "within_2",
+  "wp": "WP-3.1-07",
+  "ledger_rows": [
+    "juce_graphics/ColourGradient",
+    "juce_graphics/LowLevelGraphicsSoftwareRenderer"
+  ],
+  "docs": [
+    {
+      "page": "ColourGradient",
+      "member": "createLookupTable",
+      "says": "Creates interpolated premultiplied ARGB values; it does not say whether the mixing happens before or after the multiplication."
+    },
+    {
+      "page": "ColourGradient",
+      "member": "getColourAtPosition",
+      "says": "Returns an interpolated colour at any position."
+    },
+    {
+      "page": "Graphics",
+      "member": "setGradientFill",
+      "says": "The context uses the gradient as its fill."
+    }
+  ],
+  "question": "Does a gradient mix premultiplied colours (GradientSpace::Premultiplied) or colour and alpha separately (GradientSpace::Straight)?",
+  "cases": [
+    {"name": "red_to_clear_blue", "width": 33, "height": 3, "calls": [{"call": "setGradientFill", "args": ["ffff0000", 0.0, 0.0, "000000ff", 32.0, 0.0, false]}, {"call": "fillAll", "args": []}]},
+    {"name": "white_to_clear_black", "width": 33, "height": 3, "calls": [{"call": "setGradientFill", "args": ["ffffffff", 0.0, 0.0, "00000000", 32.0, 0.0, false]}, {"call": "fillAll", "args": []}]},
+    {"name": "faint_red_to_green", "width": 33, "height": 3, "calls": [{"call": "setGradientFill", "args": ["40ff0000", 0.0, 0.0, "ff00ff00", 32.0, 0.0, false]}, {"call": "fillAll", "args": []}]},
+    {"name": "radial_red_to_clear_blue", "width": 33, "height": 33, "calls": [{"call": "setGradientFill", "args": ["ffff0000", 16.0, 16.0, "000000ff", 32.0, 16.0, true]}, {"call": "fillAll", "args": []}]},
+    {"name": "opaque_red_to_blue", "width": 33, "height": 3, "control": true, "calls": [{"call": "setGradientFill", "args": ["ffff0000", 0.0, 0.0, "ff0000ff", 32.0, 0.0, false]}, {"call": "fillAll", "args": []}]},
+    {"name": "equally_faint_red_to_blue", "width": 33, "height": 3, "control": true, "calls": [{"call": "setGradientFill", "args": ["80ff0000", 0.0, 0.0, "800000ff", 32.0, 0.0, false]}, {"call": "fillAll", "args": []}]},
+    {"name": "red_to_clear_red", "width": 33, "height": 3, "control": true, "calls": [{"call": "setGradientFill", "args": ["ffff0000", 0.0, 0.0, "00ff0000", 32.0, 0.0, false]}, {"call": "fillAll", "args": []}]}
+  ]
+}

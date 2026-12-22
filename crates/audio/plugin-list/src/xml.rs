@@ -43,7 +43,13 @@ fn flag(text: &str) -> Option<bool> {
 }
 
 fn hex(text: &str) -> Option<u32> {
-    u32::from_str_radix(text, 16).ok()
+    let ok = !text.is_empty() && text.len() <= 8 && text.bytes().all(|b| b.is_ascii_hexdigit());
+    ok.then(|| u32::from_str_radix(text, 16).ok()).flatten()
+}
+
+fn count(text: &str) -> Option<u32> {
+    let ok = !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
+    ok.then(|| text.parse().ok()).flatten()
 }
 
 impl PluginDescription {
@@ -125,7 +131,6 @@ impl PluginDescription {
             });
         }
         let text = |attribute: &'static str| xml.string_attribute_or(attribute, "").to_owned();
-        let number = |s: &str| s.parse::<u32>().ok();
         let millis = |s: &str| s.parse::<i64>().ok().map(Time::from_millis);
         let mut d = Self::new(
             required(xml, "name")?,
@@ -142,8 +147,8 @@ impl PluginDescription {
         if let Some(t) = optional(xml, "infoTime", millis)? {
             d = d.with_last_info_update_time(t);
         }
-        let inputs = optional(xml, "numInputs", number)?.unwrap_or(0);
-        let outputs = optional(xml, "numOutputs", number)?.unwrap_or(0);
+        let inputs = optional(xml, "numInputs", count)?.unwrap_or(0);
+        let outputs = optional(xml, "numOutputs", count)?.unwrap_or(0);
         Ok(d.with_uid(optional(xml, "uid", hex)?.unwrap_or(0))
             .with_deprecated_uid(optional(xml, "deprecatedUid", hex)?.unwrap_or(0))
             .with_instrument(optional(xml, "isInstrument", flag)?.unwrap_or(false))

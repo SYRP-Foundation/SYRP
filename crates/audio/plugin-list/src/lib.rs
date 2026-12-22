@@ -5,9 +5,14 @@
 //! - [`PluginDescription`]: one plugin as a scanner found it, with an identifier string for
 //!   comparisons, a duplicate rule, conversion from the contract's `PluginDescriptor` and an XML form
 //!   ([`PluginDescription::to_xml`]).
+//! - [`KnownPluginList`]: the known plugins and a blacklist, with sorting, a folder tree for
+//!   menus, change callbacks and XML persistence.
 //!
-//! The known-plugin list and the format trait and manager follow in later
-//! increments of WP-2.3-05. Errors are [`PluginListError`], with codes `SYRP-PLUGIN-0100` to
+//! - [`PluginFormatHandler`] and [`FormatManager`]: the trait the host crates implement for each
+//!   format (VST3, CLAP ...), and the set of formats a host supports. With the `test-support`
+//!   feature, `FakeFormat` is a scripted format for tests.
+//!
+//! Directory scanning and the scanner process are WP-2.3-13. Errors are [`PluginListError`], with codes `SYRP-PLUGIN-0100` to
 //! `0149` (`errors/plugin.toml`).
 //!
 //! ```
@@ -20,8 +25,18 @@
 
 mod description;
 mod error;
+#[cfg(feature = "test-support")]
+mod fake;
+mod format;
+mod list;
+mod tree;
 mod xml;
 
 pub use description::PluginDescription;
 pub use error::PluginListError;
+#[cfg(feature = "test-support")]
+pub use fake::FakeFormat;
+pub use format::{FormatManager, PluginFormatHandler};
+pub use list::{KnownPluginList, SortMethod};
 pub use syrp_error::Diagnostic;
+pub use tree::PluginTree;

@@ -1,0 +1,21 @@
+{
+  "id": "devices/playback/transport_new_source",
+  "title": "Changing the source while playing",
+  "juce_tag": "9.0.4",
+  "tolerance": "f32-arith",
+  "wp": "WP-2.2-06",
+  "ledger_rows": ["juce_audio_devices/AudioTransportSource"],
+  "docs": [{"page": "AudioTransportSource", "member": "setSource", "says": "Stops playback, resets the position to 0 and changes to the new source."}],
+  "steps": [
+    {"op": "prepare", "block": 64, "rate": 1000},
+    {"op": "start"},
+    {"op": "source", "frames": 1000, "correct_for": 0, "looping": false},
+    {"op": "render", "frames": 64, "blocks": 1},
+    {"op": "start"},
+    {"op": "render", "frames": 64, "blocks": 1},
+    {"op": "source", "frames": 300, "correct_for": 0, "looping": false},
+    {"op": "render", "frames": 64, "blocks": 1},
+    {"op": "start"},
+    {"op": "render", "frames": 64, "blocks": 1}
+  ]
+}

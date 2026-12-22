@@ -269,6 +269,21 @@ pub trait ProfileDelegate: Send {
     fn enablement_requested(&mut self, request: &EnablementRequest) -> u16 {
         request.channels
     }
+
+    /// Another device asks for details of a profile. The profile's specification says what
+    /// `target` means and what the 7-bit answer holds. `None`, the default, refuses.
+    /// ```
+    /// use syrp_midi_ci::profile::{ProfileAtAddress, ProfileDelegate};
+    /// struct Tiny;
+    /// impl ProfileDelegate for Tiny {
+    ///     fn details(&mut self, _: ProfileAtAddress, target: u8) -> Option<Vec<u8>> {
+    ///         (target == 0x40).then(|| vec![1])
+    ///     }
+    /// }
+    /// ```
+    fn details(&mut self, _at: ProfileAtAddress, _target: u8) -> Option<Vec<u8>> {
+        None
+    }
 }
 
 /// The default answers.

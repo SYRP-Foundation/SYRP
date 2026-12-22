@@ -1,0 +1,20 @@
+[package]
+name = "syrp-a11y"
+description = "Syrp accessibility: a JUCE-shaped element model that builds AccessKit trees."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "AGPL-3.0-only OR BUSL-1.1"
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[package.metadata.syrp]
+layer = "L3"
+wp = "WP-3.1-13"
+
+[dependencies]
+syrp-peer-api = { version = "0.0.1", path = "../../contracts/peer-api" }
+
+[lints]
+workspace = true

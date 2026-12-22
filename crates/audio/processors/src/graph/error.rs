@@ -4,6 +4,7 @@
 use std::fmt;
 
 use syrp_error::{Diagnostic, ErrorCode};
+use syrp_plugin_api::PluginError;
 
 use super::{Connection, NodeChannel, NodeId};
 use crate::ProcessorError;
@@ -35,6 +36,39 @@ pub enum GraphError {
     NodeIdInUse(NodeId),
     /// The graph's processor exists already (`SYRP-PROCESSOR-0106`).
     ProcessorExists,
+    /// A node could not be prepared, so the last plan stays in use (`SYRP-PROCESSOR-0107`).
+    #[non_exhaustive]
+    PrepareFailed {
+        /// The node.
+        node: NodeId,
+        /// What went wrong.
+        error: ProcessorError,
+    },
+    /// The graph was dropped before a compile was done (`SYRP-PROCESSOR-0108`).
+    CompileCancelled,
+    /// A new plan does not fit in memory, so the last one stays in use (`SYRP-PROCESSOR-0109`).
+    OutOfMemory,
+    /// This processor has no key, so the graph cannot be saved (`SYRP-PROCESSOR-0110`).
+    KeyMissing(NodeId),
+    /// The factory does not know this node's key, or there is no factory
+    /// (`SYRP-PROCESSOR-0111`).
+    UnknownKey(NodeId),
+    /// The factory failed to make this node (`SYRP-PROCESSOR-0112`).
+    #[non_exhaustive]
+    NodeFailed {
+        /// The node.
+        node: NodeId,
+        /// What went wrong.
+        error: ProcessorError,
+    },
+    /// This node was loaded without its saved layout or state (`SYRP-PROCESSOR-0113`).
+    #[non_exhaustive]
+    NodeStateFailed {
+        /// The node.
+        node: NodeId,
+        /// What went wrong.
+        error: ProcessorError,
+    },
     /// A processor could not be made into a node; the code is the inner error's.
     Processor(ProcessorError),
 }
@@ -51,6 +85,21 @@ impl fmt::Display for GraphError {
             GraphError::Cycle(c) => write!(f, "connecting {c} would make a cycle"),
             GraphError::NodeIdInUse(id) => write!(f, "node id {id} is or was already in use"),
             GraphError::ProcessorExists => f.write_str("the graph's processor exists already"),
+            GraphError::PrepareFailed { node, error } => {
+                write!(f, "node {node} could not be prepared: {error}")
+            }
+            GraphError::CompileCancelled => f.write_str("the graph was dropped while compiling"),
+            GraphError::OutOfMemory => f.write_str("not enough memory to render the graph"),
+            GraphError::KeyMissing(id) => write!(f, "node {id} has no key to save it with"),
+            GraphError::UnknownKey(id) => {
+                write!(f, "nothing makes nodes with the key of node {id}")
+            }
+            GraphError::NodeFailed { node, error } => {
+                write!(f, "node {node} could not be made: {error}")
+            }
+            GraphError::NodeStateFailed { node, error } => {
+                write!(f, "node {node} refused its saved state: {error}")
+            }
             GraphError::Processor(inner) => inner.fmt(f),
         }
     }
@@ -68,8 +117,38 @@ impl Diagnostic for GraphError {
             GraphError::Cycle(_) => "SYRP-PROCESSOR-0104",
             GraphError::NodeIdInUse(_) => "SYRP-PROCESSOR-0105",
             GraphError::ProcessorExists => "SYRP-PROCESSOR-0106",
+            GraphError::PrepareFailed { .. } => "SYRP-PROCESSOR-0107",
+            GraphError::CompileCancelled => "SYRP-PROCESSOR-0108",
+            GraphError::OutOfMemory => "SYRP-PROCESSOR-0109",
+            GraphError::KeyMissing(_) => "SYRP-PROCESSOR-0110",
+            GraphError::UnknownKey(_) => "SYRP-PROCESSOR-0111",
+            GraphError::NodeFailed { .. } => "SYRP-PROCESSOR-0112",
+            GraphError::NodeStateFailed { .. } => "SYRP-PROCESSOR-0113",
             GraphError::Processor(inner) => return inner.code(),
         })
+    }
+}
+
+/// For the methods of [`Processor`](syrp_plugin_api::Processor) and
+/// [`PluginState`](syrp_plugin_api::PluginState), which can only return contract errors.
+impl From<GraphError> for PluginError {
+    fn from(error: GraphError) -> Self {
+        let (inner, other) = match error {
+            GraphError::PrepareFailed { error, .. } => (Some(error), PluginError::PrepareFailed),
+            GraphError::Processor(error) => (Some(error), PluginError::PrepareFailed),
+            GraphError::NodeFailed { error, .. } | GraphError::NodeStateFailed { error, .. } => {
+                (Some(error), PluginError::StateMalformed)
+            }
+            GraphError::OutOfMemory => (None, PluginError::AllocationFailed),
+            GraphError::CompileCancelled => (None, PluginError::PrepareFailed),
+            // The rest is about what a state holds.
+            _ => (None, PluginError::StateMalformed),
+        };
+        match inner {
+            Some(ProcessorError::Plugin(inner)) => inner,
+            Some(ProcessorError::OutOfMemory) => PluginError::AllocationFailed,
+            _ => other,
+        }
     }
 }
 

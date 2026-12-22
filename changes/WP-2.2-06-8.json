@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-06", "kind": "added", "summary": "syrp-devices: AudioTransportSource starts, stops, seeks and loops a source and corrects its sample rate, with a handle for the message thread."}

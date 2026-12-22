@@ -206,7 +206,7 @@ impl AutoSave {
 /// whole set, so the last one wins; [`reload`](Self::reload) picks up what others saved.
 ///
 /// # Layouts
-/// All three are Syrp's own. A file is recognised by its first bytes, so one stored in another
+/// These three are Syrp's own; JUCE's are in the `juce_compat` module's documentation. A file is recognised by its first bytes, so one stored in another
 /// [`StorageFormat`](crate::StorageFormat) than the options name is read, and changes format at
 /// the next save. Files are read up to 256 MiB, compressed or not.
 ///

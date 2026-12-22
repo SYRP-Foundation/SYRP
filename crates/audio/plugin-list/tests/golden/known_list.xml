@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<KNOWNPLUGINS>
+  <PLUGIN name="Gain" descriptiveName="" format="VST3" category="" manufacturer="Acme" version="" file="/p/gain.vst3" fileTime="0" infoTime="5" uid="00000001" deprecatedUid="00000000" isInstrument="0" numInputs="0" numOutputs="0" isShell="0" hasARA="0"/>
+  <PLUGIN name="Synth &amp; Co" descriptiveName="" format="CLAP" category="" manufacturer="" version="" file="com.acme.synth" fileTime="0" infoTime="0" uid="00000002" deprecatedUid="00000000" isInstrument="1" numInputs="0" numOutputs="0" isShell="0" hasARA="0"/>
+  <BLACKLISTED file="/p/crashes.vst3"/>
+</KNOWNPLUGINS>

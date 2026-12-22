@@ -8,7 +8,7 @@ use syrp_error::{Diagnostic, ErrorCode};
 
 use crate::{FontTag, GlyphId};
 
-/// Why a font could not be loaded or read.
+/// Why a font could not be loaded or read, or a text not shaped.
 ///
 /// ```
 /// use syrp_error::Diagnostic;
@@ -62,6 +62,14 @@ pub enum TextError {
         /// The name asked for.
         family: String,
     },
+    /// The shaper gave up on a part of a text (`SYRP-TEXT-0050`).
+    #[non_exhaustive]
+    ShapingFailed {
+        /// Where the part starts, in bytes.
+        start: usize,
+        /// Where the part ends, in bytes.
+        end: usize,
+    },
 }
 
 impl fmt::Display for TextError {
@@ -83,6 +91,9 @@ impl fmt::Display for TextError {
                 )
             }
             Self::NoSuchFamily { family } => write!(f, "there is no font family `{family}`"),
+            Self::ShapingFailed { start, end } => {
+                write!(f, "bytes {start} to {end} of the text could not be shaped")
+            }
         }
     }
 }
@@ -98,6 +109,7 @@ impl Diagnostic for TextError {
             Self::MissingTable { .. } => "SYRP-TEXT-0004",
             Self::BadOutline { .. } => "SYRP-TEXT-0005",
             Self::NoSuchFamily { .. } => "SYRP-TEXT-0006",
+            Self::ShapingFailed { .. } => "SYRP-TEXT-0050",
         })
     }
 }

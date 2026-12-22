@@ -1,0 +1,1 @@
+{"wp": "WP-3.1-07", "kind": "added", "summary": "syrp-render-cpu: settings for the gradient interpolation space and for fractional clip edges, each with a parity scenario; paths with tens of thousands of edges beside the target no longer overflow the backend."}

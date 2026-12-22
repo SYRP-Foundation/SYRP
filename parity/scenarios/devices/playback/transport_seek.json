@@ -1,0 +1,28 @@
+{
+  "id": "devices/playback/transport_seek",
+  "title": "Seeking while stopped, while playing, below 0 and past the end",
+  "juce_tag": "9.0.4",
+  "tolerance": "f32-arith",
+  "wp": "WP-2.2-06",
+  "ledger_rows": ["juce_audio_devices/AudioTransportSource"],
+  "docs": [
+    {"page": "AudioTransportSource", "member": "setPosition", "says": "The next block is read from this position, in seconds."},
+    {"page": "AudioTransportSource", "member": "setNextReadPosition", "says": "Implements the PositionableAudioSource method."}
+  ],
+  "steps": [
+    {"op": "source", "frames": 500, "correct_for": 0, "looping": false},
+    {"op": "set_position", "seconds": 0.1},
+    {"op": "prepare", "block": 64, "rate": 1000},
+    {"op": "render", "frames": 64, "blocks": 1},
+    {"op": "start"},
+    {"op": "render", "frames": 64, "blocks": 1},
+    {"op": "set_position", "seconds": 0.3},
+    {"op": "render", "frames": 64, "blocks": 1},
+    {"op": "set_next_read_position", "frame": 42},
+    {"op": "render", "frames": 64, "blocks": 1},
+    {"op": "set_position", "seconds": -1},
+    {"op": "render", "frames": 64, "blocks": 1},
+    {"op": "set_position", "seconds": 99},
+    {"op": "render", "frames": 64, "blocks": 2}
+  ]
+}

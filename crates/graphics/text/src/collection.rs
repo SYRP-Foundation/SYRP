@@ -384,8 +384,8 @@ impl FontCollection {
     /// choice alone.
     ///
     /// `script` is an ISO 15924 code such as `Grek` or `Hani`. With a `locale` such as `ja` or
-    /// `zh-TW` the list is for text in that locale only. Text uses the list for its exact
-    /// locale, else the one for its language, else the one without a locale.
+    /// `zh-Hant` the list is for text in that locale only. Text in `zh-Hant-TW` uses the list for
+    /// that, else the ones for `zh-Hant` and `zh`, else the one without a locale.
     ///
     /// # Errors
     /// [`TextError::NoSuchFamily`] for the first family the collection does not have. Nothing
@@ -413,7 +413,7 @@ impl FontCollection {
                 });
             }
         }
-        let key = (script, locale.map(str::to_lowercase));
+        let key = (script, locale.map(locale_key));
         let families = families.iter().map(|name| (*name).to_owned()).collect();
         state.fallbacks.insert(key, families);
         Ok(())
@@ -426,18 +426,18 @@ impl FontCollection {
         script: FontTag,
         locale: Option<&str>,
         style: &str,
-    ) -> Vec<Typeface> {
+    ) -> Vec<FontMatch> {
         let mut state = self.lock();
         let families = state.script_families(script, locale);
         let faces = families.iter().filter_map(|f| state.pick(f, style));
-        faces.map(|found| found.typeface).collect()
+        faces.collect()
     }
 
     /// The face for emoji, or `None` when neither the application nor the system names one.
-    pub(crate) fn emoji_face(&self, style: &str) -> Option<Typeface> {
+    pub(crate) fn emoji_face(&self, style: &str) -> Option<FontMatch> {
         let mut state = self.lock();
         let family = state.named_default(DefaultFamily::Emoji)?;
-        state.pick(&family, style).map(|found| found.typeface)
+        state.pick(&family, style)
     }
 
     /// The face of `family` that fits `style` best, or `None` when there is no such family.
@@ -494,6 +494,11 @@ impl fmt::Debug for FontCollection {
     }
 }
 
+/// A language tag as the fallback lists are kept under: lower case, with hyphens.
+fn locale_key(locale: &str) -> String {
+    locale.to_lowercase().replace('_', "-")
+}
+
 impl State {
     /// The listed fonts, listing them now if that has not been done.
     fn fonts(&mut self) -> &mut Fonts {
@@ -543,15 +548,15 @@ impl State {
     }
 
     fn script_families(&mut self, script: FontTag, locale: Option<&str>) -> Vec<FamilyInfo> {
-        let exact = locale.map(str::to_lowercase);
-        let language = (exact.as_deref())
-            .and_then(|locale| locale.split(['-', '_']).next())
-            .map(str::to_owned);
-        let chosen = [exact, language, None]
-            .into_iter()
-            .find_map(|locale| self.fallbacks.get(&(script, locale)))
-            .cloned()
-            .unwrap_or_default();
+        // `zh-hant-tw`, then `zh-hant`, then `zh`, then any locale.
+        let mut key = locale.map(locale_key);
+        let chosen = loop {
+            if let Some(chosen) = self.fallbacks.get(&(script, key.clone())) {
+                break chosen.clone();
+            }
+            let Some(tag) = key else { break Vec::new() };
+            key = tag.rsplit_once('-').map(|(shorter, _)| shorter.to_owned());
+        };
         let mut families: Vec<_> = chosen.iter().filter_map(|name| self.family(name)).collect();
 
         let language = locale.and_then(|locale| Language::parse(locale).ok());

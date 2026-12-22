@@ -1,0 +1,27 @@
+{
+  "id": "devices/playback/transport_positions",
+  "title": "Positions from start to end, and starting again after the end",
+  "juce_tag": "9.0.4",
+  "tolerance": "f32-arith",
+  "wp": "WP-2.2-06",
+  "ledger_rows": ["juce_audio_devices/AudioTransportSource"],
+  "docs": [
+    {"page": "AudioTransportSource", "member": "getCurrentPosition", "says": "Returns the position the next block will be read from, in seconds."},
+    {"page": "AudioTransportSource", "member": "hasStreamFinished", "says": "True if the player stopped because its input ran out of data."},
+    {"page": "AudioTransportSource", "member": "start", "says": "Starts playing if there is a source, and tells the change listeners."}
+  ],
+  "steps": [
+    {"op": "source", "frames": 200, "correct_for": 0, "looping": false},
+    {"op": "prepare", "block": 64, "rate": 1000},
+    {"op": "render", "frames": 64, "blocks": 1},
+    {"op": "start"},
+    {"op": "start"},
+    {"op": "render", "frames": 64, "blocks": 5},
+    {"op": "start"},
+    {"op": "render", "frames": 64, "blocks": 2},
+    {"op": "set_position", "seconds": 0},
+    {"op": "start"},
+    {"op": "render", "frames": 64, "blocks": 2}
+  ],
+  "notes": "200 frames end inside the fourth block."
+}

@@ -1,0 +1,1 @@
+{"wp": "WP-3.1-05", "kind": "added", "summary": "syrp-text: font feature settings; variable-font settings now reach advances, metrics and fallback faces (FallbackResolver::resolve gives a FontMatch); script fallback finds zh-Hant for zh-Hant-TW."}

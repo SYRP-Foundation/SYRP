@@ -20,11 +20,15 @@ zlib = ["dep:miniz_oxide"]
 
 [dependencies]
 miniz_oxide = { version = "0.9", optional = true }
+serde_json.workspace = true
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
 syrp-maths = { version = "0.0.1", path = "../../core/maths" }
 
 [dev-dependencies]
 proptest = { version = "1.5", default-features = false, features = ["std"] }
+# The UMP dispatchers for the loopback test.
+syrp-midi = { version = "0.0.1", path = "../../contracts/midi" }
+syrp-midi-utils = { version = "0.0.1", path = "../midi-utils" }
 
 [lints]
 workspace = true

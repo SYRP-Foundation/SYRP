@@ -3,7 +3,9 @@
 
 use super::DiscoveredDevice;
 use crate::profile::ProfileAtAddress;
-use crate::{Acknowledgement, ChannelAddress, Muid};
+use crate::property::PropertySubscriptionHeader;
+use crate::subscription::SubscriptionKey;
+use crate::{Acknowledgement, ChannelAddress, Muid, PropertyCapabilities};
 
 /// Takes the messages a [`Device`](super::Device) sends. Closures taking the same arguments
 /// are outputs too.
@@ -69,6 +71,41 @@ pub trait DeviceListener: Send + Sync {
     /// is 0 for off, and 1 for a whole group or block.
     #[doc(alias = "profileEnablementChanged")]
     fn profile_enablement_changed(&self, _muid: Muid, _at: ProfileAtAddress, _channels: u16) {}
+    /// A device answered
+    /// [`send_profile_details_inquiry`](super::Device::send_profile_details_inquiry).
+    #[doc(alias = "profileDetailsReceived")]
+    fn profile_details_received(
+        &self,
+        _muid: Muid,
+        _at: ProfileAtAddress,
+        _target: u8,
+        _data: &[u8],
+    ) {
+    }
+    /// A device sent data for one of this device's profiles, or from one of its own. The
+    /// profile's specification says how to tell which.
+    #[doc(alias = "profileSpecificDataReceived")]
+    fn profile_data_received(&self, _muid: Muid, _at: ProfileAtAddress, _data: &[u8]) {}
+    /// A device told its property exchange limits.
+    #[doc(alias = "propertyExchangeCapabilitiesReceived")]
+    fn property_capabilities_received(&self, _muid: Muid, _limits: PropertyCapabilities) {}
+    /// A device accepted a subscription, and gave it this id, or it ended: the device refused
+    /// it, ended it or is gone. [`end_subscription`](super::Device::end_subscription) does not
+    /// cause this.
+    #[doc(alias = "propertySubscriptionChanged")]
+    fn subscription_changed(&self, _key: SubscriptionKey, _subscribe_id: Option<&str>) {}
+    /// A resource that this device subscribed to has changed. The header's command says what
+    /// `data` holds. After
+    /// [`SubscriptionCommand::Notify`](crate::property::SubscriptionCommand::Notify) it is
+    /// empty, and [`get_property`](super::Device::get_property) must fetch the resource.
+    #[doc(alias = "propertySubscriptionDataReceived")]
+    fn subscription_data_received(
+        &self,
+        _key: SubscriptionKey,
+        _header: &PropertySubscriptionHeader,
+        _data: &[u8],
+    ) {
+    }
     /// A device refused or could not read a message.
     #[doc(alias = "messageNotAcknowledged")]
     fn nak_received(&self, _muid: Muid, _nak: &Acknowledgement) {}

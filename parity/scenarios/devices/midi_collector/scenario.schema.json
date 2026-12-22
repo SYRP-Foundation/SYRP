@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "parity/scenarios/devices/midi_collector/scenario.schema.json",
+  "title": "MIDI collector scenario",
+  "description": "Inputs only; expected outputs come solely from harness runs. Times are in milliseconds from the start of the run, when the runner reads Time::getMillisecondCounterHiRes. For each step in turn the runner waits until `at`, then acts. `reset` calls MidiMessageCollector::reset with the rate. `add` makes a note-on on channel 1 with the given note, sets its timestamp to the counter value of `stamp`, in seconds, and calls addMessageToQueue; without `stamp` the timestamp is the time of the call. `block` calls removeNextBlockOfMessages with a buffer that holds a controller message at offset 5, and records every event of the buffer (bytes in hex and offset) and the time of the call. Offsets are compared within the time the runner was late, at the scenario's sample rate.",
+  "type": "object",
+  "required": ["id", "title", "juce_tag", "tolerance", "wp", "ledger_rows", "docs", "steps"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"type": "string"},
+    "title": {"type": "string"},
+    "juce_tag": {"const": "9.0.4"},
+    "tolerance": {"const": "timing"},
+    "wp": {"const": "WP-2.2-06"},
+    "ledger_rows": {"type": "array", "items": {"type": "string"}},
+    "docs": {"type": "array", "items": {"type": "object", "required": ["page", "member", "says"]}},
+    "notes": {"type": "string"},
+    "steps": {"type": "array", "minItems": 1, "items": {"oneOf": [{"$ref": "#/$defs/reset"}, {"$ref": "#/$defs/add"}, {"$ref": "#/$defs/block"}]}}
+  },
+  "$defs": {
+    "reset": {
+      "type": "object",
+      "required": ["op", "at", "rate"],
+      "additionalProperties": false,
+      "properties": {"op": {"const": "reset"}, "at": {"type": "number"}, "rate": {"type": "number"}}
+    },
+    "add": {
+      "type": "object",
+      "required": ["op", "at", "note"],
+      "additionalProperties": false,
+      "properties": {"op": {"const": "add"}, "at": {"type": "number"}, "note": {"type": "integer", "minimum": 0, "maximum": 127}, "stamp": {"type": "number"}}
+    },
+    "block": {
+      "type": "object",
+      "required": ["op", "at", "frames"],
+      "additionalProperties": false,
+      "properties": {"op": {"const": "block"}, "at": {"type": "number"}, "frames": {"type": "integer", "minimum": 1}}
+    }
+  }
+}

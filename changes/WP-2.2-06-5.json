@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-06", "kind": "added", "summary": "syrp-devices: MidiMessageCollector turns incoming MIDI messages into blocks with sample offsets for the audio thread."}

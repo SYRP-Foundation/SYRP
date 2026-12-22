@@ -76,3 +76,52 @@ title = "Unknown profile"
 severity = "error"
 cause = "The profile was not added at this address. The same profile on another channel, group or on the whole block is a different one."
 fix = "Call Device::add_profile with the same ProfileAtAddress first."
+
+[[error]]
+code = "SYRP-MIDICI-0012"
+title = "Invalid property exchange header"
+severity = "error"
+cause = "The header of a property exchange message is not a JSON object, lacks its required property (resource in a request, status in a reply, command in a subscription), has a known property of the wrong type, or has only one of offset and limit."
+fix = "Answer a request with status 400. For your own headers, use the header types in syrp_midi_ci::property, which always write valid JSON."
+
+[[error]]
+code = "SYRP-MIDICI-0013"
+title = "Too many property requests"
+severity = "error"
+cause = "The device handles only as many requests at once as it declared, or one until it has declared a number. Some devices share that number between everybody who asks."
+fix = "Wait until an earlier request is done, then try again."
+
+[[error]]
+code = "SYRP-MIDICI-0014"
+title = "Property request timed out"
+severity = "error"
+cause = "No reply, or no next chunk of it, arrived within 3 seconds, and the device did not ask for more time."
+fix = "Check that the connection works in both directions and that Device::tick is called with the current time. Then try again."
+
+[[error]]
+code = "SYRP-MIDICI-0015"
+title = "Property request refused"
+severity = "error"
+cause = "The device answered with a NAK instead of a reply. The NAK status says why."
+fix = "Look up the status in table 16 of M2-101-UM. A status of 0x40 or above means that trying again may help."
+
+[[error]]
+code = "SYRP-MIDICI-0016"
+title = "Property request terminated"
+severity = "error"
+cause = "The device ended the request before its reply was complete."
+fix = "Try again later."
+
+[[error]]
+code = "SYRP-MIDICI-0017"
+title = "Damaged property reply"
+severity = "error"
+cause = "Chunks of the reply are missing or out of order, its header is not valid, its body does not decode, or the device declared the data unusable."
+fix = "Try again. If it fails every time, ask for another encoding."
+
+[[error]]
+code = "SYRP-MIDICI-0018"
+title = "Device lost during a property request"
+severity = "error"
+cause = "The MUID of the other device or of this one was invalidated, so no reply can arrive."
+fix = "Discover the devices again and repeat the request with the new MUID."

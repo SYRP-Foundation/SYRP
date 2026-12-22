@@ -34,7 +34,8 @@ fn latin() -> FontOptions {
 fn runs_in<'t>(font: &Font, text: &'t str, locale: Option<&str>) -> Vec<(&'t str, String)> {
     let mut end = 0;
     let mut out: Vec<(&str, String)> = Vec::new();
-    for (range, face) in FallbackResolver::resolve(font, text, locale) {
+    for (range, found) in FallbackResolver::resolve(font, text, locale) {
+        let face = found.typeface();
         assert_eq!(range.start, end);
         end = range.end;
         assert_ne!(out.last().map(|run| run.1.as_str()), Some(face.family()));
@@ -136,6 +137,27 @@ fn b5_the_locale_picks_between_families_of_one_script() {
     // The list for this locale has no such glyph, and it stands alone.
     assert_eq!(family(Some("zh-TW")), "Latin");
     assert_eq!(family(Some("not a locale")), "Han");
+}
+
+#[test]
+fn b6_a_locale_is_shortened_until_a_list_fits() {
+    let fonts = collection();
+    let set = |locale, family| {
+        fonts.set_script_fallback(HANI, locale, &[family]).unwrap();
+    };
+    let font = Font::new_in(latin(), &fonts);
+    let family = |locale| runs_in(&font, "漢", Some(locale))[0].1.clone();
+    set(None, "Han");
+    set(Some("zh-Hant"), "Han Japan");
+    assert_eq!(family("zh-Hant"), "Han Japan");
+    assert_eq!(family("zh-Hant-TW"), "Han Japan");
+    assert_eq!(family("zh_Hant_HK"), "Han Japan");
+    // Neither a shorter tag nor another script of the language fits.
+    assert_eq!(family("zh"), "Han");
+    assert_eq!(family("zh-Hans-CN"), "Han");
+    set(Some("zh_Hant_TW"), "Han");
+    assert_eq!(family("zh-Hant-TW"), "Han");
+    assert_eq!(family("zh-Hant-HK"), "Han Japan");
 }
 
 #[test]
@@ -264,8 +286,8 @@ fn b5_fallback_faces_follow_the_style() {
         .unwrap();
     let style = |options: FontOptions| {
         let font = Font::new_in(options.with_fallbacks(["Greek"]), &fonts);
-        let (_, face) = FallbackResolver::resolve(&font, "α", None).next().unwrap();
-        face.style().to_owned()
+        let (_, found) = FallbackResolver::resolve(&font, "α", None).next().unwrap();
+        found.typeface().style().to_owned()
     };
     assert_eq!(style(latin()), "Regular");
     assert_eq!(style(latin().with_style("Bold")), "Bold");

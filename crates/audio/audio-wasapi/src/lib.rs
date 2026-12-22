@@ -2,28 +2,42 @@
 //! The WASAPI audio backend for Windows (master plan §6), implementing the `syrp-device-api`
 //! contract for the three device modes of [`WasapiMode`].
 //!
-//! This first increment has the modes, the error type and the logic that decides which sample
-//! rates and buffer sizes each mode offers. The device type and its Windows implementation
-//! follow. The logic is compiled on every OS and tested there against a mock endpoint.
+//! On Windows, `WasapiDeviceType::new(mode)` lists endpoints and creates devices. On other
+//! systems only [`WasapiMode`] and [`WasapiError`] are public; the device logic is still
+//! compiled there, so its tests run on every OS against a mock endpoint.
+//!
+//! # Threads and COM
+//! COM is never initialised on a caller's thread. Every endpoint query runs on a short-lived
+//! thread of this crate that joins the multithreaded apartment first and leaves it last, so
+//! the types work from any thread, including one that lives in a single-threaded apartment.
 //!
 //! ```
 //! use syrp_audio_wasapi::WasapiMode;
 //! assert_eq!(WasapiMode::Exclusive.type_name(), "WASAPI exclusive");
 //! ```
 
-// The device type that uses this logic is the next increment of WP-2.2-08.
-#![allow(dead_code)]
+// Only the Windows backend uses all of the device logic; elsewhere it is there for its tests.
+#![cfg_attr(not(windows), allow(dead_code))]
 
 mod caps;
+#[cfg(windows)]
+mod com;
+mod device;
+#[cfg(test)]
+mod device_tests;
 mod endpoint;
 mod error;
 mod format;
 #[cfg(test)]
 mod mock;
+#[cfg(windows)]
+mod public;
 #[cfg(test)]
 mod tests;
 
 pub use error::{WasapiError, WasapiErrorKind};
+#[cfg(windows)]
+pub use public::{WasapiDevice, WasapiDeviceType};
 
 /// How a device type uses its endpoints.
 ///
