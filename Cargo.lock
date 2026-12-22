@@ -2050,6 +2050,7 @@ dependencies = [
  "proptest",
  "syrp-device-api",
  "syrp-error",
+ "syrp-loop-api",
  "syrp-midi",
 ]
 

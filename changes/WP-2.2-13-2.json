@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-13", "kind": "added", "summary": "syrp-midi-windows: persistent port ids, unique names, outputs and hot-plug notifications over the mockable WinMM driver (increment 2: B2 port logic)."}
