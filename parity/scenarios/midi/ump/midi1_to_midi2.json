@@ -1,0 +1,29 @@
+{
+  "id": "midi/ump/midi1_to_midi2",
+  "title": "MIDI 1.0 channel voice packets to MIDI 2.0",
+  "juce_tag": "9.0.4",
+  "tolerance": "exact",
+  "wp": "WP-2.1-09",
+  "ledger_rows": [],
+  "docs": [
+    {
+      "source": "M2-104-UM",
+      "says": "The default translation of MIDI 1.0 channel voice messages, with min-centre-max upscaling."
+    }
+  ],
+  "cases": [
+    {"name": "every value around the centre and the ends", "op": "midi1ToMidi2", "words": [["20a03c00", "20a03c01", "20a03c3f", "20a03c40", "20a03c41", "20a03c64", "20a03c7e", "20a03c7f"]]},
+    {"name": "note on, note off, note on with velocity 0", "op": "midi1ToMidi2", "words": [["20903c64", "20803c40", "20903c00"]]},
+    {"name": "pressure, controller, program and pitch bend", "op": "midi1ToMidi2", "words": [["23d34000", "23b30740", "23c30500", "23e30000", "23e30040", "23e37f7f", "23e30140"]]},
+    {"name": "RPN then NRPN, MSB first", "op": "midi1ToMidi2", "words": [["20b06500", "20b06401", "20b00640", "20b02605", "20b06301", "20b06202", "20b00664", "20b0267f"]]},
+    {"name": "data entry MSB only, then the null parameter", "op": "midi1ToMidi2", "words": [["20b06500", "20b06400", "20b00602", "20b0657f", "20b0647f", "20b00603", "20b02604"]]},
+    {"name": "repeated MSB, repeated LSB", "op": "midi1ToMidi2", "words": [["20b06500", "20b06400", "20b00602", "20b00603", "20b02601", "20b02602"]]},
+    {"name": "data entry LSB first", "op": "midi1ToMidi2", "words": [["20b06300", "20b06207", "20b02601", "20b00602", "20b02603", "20b00604", "20b0657f", "20b0647f"]]},
+    {"name": "data entry without a parameter", "op": "midi1ToMidi2", "words": [["20b00601", "20b02601", "20b06500", "20b00601", "20b02601"]]},
+    {"name": "reset all controllers while an MSB is held", "op": "midi1ToMidi2", "words": [["20b06500", "20b06400", "20b00602", "20b07900", "20b00603", "20b02603"]]},
+    {"name": "bank select before a program change, then a second program change", "op": "midi1ToMidi2", "words": [["20b00001", "20b02002", "20c00700", "20c00800"]]},
+    {"name": "bank LSB only", "op": "midi1ToMidi2", "words": [["20b02005", "20c00900"]]},
+    {"name": "packets of other types", "op": "midi1ToMidi2", "words": [["00000000", "10f80000", "30020102", "00000000", "40903c00", "ffff0000"]]}
+  ],
+  "notes": "The LSB-first, no-parameter, reset and single bank byte cases are Syrp's own choices."
+}
