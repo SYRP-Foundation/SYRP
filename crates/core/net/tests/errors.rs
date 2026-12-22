@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
 //! B6: error codes are catalogued and carry the OS error; unsupported targets fail cleanly.
 
-use syrp_net::{Diagnostic, IpAddress, MacAddress};
+use syrp_net::{IpAddress, MacAddress};
 
 /// The codes declared in `errors/net.toml`, in file order.
 fn catalogue() -> Vec<String> {
@@ -21,7 +21,7 @@ fn b6_catalogue_numbers_codes_in_order() {
 #[cfg(any(unix, windows))]
 #[test]
 fn b6_errors_from_every_area_are_catalogued_and_carry_os_codes() {
-    use syrp_net::{DatagramSocket, NamedPipe, StreamingSocket};
+    use syrp_net::{DatagramSocket, Diagnostic, NamedPipe, StreamingSocket};
     let codes = catalogue();
     let pipe = NamedPipe::open_existing("syrp-test-b6-no-such-pipe").unwrap_err();
     assert!(pipe.os_error().is_some(), "{pipe:?}");
