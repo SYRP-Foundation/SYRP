@@ -7,6 +7,7 @@ mod error;
 mod io;
 mod model;
 mod node;
+mod plan;
 mod render;
 
 pub use connection::{Connection, NodeChannel, NodeId};
@@ -14,4 +15,5 @@ pub use error::GraphError;
 pub use io::{IoKind, IoNode};
 pub use model::ProcessorGraph;
 pub use node::GraphNode;
+pub use plan::RenderPlan;
 pub use render::GraphProcessor;

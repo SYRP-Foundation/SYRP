@@ -17,6 +17,7 @@ Plugin wrappers, `ParamTree`, `ProcessorGraph` and hosted plugins drive processo
 | `src/notify.rs`; `tests/notify.rs` | `ProcessorNotifier`, `ProcessorListener`, `DetailsChange` (B8) |
 | `src/graph/model.rs`; `tests/graph_model.rs` | `ProcessorGraph`: nodes and connections (WP-2.3-04 B1) |
 | `src/graph/io.rs`; `tests/graph_io.rs` | `IoNode`, the graph's layout, `GraphProcessor` (WP-2.3-04 B2; renders silence so far) |
+| `src/graph/plan.rs`; `tests/graph_plan.rs`, `tests/golden/graph/` | `RenderPlan`: order, slots, delays (WP-2.3-04 B3, B4) |
 | `src/error.rs`, `errors/processor.toml` | `ProcessorError`, `SYRP-PROCESSOR-0001` onwards; `GraphError` from 0100 |
 
 ## Ledger rows
@@ -64,6 +65,11 @@ All are juce_audio_processors_headless classes.
 - Contract errors are wrapped in `ProcessorError::Plugin` and keep their own code.
 - A refused graph edit changes nothing. Its connections never form a cycle (proptest), and a
   node id is never given out twice.
+- A `RenderPlan` depends on the graph alone, not on the order of edits. Slots change hands only
+  between levels. A proptest follows every slot and compares what each node gets with the graph's
+  connections. After an intended change, `SYRP_BLESS=1` writes the golden plans again.
+- Everything that arrives at a node, audio or MIDI, is delayed to its latest path, and everything
+  that arrives at any of the graph's outputs to the latest of them all.
 - Nothing here names `syrp-ui`; `NodeHandle` and `EditorHost` stay in `syrp-plugin-api`.
 
 ## Thread affinity

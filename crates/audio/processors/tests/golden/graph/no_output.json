@@ -1,0 +1,7 @@
+{"latency": 0, "slots": 4, "midi_buffers": 0, "levels": [[1, 2], [3]], "steps": [
+  {"do": "run", "node": 1, "slots": [0, 2]},
+  {"do": "clear", "to": 2},
+  {"do": "clear", "to": 3},
+  {"do": "run", "node": 2, "slots": [2, 4]},
+  {"do": "run", "node": 3, "slots": [0, 2]}
+]}

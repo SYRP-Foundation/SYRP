@@ -5,7 +5,7 @@ use std::any::Any;
 use std::fmt;
 
 use syrp_audio_api::BusLayout;
-use syrp_plugin_api::{ParamHandles, Processor};
+use syrp_plugin_api::{ParamHandles, Processor, Tail};
 use syrp_thread::{SpinLock, SpinLockGuard};
 
 use crate::{BypassSwitch, ProcessorRuntime};
@@ -22,6 +22,7 @@ pub(super) struct Facts {
     pub(super) name: String,
     pub(super) layout: BusLayout,
     pub(super) latency: u32,
+    pub(super) tail: Tail,
     pub(super) params: ParamHandles,
     pub(super) bypass: BypassSwitch,
 }
@@ -32,6 +33,7 @@ impl<P: Processor + ?Sized> NodeRuntime for ProcessorRuntime<P> {
             name: self.name().to_owned(),
             layout: self.layout().clone(),
             latency: self.latency_samples(),
+            tail: self.tail(),
             params: self.handles(),
             bypass: self.bypass_switch(),
         }
