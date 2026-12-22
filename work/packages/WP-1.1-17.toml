@@ -1,0 +1,11 @@
+id = "WP-1.1-17"
+title = "syrp-io: zip entry CRC-32 checks on read and Unix permission bits on extraction (WP-1.1-05 follow-up)"
+crate = "crates/core/io"
+depends_on = ["WP-1.1-05"]
+ledger_rows = ["juce_core/ZipFile"]
+spec = "work/specs/WP-1.1-17.md"
+risk = ["public-api"]
+acceptance = "cargo syrp wp check WP-1.1-17 --json"
+platforms = ["linux", "macos", "windows"]
+role = "implementer"
+budget = { agent_hours = 6, max_review_rounds = 2, max_restarts = 1 }
