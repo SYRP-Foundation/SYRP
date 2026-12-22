@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-14", "kind": "added", "summary": "syrp-midi-alsa: AlsaMidiDeviceType, the ALSA sequencer MIDI backend for Linux, with hot-plug, virtual inputs and outputs, and loopback tests (increment 3: B2, B3)."}

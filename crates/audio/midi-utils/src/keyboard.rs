@@ -332,6 +332,10 @@ impl MidiKeyboardState {
 
     /// Releases, through [`note_off`](Self::note_off), every key down on `channel`, or on
     /// every channel when `channel` is `None`.
+    ///
+    /// It stops at the first [`note_off`](Self::note_off) that fails. If events are already
+    /// queued, the queue can fill partway through ([`KeyboardError::QueueFull`]), and the keys not reached yet
+    /// stay down; call it again once the queue has drained.
     /// ```
     /// let state = syrp_midi_utils::keyboard::MidiKeyboardState::new();
     /// state.note_on(3, 1, 1.0)?;

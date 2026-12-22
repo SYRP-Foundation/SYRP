@@ -17,6 +17,7 @@ wp = "WP-1.2-03"
 # Zlib licence (allowed by deny.toml). Generational arena keys (master plan §5.9).
 slotmap = { version = "1.1.1", default-features = false, features = ["std"] }
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
+syrp-io = { version = "0.0.1", path = "../io" }
 syrp-loop-api = { version = "0.0.1", path = "../../contracts/loop-api" }
 syrp-var = { version = "0.0.1", path = "../var" }
 

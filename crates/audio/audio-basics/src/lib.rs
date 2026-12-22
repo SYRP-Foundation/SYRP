@@ -13,6 +13,8 @@
 //! - [`voice`]: the `VoicePool` (WP-2.1-05).
 //! - [`interpolators`]: streaming scalar and SIMD resampling (WP-2.1-16).
 //! - [`iir`]: second-order IIR filter designs and the filter that runs them (WP-2.1-16).
+//! - [`reverb`]: a stereo room reverb (WP-2.1-16).
+//! - [`sources`]: the pull-based `AudioSource` family (WP-2.1-04).
 //!
 //! ```
 //! use syrp_audio_basics::AudioBuffer;
@@ -28,7 +30,9 @@ pub mod control;
 pub mod convert;
 pub mod iir;
 pub mod interpolators;
+pub mod reverb;
 mod sealed;
+pub mod sources;
 pub mod vector_ops;
 pub mod voice;
 

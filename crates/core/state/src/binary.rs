@@ -1,13 +1,17 @@
-//! The Syrp binary format: [`to_bytes`] and [`from_bytes`].
+//! The Syrp binary format: [`to_bytes`], [`from_bytes`] and their stream forms.
 
 use std::collections::{HashMap, HashSet};
+use std::io::Read;
 use std::rc::Rc;
 
+use syrp_io::{InputStream, OutputStream};
 use syrp_loop_api::MessageThread;
 use syrp_var::{DynamicObject, Identifier, Var, VarView};
 
+use crate::node::NodeKey;
 use crate::persist::{Entry, install, ordered};
-use crate::{NodeRef, StateError, StateErrorKind, Store};
+use crate::store::Inner;
+use crate::{NodeRef, StateError, StateErrorKind, Store, StreamError};
 
 const MAGIC: [u8; 8] = *b"SyrpTree";
 const VERSION: u16 = 1;
@@ -39,7 +43,7 @@ const BINARY: u8 = 10;
 /// ```
 pub const MAX_VALUE_DEPTH: usize = syrp_var::json::MAX_DEPTH;
 
-/// What [`from_bytes`] accepts before giving up with `SYRP-STATE-0015`.
+/// What [`from_bytes`] and [`read_from`] accept before giving up with `SYRP-STATE-0015`.
 ///
 /// Counts are checked when they are declared, before anything is allocated for them.
 ///
@@ -189,7 +193,7 @@ const INVALID: StateError = err(StateErrorKind::InvalidBinary);
 const LIMIT: StateError = err(StateErrorKind::ReadLimitExceeded);
 
 /// Appends `n` in the shortest unsigned LEB128 form.
-fn put_count(out: &mut Vec<u8>, mut n: usize) {
+pub(crate) fn put_count(out: &mut Vec<u8>, mut n: usize) {
     while n >= 0x80 {
         out.push(n as u8 | 0x80);
         n >>= 7;
@@ -197,7 +201,7 @@ fn put_count(out: &mut Vec<u8>, mut n: usize) {
     out.push(n as u8);
 }
 
-fn put_blob(out: &mut Vec<u8>, bytes: &[u8]) {
+pub(crate) fn put_blob(out: &mut Vec<u8>, bytes: &[u8]) {
     put_count(out, bytes.len());
     out.extend_from_slice(bytes);
 }
@@ -288,12 +292,17 @@ impl Writer {
         Ok(())
     }
 
+    /// Appends the name table.
+    fn put_names(&self, out: &mut Vec<u8>) {
+        put_count(out, self.names.len());
+        for name in &self.names {
+            put_blob(out, name.as_str().as_bytes());
+        }
+    }
+
     fn finish(self) -> Vec<u8> {
         let mut table = Vec::new();
-        put_count(&mut table, self.names.len());
-        for name in &self.names {
-            put_blob(&mut table, name.as_str().as_bytes());
-        }
+        self.put_names(&mut table);
         let payload = table.len() + self.body.len();
         let mut out = Vec::with_capacity(HEADER_LEN + payload);
         out.extend_from_slice(&MAGIC);
@@ -328,8 +337,13 @@ impl Writer {
 /// # });
 /// ```
 pub fn to_bytes(store: &Store, node: &NodeRef) -> Result<Vec<u8>, StateError> {
-    let mut stack = vec![store.own(node)?];
-    let inner = store.rc().borrow();
+    let key = store.own(node)?;
+    encode_tree(&store.rc().borrow(), key)
+}
+
+/// [`to_bytes`] inside an existing borrow of the store.
+pub(crate) fn encode_tree(inner: &Inner, root: NodeKey) -> Result<Vec<u8>, StateError> {
+    let mut stack = vec![root];
     let mut out = Writer::default();
     while let Some(key) = stack.pop() {
         let slot = inner.node(key);
@@ -343,6 +357,20 @@ pub fn to_bytes(store: &Store, node: &NodeRef) -> Result<Vec<u8>, StateError> {
         stack.extend(slot.children.iter().rev());
     }
     Ok(out.finish())
+}
+
+/// Appends one property as a name table, a name and a value.
+pub(crate) fn put_property(
+    out: &mut Vec<u8>,
+    id: Identifier,
+    value: &Var,
+) -> Result<(), StateError> {
+    let mut writer = Writer::default();
+    writer.name(id);
+    writer.value(value)?;
+    writer.put_names(out);
+    out.extend_from_slice(&writer.body);
+    Ok(())
 }
 
 /// Checks a header and returns the payload length it declares.
@@ -368,7 +396,7 @@ enum Open {
     Object(Rc<DynamicObject>, Identifier),
 }
 
-struct Reader<'a> {
+pub(crate) struct Reader<'a> {
     rest: &'a [u8],
     names: Vec<&'a str>,
     /// Interned names, a prefix of `names`: the writer numbers names in order of first use.
@@ -380,22 +408,68 @@ struct Reader<'a> {
 
 impl<'a> Reader<'a> {
     fn new(payload: &'a [u8], limits: ReadLimits) -> Result<Self, StateError> {
-        let mut reader = Self {
-            rest: payload,
+        let mut reader = Self::bare(payload, limits)?;
+        reader.read_names()?;
+        Ok(reader)
+    }
+
+    /// A reader for bytes that do not begin with a name table.
+    pub(crate) fn bare(bytes: &'a [u8], limits: ReadLimits) -> Result<Self, StateError> {
+        Ok(Self {
+            rest: bytes,
             names: Vec::new(),
             ids: Vec::new(),
             nodes: limits.nodes.checked_sub(1).ok_or(LIMIT)?, // The root.
             values: limits.values,
-        };
+        })
+    }
+
+    fn read_names(&mut self) -> Result<(), StateError> {
         let mut seen = HashSet::new();
-        for _ in 0..reader.count(1)? {
-            let name = std::str::from_utf8(reader.slice()?).map_err(|_| INVALID)?;
+        for _ in 0..self.count(1)? {
+            let name = self.text()?;
             if !seen.insert(name) {
                 return Err(INVALID);
             }
-            reader.names.push(name);
+            self.names.push(name);
         }
-        Ok(reader)
+        Ok(())
+    }
+
+    /// Everything not yet read.
+    pub(crate) fn rest(self) -> &'a [u8] {
+        self.rest
+    }
+
+    /// Fails unless every byte and every name was used.
+    pub(crate) fn finish(&self) -> Result<(), StateError> {
+        if self.rest.is_empty() && self.ids.len() == self.names.len() {
+            Ok(())
+        } else {
+            Err(INVALID)
+        }
+    }
+
+    /// Reads what [`put_property`] wrote.
+    pub(crate) fn property(&mut self) -> Result<(Identifier, Var), StateError> {
+        self.read_names()?;
+        self.values = self.values.checked_sub(1).ok_or(LIMIT)?;
+        Ok((self.name()?, self.value()?))
+    }
+
+    /// Reads a UTF-8 blob.
+    pub(crate) fn text(&mut self) -> Result<&'a str, StateError> {
+        std::str::from_utf8(self.slice()?).map_err(|_| INVALID)
+    }
+
+    /// Reads a count and then that many numbers.
+    pub(crate) fn numbers(&mut self) -> Result<Vec<usize>, StateError> {
+        let n = self.count(1)?;
+        let mut out = reserved(n)?;
+        for _ in 0..n {
+            out.push(self.number()?);
+        }
+        Ok(out)
     }
 
     fn take(&mut self, n: usize) -> Result<&'a [u8], StateError> {
@@ -404,14 +478,14 @@ impl<'a> Reader<'a> {
         Ok(head)
     }
 
-    fn array<const N: usize>(&mut self) -> Result<[u8; N], StateError> {
+    pub(crate) fn array<const N: usize>(&mut self) -> Result<[u8; N], StateError> {
         let (head, rest) = self.rest.split_first_chunk().ok_or(INVALID)?;
         self.rest = rest;
         Ok(*head)
     }
 
     /// Reads a LEB128 number, accepting only the shortest form.
-    fn number(&mut self) -> Result<usize, StateError> {
+    pub(crate) fn number(&mut self) -> Result<usize, StateError> {
         let mut n = 0u64;
         for shift in (0..64).step_by(7) {
             let [byte] = self.array()?;
@@ -571,9 +645,7 @@ impl<'a> Reader<'a> {
                 None => break,
             }
         }
-        if !self.rest.is_empty() || self.ids.len() != self.names.len() {
-            return Err(INVALID);
-        }
+        self.finish()?;
         Ok(entries)
     }
 }
@@ -585,9 +657,17 @@ fn reserved<T>(n: usize) -> Result<Vec<T>, StateError> {
     Ok(out)
 }
 
-fn read_payload(store: &Store, payload: &[u8], limits: ReadLimits) -> Result<NodeRef, StateError> {
-    let entries = Reader::new(payload, limits)?.tree(limits.depth)?;
-    Ok(install(store, entries))
+fn read_payload(payload: &[u8], limits: ReadLimits) -> Result<Vec<Entry>, StateError> {
+    Reader::new(payload, limits)?.tree(limits.depth)
+}
+
+/// Checks and decodes a whole [`to_bytes`] encoding without touching a store.
+pub(crate) fn decode_tree(bytes: &[u8], limits: ReadLimits) -> Result<Vec<Entry>, StateError> {
+    let (header, payload) = bytes.split_at_checked(HEADER_LEN).ok_or(INVALID)?;
+    if read_header(header, limits)? != payload.len() {
+        return Err(INVALID);
+    }
+    read_payload(payload, limits)
 }
 
 /// Decodes [`to_bytes`] output into a new detached subtree.
@@ -619,9 +699,78 @@ pub fn from_bytes(
     bytes: &[u8],
     limits: ReadLimits,
 ) -> Result<NodeRef, StateError> {
-    let (header, payload) = bytes.split_at_checked(HEADER_LEN).ok_or(INVALID)?;
-    if read_header(header, limits)? != payload.len() {
-        return Err(INVALID);
+    Ok(install(store, decode_tree(bytes, limits)?))
+}
+
+/// Writes [`to_bytes`] output to a stream, at its current position. The stream is neither
+/// flushed nor compressed; wrap it in a gzip stream to compress.
+///
+/// # Errors
+/// [`StreamError::State`] as for [`to_bytes`], in which case nothing was written, or
+/// [`StreamError::Io`] from the stream, which may then hold part of the encoding.
+///
+/// ```
+/// # syrp_loop_api::ManualLoop::new().with_token(|mt| {
+/// use syrp_state::{Store, persist::{to_bytes, write_to}};
+/// let store = Store::new();
+/// let root = store.create(mt, syrp_var::Identifier::new("Root"));
+/// let mut out = syrp_io::MemoryOutputStream::new();
+/// write_to(&store, &root, &mut out).unwrap();
+/// assert_eq!(out.data(), to_bytes(&store, &root).unwrap());
+/// # });
+/// ```
+pub fn write_to(
+    store: &Store,
+    node: &NodeRef,
+    output: &mut dyn OutputStream,
+) -> Result<(), StreamError> {
+    let bytes = to_bytes(store, node)?;
+    output.write_all(&bytes).map_err(syrp_io::IoError::from)?;
+    Ok(())
+}
+
+/// Reads exactly `n` bytes. The buffer grows with the data that arrives, so a forged length
+/// alone allocates nothing.
+fn read_exactly(input: &mut dyn InputStream, n: usize) -> Result<Vec<u8>, StreamError> {
+    let mut bytes = Vec::new();
+    Read::take(input, n as u64)
+        .read_to_end(&mut bytes)
+        .map_err(syrp_io::IoError::from)?;
+    if bytes.len() == n {
+        Ok(bytes)
+    } else {
+        Err(INVALID.into())
     }
-    read_payload(store, payload, limits)
+}
+
+/// Reads one [`write_to`] encoding from a stream into a new detached subtree, as
+/// [`from_bytes`] does. On success the stream is left just after the encoding, so several
+/// trees can follow each other in one stream; after an error its position is unspecified.
+///
+/// Attach the result with [`Store::add_child`], or
+/// [`Store::add_child_with_undo`](crate::Store::add_child_with_undo) to make that undoable.
+///
+/// # Errors
+/// [`StreamError::State`] as for [`from_bytes`] (a stream that ends early is
+/// `SYRP-STATE-0013`), or [`StreamError::Io`] when the stream itself fails.
+///
+/// ```
+/// # syrp_loop_api::ManualLoop::new().with_token(|mt| {
+/// use syrp_state::{Store, persist::{ReadLimits, read_from, to_bytes}};
+/// let store = Store::new();
+/// let root = store.create(mt, syrp_var::Identifier::new("Root"));
+/// let mut input = syrp_io::MemoryInputStream::from_vec(to_bytes(&store, &root).unwrap());
+/// let copy = read_from(&store, mt, &mut input, ReadLimits::new()).unwrap();
+/// assert!(store.is_equivalent(&root, &copy).unwrap());
+/// # });
+/// ```
+pub fn read_from(
+    store: &Store,
+    _mt: &MessageThread<'_>,
+    input: &mut dyn InputStream,
+    limits: ReadLimits,
+) -> Result<NodeRef, StreamError> {
+    let header = read_exactly(input, HEADER_LEN)?;
+    let payload = read_exactly(input, read_header(&header, limits)?)?;
+    Ok(install(store, read_payload(&payload, limits)?))
 }

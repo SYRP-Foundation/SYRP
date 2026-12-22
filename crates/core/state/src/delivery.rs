@@ -99,10 +99,11 @@ impl Store {
         {
             let mut inner = rc.borrow_mut();
             inner.capture(); // a `*_with_undo` call takes its own records first
+            inner.mute = None; // what listeners do from here on is their own change
             if inner.delivering {
                 return;
             }
-            if inner.subscriptions == 0 {
+            if inner.subscriptions == 0 && inner.syncs.is_empty() {
                 inner.drain_unobserved(); // B6: nobody listens, so build nothing
                 return;
             }
@@ -136,6 +137,7 @@ impl Store {
                     f(self, mt, change);
                 }
             }
+            self.send_due(mt);
             targets.clear(); // outside the borrow: may drop an unsubscribed listener
             guard.finish_record();
         }
@@ -182,7 +184,7 @@ impl Inner {
 
 impl Inner {
     /// Marks every undelivered record delivered and releases its pins, without building
-    /// events. Used when the store has no subscriptions.
+    /// events. Used when the store has no subscriptions or synchronisers.
     fn drain_unobserved(&mut self) {
         while self.delivered < self.next_seq {
             let first = self

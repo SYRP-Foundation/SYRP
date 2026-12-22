@@ -3,6 +3,7 @@
 use std::fmt;
 
 use syrp_error::{Diagnostic, ErrorCode};
+use syrp_io::IoError;
 
 /// What went wrong in a [`Store`](crate::Store) call. Each kind has its own catalogued code.
 ///
@@ -50,6 +51,14 @@ pub enum StateErrorKind {
     OutOfMemory,
     /// `SYRP-STATE-0018`: the binary format cannot represent this kind of value.
     UnsupportedBinaryValue,
+    /// `SYRP-STATE-0019`: a change message that is corrupt or cut short.
+    InvalidMessage,
+    /// `SYRP-STATE-0020`: a change message of an unknown version or kind.
+    UnsupportedMessage,
+    /// `SYRP-STATE-0021`: a change message names a node or child index the copy does not have.
+    MessagePathNotFound,
+    /// `SYRP-STATE-0022`: a full sync is for a root of another type.
+    RootTypeMismatch,
 }
 
 impl StateErrorKind {
@@ -80,6 +89,10 @@ impl StateErrorKind {
             Self::ValueTooDeep => "SYRP-STATE-0016",
             Self::OutOfMemory => "SYRP-STATE-0017",
             Self::UnsupportedBinaryValue => "SYRP-STATE-0018",
+            Self::InvalidMessage => "SYRP-STATE-0019",
+            Self::UnsupportedMessage => "SYRP-STATE-0020",
+            Self::MessagePathNotFound => "SYRP-STATE-0021",
+            Self::RootTypeMismatch => "SYRP-STATE-0022",
         })
     }
 
@@ -103,6 +116,12 @@ impl StateErrorKind {
             Self::ValueTooDeep => "a property value nests too deeply or contains itself",
             Self::OutOfMemory => "not enough memory to read binary state",
             Self::UnsupportedBinaryValue => "the binary format cannot represent this kind of value",
+            Self::InvalidMessage => "corrupt or truncated change message",
+            Self::UnsupportedMessage => "unknown version or kind of change message",
+            Self::MessagePathNotFound => {
+                "the change message names a node or index that does not exist"
+            }
+            Self::RootTypeMismatch => "the full sync is for a root node of another type",
         }
     }
 }
@@ -150,5 +169,67 @@ impl std::error::Error for StateError {}
 impl Diagnostic for StateError {
     fn code(&self) -> ErrorCode {
         self.kind.code()
+    }
+}
+
+/// An error from [`persist::write_to`](crate::persist::write_to) or
+/// [`persist::read_from`](crate::persist::read_from): either the state or the stream failed.
+/// The code, message and source are those of the error inside.
+///
+/// ```
+/// use syrp_state::{Diagnostic, Store, StreamError, persist};
+/// syrp_loop_api::ManualLoop::new().with_token(|mt| {
+///     let mut empty = syrp_io::MemoryInputStream::new(&[]);
+///     let limits = persist::ReadLimits::new();
+///     let err = persist::read_from(&Store::new(), mt, &mut empty, limits).unwrap_err();
+///     assert!(matches!(err, StreamError::State(_)));
+///     assert_eq!(err.code().as_str(), "SYRP-STATE-0013");
+/// });
+/// ```
+#[derive(Debug)]
+#[non_exhaustive]
+pub enum StreamError {
+    /// The tree cannot be written, or the bytes read are not a valid tree.
+    State(StateError),
+    /// The stream failed.
+    Io(IoError),
+}
+
+impl From<StateError> for StreamError {
+    fn from(error: StateError) -> Self {
+        Self::State(error)
+    }
+}
+
+impl From<IoError> for StreamError {
+    fn from(error: IoError) -> Self {
+        Self::Io(error)
+    }
+}
+
+impl fmt::Display for StreamError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::State(error) => error.fmt(f),
+            Self::Io(error) => write!(f, "{}: {error}", error.code()),
+        }
+    }
+}
+
+impl std::error::Error for StreamError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::State(error) => error.source(),
+            Self::Io(error) => error.source(),
+        }
+    }
+}
+
+impl Diagnostic for StreamError {
+    fn code(&self) -> ErrorCode {
+        match self {
+            Self::State(error) => error.code(),
+            Self::Io(error) => error.code(),
+        }
     }
 }

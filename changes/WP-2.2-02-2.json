@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-02", "kind": "added", "summary": "syrp-format-mp3: ID3v2.2/2.3/2.4, ID3v1 and APEv2 metadata mapped to Tags and Other items, codes SYRP-FORMAT-0207 and 0208, plus the exact-seek proptest (increment 2: B3)."}

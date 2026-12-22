@@ -1,0 +1,1 @@
+{"wp": "WP-1.2-07", "kind": "added", "summary": "syrp-state change messages, increment 1. sync::Synchroniser sends every change under a node, or the whole subtree, as versioned byte messages for a copy elsewhere."}

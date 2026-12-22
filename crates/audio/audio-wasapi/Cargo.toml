@@ -1,0 +1,21 @@
+[package]
+name = "syrp-audio-wasapi"
+description = "The Syrp WASAPI audio backend for Windows: shared, exclusive and shared low-latency device types."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "AGPL-3.0-only OR BUSL-1.1"
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[package.metadata.syrp]
+layer = "L3"
+wp = "WP-2.2-08"
+
+[dependencies]
+syrp-device-api = { version = "0.0.1", path = "../../contracts/device-api" }
+syrp-error = { version = "0.0.1", path = "../../foundation/error" }
+
+[lints]
+workspace = true

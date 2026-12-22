@@ -19,6 +19,10 @@ pub enum MpeError {
     /// Too many member channels, a pitch-bend range above 96 semitones, or an inactive zone
     /// where an active one is needed (`SYRP-MPE-0002`).
     InvalidZone,
+    /// The instrument already tracks as many notes as it was built for (`SYRP-MPE-0003`).
+    NoteTableFull,
+    /// The note table could not be allocated (`SYRP-MPE-0004`).
+    OutOfMemory,
 }
 
 impl fmt::Display for MpeError {
@@ -26,6 +30,8 @@ impl fmt::Display for MpeError {
         f.write_str(match self {
             MpeError::ValueOutOfRange => "MPE channel, note or value out of range",
             MpeError::InvalidZone => "invalid MPE zone",
+            MpeError::NoteTableFull => "MPE note table is full",
+            MpeError::OutOfMemory => "out of memory for the MPE note table",
         })
     }
 }
@@ -37,6 +43,8 @@ impl Diagnostic for MpeError {
         ErrorCode::new(match self {
             MpeError::ValueOutOfRange => "SYRP-MPE-0001",
             MpeError::InvalidZone => "SYRP-MPE-0002",
+            MpeError::NoteTableFull => "SYRP-MPE-0003",
+            MpeError::OutOfMemory => "SYRP-MPE-0004",
         })
     }
 }

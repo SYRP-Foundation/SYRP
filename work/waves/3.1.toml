@@ -1,0 +1,24 @@
+id = "3.1"
+phase = 3
+title = "Graphics foundations, first slice: syrp-gfx colours, fills, paths, strokes, clipping and the Graphics front-end, syrp-image, and syrp-text fonts and fallback"
+# Numbers follow the master plan's Wave 3.1 list (§7.2). Items 1-4, 7 and 10-13 have specs;
+# shaping (05), text layout (06), render-gpu (08) and drawables (09) follow.
+# 07 (render-cpu, vello_cpu per ADR 0004) depends only on syrp-gfx-api, not on syrp-gfx. The
+# peers (10-12) need syrp-peer-api and syrp-events, both merged, so they start now; their last
+# PR (accessibility, B6) needs 13 merged, which is not in their depends_on so B1-B5 can run in
+# parallel with it. Claim 13 early.
+# Ready now: 02, 03 and 04 need only syrp-gfx-api (and syrp-io for 03), all merged. They run in
+# parallel. 02 creates syrp-gfx; 01 takes over the whole crate after 02 merges, because the
+# Graphics front-end records fills from 02 (02 is the short one, so it goes first).
+# Error codes: 02 owns SYRP-GFX-0100..0149 and 01 owns SYRP-GFX-0150..0199 (errors/gfx.toml),
+# 03 owns SYRP-IMAGE-0001..0099 (new errors/image.toml), 04 owns SYRP-TEXT-0001..0049 (new
+# errors/text.toml; 05 and 06 take later blocks), 07 owns SYRP-GFX-0200..0249 (08 takes
+# 0250..0299), 10 owns SYRP-PEER-0100..0149, 11 SYRP-PEER-0150..0199 and 12 SYRP-PEER-0200..0249
+# (errors/peer.toml), 13 owns SYRP-A11Y-0001..0049 (new errors/a11y.toml).
+# Pixel goldens (§9.4) wait for render-cpu (07); until then these WPs test op streams, path
+# dumps and decoded pixels.
+enabled = true
+packages = [
+  "WP-3.1-01", "WP-3.1-02", "WP-3.1-03", "WP-3.1-04", "WP-3.1-07", "WP-3.1-10", "WP-3.1-11",
+  "WP-3.1-12", "WP-3.1-13",
+]

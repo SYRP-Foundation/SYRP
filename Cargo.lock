@@ -27,6 +27,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "alsa-sys"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f0320138053ef93099f168102c37b46ac0b9c53affc56ef7696633ad5477e2be"
+dependencies = [
+ "cc",
+ "libc",
+ "pkg-config",
+]
+
+[[package]]
 name = "android_system_properties"
 version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -83,6 +94,16 @@ dependencies = [
  "anstyle",
  "once_cell_polyfill",
  "windows-sys",
+]
+
+[[package]]
+name = "aotuv_lancer_vorbis_sys"
+version = "0.1.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5bc4fd1a61860d2f1198b60bedd30910eaffa978f1ee6214dfb24ac70d589225"
+dependencies = [
+ "cc",
+ "ogg_next_sys",
 ]
 
 [[package]]
@@ -433,6 +454,16 @@ name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
+
+[[package]]
+name = "errno"
+version = "0.3.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
+dependencies = [
+ "libc",
+ "windows-sys",
+]
 
 [[package]]
 name = "euclid"
@@ -813,6 +844,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
 
 [[package]]
+name = "lewton"
+version = "0.10.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "777b48df9aaab155475a83a7df3070395ea1ac6902f5cd062b8f2b028075c030"
+dependencies = [
+ "byteorder",
+ "tinyvec",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -955,6 +996,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "objc2-core-audio"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e1eebcea8b0dbff5f7c8504f3107c68fc061a3eb44932051c8cf8a68d969c3b2"
+dependencies = [
+ "objc2-core-audio-types",
+ "objc2-core-foundation",
+]
+
+[[package]]
+name = "objc2-core-audio-types"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5a89f2ec274a0cf4a32642b2991e8b351a404d290da87bb6a9a9d8632490bd1c"
+dependencies = [
+ "bitflags",
+]
+
+[[package]]
+name = "objc2-core-foundation"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2a180dd8642fa45cdb7dd721cd4c11b1cadd4929ce112ebd8b9f5803cc79d536"
+dependencies = [
+ "bitflags",
+]
+
+[[package]]
 name = "objc2-encode"
 version = "4.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -968,6 +1037,15 @@ checksum = "e3e0adef53c21f888deb4fa59fc59f7eb17404926ee8a6f59f5df0fd7f9f3272"
 dependencies = [
  "bitflags",
  "objc2",
+]
+
+[[package]]
+name = "ogg_next_sys"
+version = "0.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ed2d7a48e247c2bb07e633aefb65a38648ea58c7eedd4e4408a5861721ab049b"
+dependencies = [
+ "cc",
 ]
 
 [[package]]
@@ -1006,6 +1084,12 @@ name = "pin-project-lite"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
+
+[[package]]
+name = "pkg-config"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "png"
@@ -1442,6 +1526,31 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
 
 [[package]]
+name = "symphonia-bundle-mp3"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "98ea5ffc8716bff677dfb3b01b420c7b758de901a72b8c330bf2040ab74b4add"
+dependencies = [
+ "lazy_static",
+ "log",
+ "symphonia-core",
+]
+
+[[package]]
+name = "symphonia-core"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "01c412864d599d4750d0c3d684d7e093ec05e5309681ef5252cc1096a437f6e0"
+dependencies = [
+ "bitflags",
+ "bytemuck",
+ "lazy_static",
+ "log",
+ "num-complex",
+ "smallvec",
+]
+
+[[package]]
 name = "syn"
 version = "2.0.119"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1504,6 +1613,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "syrp-audio-coreaudio"
+version = "0.0.1"
+dependencies = [
+ "objc2-core-audio",
+ "objc2-core-audio-types",
+ "objc2-core-foundation",
+ "syrp-device-api",
+ "syrp-error",
+]
+
+[[package]]
+name = "syrp-audio-wasapi"
+version = "0.0.1"
+dependencies = [
+ "syrp-device-api",
+ "syrp-error",
+]
+
+[[package]]
 name = "syrp-cli"
 version = "0.0.1"
 dependencies = [
@@ -1532,6 +1660,7 @@ dependencies = [
  "sha2",
  "syrp-error",
  "syrp-io",
+ "syrp-maths",
  "whirlpool",
 ]
 
@@ -1630,6 +1759,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "syrp-format-mp3"
+version = "0.0.1"
+dependencies = [
+ "proptest",
+ "symphonia-bundle-mp3",
+ "symphonia-core",
+ "syrp-audio-api",
+ "syrp-error",
+ "syrp-format-api",
+]
+
+[[package]]
+name = "syrp-format-ogg"
+version = "0.0.1"
+dependencies = [
+ "lewton",
+ "proptest",
+ "syrp-audio-api",
+ "syrp-error",
+ "syrp-format-api",
+ "vorbis_rs",
+]
+
+[[package]]
+name = "syrp-format-opus"
+version = "0.0.1"
+dependencies = [
+ "proptest",
+ "syrp-audio-api",
+ "syrp-error",
+ "syrp-format-api",
+]
+
+[[package]]
 name = "syrp-format-wav"
 version = "0.0.1"
 dependencies = [
@@ -1649,6 +1812,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "syrp-gfx"
+version = "0.0.1"
+dependencies = [
+ "syrp-gfx-api",
+]
+
+[[package]]
 name = "syrp-gfx-api"
 version = "0.0.1"
 dependencies = [
@@ -1663,6 +1833,7 @@ dependencies = [
 name = "syrp-io"
 version = "0.0.1"
 dependencies = [
+ "flate2",
  "libc",
  "objc2-foundation",
  "proptest",
@@ -1710,6 +1881,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "syrp-midi-alsa"
+version = "0.0.1"
+dependencies = [
+ "alsa-sys",
+ "libc",
+ "proptest",
+ "syrp-device-api",
+ "syrp-error",
+ "syrp-loop-api",
+ "syrp-midi",
+ "syrp-thread",
+]
+
+[[package]]
 name = "syrp-midi-coremidi"
 version = "0.0.1"
 dependencies = [
@@ -1735,6 +1920,9 @@ version = "0.0.1"
 dependencies = [
  "proptest",
  "syrp-error",
+ "syrp-midi",
+ "syrp-midi-utils",
+ "syrp-rt",
 ]
 
 [[package]]
@@ -1754,6 +1942,8 @@ version = "0.0.1"
 dependencies = [
  "proptest",
  "syrp-error",
+ "syrp-loop-api",
+ "syrp-net",
  "syrp-sys",
 ]
 
@@ -1838,6 +2028,7 @@ dependencies = [
  "proptest",
  "slotmap",
  "syrp-error",
+ "syrp-io",
  "syrp-loop-api",
  "syrp-rt",
  "syrp-var",
@@ -1890,6 +2081,18 @@ dependencies = [
  "syrp-error",
  "syrp-sys",
  "windows-sys",
+]
+
+[[package]]
+name = "syrp-unlock"
+version = "0.0.1"
+dependencies = [
+ "proptest",
+ "syrp-crypto",
+ "syrp-error",
+ "syrp-maths",
+ "syrp-sys",
+ "syrp-var",
 ]
 
 [[package]]
@@ -1971,6 +2174,12 @@ dependencies = [
  "bytemuck",
  "strict-num",
 ]
+
+[[package]]
+name = "tinyvec"
+version = "1.13.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 
 [[package]]
 name = "tokio"
@@ -2245,6 +2454,20 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "vorbis_rs"
+version = "0.5.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "49c5da94d280f7a27e8c937e9b73df2da3e23a2583f48471fd8fb4c72f9c1933"
+dependencies = [
+ "aotuv_lancer_vorbis_sys",
+ "errno",
+ "getrandom",
+ "ogg_next_sys",
+ "thiserror",
+ "tinyvec",
+]
 
 [[package]]
 name = "wasi"
