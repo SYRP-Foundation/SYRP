@@ -3,9 +3,10 @@
 //! before it loads it.
 //!
 //! - [`PluginDescription`]: one plugin as a scanner found it, with an identifier string for
-//!   comparisons, a duplicate rule and conversion from the contract's `PluginDescriptor`.
+//!   comparisons, a duplicate rule, conversion from the contract's `PluginDescriptor` and an XML form
+//!   ([`PluginDescription::to_xml`]).
 //!
-//! The XML form, the known-plugin list and the format trait and manager follow in later
+//! The known-plugin list and the format trait and manager follow in later
 //! increments of WP-2.3-05. Errors are [`PluginListError`], with codes `SYRP-PLUGIN-0100` to
 //! `0149` (`errors/plugin.toml`).
 //!
@@ -19,6 +20,7 @@
 
 mod description;
 mod error;
+mod xml;
 
 pub use description::PluginDescription;
 pub use error::PluginListError;

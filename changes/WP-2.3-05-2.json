@@ -1,0 +1,1 @@
+{"wp": "WP-2.3-05", "kind": "added", "summary": "syrp-plugin-list: XML form of PluginDescription (to_xml, from_xml) with a golden file and a JUCE parity scenario."}

@@ -2596,6 +2596,7 @@ dependencies = [
  "syrp-error",
  "syrp-plugin-api",
  "syrp-sys",
+ "syrp-var",
 ]
 
 [[package]]
