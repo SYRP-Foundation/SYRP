@@ -23,6 +23,7 @@
   - [WaitableEvent](migration/waitable-event.md)
   - [ThreadLocalValue](migration/thread-local-value.md)
   - [XML: `XmlElement` and `XmlDocument`](migration/xml.md)
+  - [Saved sessions and settings files](migration/saved-state.md)
 
 # For agents
 
