@@ -1,0 +1,26 @@
+[package]
+name = "syrp-midi-windows"
+description = "Syrp's Windows MIDI backends. So far: the OS-neutral port, naming and hot-plug logic for WinMM."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "AGPL-3.0-only OR BUSL-1.1"
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[package.metadata.syrp]
+layer = "L3"
+wp = "WP-2.2-13"
+
+[dependencies]
+syrp-device-api = { version = "0.0.1", path = "../../contracts/device-api" }
+syrp-error = { version = "0.0.1", path = "../../foundation/error" }
+syrp-midi = { version = "0.0.1", path = "../../contracts/midi" }
+
+[dev-dependencies]
+proptest = { version = "1.5", default-features = false, features = ["std"] }
+syrp-loop-api = { version = "0.0.1", path = "../../contracts/loop-api" }
+
+[lints]
+workspace = true

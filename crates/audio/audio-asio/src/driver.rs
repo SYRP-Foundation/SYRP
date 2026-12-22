@@ -2,7 +2,7 @@
 //! The seam between device logic and an ASIO driver.
 //!
 //! Device logic calls [`AsioDriver`] and receives the driver's calls through
-//! the host (the next increment). Nothing here comes from the ASIO SDK: the SDK's constants and
+//! [`Host`](crate::host::Host). Nothing here comes from the ASIO SDK: the SDK's constants and
 //! structures are translated to these types inside `src/sdk/`.
 
 use std::ptr::NonNull;

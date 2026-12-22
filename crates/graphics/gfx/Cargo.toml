@@ -1,6 +1,6 @@
 [package]
 name = "syrp-gfx"
-description = "Syrp 2D graphics: colours, named colours, gradients and fill types over the syrp-gfx-api contract."
+description = "Syrp 2D graphics: colours, gradients, fill types and path building over the syrp-gfx-api contract."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,7 +11,7 @@ publish.workspace = true
 
 [package.metadata.syrp]
 layer = "L3"
-wp = "WP-3.1-02"
+wp = "WP-3.1-01"
 
 [dependencies]
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }

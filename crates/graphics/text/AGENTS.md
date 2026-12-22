@@ -2,8 +2,8 @@
 
 ## Purpose
 Fonts and text (master plan §4.7, §5.7). WP-3.1-04 covers fonts: JUCE's `Typeface`,
-`TypefaceMetrics`, `FontVariableSetting` (`FontVariation`), and in later increments
-`FontOptions`, `Font`, system fonts and fallback. Shaping is WP-3.1-05, layout is WP-3.1-06.
+`TypefaceMetrics`, `FontVariableSetting` (`FontVariation`), the static lookups of `Font`
+(`FontCollection`), and in later increments `FontOptions`, `Font` and fallback. Shaping is WP-3.1-05, layout is WP-3.1-06.
 
 ## Ledger rows
 juce_graphics/Typeface, juce_graphics/TypefaceMetrics, juce_graphics/Font,
@@ -19,6 +19,9 @@ juce_graphics/FontOptions, juce_graphics/FontVariableSetting
 - No type of skrifa or read-fonts appears in the public API.
 - `TypefaceMetrics` stores proportions of the em. `ascent`, `descent` and `line_gap` are JUCE's
   proportions of the height; the `em_` accessors are the font's values over its units per em.
+- A `FontCollection` hands out one `Typeface` per face (file path or data, and face index) for
+  as long as it lives, across rescans. Equal fonts can only get equal handles because of this.
+- No fontique type appears in the public API. Its `SourceId`s change on a rescan: never key on them.
 - Test fonts are built in `tests/common` with `write-fonts`. Commit no font files.
 
 ## Metric rules
@@ -34,7 +37,8 @@ Microsoft's OpenType recommendations document the GDI (win, external leading) an
 (`hhea`) sources. JUCE's documentation names no tables for either kind.
 
 ## Thread affinity
-Everything is `Send + Sync` and any-thread. Nothing is RT-safe: loading does file I/O, and
+Everything is `Send + Sync` and any-thread. A `FontCollection`'s first lookup lists the installed
+fonts while holding its lock: use `preload` to keep that off the message thread. Nothing is RT-safe: loading does file I/O, and
 outlines allocate.
 
 ## Stability
@@ -50,6 +54,10 @@ cargo syrp wp check WP-3.1-04
 - `skrifa` 0.49 (MIT OR Apache-2.0, Google Fonts): tables, character maps, outlines. It brings
   `read-fonts` 0.46, used through its `raw` re-export. 0.49 rather than 0.50 because fontique
   0.13 is built on read-fonts 0.46, and fontique 0.14 needs Rust 1.96 (the workspace has 1.95).
+- `fontique` 0.13 (Apache-2.0 OR MIT, Linebender): listing, matching, fallback. It loads
+  DirectWrite on Windows, CoreText on Apple systems, and on Linux the system's `libfontconfig`
+  (MIT-style licence) with `dlopen`, through its `fontconfig-dlopen` feature. Without that
+  library the installed-font list is empty. It memory-maps font files.
 - `write-fonts` 0.55 (MIT OR Apache-2.0): tests only.
 
 ## Open questions (Syrp's choices; the public documentation is silent)
@@ -58,6 +66,10 @@ Pinned by `*_syrp_choice` tests:
   values are 0;
 - names: typographic family and style before the plain ones, English before other languages,
   `Regular` for a missing style;
+- style words (`Semi Bold`, `Narrow`, `Oblique`) mean the CSS weight, width and slant, and an
+  unknown style means a regular one;
+- default names are the CSS generic families. Without a system answer, sans-serif is the first
+  registered family, else the first by name, and the other defaults are the sans-serif one;
 - `has_glyphs_for` ignores joiners and variation selectors.
 
 ## Known gaps
@@ -65,4 +77,7 @@ Pinned by `*_syrp_choice` tests:
   for the default instance. WP-3.1-05's shaper needs varied advances.
 - Not covered: named instances, glyph bounds, colour glyph formats and layers (WP-3.1-06),
   hinting (never), WOFF and `.dfont` files.
+- No synthetic bold or slant: a family without the style gives its nearest face.
+- A font file cut short by another program while it is mapped can crash the process, as for
+  every program that maps font files.
 - skrifa reads some truncated simple glyphs as blank, so they are not reported as damaged.

@@ -4,7 +4,9 @@
 //! - [`Typeface`]: a shared, immutable font face made from bytes or a file, with its character
 //!   map, advances, unhinted outlines and variable axes ([`VariationAxis`], [`FontVariation`]);
 //! - [`TypefaceMetrics`]: ascent, descent and line gap, chosen from the font's tables by a
-//!   [`TypefaceMetricsKind`].
+//!   [`TypefaceMetricsKind`];
+//! - [`FontCollection`]: the installed font families, or only the fonts an application brings,
+//!   searched by family and style.
 //!
 //! Tables and outlines are read with `skrifa`, so every renderer that asks a [`Typeface`] for
 //! an outline gets the same path.
@@ -16,13 +18,16 @@
 //! assert_eq!(err.code().as_str(), "SYRP-TEXT-0001");
 //! ```
 
+mod collection;
 mod error;
 mod metrics;
 #[cfg(test)]
 mod metrics_tests;
+mod style;
 mod typeface;
 mod variation;
 
+pub use collection::{DefaultFamily, FontCollection, FontMatch};
 pub use error::TextError;
 pub use metrics::{TypefaceMetrics, TypefaceMetricsKind};
 pub use typeface::{GlyphId, Typeface};

@@ -327,7 +327,7 @@ fn b1_damaged_fonts_never_panic() {
 #[test]
 fn b1_every_error_code_is_catalogued() {
     let catalogue = include_str!("../../../../errors/text.toml");
-    for code in 1..=5 {
+    for code in 1..=6 {
         assert!(
             catalogue.contains(&format!("code = \"SYRP-TEXT-{code:04}\"")),
             "{code}"

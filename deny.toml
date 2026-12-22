@@ -18,6 +18,12 @@ allow = [
 [licenses.private]
 ignore = true
 
+# IJG (Independent JPEG Group licence) is permissive but asks binary distributions to credit
+# the IJG in their documentation. Allowed for this one crate only (CR #317, WP-3.1-03).
+[[licenses.exceptions]]
+crate = "jpeg-encoder"
+allow = ["IJG"]
+
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"

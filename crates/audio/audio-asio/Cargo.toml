@@ -14,11 +14,16 @@ layer = "L3"
 wp = "WP-2.2-09"
 
 [dependencies]
+syrp-audio-api = { version = "0.0.1", path = "../../contracts/audio-api" }
 syrp-device-api = { version = "0.0.1", path = "../../contracts/device-api" }
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
+syrp-simd = { version = "0.0.1", path = "../../foundation/simd" }
 
 [target.'cfg(windows)'.dependencies]
 windows-registry = "0.6.1"
+
+[dev-dependencies]
+syrp-rt = { version = "0.0.1", path = "../../foundation/rt" }
 
 [lints]
 workspace = true

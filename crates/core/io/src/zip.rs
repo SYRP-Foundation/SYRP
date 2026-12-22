@@ -212,12 +212,23 @@ impl InputStream for Raw<'_> {
 /// source opens a private stream per entry. Entry streams borrow the `ZipFile`, so it cannot be
 /// dropped while one is alive.
 ///
-/// ```no_run
-/// use syrp_io::{File, InputStream, ZipFile};
-/// let zip = ZipFile::from_file(&File::from_cwd_relative("assets.zip")?)?;
-/// let index = zip.index_of_file_name("DOCS/README.TXT", true).unwrap();
+/// ```
+/// use syrp_io::{InputStream, MemoryOutputStream, ZipBuilder, ZipFile, MemoryInputStream};
+/// let mut builder = ZipBuilder::new();
+/// builder.add_entry(
+///     Box::new(MemoryInputStream::from_vec(b"hello zip".to_vec())),
+///     6,
+///     "docs/hello.txt",
+///     syrp_sys::Time::from_millis(1_700_000_000_000),
+/// )?;
+/// let mut out = MemoryOutputStream::new();
+/// builder.write_to_stream(&mut out, None)?;
+///
+/// let zip = ZipFile::from_stream(Box::new(MemoryInputStream::from_block(out.into_memory_block())))?;
+/// assert_eq!(zip.num_entries(), 1);
+/// let index = zip.index_of_file_name("DOCS/HELLO.TXT", true).unwrap();
 /// let mut stream = zip.create_stream_for_entry(index)?;
-/// println!("{}", stream.read_entire_stream_as_string()?);
+/// assert_eq!(stream.read_entire_stream_as_string()?, "hello zip");
 /// # Ok::<(), syrp_io::IoError>(())
 /// ```
 #[doc(alias = "juce::ZipFile")]

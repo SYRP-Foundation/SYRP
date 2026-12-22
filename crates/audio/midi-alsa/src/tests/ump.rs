@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! B4 without a kernel: reading packets and checking details.
+//! B4 without a kernel: reading packets, checking details, ids.
 
 use proptest::prelude::*;
 use syrp_midi::{SysExStatus, UmpPacket};
 
 use crate::AlsaMidiError as E;
+use crate::ports::ump_device_id;
 use crate::ump::PacketReader;
 use crate::{UmpDeviceIdentity, UmpEndpointDetails, UmpFunctionBlock};
 
@@ -99,4 +100,13 @@ fn b4_details_are_checked() {
             "{details:?}"
         );
     }
+}
+
+#[test]
+fn b4_endpoint_ids_come_from_name_and_serial_syrp_choice() {
+    assert_eq!(
+        ump_device_id("Synth", "SN/1", 1).as_str(),
+        "alsa-ump:Synth/SN%2F1"
+    );
+    assert_eq!(ump_device_id("Synth", "", 2).as_str(), "alsa-ump:Synth/#2");
 }

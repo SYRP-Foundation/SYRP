@@ -21,6 +21,7 @@ syrp-sys = { version = "0.0.1", path = "../sys" }
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
 
 [dev-dependencies]
+zip = { version = "9.10", default-features = false, features = ["deflate-flate2"] }
 proptest = { version = "1.5", default-features = false, features = ["std"] }
 
 [lints]
