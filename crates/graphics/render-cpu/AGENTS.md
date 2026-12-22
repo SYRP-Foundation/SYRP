@@ -86,5 +86,8 @@ Each is pinned by a `*_syrp_choice` test.
 ## Known gaps
 - `syrp-text` has no `GlyphOutlines` adapter yet; it goes where the two crates meet.
 - Images shrunk to less than half their size alias.
+- A golden mismatch makes `cargo syrp test` exit with 1, not 6: the CLI does not yet look for
+  `SYRP-GFX-0204` in the test output, and it belongs to another WP. #397 changes that; drop this
+  line once it has merged.
 - A side may be at most 65,408 pixels, the backend's limit; render larger images in tiles.
 - Filters such as drop shadow and glow are not in the frozen display-list contract yet.
