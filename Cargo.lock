@@ -1664,6 +1664,7 @@ dependencies = [
 name = "syrp-io"
 version = "0.0.1"
 dependencies = [
+ "flate2",
  "libc",
  "objc2-foundation",
  "proptest",
