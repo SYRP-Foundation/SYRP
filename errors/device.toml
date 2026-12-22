@@ -48,3 +48,31 @@ title = "CoreAudio call failed"
 severity = "error"
 cause = "A CoreAudio HAL call returned an error status. The message names the operation and shows the OSStatus, as a four-character code when it is one."
 fix = "Look the status up in Apple's Core Audio documentation. '!obj' and '!dev' mean the device has gone: list the devices again. For other codes, check the device in Audio MIDI Setup and whether another app holds it exclusively."
+
+[[error]]
+code = "SYRP-DEVICE-0102"
+title = "CoreAudio device does not offer that sample rate"
+severity = "error"
+cause = "The setup's sample rate is not in the device's available_sample_rates. Nothing was changed on the device."
+fix = "Pick a rate from available_sample_rates. The list can change when the device's clock source or format is changed in Audio MIDI Setup, so read it just before opening."
+
+[[error]]
+code = "SYRP-DEVICE-0103"
+title = "CoreAudio device does not offer that buffer size"
+severity = "error"
+cause = "The setup's buffer size is not in the device's available_buffer_sizes. Nothing was changed on the device."
+fix = "Pick a size from available_buffer_sizes: the powers of two in the device's range, and the range's two ends."
+
+[[error]]
+code = "SYRP-DEVICE-0104"
+title = "CoreAudio device lacks a requested channel"
+severity = "error"
+cause = "The setup's input or output ChannelMask names a channel at or past the device's channel count on that side. Nothing was changed on the device."
+fix = "Use only channels below the length of input_channel_names or output_channel_names."
+
+[[error]]
+code = "SYRP-DEVICE-0105"
+title = "CoreAudio device did not confirm a setting"
+severity = "error"
+cause = "The device accepted a new sample rate or buffer size but was still using the old one when the time limit ran out. Another app may be holding or changing it, or its clock may be locked to an external source."
+fix = "Try again, open the device at the rate it already runs at, or check its clock source in Audio MIDI Setup."

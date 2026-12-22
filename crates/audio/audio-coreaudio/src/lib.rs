@@ -23,6 +23,7 @@ mod hal;
 mod mac;
 #[cfg(test)]
 mod mock;
+mod negotiate;
 #[cfg(test)]
 mod tests;
 

@@ -1,22 +1,31 @@
 //! [`Hal`] on macOS: the audio-object property API of Core Audio.
 
+use std::collections::BTreeMap;
 use std::ffi::c_void;
 use std::mem::{MaybeUninit, offset_of, size_of};
 use std::ptr::{self, NonNull};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use objc2_core_audio::{
-    AudioObjectGetPropertyData, AudioObjectGetPropertyDataSize, AudioObjectPropertyAddress,
-    AudioObjectPropertyScope, AudioObjectPropertySelector, kAudioDevicePropertyDeviceUID,
-    kAudioDevicePropertyStreamConfiguration, kAudioHardwareBadPropertySizeError,
+    AudioObjectAddPropertyListener, AudioObjectGetPropertyData, AudioObjectGetPropertyDataSize,
+    AudioObjectPropertyAddress, AudioObjectPropertyElement, AudioObjectPropertyScope,
+    AudioObjectPropertySelector, AudioObjectRemovePropertyListener, AudioObjectSetPropertyData,
+    kAudioDevicePropertyAvailableNominalSampleRates, kAudioDevicePropertyBufferFrameSize,
+    kAudioDevicePropertyBufferFrameSizeRange, kAudioDevicePropertyDeviceUID,
+    kAudioDevicePropertyLatency, kAudioDevicePropertyNominalSampleRate,
+    kAudioDevicePropertySafetyOffset, kAudioDevicePropertyStreamConfiguration,
+    kAudioDevicePropertyStreams, kAudioHardwareBadPropertySizeError,
     kAudioHardwarePropertyDefaultOutputDevice, kAudioHardwarePropertyDevices,
     kAudioHardwarePropertyTranslateUIDToDevice, kAudioObjectPropertyElementMain,
-    kAudioObjectPropertyName, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyScopeInput,
-    kAudioObjectPropertyScopeOutput, kAudioObjectSystemObject, kAudioObjectUnknown,
+    kAudioObjectPropertyElementName, kAudioObjectPropertyName, kAudioObjectPropertyScopeGlobal,
+    kAudioObjectPropertyScopeInput, kAudioObjectPropertyScopeOutput, kAudioObjectSystemObject,
+    kAudioObjectUnknown, kAudioStreamPropertyLatency,
 };
-use objc2_core_audio_types::{AudioBuffer, AudioBufferList};
+use objc2_core_audio_types::{AudioBuffer, AudioBufferList, AudioValueRange};
 use objc2_core_foundation::{CFRetained, CFString};
 
-use crate::hal::{Direction, Hal, HalError, HalResult, ObjectId};
+use crate::hal::{Direction, Event, Hal, HalError, HalResult, Listener, ObjectId, Subscription};
 
 const SYSTEM: ObjectId = kAudioObjectSystemObject as ObjectId;
 
@@ -30,6 +39,10 @@ pub(crate) struct MacHal;
 unsafe trait Plain: Copy {}
 // SAFETY: an integer accepts every bit pattern.
 unsafe impl Plain for u32 {}
+// SAFETY: a float accepts every bit pattern.
+unsafe impl Plain for f64 {}
+// SAFETY: a `repr(C)` pair of `f64`s without padding.
+unsafe impl Plain for AudioValueRange {}
 
 fn check(operation: &'static str, status: i32) -> HalResult<()> {
     match status {
@@ -68,6 +81,11 @@ impl Property {
         self
     }
 
+    fn element(mut self, element: AudioObjectPropertyElement) -> Self {
+        self.address.mElement = element;
+        self
+    }
+
     /// Reads at most `size` bytes into `out` and returns how many the HAL wrote.
     ///
     /// # Safety
@@ -102,6 +120,22 @@ impl Property {
         };
         check(self.operation, status)?;
         Ok(used as usize)
+    }
+
+    fn set<T: Plain>(&self, value: T) -> HalResult<()> {
+        // SAFETY: the address and `value` are live locals, `value` has the property's type
+        // (`T: Plain`) and its own size, and there is no qualifier.
+        let status = unsafe {
+            AudioObjectSetPropertyData(
+                self.object,
+                NonNull::from(&self.address),
+                0,
+                ptr::null(),
+                size_of::<T>() as u32,
+                NonNull::from(&value).cast(),
+            )
+        };
+        check(self.operation, status)
     }
 
     fn byte_size(&self) -> HalResult<usize> {
@@ -176,6 +210,29 @@ impl Property {
     }
 }
 
+/// The registered listeners by token. The HAL is given the token, not a pointer, so a call that
+/// arrives after a listener was removed finds nothing instead of freed memory.
+static LISTENERS: Mutex<BTreeMap<usize, Listener>> = Mutex::new(BTreeMap::new());
+
+fn listeners() -> MutexGuard<'static, BTreeMap<usize, Listener>> {
+    LISTENERS.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The listener procedure of every subscription.
+extern "C-unwind" fn property_changed(
+    _object: ObjectId,
+    _count: u32,
+    _addresses: NonNull<AudioObjectPropertyAddress>,
+    token: *mut c_void,
+) -> i32 {
+    // The guard is dropped before the call, so a listener may subscribe or unsubscribe.
+    let listener = listeners().get(&token.addr()).map(Arc::clone);
+    if let Some(listener) = listener {
+        listener();
+    }
+    0
+}
+
 fn scope(side: Direction) -> AudioObjectPropertyScope {
     match side {
         Direction::Input => kAudioObjectPropertyScopeInput,
@@ -243,5 +300,129 @@ impl Hal for MacHal {
             unsafe { list.add(first).cast::<AudioBuffer>().add(i).read() }.mNumberChannels
         };
         Ok((0..count).map(channels).collect())
+    }
+
+    fn channel_name(&self, device: ObjectId, side: Direction, channel: u32) -> Option<String> {
+        // Element 0 is the whole device; the channels are elements 1 and up.
+        Property::new(
+            device,
+            kAudioObjectPropertyElementName,
+            "read a channel's name",
+        )
+        .side(side)
+        .element(channel + 1)
+        .get_string()
+        .ok()
+    }
+
+    fn rate_ranges(&self, device: ObjectId) -> HalResult<Vec<(f64, f64)>> {
+        let selector = kAudioDevicePropertyAvailableNominalSampleRates;
+        let ranges: Vec<AudioValueRange> =
+            Property::new(device, selector, "read a device's sample rates").get_all()?;
+        Ok(ranges.iter().map(|r| (r.mMinimum, r.mMaximum)).collect())
+    }
+
+    fn nominal_rate(&self, device: ObjectId) -> HalResult<f64> {
+        let selector = kAudioDevicePropertyNominalSampleRate;
+        Property::new(device, selector, "read a device's sample rate").get()
+    }
+
+    fn set_nominal_rate(&self, device: ObjectId, rate: f64) -> HalResult<()> {
+        let selector = kAudioDevicePropertyNominalSampleRate;
+        Property::new(device, selector, "set a device's sample rate").set(rate)
+    }
+
+    fn buffer_size_range(&self, device: ObjectId) -> HalResult<(u32, u32)> {
+        let selector = kAudioDevicePropertyBufferFrameSizeRange;
+        let range: AudioValueRange =
+            Property::new(device, selector, "read a device's buffer sizes").get()?;
+        // Whole frame counts stored as `f64`; the cast saturates on anything else.
+        Ok((range.mMinimum as u32, range.mMaximum as u32))
+    }
+
+    fn buffer_size(&self, device: ObjectId) -> HalResult<u32> {
+        let selector = kAudioDevicePropertyBufferFrameSize;
+        Property::new(device, selector, "read a device's buffer size").get()
+    }
+
+    fn set_buffer_size(&self, device: ObjectId, frames: u32) -> HalResult<()> {
+        let selector = kAudioDevicePropertyBufferFrameSize;
+        Property::new(device, selector, "set a device's buffer size").set(frames)
+    }
+
+    fn listen(
+        &self,
+        device: ObjectId,
+        event: Event,
+        listener: Listener,
+    ) -> HalResult<Subscription> {
+        static LAST_TOKEN: AtomicUsize = AtomicUsize::new(0);
+        let selector = match event {
+            Event::NominalRate => kAudioDevicePropertyNominalSampleRate,
+            Event::BufferSize => kAudioDevicePropertyBufferFrameSize,
+        };
+        let Property {
+            address, operation, ..
+        } = Property::new(device, selector, "listen for a device's changes");
+        let token = LAST_TOKEN.fetch_add(1, Ordering::Relaxed) + 1;
+        listeners().insert(token, listener);
+        let subscription = Subscription::new(move || {
+            // SAFETY: the address is a live local; the procedure and the token are the ones
+            // registered below. Failure means the device, and so the registration, has gone.
+            let _ = unsafe {
+                AudioObjectRemovePropertyListener(
+                    device,
+                    NonNull::from(&address),
+                    Some(property_changed),
+                    ptr::without_provenance_mut(token),
+                )
+            };
+            // Bound first, so that the listener is dropped after the lock is released.
+            let removed = listeners().remove(&token);
+            drop(removed);
+        });
+        // SAFETY: the address is a live local, and `property_changed` never dereferences its
+        // client data, so an integer in place of a pointer is fine.
+        let status = unsafe {
+            AudioObjectAddPropertyListener(
+                device,
+                NonNull::from(&address),
+                Some(property_changed),
+                ptr::without_provenance_mut(token),
+            )
+        };
+        check(operation, status)?;
+        Ok(subscription)
+    }
+
+    fn device_latency(&self, device: ObjectId, side: Direction) -> HalResult<u32> {
+        Property::new(
+            device,
+            kAudioDevicePropertyLatency,
+            "read a device's latency",
+        )
+        .side(side)
+        .get()
+    }
+
+    fn safety_offset(&self, device: ObjectId, side: Direction) -> HalResult<u32> {
+        let selector = kAudioDevicePropertySafetyOffset;
+        Property::new(device, selector, "read a device's safety offset")
+            .side(side)
+            .get()
+    }
+
+    fn stream_latencies(&self, device: ObjectId, side: Direction) -> HalResult<Vec<u32>> {
+        let streams: Vec<ObjectId> = Property::new(
+            device,
+            kAudioDevicePropertyStreams,
+            "read a device's streams",
+        )
+        .side(side)
+        .get_all()?;
+        let latency = |s: &ObjectId| {
+            Property::new(*s, kAudioStreamPropertyLatency, "read a stream's latency").get()
+        };
+        streams.iter().map(latency).collect()
     }
 }

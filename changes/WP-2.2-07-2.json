@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-07", "kind": "added", "summary": "syrp-audio-coreaudio: channel names, rates, buffer sizes and latency from the HAL, and opening with a confirmed rate and buffer size (increment 2: rest of B2, start of B3)."}

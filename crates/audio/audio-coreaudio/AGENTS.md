@@ -10,7 +10,8 @@ The macOS audio backend (master plan §6): `CoreAudioDeviceType` and `CoreAudioD
 | `hal.rs` | `Hal`, the private seam between device logic and the OS |
 | `mac.rs` | `MacHal`: the only module that calls Core Audio |
 | `mock.rs` | `MockHal`: scripted devices for tests on every OS (test builds only) |
-| `caps.rs` | Channel counts from raw properties |
+| `caps.rs` | Rates, buffer sizes, channel names and latency from raw properties |
+| `negotiate.rs` | Setting the rate and buffer size, and waiting for the HAL to confirm |
 | `device_type.rs`, `device.rs` | The two public types |
 | `error.rs` | `CoreAudioError` with the `OSStatus` |
 
@@ -22,6 +23,8 @@ juce_audio_devices/AudioIODeviceType, juce_audio_devices/AudioIODevice (the Core
 - `DeviceId` is the device UID. Object ids change on every connection, so they are looked up
   from the UID on use and never stored in public types.
 - Inherent `try_...` methods return `CoreAudioError`; trait methods convert it to `DeviceError`.
+- A set property counts as changed only when a read says so; listeners only wake the reader.
+- The HAL holds listener tokens, never pointers, so late listener calls are harmless.
 - `CoreAudioDeviceType::new` is `Err(Unavailable)` on every OS but macOS.
 
 ## Thread affinity
@@ -45,11 +48,16 @@ and `coreaudio-sys` are not needed.
 - `objc2-core-foundation`: `CFString` for UIDs and names.
 
 ## Open questions (Syrp's choices, for the parity harness)
-- A device whose name is empty is shown by its UID.
+- A channel without a driver name is `Input 1`, `Output 1` and so on.
+- Channels past `ChannelMask::MAX_CHANNELS` (256) are not reported.
+- A continuous rate range offers its two ends and the common rates inside it.
+- Buffer sizes are the ends of the frame-size range and every power of two inside it.
+- Stream latency is that of the slowest stream on the side; a side without channels has latency 0.
+- A device has 3 seconds to confirm each setting; `open` skips settings that already match.
 - The device type is named `CoreAudio`, as the public `AudioIODeviceType` documentation says.
 
 ## Known gaps
 - Contract gap: `DeviceError` cannot carry an `OSStatus`; use the `try_...` methods to see it.
-- Channel names, rates, buffer sizes and latency (rest of B2), `open` and `start` (B3), change notifications (B4) and duplex pairs (B5) are later increments
-  of WP-2.2-07: until then those lists are empty and `open` fails with `UnsupportedSetup`.
+- Running (rest of B3), change notifications (B4) and duplex pairs (B5) are later increments of
+  WP-2.2-07: until then `start` always fails.
 - Exclusive (hog) mode and system volume are not covered.
