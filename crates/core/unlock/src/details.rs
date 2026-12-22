@@ -6,12 +6,12 @@ use syrp_sys::Time;
 /// The details [`decode_key_file`](crate::decode_key_file) read from a key file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeyFileDetails {
-    app_name: String,
-    user_email: String,
-    user_name: String,
-    machine_numbers: String,
-    created: Time,
-    expiry: Option<Time>,
+    pub(crate) app_name: String,
+    pub(crate) user_email: String,
+    pub(crate) user_name: String,
+    pub(crate) machine_numbers: String,
+    pub(crate) created: Time,
+    pub(crate) expiry: Option<Time>,
 }
 
 impl KeyFileDetails {
