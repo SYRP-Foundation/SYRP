@@ -29,7 +29,7 @@ const KERNEL_BUFFER: usize = 64 * 1024;
 pub(super) type EndpointInfo = Info<alsa::snd_ump_endpoint_info_t>;
 pub(super) type BlockInfo = Info<alsa::snd_ump_block_info_t>;
 
-/// Receives the packets of a [`UmpInput`] on a thread of the backend,
+/// Receives the packets of a [`UmpInput`] or [`VirtualUmpEndpoint`](super::VirtualUmpEndpoint) on a thread of the backend,
 /// each with its arrival time in seconds on `CLOCK_MONOTONIC`.
 /// ```
 /// let _print: Box<syrp_midi_alsa::UmpInputCallback> =
@@ -37,7 +37,7 @@ pub(super) type BlockInfo = Info<alsa::snd_ump_block_info_t>;
 /// ```
 pub type UmpInputCallback = dyn FnMut(&UmpPacket, f64) + Send;
 
-/// The receiving end.
+/// The receiving end of an input or a virtual endpoint.
 pub(super) struct Sink {
     pub(super) started: AtomicBool,
     gone: AtomicBool,

@@ -134,7 +134,7 @@ impl UmpFunctionBlock {
         self.active
     }
 
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     fn is_valid(&self) -> bool {
         let last = self.first_group.checked_add(self.group_count);
         self.name.len() < 128
@@ -213,7 +213,7 @@ impl UmpDeviceIdentity {
         self.revision
     }
 
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     fn is_valid(self) -> bool {
         let bytes = self.manufacturer.iter().chain(&self.revision);
         bytes.copied().all(|b| b < 0x80) && self.family < 1 << 14 && self.model < 1 << 14
@@ -373,7 +373,7 @@ impl UmpEndpointDetails {
     }
 
     /// Checks the limits of the UMP specification and of ALSA's fields.
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub(crate) fn validate(&self, name: &str) -> Result<(), AlsaMidiError> {
         let id = &self.product_instance_id;
         let ok = (1..=98).contains(&name.len())
@@ -451,14 +451,14 @@ impl UmpEndpointInfo {
 
 /// Cuts a stream of UMP words, in any pieces, into packets.
 #[derive(Debug, Default)]
-#[cfg_attr(not(test), allow(dead_code))]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub(crate) struct PacketReader {
     /// The start of a packet whose end has not come yet.
     words: [u32; 4],
     len: usize,
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 impl PacketReader {
     /// Calls `emit` with each complete packet. A packet that its message type does not allow is
     /// skipped; the rest is read, and the first such error returned.

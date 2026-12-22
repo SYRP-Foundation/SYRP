@@ -23,8 +23,10 @@ use crate::ports::{Direction, PortDesc};
 
 mod api;
 mod ump;
+mod virtual_ump;
 
 pub use ump::{UmpInput, UmpInputCallback, UmpOutput};
+pub use virtual_ump::VirtualUmpEndpoint;
 
 /// Events that may wait for this client; the sequencer's documented maximum is 2000.
 const INPUT_POOL: usize = 2000;

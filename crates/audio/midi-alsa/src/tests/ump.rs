@@ -10,7 +10,7 @@ use crate::ump::PacketReader;
 use crate::{UmpDeviceIdentity, UmpEndpointDetails, UmpFunctionBlock};
 
 /// Packets of one, two and four words, and one of each reserved size.
-fn packets() -> Vec<UmpPacket> {
+pub(super) fn packets() -> Vec<UmpPacket> {
     let reserved = |words: &[u32]| UmpPacket::read(words).unwrap().0;
     vec![
         UmpPacket::noop(),
