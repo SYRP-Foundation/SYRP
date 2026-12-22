@@ -2,7 +2,8 @@
 //! The ALSA MIDI backend for Syrp (master plan §6): MIDI devices on Linux.
 #![cfg_attr(
     target_os = "linux",
-    doc = "[`AlsaMidiDeviceType`] implements the device contract over the ALSA sequencer."
+    doc = "[`AlsaMidiDeviceType`] implements the device contract over the ALSA sequencer,\n\
+           and opens MIDI 2.0 endpoints where the kernel and alsa-lib know them."
 )]
 //!
 //! The device type exists only on Linux. [`AlsaMidiError`] and the parts that need no alsa-lib
@@ -23,7 +24,7 @@ mod ump;
 
 pub use error::AlsaMidiError;
 #[cfg(target_os = "linux")]
-pub use linux::AlsaMidiDeviceType;
+pub use linux::{AlsaMidiDeviceType, UmpInput, UmpInputCallback, UmpOutput};
 pub use ump::{
     UmpDeviceIdentity, UmpDirection, UmpEndpointDetails, UmpEndpointInfo, UmpFunctionBlock,
     UmpProtocol,
