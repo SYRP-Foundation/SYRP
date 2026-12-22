@@ -1,0 +1,1 @@
+{"wp": "WP-3.1-05", "kind": "added", "summary": "syrp-text: ShapedParagraph shapes text that mixes directions, and break_lines breaks it into lines by the Unicode bidi and line-breaking rules."}
