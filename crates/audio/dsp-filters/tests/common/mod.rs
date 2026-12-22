@@ -92,3 +92,24 @@ pub fn assert_lanes_match<S, P, Q>(
     }
     assert!(packed == scalar, "lanes differ from scalar");
 }
+
+/// A linear gain in decibels.
+pub fn db(gain: f64) -> f64 {
+    20.0 * gain.log10()
+}
+
+/// The largest `f(gain)` over `n` frequencies from `from` to `to`, ends included.
+pub fn worst(gain: impl Fn(f64) -> f64, from: f64, to: f64, f: impl Fn(f64) -> f64) -> f64 {
+    let n = 3_000;
+    (0..=n)
+        .map(|i| f(gain(from + (to - from) * f64::from(i) / f64::from(n))))
+        .fold(0.0, f64::max)
+}
+
+/// The largest deviation from 1 up to `pass` and the largest gain from `stop` on.
+pub fn ripples(gain: impl Fn(f64) -> f64, pass: f64, stop: f64, sample_rate: f64) -> (f64, f64) {
+    (
+        worst(&gain, 0.0, pass, |g| (g - 1.0).abs()),
+        worst(&gain, stop, sample_rate / 2.0, |g| g),
+    )
+}

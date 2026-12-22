@@ -27,7 +27,8 @@ pub enum FilterError {
         /// The sample rate in Hz.
         sample_rate: f64,
     },
-    /// A design parameter that must be finite and positive is not (`SYRP-DSP-0006`).
+    /// A design parameter is outside the range its documentation gives, or not a number
+    /// (`SYRP-DSP-0006`).
     #[non_exhaustive]
     InvalidParameter {
         /// Which parameter.
@@ -75,7 +76,7 @@ impl fmt::Display for FilterError {
                 "filter frequency {frequency} Hz is not between 0 and half of the sample rate {sample_rate} Hz"
             ),
             Self::InvalidParameter { name, value } => {
-                write!(f, "filter {name} must be finite and positive, got {value}")
+                write!(f, "filter {name} {value} is outside its valid range")
             }
             Self::InvalidCoefficients {
                 numerator,

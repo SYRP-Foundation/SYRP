@@ -33,7 +33,7 @@ use crate::{Coefficients, CoefficientsSource, FilterError};
 pub const BUTTERWORTH_Q: f64 = FRAC_1_SQRT_2;
 
 /// `tan(π f / fs)`, the pre-warped analogue corner, for a valid frequency.
-fn warp(sample_rate: f64, frequency: f64) -> Result<f64, FilterError> {
+pub(crate) fn warp(sample_rate: f64, frequency: f64) -> Result<f64, FilterError> {
     let valid = sample_rate.is_finite()
         && sample_rate > 0.0
         && frequency > 0.0
@@ -49,7 +49,7 @@ fn warp(sample_rate: f64, frequency: f64) -> Result<f64, FilterError> {
 }
 
 /// The bilinear transform of `(b[0] + b[1] s) / (a[0] + a[1] s)` for corner `n`, `a0 = 1`.
-fn first_order<T: DspFloat>(n: f64, b: [f64; 2], a: [f64; 2]) -> [T; 4] {
+pub(crate) fn first_order<T: DspFloat>(n: f64, b: [f64; 2], a: [f64; 2]) -> [T; 4] {
     let map = |c: [f64; 2]| [c[0] * n + c[1], c[0] * n - c[1]];
     let (b, a) = (map(b), map(a));
     [b[0], b[1], a[0], a[1]].map(|c| T::from_f64(c / a[0]))
@@ -57,7 +57,7 @@ fn first_order<T: DspFloat>(n: f64, b: [f64; 2], a: [f64; 2]) -> [T; 4] {
 
 /// The bilinear transform of `(b[0] + b[1] s + b[2] s²) / (a[0] + a[1] s + a[2] s²)` for
 /// corner `n`, `a0 = 1`.
-fn second_order<T: DspFloat>(n: f64, b: [f64; 3], a: [f64; 3]) -> [T; 6] {
+pub(crate) fn second_order<T: DspFloat>(n: f64, b: [f64; 3], a: [f64; 3]) -> [T; 6] {
     let map = |c: [f64; 3]| {
         let (c0, c1, c2) = (c[0] * n * n, c[1] * n, c[2]);
         [c0 + c1 + c2, 2.0 * (c0 - c2), c0 - c1 + c2]
@@ -741,11 +741,11 @@ impl<T: DspFloat> Default for IirCoefficients<T> {
     }
 }
 
-impl<T: DspFloat> std::fmt::Debug for IirCoefficients<T> {
+impl<T: std::fmt::Debug> std::fmt::Debug for IirCoefficients<T> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("IirCoefficients")
-            .field("numerator", &self.numerator())
-            .field("denominator", &self.denominator())
+            .field("numerator", &&self.b[..=self.order])
+            .field("denominator", &&self.a[..=self.order])
             .finish()
     }
 }
