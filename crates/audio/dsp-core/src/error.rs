@@ -51,6 +51,19 @@ pub enum DspError {
     MatrixShape,
 }
 
+impl DspError {
+    /// The error for a buffer of `len` elements that could not be allocated.
+    ///
+    /// ```
+    /// let e = syrp_dsp_core::DspError::cannot_allocate("delay line", 7);
+    /// assert!(e.to_string().contains("delay line"));
+    /// ```
+    #[must_use]
+    pub fn cannot_allocate(what: &'static str, len: usize) -> Self {
+        Self::CannotAllocate { what, len }
+    }
+}
+
 impl fmt::Display for DspError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match *self {
