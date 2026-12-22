@@ -8,12 +8,13 @@ traits over `std::io::Read`/`Write` with JUCE's positioned, typed API; `StdInput
 `MemoryInputStream`/`MemoryOutputStream` stream over bytes in memory and `InputSource` opens
 fresh streams on demand. `BufferedInputStream` reads ahead over another stream and
 `SubregionStream` shows a window of one. Modules: `error`, `input`, `output`, `memory_block`,
-`memory_stream`, `buffered`, `subregion`, `source`. Files are WP-1.1-04, zip/gzip WP-1.1-05.
+`memory_stream`, `buffered`, `subregion`, `source`. WP-1.1-04 adds absolute paths, filesystem operations and file streams. Zip/gzip is WP-1.1-05.
 
 ## Ledger rows
 juce_core/InputStream, juce_core/OutputStream, juce_core/MemoryBlock,
 juce_core/MemoryInputStream, juce_core/MemoryOutputStream, juce_core/BufferedInputStream,
-juce_core/SubregionStream, juce_core/InputSource
+juce_core/SubregionStream, juce_core/InputSource,
+juce_core/File, juce_core/FileInputStream, juce_core/FileOutputStream, juce_core/FileInputSource.
 
 ## Invariants
 - Typed readers and writers are byte-for-byte inverses; floats are bit-exact (NaN included).
@@ -39,7 +40,9 @@ juce_core/SubregionStream, juce_core/InputSource
   0 and are dropped on write.
 - `IoError` binds every field in `Display`; `IoError -> std::io::Error -> IoError` gives the
   original error back, source included.
-- No `unsafe`, no platform code, no third-party runtime dependencies (Miri-clean).
+- File paths are absolute and lexically normalised. Windows and macOS comparisons fold case.
+- File output seeks to the end once on open. Later seeks overwrite at the chosen position.
+- Platform FFI is confined to `volume`. Directory copying skips symlinks.
 
 ## Thread affinity
 Any thread, not RT-safe: streams allocate and do I/O. Never use them on the audio thread.
@@ -67,5 +70,7 @@ B2 and B3 use proptest (typed round trips; `MemoryBlock` against a `Vec<u8>` mod
 - `write_text` with `write_bom` writes `FF FE` for UTF-16 only; UTF-8 never gets a BOM.
 
 ## Known gaps
-B1 to B7 are done. Miri has not been run locally (no nightly toolchain here); the nightly CI
+WP-1.1-04 B1–B3 landed in this increment. B4–B8 remain for later PRs.
+Case-sensitive macOS volumes and non-Unicode case folding are outside the comparison model.
+WP-1.1-03 B1 to B7 are done. Miri has not been run locally (no nightly toolchain here); the nightly CI
 job covers it.
