@@ -41,9 +41,15 @@ pub struct FlatSegment {
     index: u32,
     closes: bool,
     last: bool,
+    in_curve: bool,
 }
 
 impl FlatSegment {
+    /// True if the curve this segment belongs to goes on after it.
+    pub(crate) fn ends_inside_curve(self) -> bool {
+        self.in_curve
+    }
+
     /// Where the segment starts.
     /// ```
     /// use syrp_gfx::PathQuery;
@@ -186,6 +192,7 @@ impl<'a> PathFlattener<'a> {
             end: end.cast(),
             index: self.index,
             closes,
+            in_curve,
             last: closes
                 || (!in_curve && matches!(self.verbs.first(), None | Some(PathVerb::MoveTo))),
         };

@@ -34,6 +34,20 @@ impl Segment {
         }
     }
 
+    /// The directions at both ends, for a segment that starts at `from`: towards the first and
+    /// from the last control point that is somewhere else. `None` if the segment is a point.
+    pub(crate) fn tangents(self, from: P) -> Option<(P, P)> {
+        let points = match self {
+            Segment::Line(p) => [from, from, p, p],
+            Segment::Quad(c, p) => [from, c, c, p],
+            Segment::Cubic(a, b, p) => [from, a, b, p],
+        };
+        let end = points[3];
+        let first = points.iter().find_map(|q| unit(*q - from))?;
+        let last = points.iter().rev().find_map(|q| unit(end - *q))?;
+        Some((first.0, last.0))
+    }
+
     /// The same curve run backwards, for a segment that started at `start`.
     fn reversed(self, start: P) -> Segment {
         match self {
@@ -43,7 +57,7 @@ impl Segment {
         }
     }
 
-    fn record(self, path: &mut Path) {
+    pub(super) fn record(self, path: &mut Path) {
         match self {
             Segment::Line(p) => {
                 let p: Point<f32> = p.cast();
@@ -70,11 +84,11 @@ pub(crate) struct SubPath {
 }
 
 impl SubPath {
-    fn end(&self) -> P {
+    pub(crate) fn end(&self) -> P {
         self.segments.last().map_or(self.start, |s| s.end())
     }
 
-    fn record(&self, path: &mut Path) {
+    pub(crate) fn record(&self, path: &mut Path) {
         let start: Point<f32> = self.start.cast();
         path.move_to(start.x, start.y);
         for s in &self.segments {
@@ -85,7 +99,7 @@ impl SubPath {
         }
     }
 
-    fn reversed(mut self) -> SubPath {
+    pub(crate) fn reversed(mut self) -> SubPath {
         let end = self.end();
         let from = if self.closed { self.start } else { end };
         let mut out = Vec::with_capacity(self.segments.len() + 1);
@@ -160,7 +174,8 @@ struct Fillet {
     sweep: f64,
 }
 
-fn unit(v: P) -> Option<(P, f64)> {
+/// The direction and length of `v`, or `None` if it has no usable direction.
+pub(crate) fn unit(v: P) -> Option<(P, f64)> {
     let len = v.x.hypot(v.y);
     (len > 0.0 && len.is_finite()).then(|| (v * (1.0 / len), len))
 }

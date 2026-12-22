@@ -8,6 +8,7 @@
 //! - `fill`: [`FillType`].
 //! - [`path`]: [`PathExt`] and [`PathQuery`], building and measuring the contract's
 //!   [`syrp_gfx_api::Path`].
+//! - [`stroke`]: [`stroke_to_path`], the outline of a stroked path.
 //! - [`colours`]: the named colours of JUCE's `Colours` namespace.
 //!
 //! ```
@@ -24,6 +25,7 @@ pub mod colours;
 pub mod fill;
 pub mod gradient;
 pub mod path;
+pub mod stroke;
 
 pub use colour::{ColourError, ColourExt, colour_from_name};
 pub use fill::FillType;
@@ -32,3 +34,4 @@ pub use path::{
     FlatSegment, NearestPoint, PathExt, PathFlattener, PathQuery, RectCorners,
     TOLERANCE_FOR_MEASUREMENT, TOLERANCE_FOR_TESTING,
 };
+pub use stroke::stroke_to_path;

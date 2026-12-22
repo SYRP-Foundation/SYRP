@@ -8,13 +8,14 @@ use syrp_geom::{AffineTransform, Line, Point, Rect};
 use syrp_gfx_api::{Path, PathEl, PathView};
 
 use super::RectCorners;
+use super::segments::Segment;
 
 /// The most of an arc that one cubic covers. The error of the usual tangent-length construction
 /// grows with the sixth power of the angle; at 45 degrees it is about 4 parts in a million.
 const MAX_CUBIC_SWEEP: f64 = FRAC_PI_4;
 
 /// An ellipse as a map from the unit circle: centre plus the images of the two unit axes.
-pub(super) struct EllipseFrame {
+pub(crate) struct EllipseFrame {
     centre: Point<f64>,
     x_axis: Point<f64>,
     y_axis: Point<f64>,
@@ -39,7 +40,7 @@ impl EllipseFrame {
         }
     }
 
-    pub(super) fn circle(centre: Point<f64>, radius: f64) -> Self {
+    pub(crate) fn circle(centre: Point<f64>, radius: f64) -> Self {
         EllipseFrame {
             centre,
             x_axis: Point::new(radius, 0.0),
@@ -55,17 +56,27 @@ impl EllipseFrame {
         }
     }
 
-    fn at(&self, unit: Point<f64>) -> Point<f32> {
-        (self.centre + self.x_axis * unit.x + self.y_axis * unit.y).cast()
+    fn at(&self, unit: Point<f64>) -> Point<f64> {
+        self.centre + self.x_axis * unit.x + self.y_axis * unit.y
     }
 
     /// The point at `angle`, clockwise from 12 o'clock.
     fn point(&self, angle: f64) -> Point<f32> {
-        self.at(on_unit(angle))
+        self.at(on_unit(angle)).cast()
     }
 
     /// Appends cubics from `from` to `to`; the path must already be at `point(from)`.
     pub(super) fn curve_to(&self, path: &mut Path, from: f64, to: f64) {
+        self.cubics(from, to, |a, b, end| Segment::Cubic(a, b, end).record(path));
+    }
+
+    /// Hands out the cubics from `from` to `to`, each as two controls and an end.
+    pub(crate) fn cubics(
+        &self,
+        from: f64,
+        to: f64,
+        mut push: impl FnMut(Point<f64>, Point<f64>, Point<f64>),
+    ) {
         let sweep = to - from;
         let count = (sweep.abs() / MAX_CUBIC_SWEEP - 1e-6).ceil().max(1.0);
         let step = sweep / count;
@@ -76,8 +87,7 @@ impl EllipseFrame {
             // The clockwise tangent of a unit-circle point (x, y) is (-y, x) with y downwards.
             let c1 = self.at(pa + Point::new(-pa.y, pa.x) * handle);
             let c2 = self.at(pb - Point::new(-pb.y, pb.x) * handle);
-            let end = self.at(pb);
-            path.cubic_to(c1.x, c1.y, c2.x, c2.y, end.x, end.y);
+            push(c1, c2, self.at(pb));
         }
     }
 

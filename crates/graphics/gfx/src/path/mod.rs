@@ -8,8 +8,8 @@
 
 mod flatten;
 mod query;
-mod segments;
-mod shapes;
+pub(crate) mod segments;
+pub(crate) mod shapes;
 
 use core::ops::BitOr;
 
