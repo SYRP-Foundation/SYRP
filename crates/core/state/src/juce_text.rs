@@ -24,6 +24,16 @@ pub(crate) fn document(element: &XmlElement) -> String {
     writer.out
 }
 
+/// `element` alone, without line breaks.
+pub(crate) fn single_line(element: &XmlElement) -> String {
+    let mut writer = Writer {
+        out: String::new(),
+        lines: false,
+    };
+    writer.tree(element);
+    writer.out
+}
+
 struct Writer {
     out: String,
     /// Whether elements and long tags are broken into lines.

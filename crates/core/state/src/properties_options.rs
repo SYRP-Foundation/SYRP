@@ -4,7 +4,9 @@ use syrp_io::{File, SpecialLocation};
 
 use crate::{StateError, StateErrorKind};
 
-/// How the values are stored in a settings file. All three layouts are Syrp's own.
+/// How the values are stored in a settings file. The first three layouts are Syrp's own;
+/// the `Juce` ones need the `juce-compat` cargo feature and are for files that JUCE programs also
+/// use.
 ///
 /// ```
 /// assert_eq!(syrp_state::StorageFormat::default(), syrp_state::StorageFormat::Xml);
@@ -23,6 +25,16 @@ pub enum StorageFormat {
     /// `Binary`, compressed with gzip.
     #[doc(alias = "storeAsCompressedBinary")]
     CompressedBinary,
+    /// The XML file of JUCE's `storeAsXML`, byte for byte.
+    #[cfg(feature = "juce-compat")]
+    JuceXml,
+    /// The file of JUCE's `storeAsBinary`, byte for byte.
+    #[cfg(feature = "juce-compat")]
+    JuceBinary,
+    /// The file of JUCE's `storeAsCompressedBinary`. The compressed bytes may differ from JUCE's,
+    /// but what they unpack to does not.
+    #[cfg(feature = "juce-compat")]
+    JuceCompressedBinary,
 }
 
 /// The name, place and saving rules of an application's settings file.
