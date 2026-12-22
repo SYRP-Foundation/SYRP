@@ -6,7 +6,7 @@ use std::rc::Rc;
 use syrp_loop_api::MessageThread;
 use syrp_var::{DynamicObject, Identifier, Var, VarView};
 
-use super::{Entry, install, ordered};
+use crate::persist::{Entry, install, ordered};
 use crate::{NodeRef, StateError, StateErrorKind, Store};
 
 const MAGIC: [u8; 8] = *b"SyrpTree";
@@ -305,7 +305,7 @@ impl Writer {
     }
 }
 
-/// Encodes a subtree in the [module's binary layout](super#binary-layout).
+/// Encodes a subtree in the [module's binary layout](crate::persist#binary-layout).
 ///
 /// Every [`Var`] variant is kept exactly, down to the bits of an `f64`. An object is written
 /// as its property list, in its own order: object identity is not kept, and an object

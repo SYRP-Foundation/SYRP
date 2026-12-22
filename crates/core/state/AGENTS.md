@@ -18,7 +18,7 @@ juce_data_structures/UndoManager, juce_data_structures/UndoableAction (WP-1.2-04
   XML attributes read as strings. JSON uses breadth-first rows with consecutive child indices
   so tree depth does not consume the JSON nesting budget. Reads validate before installing
   detached nodes and append no log records. No JUCE ledger rows apply to native persistence.
-- The binary layout (`persist/binary.rs`) is documented in the `persist` rustdoc and pinned by
+- The binary layout (`binary.rs`) is documented in the `persist` rustdoc and pinned by
   `b3_layout_is_pinned`; any change to it needs a new format version. The reader accepts only
   bytes the writer can produce, so an accepted input always re-encodes to itself. Declared
   counts are checked against the remaining bytes and charged to `ReadLimits` before anything

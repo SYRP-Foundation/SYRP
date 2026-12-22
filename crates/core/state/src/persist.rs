@@ -55,11 +55,9 @@ use crate::node::NodeKey;
 use crate::store::Node;
 use crate::{NodeRef, StateError, StateErrorKind, Store};
 
-mod binary;
+pub use crate::binary::{MAX_VALUE_DEPTH, ReadLimits, from_bytes, to_bytes};
 
-pub use binary::{MAX_VALUE_DEPTH, ReadLimits, from_bytes, to_bytes};
-
-fn ordered(node: &Node) -> Vec<&(Identifier, Var)> {
+pub(crate) fn ordered(node: &Node) -> Vec<&(Identifier, Var)> {
     let mut props: Vec<_> = node.props.iter().collect();
     props.sort_unstable_by(|a, b| a.0.cmp_text(b.0));
     props
@@ -106,17 +104,17 @@ pub fn to_xml(store: &Store, node: &NodeRef) -> Result<XmlElement, StateError> {
     Ok(built.pop().expect("one root"))
 }
 
-// Validated input, every parent before its children and siblings in order. Keep parsing separate so even a malformed last
-// entry cannot leave partial nodes in the store.
-struct Entry {
-    ty: Identifier,
-    props: Vec<(Identifier, Var)>,
-    children: usize,
+// Validated input, every parent before its children and siblings in order. Keep
+// parsing separate so even a malformed last entry cannot leave partial nodes in the store.
+pub(crate) struct Entry {
+    pub(crate) ty: Identifier,
+    pub(crate) props: Vec<(Identifier, Var)>,
+    pub(crate) children: usize,
     /// Index of the parent's entry; ignored for entry zero, the root.
-    parent: usize,
+    pub(crate) parent: usize,
 }
 
-fn install(store: &Store, entries: Vec<Entry>) -> NodeRef {
+pub(crate) fn install(store: &Store, entries: Vec<Entry>) -> NodeRef {
     let mut inner = store.rc().borrow_mut();
     let mut keys: Vec<NodeKey> = Vec::with_capacity(entries.len());
     for mut entry in entries {

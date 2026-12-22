@@ -47,6 +47,7 @@
 //! ```
 
 mod action;
+mod binary;
 mod copy;
 mod delivery;
 mod error;
