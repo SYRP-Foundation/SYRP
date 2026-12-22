@@ -5,6 +5,7 @@ use std::thread;
 use std::time::Duration;
 
 use crate::hal::{Direction, Event, Hal, HalError, HalResult, Listener, ObjectId, Subscription};
+use crate::io::{IoGate, RawBuffer};
 
 /// `kAudioHardwareBadObjectError`, what the real HAL answers for an id that has gone.
 pub(crate) const BAD_OBJECT: i32 = i32::from_be_bytes(*b"!obj");
@@ -58,6 +59,9 @@ pub(crate) struct MockDevice {
     pub(crate) rate: f64,
     pub(crate) on_rate: Answer,
     pub(crate) on_size: Answer,
+    pub(crate) float: bool,
+    /// Refuses to start IO with this status.
+    pub(crate) refuse_start: Option<i32>,
     /// Every rate and size asked for, in order.
     pub(crate) requests: Vec<f64>,
 }
@@ -76,6 +80,8 @@ impl MockDevice {
             rate: 44_100.0,
             on_rate: Answer::AtOnce,
             on_size: Answer::AtOnce,
+            float: true,
+            refuse_start: None,
             requests: Vec::new(),
         }
     }
@@ -102,6 +108,7 @@ struct State {
     last_id: ObjectId,
     fail_list: Option<i32>,
     listeners: Vec<Registration>,
+    io: Vec<(u64, ObjectId, Arc<IoGate>)>,
     last_token: u64,
 }
 
@@ -159,6 +166,27 @@ impl MockHal {
             found.map(|r| Arc::clone(&r.listener)).collect()
         };
         call.iter().for_each(|listener| listener());
+    }
+
+    /// The running IO procedures of a device.
+    pub(crate) fn running(&self, id: ObjectId) -> Vec<Arc<IoGate>> {
+        let st = self.state();
+        let gates = st.io.iter().filter(|(_, d, _)| *d == id);
+        gates.map(|(_, _, gate)| Arc::clone(gate)).collect()
+    }
+
+    /// Removes the entry with `token` when dropped.
+    fn subscribe(&self, add: impl FnOnce(&mut State, u64)) -> Subscription {
+        let mut st = self.state();
+        st.last_token += 1;
+        let token = st.last_token;
+        add(&mut st, token);
+        let hal = self.clone();
+        Subscription::new(move || {
+            let mut st = hal.state();
+            st.listeners.retain(|r| r.token != token);
+            st.io.retain(|(t, ..)| *t != token);
+        })
     }
 
     /// Carries out a request to change a setting the way `answer` says.
@@ -281,19 +309,26 @@ impl Hal for MockHal {
         event: Event,
         listener: Listener,
     ) -> HalResult<Subscription> {
-        let mut st = self.state();
-        st.last_token += 1;
-        let token = st.last_token;
-        st.listeners.push(Registration {
-            token,
-            device,
-            event,
-            listener,
-        });
-        let hal = self.clone();
-        Ok(Subscription::new(move || {
-            hal.state().listeners.retain(|r| r.token != token);
+        Ok(self.subscribe(|st, token| {
+            st.listeners.push(Registration {
+                token,
+                device,
+                event,
+                listener,
+            });
         }))
+    }
+
+    fn is_float(&self, device: ObjectId, _side: Direction) -> HalResult<bool> {
+        self.with(device, |d| d.float)
+    }
+
+    fn start_io(&self, device: ObjectId, gate: Arc<IoGate>) -> HalResult<Subscription> {
+        if let Some(status) = self.with(device, |d| d.refuse_start)? {
+            let operation = "start a mock device";
+            return Err(HalError { operation, status });
+        }
+        Ok(self.subscribe(|st, token| st.io.push((token, device, gate))))
     }
 
     fn device_latency(&self, device: ObjectId, side: Direction) -> HalResult<u32> {
@@ -306,5 +341,51 @@ impl Hal for MockHal {
 
     fn stream_latencies(&self, device: ObjectId, side: Direction) -> HalResult<Vec<u32>> {
         self.with(device, |d| d.side(side).stream_latencies.clone())
+    }
+}
+
+/// One IO cycle as the hardware sees it: a test-driven IO clock for one [`IoGate`].
+pub(crate) struct Cycle {
+    /// Interleaved samples and channel count of each input stream.
+    pub(crate) input: Vec<(Vec<f32>, u32)>,
+    /// The same for each output stream; starts as noise.
+    pub(crate) output: Vec<(Vec<f32>, u32)>,
+}
+
+impl Cycle {
+    /// A cycle for streams of these channel counts. Input sample `f` of hardware channel `c` is
+    /// `100 * (c + 1) + f`.
+    pub(crate) fn new(inputs: &[u32], outputs: &[u32], frames: usize) -> Self {
+        let mut first = 0;
+        let mut stream = |&n: &u32| {
+            let at = |f| (first..first + n).map(move |c| (100 * (c + 1)) as f32 + f as f32);
+            let samples = (0..frames).flat_map(at).collect();
+            first += n;
+            (samples, n)
+        };
+        let input = inputs.iter().map(&mut stream).collect();
+        let noise = |&n: &u32| (vec![9.0; frames * n as usize], n);
+        let output = outputs.iter().map(noise).collect();
+        Cycle { input, output }
+    }
+
+    /// Plays this cycle through `gate`, with the callback barred from the allocator.
+    pub(crate) fn run(&mut self, gate: &IoGate, time: Option<f64>) {
+        self.play(|i, o| {
+            // SAFETY: the buffers describe this cycle's own vectors, borrowed mutably here.
+            syrp_rt::no_alloc(|| unsafe { gate.run(i, o, time) });
+        });
+    }
+
+    /// Gives `f` the buffer lists the HAL would pass.
+    pub(crate) fn play(&mut self, f: impl FnOnce(&[RawBuffer], &[RawBuffer])) {
+        let raw = |(samples, channels): &mut (Vec<f32>, u32)| RawBuffer {
+            channels: *channels,
+            bytes: size_of_val(samples.as_slice()) as u32,
+            data: samples.as_mut_ptr(),
+        };
+        let input: Vec<_> = self.input.iter_mut().map(raw).collect();
+        let output: Vec<_> = self.output.iter_mut().map(raw).collect();
+        f(&input, &output);
     }
 }

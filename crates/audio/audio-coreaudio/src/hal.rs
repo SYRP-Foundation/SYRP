@@ -6,6 +6,7 @@
 use std::sync::Arc;
 
 use crate::CoreAudioError;
+use crate::io::IoGate;
 
 /// An `AudioObjectID`. Valid only while the object exists; persistent identity is the UID.
 pub(crate) type ObjectId = u32;
@@ -45,12 +46,10 @@ pub(crate) enum Event {
 /// Runs on a HAL thread when a property may have changed: read the property to find out.
 pub(crate) type Listener = Arc<dyn Fn() + Send + Sync>;
 
-/// A registered [`Listener`]; dropping it unregisters. A call already under way may still
-/// finish after that.
+/// Something registered with the HAL; dropping it unregisters.
 pub(crate) struct Subscription(Option<Box<dyn FnOnce() + Send>>);
 
 impl Subscription {
-    #[cfg(any(target_os = "macos", test))]
     pub(crate) fn new(remove: impl FnOnce() + Send + 'static) -> Self {
         Subscription(Some(Box::new(remove)))
     }
@@ -92,9 +91,15 @@ pub(crate) trait Hal: Send + Sync {
     fn buffer_size(&self, device: ObjectId) -> HalResult<u32>;
     /// Asks for an IO buffer size. It has changed only once [`Event::BufferSize`] says so.
     fn set_buffer_size(&self, device: ObjectId, frames: u32) -> HalResult<()>;
-    /// Calls `listener` after every change of one property of `device`.
+    /// Calls `listener` after every change of one property of `device`. A call already under way
+    /// may still finish after the subscription is dropped.
     fn listen(&self, device: ObjectId, event: Event, listener: Listener)
     -> HalResult<Subscription>;
+    /// Whether every stream on one side carries native 32-bit float samples.
+    fn is_float(&self, device: ObjectId, side: Direction) -> HalResult<bool>;
+    /// Starts calling `gate` on the HAL's IO thread, once per cycle. Dropping the subscription
+    /// stops that; it must not happen on the IO thread.
+    fn start_io(&self, device: ObjectId, gate: Arc<IoGate>) -> HalResult<Subscription>;
     /// The latency of the device itself on one side, in frames.
     fn device_latency(&self, device: ObjectId, side: Direction) -> HalResult<u32>;
     /// How close to the hardware's position the HAL may read or write, in frames.

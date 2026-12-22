@@ -6,7 +6,8 @@ use std::time::Duration;
 
 use syrp_device_api::{AudioCallback, AudioDevice, AudioDeviceSetup, DeviceError, DeviceInfo};
 
-use crate::hal::{Direction, Hal, HalResult, ObjectId};
+use crate::hal::{Direction, Hal, HalResult, ObjectId, Subscription};
+use crate::io::{IoBuffers, IoGate};
 use crate::{CoreAudioError, caps, negotiate};
 
 /// One CoreAudio device, made by [`CoreAudioDeviceType`](crate::CoreAudioDeviceType).
@@ -28,7 +29,20 @@ pub struct CoreAudioDevice {
     info: DeviceInfo,
     /// How long the device may take to confirm each setting.
     pub(crate) confirm_timeout: Duration,
-    setup: Option<AudioDeviceSetup>,
+    open: Option<Open>,
+    run: Option<Run>,
+}
+
+/// What `open` set up.
+struct Open {
+    object: ObjectId,
+    setup: AudioDeviceSetup,
+}
+
+/// A running callback.
+struct Run {
+    io: Subscription,
+    gate: Arc<IoGate>,
 }
 
 impl CoreAudioDevice {
@@ -37,7 +51,8 @@ impl CoreAudioDevice {
             hal,
             info,
             confirm_timeout: negotiate::CONFIRM_TIMEOUT,
-            setup: None,
+            open: None,
+            run: None,
         }
     }
 
@@ -70,7 +85,71 @@ impl CoreAudioDevice {
         let object = self.hal.find(self.info.id().as_str())?;
         let object = object.ok_or(DeviceError::Disconnected)?;
         negotiate::apply(&*self.hal, object, setup, self.confirm_timeout)?;
-        self.setup = Some(*setup);
+        self.open = Some(Open {
+            object,
+            setup: *setup,
+        });
+        Ok(())
+    }
+
+    /// [`start`](AudioDevice::start), keeping the full reason when it fails.
+    ///
+    /// The callback's sample position comes from the HAL's timestamps, so it jumps ahead over
+    /// dropped blocks. A callback that panics gets no more blocks and the device plays silence
+    /// until [`stop`](AudioDevice::stop), which still returns the callback.
+    ///
+    /// # Errors
+    /// The callback is dropped after any error. It has seen `about_to_start` and `stopped` only
+    /// if the HAL refused to start the device.
+    /// - [`DeviceError::NotOpen`], [`DeviceError::AlreadyRunning`] or
+    ///   [`DeviceError::Disconnected`], as [`CoreAudioError::Device`].
+    /// - [`CoreAudioError::NotFloat`] if a stream in use does not carry float samples.
+    /// - [`CoreAudioError::OutOfMemory`] if the audio buffers cannot be allocated.
+    /// - [`CoreAudioError::Status`] if a HAL call fails.
+    /// ```
+    /// use syrp_audio_api::{AudioBlock, AudioBlockMut};
+    /// use syrp_device_api::{AudioDeviceType, DeviceError, DeviceRtCtx};
+    /// if let Ok(ty) = syrp_audio_coreaudio::CoreAudioDeviceType::new()
+    ///     && let Some(id) = ty.default_device()
+    /// {
+    ///     let silence = |_: AudioBlock<'_, f32>, _: AudioBlockMut<'_, f32>, _: &mut DeviceRtCtx<'_>| {};
+    ///     let error = ty.try_create(&id)?.try_start(Box::new(silence)).unwrap_err();
+    ///     assert_eq!(error, DeviceError::NotOpen.into());
+    /// }
+    /// # Ok::<(), syrp_audio_coreaudio::CoreAudioError>(())
+    /// ```
+    pub fn try_start(
+        &mut self,
+        mut callback: Box<dyn AudioCallback>,
+    ) -> Result<(), CoreAudioError> {
+        let open = self.open.as_ref().ok_or(DeviceError::NotOpen)?;
+        if self.run.is_some() {
+            return Err(DeviceError::AlreadyRunning.into());
+        }
+        // A replugged device has a new object, which this setup was never applied to.
+        if self.hal.find(self.info.id().as_str())? != Some(open.object) {
+            return Err(DeviceError::Disconnected.into());
+        }
+        for (side, mask) in [
+            (Direction::Input, open.setup.inputs()),
+            (Direction::Output, open.setup.outputs()),
+        ] {
+            if mask.count() > 0 && !self.hal.is_float(open.object, side)? {
+                return Err(CoreAudioError::NotFloat);
+            }
+        }
+        let buffers = IoBuffers::new(&open.setup)?;
+        callback.about_to_start(&open.setup);
+        let gate = Arc::new(IoGate::new(buffers, callback));
+        match self.hal.start_io(open.object, Arc::clone(&gate)) {
+            Ok(io) => self.run = Some(Run { io, gate }),
+            Err(e) => {
+                if let Some(mut callback) = gate.close() {
+                    callback.stopped();
+                }
+                return Err(e.into());
+            }
+        }
         Ok(())
     }
 
@@ -121,28 +200,28 @@ impl AudioDevice for CoreAudioDevice {
     }
 
     fn close(&mut self) {
-        self.setup = None;
+        drop(self.stop());
+        self.open = None;
     }
 
     fn current_setup(&self) -> Option<AudioDeviceSetup> {
-        self.setup
+        self.open.as_ref().map(|o| o.setup)
     }
 
-    /// Always fails until running lands: [`DeviceError::NotOpen`] when closed, otherwise
-    /// [`DeviceError::UnsupportedSetup`].
-    fn start(&mut self, _callback: Box<dyn AudioCallback>) -> Result<(), DeviceError> {
-        match self.setup {
-            None => Err(DeviceError::NotOpen),
-            Some(_) => Err(DeviceError::UnsupportedSetup),
-        }
+    fn start(&mut self, callback: Box<dyn AudioCallback>) -> Result<(), DeviceError> {
+        Ok(self.try_start(callback)?)
     }
 
     fn stop(&mut self) -> Option<Box<dyn AudioCallback>> {
-        None
+        let Run { io, gate } = self.run.take()?;
+        drop(io);
+        let mut callback = gate.close()?;
+        callback.stopped();
+        Some(callback)
     }
 
     fn is_running(&self) -> bool {
-        false
+        self.run.is_some()
     }
 
     fn input_latency(&self) -> u32 {
@@ -153,7 +232,14 @@ impl AudioDevice for CoreAudioDevice {
         self.latency(Direction::Output)
     }
 
+    /// `None` until overload counting lands.
     fn xrun_count(&self) -> Option<u64> {
         None
+    }
+}
+
+impl Drop for CoreAudioDevice {
+    fn drop(&mut self) {
+        self.close();
     }
 }

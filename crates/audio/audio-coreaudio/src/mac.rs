@@ -8,9 +8,11 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use objc2_core_audio::{
-    AudioObjectAddPropertyListener, AudioObjectGetPropertyData, AudioObjectGetPropertyDataSize,
-    AudioObjectPropertyAddress, AudioObjectPropertyElement, AudioObjectPropertyScope,
-    AudioObjectPropertySelector, AudioObjectRemovePropertyListener, AudioObjectSetPropertyData,
+    AudioDeviceCreateIOProcID, AudioDeviceDestroyIOProcID, AudioDeviceIOProcID, AudioDeviceStart,
+    AudioDeviceStop, AudioObjectAddPropertyListener, AudioObjectGetPropertyData,
+    AudioObjectGetPropertyDataSize, AudioObjectPropertyAddress, AudioObjectPropertyElement,
+    AudioObjectPropertyListenerProc, AudioObjectPropertyScope, AudioObjectPropertySelector,
+    AudioObjectRemovePropertyListener, AudioObjectSetPropertyData,
     kAudioDevicePropertyAvailableNominalSampleRates, kAudioDevicePropertyBufferFrameSize,
     kAudioDevicePropertyBufferFrameSizeRange, kAudioDevicePropertyDeviceUID,
     kAudioDevicePropertyLatency, kAudioDevicePropertyNominalSampleRate,
@@ -20,12 +22,16 @@ use objc2_core_audio::{
     kAudioHardwarePropertyTranslateUIDToDevice, kAudioObjectPropertyElementMain,
     kAudioObjectPropertyElementName, kAudioObjectPropertyName, kAudioObjectPropertyScopeGlobal,
     kAudioObjectPropertyScopeInput, kAudioObjectPropertyScopeOutput, kAudioObjectSystemObject,
-    kAudioObjectUnknown, kAudioStreamPropertyLatency,
+    kAudioObjectUnknown, kAudioStreamPropertyLatency, kAudioStreamPropertyVirtualFormat,
 };
-use objc2_core_audio_types::{AudioBuffer, AudioBufferList, AudioValueRange};
+use objc2_core_audio_types::{
+    AudioBuffer, AudioBufferList, AudioStreamBasicDescription, AudioTimeStamp, AudioTimeStampFlags,
+    AudioValueRange, kAudioFormatFlagIsBigEndian, kAudioFormatFlagIsFloat, kAudioFormatLinearPCM,
+};
 use objc2_core_foundation::{CFRetained, CFString};
 
 use crate::hal::{Direction, Event, Hal, HalError, HalResult, Listener, ObjectId, Subscription};
+use crate::io::{IoGate, RawBuffer};
 
 const SYSTEM: ObjectId = kAudioObjectSystemObject as ObjectId;
 
@@ -43,6 +49,17 @@ unsafe impl Plain for u32 {}
 unsafe impl Plain for f64 {}
 // SAFETY: a `repr(C)` pair of `f64`s without padding.
 unsafe impl Plain for AudioValueRange {}
+// SAFETY: a `repr(C)` `f64` and eight `u32`s without padding.
+unsafe impl Plain for AudioStreamBasicDescription {}
+
+// `RawBuffer` stands in for `AudioBuffer` in the buffer lists.
+const _: () = {
+    assert!(size_of::<RawBuffer>() == size_of::<AudioBuffer>());
+    assert!(align_of::<RawBuffer>() == align_of::<AudioBuffer>());
+    assert!(offset_of!(RawBuffer, channels) == offset_of!(AudioBuffer, mNumberChannels));
+    assert!(offset_of!(RawBuffer, bytes) == offset_of!(AudioBuffer, mDataByteSize));
+    assert!(offset_of!(RawBuffer, data) == offset_of!(AudioBuffer, mData));
+};
 
 fn check(operation: &'static str, status: i32) -> HalResult<()> {
     match status {
@@ -233,11 +250,88 @@ extern "C-unwind" fn property_changed(
     0
 }
 
+/// Registers `listener`, and unregisters it when the subscription is dropped.
+///
+/// # Safety
+/// `listener` must accept `client` at any time from now on, even after unregistering.
+unsafe fn add_listener(
+    property: Property,
+    listener: AudioObjectPropertyListenerProc,
+    client: *mut c_void,
+) -> HalResult<Subscription> {
+    let Property {
+        object, address, ..
+    } = property;
+    // SAFETY: the address is a live local; the listener accepts `client` (caller).
+    let status = unsafe {
+        AudioObjectAddPropertyListener(object, NonNull::from(&address), listener, client)
+    };
+    check(property.operation, status)?;
+    let client = client.expose_provenance();
+    Ok(Subscription::new(move || {
+        let client = ptr::with_exposed_provenance_mut(client);
+        // SAFETY: as above. Failure means the object, and so the registration, has gone.
+        let _ = unsafe {
+            AudioObjectRemovePropertyListener(object, NonNull::from(&address), listener, client)
+        };
+    }))
+}
+
+/// The buffers of a list the HAL passed to an IO procedure.
+///
+/// # Safety
+/// `list` must be a valid `AudioBufferList` with all its `mNumberBuffers` buffers for `'a`.
+unsafe fn buffers<'a>(list: NonNull<AudioBufferList>) -> &'a [RawBuffer] {
+    let list = list.as_ptr();
+    // SAFETY: the header is valid (caller), and `RawBuffer` has the layout of `AudioBuffer`
+    // (checked above), of which `mNumberBuffers` follow it.
+    unsafe {
+        let first = (&raw const (*list).mBuffers).cast::<RawBuffer>();
+        std::slice::from_raw_parts(first, (*list).mNumberBuffers as usize)
+    }
+}
+
+/// The IO procedure of every running device.
+///
+/// # Safety
+/// For the HAL only: the lists and times are valid for the call, and `gate` is the live
+/// [`IoGate`] it was registered with.
+unsafe extern "C-unwind" fn io_cycle(
+    _device: ObjectId,
+    _now: NonNull<AudioTimeStamp>,
+    input: NonNull<AudioBufferList>,
+    input_time: NonNull<AudioTimeStamp>,
+    output: NonNull<AudioBufferList>,
+    output_time: NonNull<AudioTimeStamp>,
+    gate: *mut c_void,
+) -> i32 {
+    let time = [output_time, input_time].into_iter().find_map(|t| {
+        // SAFETY: a valid time stamp for the whole call (caller).
+        let t = unsafe { t.as_ref() };
+        let valid = t.mFlags.contains(AudioTimeStampFlags::SampleTimeValid);
+        valid.then_some(t.mSampleTime)
+    });
+    // SAFETY: the gate is alive (caller). The HAL gives this call readable input buffers and
+    // output buffers that only it writes, each `mDataByteSize` long or null.
+    unsafe { (*gate.cast::<IoGate>()).run(buffers(input), buffers(output), time) };
+    0
+}
+
 fn scope(side: Direction) -> AudioObjectPropertyScope {
     match side {
         Direction::Input => kAudioObjectPropertyScopeInput,
         Direction::Output => kAudioObjectPropertyScopeOutput,
     }
+}
+
+fn streams(device: ObjectId, side: Direction) -> HalResult<Vec<ObjectId>> {
+    Property::new(
+        device,
+        kAudioDevicePropertyStreams,
+        "read a device's streams",
+    )
+    .side(side)
+    .get_all()
 }
 
 fn known(device: ObjectId) -> Option<ObjectId> {
@@ -361,38 +455,72 @@ impl Hal for MacHal {
             Event::NominalRate => kAudioDevicePropertyNominalSampleRate,
             Event::BufferSize => kAudioDevicePropertyBufferFrameSize,
         };
-        let Property {
-            address, operation, ..
-        } = Property::new(device, selector, "listen for a device's changes");
+        let property = Property::new(device, selector, "listen for a device's changes");
         let token = LAST_TOKEN.fetch_add(1, Ordering::Relaxed) + 1;
         listeners().insert(token, listener);
-        let subscription = Subscription::new(move || {
-            // SAFETY: the address is a live local; the procedure and the token are the ones
-            // registered below. Failure means the device, and so the registration, has gone.
-            let _ = unsafe {
-                AudioObjectRemovePropertyListener(
-                    device,
-                    NonNull::from(&address),
-                    Some(property_changed),
-                    ptr::without_provenance_mut(token),
-                )
-            };
+        let forget = move || {
             // Bound first, so that the listener is dropped after the lock is released.
             let removed = listeners().remove(&token);
             drop(removed);
-        });
-        // SAFETY: the address is a live local, and `property_changed` never dereferences its
-        // client data, so an integer in place of a pointer is fine.
-        let status = unsafe {
-            AudioObjectAddPropertyListener(
-                device,
-                NonNull::from(&address),
-                Some(property_changed),
-                ptr::without_provenance_mut(token),
-            )
         };
-        check(operation, status)?;
-        Ok(subscription)
+        // SAFETY: `property_changed` takes any token and never dereferences it.
+        let added = unsafe {
+            let client = ptr::without_provenance_mut(token);
+            add_listener(property, Some(property_changed), client)
+        };
+        match added {
+            Ok(registered) => Ok(Subscription::new(move || {
+                drop(registered);
+                forget();
+            })),
+            Err(e) => {
+                forget();
+                Err(e)
+            }
+        }
+    }
+
+    fn is_float(&self, device: ObjectId, side: Direction) -> HalResult<bool> {
+        for stream in streams(device, side)? {
+            let selector = kAudioStreamPropertyVirtualFormat;
+            let format: AudioStreamBasicDescription =
+                Property::new(stream, selector, "read a stream's format").get()?;
+            let flags =
+                format.mFormatFlags & (kAudioFormatFlagIsFloat | kAudioFormatFlagIsBigEndian);
+            if format.mFormatID != kAudioFormatLinearPCM
+                || flags != kAudioFormatFlagIsFloat
+                || format.mBitsPerChannel != 32
+            {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    fn start_io(&self, device: ObjectId, gate: Arc<IoGate>) -> HalResult<Subscription> {
+        let client = Arc::as_ptr(&gate).cast_mut().cast();
+        let mut id: AudioDeviceIOProcID = None;
+        // SAFETY: `io_cycle` expects the gate it is given here, which `stop` below keeps alive
+        // until the procedure is destroyed; `id` is a live local.
+        let status = unsafe {
+            AudioDeviceCreateIOProcID(device, Some(io_cycle), client, NonNull::from(&mut id))
+        };
+        check("create an IO procedure", status)?;
+        let stop = Subscription::new(move || {
+            // SAFETY: `id` was made for `device` above and is destroyed only here. Away from
+            // the IO thread, stopping returns once no cycle is running.
+            let status = unsafe {
+                AudioDeviceStop(device, id);
+                AudioDeviceDestroyIOProcID(device, id)
+            };
+            if status != 0 {
+                // The HAL may still know the procedure, so its gate has to outlive it.
+                std::mem::forget(gate);
+            }
+        });
+        // SAFETY: `id` is a live procedure of `device`.
+        check("start a device", unsafe { AudioDeviceStart(device, id) })?;
+        Ok(stop)
     }
 
     fn device_latency(&self, device: ObjectId, side: Direction) -> HalResult<u32> {
@@ -413,16 +541,9 @@ impl Hal for MacHal {
     }
 
     fn stream_latencies(&self, device: ObjectId, side: Direction) -> HalResult<Vec<u32>> {
-        let streams: Vec<ObjectId> = Property::new(
-            device,
-            kAudioDevicePropertyStreams,
-            "read a device's streams",
-        )
-        .side(side)
-        .get_all()?;
         let latency = |s: &ObjectId| {
             Property::new(*s, kAudioStreamPropertyLatency, "read a stream's latency").get()
         };
-        streams.iter().map(latency).collect()
+        streams(device, side)?.iter().map(latency).collect()
     }
 }

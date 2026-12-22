@@ -76,3 +76,17 @@ title = "CoreAudio device did not confirm a setting"
 severity = "error"
 cause = "The device accepted a new sample rate or buffer size but was still using the old one when the time limit ran out. Another app may be holding or changing it, or its clock may be locked to an external source."
 fix = "Try again, open the device at the rate it already runs at, or check its clock source in Audio MIDI Setup."
+
+[[error]]
+code = "SYRP-DEVICE-0106"
+title = "CoreAudio stream does not carry float samples"
+severity = "error"
+cause = "A stream the setup uses delivers something other than native 32-bit float samples, for example encoded audio or integer samples in exclusive mode. The backend only converts float streams."
+fix = "Set the device to a linear PCM format in Audio MIDI Setup, or quit the app that holds it in exclusive mode."
+
+[[error]]
+code = "SYRP-DEVICE-0107"
+title = "No memory for CoreAudio buffers"
+severity = "error"
+cause = "The buffers between the HAL and the callback could not be allocated. Their size is the active channels times the buffer size."
+fix = "Open the device with fewer channels or a smaller buffer size."

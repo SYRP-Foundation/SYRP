@@ -14,11 +14,15 @@
 //! }
 //! ```
 
+// Only macOS can construct a backend, so elsewhere most of the logic is reached by tests alone.
+#![cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+
 mod caps;
 mod device;
 mod device_type;
 mod error;
 mod hal;
+mod io;
 #[cfg(target_os = "macos")]
 mod mac;
 #[cfg(test)]

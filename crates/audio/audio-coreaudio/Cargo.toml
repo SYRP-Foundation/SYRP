@@ -14,8 +14,12 @@ layer = "L3"
 wp = "WP-2.2-07"
 
 [dependencies]
+syrp-audio-api = { version = "0.0.1", path = "../../contracts/audio-api" }
 syrp-device-api = { version = "0.0.1", path = "../../contracts/device-api" }
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
+
+[dev-dependencies]
+syrp-rt = { version = "0.0.1", path = "../../foundation/rt" }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-core-audio = { version = "0.3.2", default-features = false, features = ["std", "AudioHardware", "objc2-core-audio-types"] }

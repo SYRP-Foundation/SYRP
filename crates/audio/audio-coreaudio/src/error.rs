@@ -64,6 +64,10 @@ pub enum CoreAudioError {
         /// The setting that did not change.
         setting: &'static str,
     },
+    /// A stream carries something other than 32-bit float samples (`SYRP-DEVICE-0106`).
+    NotFloat,
+    /// There is no memory for the audio buffers (`SYRP-DEVICE-0107`).
+    OutOfMemory,
 }
 
 impl CoreAudioError {
@@ -118,6 +122,10 @@ impl fmt::Display for CoreAudioError {
             CoreAudioError::NotConfirmed { setting } => {
                 write!(f, "the device did not confirm its new {setting} in time")
             }
+            CoreAudioError::NotFloat => {
+                f.write_str("the device has a stream that does not carry 32-bit float samples")
+            }
+            CoreAudioError::OutOfMemory => f.write_str("no memory for the audio buffers"),
         }
     }
 }
@@ -134,6 +142,8 @@ impl Diagnostic for CoreAudioError {
             CoreAudioError::BufferSizeNotOffered { .. } => ErrorCode::new("SYRP-DEVICE-0103"),
             CoreAudioError::ChannelsMissing { .. } => ErrorCode::new("SYRP-DEVICE-0104"),
             CoreAudioError::NotConfirmed { .. } => ErrorCode::new("SYRP-DEVICE-0105"),
+            CoreAudioError::NotFloat => ErrorCode::new("SYRP-DEVICE-0106"),
+            CoreAudioError::OutOfMemory => ErrorCode::new("SYRP-DEVICE-0107"),
         }
     }
 }
@@ -159,7 +169,9 @@ impl From<CoreAudioError> for DeviceError {
             | CoreAudioError::RateNotOffered { .. }
             | CoreAudioError::BufferSizeNotOffered { .. }
             | CoreAudioError::ChannelsMissing { .. }
-            | CoreAudioError::NotConfirmed { .. } => DeviceError::UnsupportedSetup,
+            | CoreAudioError::NotConfirmed { .. }
+            | CoreAudioError::NotFloat
+            | CoreAudioError::OutOfMemory => DeviceError::UnsupportedSetup,
         }
     }
 }
@@ -225,6 +237,8 @@ mod tests {
                 available: 1,
             },
             CoreAudioError::NotConfirmed { setting: "rate" },
+            CoreAudioError::NotFloat,
+            CoreAudioError::OutOfMemory,
         ] {
             let line = format!("code = \"{}\"", e.code());
             assert!(catalogue.lines().any(|l| l == line), "{line}");
