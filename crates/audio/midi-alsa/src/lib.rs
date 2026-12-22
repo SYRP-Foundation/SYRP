@@ -19,7 +19,12 @@ mod linux;
 mod ports;
 #[cfg(test)]
 mod tests;
+mod ump;
 
 pub use error::AlsaMidiError;
 #[cfg(target_os = "linux")]
 pub use linux::AlsaMidiDeviceType;
+pub use ump::{
+    UmpDeviceIdentity, UmpDirection, UmpEndpointDetails, UmpEndpointInfo, UmpFunctionBlock,
+    UmpProtocol,
+};

@@ -51,7 +51,9 @@ Syrp's choices, where JUCE's documentation is silent:
 - An incoming SysEx is at most 16 MiB.
 
 ## Known gaps
-- UMP endpoints (B4) and their tests are the next increment of WP-2.2-14.
+- UMP endpoints (B4): so far only their description types, the packet reader and the errors.
+  Opening and creating them are the next increments of WP-2.2-14.
+- The UMP description types are copies of those in the other MIDI backends (a contract gap).
 - `DeviceError` has no "the OS refused" variant: such failures become `NotOpen`, and the
   negative errno is only in the `AlsaMidiError`s of inherent methods.
 - The contract has no way to report bad incoming events or lost ones; they are dropped.

@@ -227,6 +227,11 @@ fn b1_errors_are_catalogued_and_map_to_the_contract() {
         (E::SysExTooLong, DeviceError::UnsupportedSetup),
         (E::NotSendable, DeviceError::UnsupportedSetup),
         (E::ThreadStart, DeviceError::NotOpen),
+        (E::UmpUnsupported, DeviceError::UnsupportedSetup),
+        (E::UmpOpen { errno: -16 }, DeviceError::NotOpen),
+        (E::InvalidUmpDetails, DeviceError::UnsupportedSetup),
+        (E::MalformedUmp, DeviceError::UnsupportedSetup),
+        (E::Device(DeviceError::NotFound), DeviceError::NotFound),
     ] {
         assert!(catalogue.contains(&format!("\"{}\"", error.code().as_str())));
         assert_eq!(DeviceError::from(error), nearest);

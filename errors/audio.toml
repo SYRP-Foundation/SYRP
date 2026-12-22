@@ -109,5 +109,12 @@ fix = "Pass the device or host sample rate in Hz, for example 48000.0; a corrupt
 code = "SYRP-AUDIO-0016"
 title = "Too many channels for an audio source"
 severity = "error"
-cause = "ChannelRemappingAudioSource::set_number_of_channels_to_produce was asked for more than sources::MAX_CHANNELS (256) channels."
+cause = "ChannelRemappingAudioSource::set_number_of_channels_to_produce or ResamplingAudioSource::new was asked for more than sources::MAX_CHANNELS (256) channels."
 fix = "Ask for the number of channels the input source really produces. A larger number usually comes from a corrupt file header or a mixed-up argument."
+
+[[error]]
+code = "SYRP-AUDIO-0017"
+title = "Invalid resampling ratio"
+severity = "error"
+cause = "ResamplingAudioSource::set_resampling_ratio was given a ratio that is not above 0 and at most sources::MAX_RESAMPLING_RATIO (256), or is NaN."
+fix = "Pass input frames per output frame: the input's sample rate divided by the output's, times the playback speed. A zero or infinite ratio usually means one of the rates was never set."

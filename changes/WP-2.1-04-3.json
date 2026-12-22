@@ -1,0 +1,1 @@
+{"wp":"WP-2.1-04","kind":"added","summary":"syrp-audio-basics adds MixerAudioSource, whose inputs change through a MixerInputs handle without locks on the audio thread."}
