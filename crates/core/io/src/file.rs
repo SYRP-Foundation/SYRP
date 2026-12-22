@@ -75,7 +75,7 @@ fn legal(name: &str, path: bool) -> String {
         .collect()
 }
 
-fn time(t: SystemTime) -> Time {
+pub(crate) fn time(t: SystemTime) -> Time {
     let ms = match t.duration_since(UNIX_EPOCH) {
         Ok(d) => d.as_millis() as i64,
         Err(e) => -(e.duration().as_millis() as i64),
