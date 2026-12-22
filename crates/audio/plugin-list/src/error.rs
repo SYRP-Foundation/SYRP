@@ -41,6 +41,14 @@ pub enum PluginListError {
         /// The tag name found.
         found: String,
     },
+    /// SYRP-PLUGIN-0104: a format could not read the plugins in a file.
+    #[non_exhaustive]
+    ScanFailed {
+        /// The file or identifier being scanned.
+        file: String,
+        /// Why it failed, in the format's words.
+        message: String,
+    },
     /// SYRP-PLUGIN-0100: a `PluginDescriptor` has no id in the requested format.
     #[non_exhaustive]
     NoIdForFormat {
@@ -53,6 +61,7 @@ impl Diagnostic for PluginListError {
     fn code(&self) -> ErrorCode {
         ErrorCode::new(match self {
             Self::NoIdForFormat { .. } => "SYRP-PLUGIN-0100",
+            Self::ScanFailed { .. } => "SYRP-PLUGIN-0104",
             Self::MissingAttribute { .. } => "SYRP-PLUGIN-0101",
             Self::InvalidAttribute { .. } => "SYRP-PLUGIN-0102",
             Self::UnexpectedElement { .. } => "SYRP-PLUGIN-0103",
@@ -62,6 +71,9 @@ impl Diagnostic for PluginListError {
     fn hint(&self) -> Option<Cow<'static, str>> {
         Some(match self {
             Self::NoIdForFormat { .. } => "add the id with PluginDescriptor::with_id".into(),
+            Self::ScanFailed { .. } => {
+                "blacklist the file with KnownPluginList::add_to_blacklist to skip it".into()
+            }
             Self::MissingAttribute { .. } => {
                 "write the attribute, or rescan the plugin to get a fresh description".into()
             }
@@ -82,6 +94,9 @@ impl fmt::Display for PluginListError {
                     f,
                     "{code}: the descriptor has no id for the {format} format"
                 )
+            }
+            Self::ScanFailed { file, message } => {
+                write!(f, "{code}: scanning {file:?} failed: {message}")
             }
             Self::MissingAttribute { attribute } => {
                 write!(
