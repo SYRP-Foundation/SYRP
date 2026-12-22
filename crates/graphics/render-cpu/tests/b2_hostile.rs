@@ -2,12 +2,12 @@
 //! B2: no list makes `render` panic, or run for very long.
 
 use proptest::prelude::*;
-use syrp_geom::{AffineTransform, Point, Rect};
+use syrp_geom::{AffineTransform, Point, Rect, RectanglePlacement};
 use syrp_gfx_api::{
-    BlendMode, Brush, Cap, Colour, DisplayList, FillRule, GradientStop, Join, Path, RenderTarget,
-    Renderer, Stroke,
+    BlendMode, Brush, Cap, Colour, DisplayList, FillRule, FontHandle, Glyph, GradientStop,
+    ImageHandle, Join, Path, RenderTarget, Renderer, ResamplingQuality, Stroke,
 };
-use syrp_render_cpu::CpuRenderer;
+use syrp_render_cpu::{CpuRenderer, GlyphOutlines};
 
 /// Ordinary coordinates, and every magnitude an `f32` has, infinities and NaN included.
 fn number() -> impl Strategy<Value = f32> {
@@ -59,11 +59,24 @@ fn brush(kind: u8, n: &[f32; 8]) -> Brush {
     }
 }
 
+const IMAGE: ImageHandle = ImageHandle::from_raw(1);
+
+/// A font of triangles, one of them with a far-off corner.
+struct Triangles;
+
+impl GlyphOutlines for Triangles {
+    fn outline(&mut self, _: FontHandle, id: u32, size: f32) -> Option<Path> {
+        let far = if id == 2 { 1.0e9 } else { 1.0 };
+        let n = [0.0, 0.0, size, -size, size * far, size, 0.0, 0.0];
+        Some(path(&[0, 1, 2, 4], &n, false))
+    }
+}
+
 fn record(list: &mut DisplayList, op: u8, kinds: &[u8], n: &[f32; 8], k: u8) {
     let p = path(kinds, n, k & 1 == 1);
     let rect = Rect::new(n[0], n[1], n[2], n[3]);
     let m = n.map(f64::from);
-    match op % 8 {
+    match op % 11 {
         0 => list.fill_rect(rect, &brush(k, n)),
         1 => list.fill_path(&p, &brush(k, n)),
         2 => {
@@ -81,8 +94,29 @@ fn record(list: &mut DisplayList, op: u8, kinds: &[u8], n: &[f32; 8], k: u8) {
             n[0],
             [BlendMode::Normal, BlendMode::Hue][usize::from(k & 1)],
         ),
-        _ => {
+        7 => {
             list.pop();
+        }
+        8 => {
+            let quality = [
+                ResamplingQuality::Low,
+                ResamplingQuality::Medium,
+                ResamplingQuality::High,
+            ];
+            let placement = [
+                RectanglePlacement::CENTRED,
+                RectanglePlacement::STRETCH_TO_FIT,
+                RectanglePlacement::CENTRED | RectanglePlacement::FILL_DESTINATION,
+            ][kinds.len() % 3];
+            list.draw_image(IMAGE, rect, placement, quality[usize::from(k % 3)]);
+        }
+        9 => {
+            let t = AffineTransform::new(m[0], m[1], m[2], m[3], m[4], m[5]);
+            list.push_clip_mask(IMAGE, t);
+        }
+        _ => {
+            let glyphs = [0, 1, 2].map(|i| Glyph::new(i as u32, Point::new(n[i], n[i + 1])));
+            list.draw_glyphs(FontHandle::from_raw(1), n[6], &glyphs, &brush(k, n));
         }
     }
 }
@@ -102,7 +136,10 @@ proptest! {
         }
         let mut target = RenderTarget::with_pixels(70, 50, scale).unwrap();
         let start = std::time::Instant::now();
-        CpuRenderer::new().render(&list, &mut target).unwrap();
+        let mut renderer = CpuRenderer::new();
+        renderer.images_mut().insert(IMAGE, 3, 2, &[77; 24]).unwrap();
+        renderer.set_glyph_outlines(Triangles);
+        renderer.render(&list, &mut target).unwrap();
         prop_assert!(start.elapsed().as_secs() < 20, "took {:?}", start.elapsed());
     }
 }

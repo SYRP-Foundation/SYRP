@@ -76,3 +76,24 @@ title = "Target too large for the CPU renderer"
 severity = "error"
 cause = "The CPU renderer was given a RenderTarget with a side longer than 65,408 pixels, the most its rasteriser can address."
 fix = "Split the image into tiles, each its own RenderTarget, and render the list once per tile inside a push_transform that moves the tile to the origin."
+
+[[error]]
+code = "SYRP-GFX-0201"
+title = "Image pixels do not fit the image size"
+severity = "error"
+cause = "ImageStore::insert was given a pixel buffer whose length is not width * height * 4 bytes, for example one with padded rows or without an alpha channel."
+fix = "Pass tightly packed RGBA8 rows: four bytes a pixel and no padding at the end of a row."
+
+[[error]]
+code = "SYRP-GFX-0202"
+title = "Image too large for the CPU renderer"
+severity = "error"
+cause = "ImageStore::insert was given an image with a side longer than 65,535 pixels, the most the rasteriser can address."
+fix = "Scale the image down, or cut it into tiles with a handle each and draw them side by side."
+
+[[error]]
+code = "SYRP-GFX-0203"
+title = "Image is not premultiplied"
+severity = "error"
+cause = "ImageStore::insert was given a pixel with a red, green or blue value above its alpha, which premultiplied RGBA cannot have. The buffer most likely holds straight alpha."
+fix = "Multiply each colour channel by alpha / 255 before inserting the image."

@@ -5,12 +5,20 @@
 //! only sees numbers it handles: a shape or transform that is not finite, or a transform that
 //! flattens everything, draws nothing and clips everything away.
 
-use syrp_geom::AffineTransform;
-use syrp_gfx_api::{BlendMode, BrushRef, Op, PathEl, PathView, RenderError, StrokeRef};
+use std::sync::Arc;
+
+use syrp_geom::{AffineTransform, Point, Rect};
+use syrp_gfx_api::{
+    BlendMode, BrushRef, FontHandle, Glyph, ImageHandle, Op, PathEl, PathView, RenderError,
+    ResamplingQuality, StrokeRef,
+};
 use vello_cpu::kurbo::{self, Affine, BezPath};
-use vello_cpu::{RenderContext, peniko};
+use vello_cpu::peniko::{self, ImageSampler};
+use vello_cpu::{Image, ImageSource, Mask, Pixmap, RenderContext, RenderSettings, Resources};
 
 use crate::convert;
+use crate::glyphs::GlyphCache;
+use crate::images::ImageStore;
 
 /// Strokes are drawn at least this many physical pixels wide, so a hairline keeps about a
 /// quarter of its colour instead of fading out as the width goes to 0.
@@ -31,7 +39,10 @@ const MAX_STROKE_PIXELS: f64 = 1.0e6;
 enum Scope {
     Transform(AffineTransform),
     Clip,
-    Layer,
+    /// The mask that was in force outside.
+    Mask(Option<Mask>),
+    /// The mask that was in force outside, which applies to the layer as a whole.
+    Layer(Option<Mask>),
 }
 
 /// Plays ops into a [`RenderContext`].
@@ -44,6 +55,12 @@ pub(crate) struct Lowering<'a> {
     scopes: Vec<Scope>,
     ops: usize,
     skipped: usize,
+    images: &'a ImageStore,
+    glyphs: &'a mut GlyphCache,
+    /// The product of the open image masks, in physical pixels.
+    mask: Option<Mask>,
+    /// Draws masks; made for the first one.
+    mask_ctx: Option<RenderContext>,
 }
 
 /// How far the transform stretches the unit vector it stretches most.
@@ -51,9 +68,34 @@ fn stretch(t: &AffineTransform) -> f64 {
     0.5 * ((t.m00 + t.m11).hypot(t.m10 - t.m01) + (t.m00 - t.m11).hypot(t.m10 + t.m01))
 }
 
+/// Whether the transform is finite and maps an area onto an area.
+fn usable(t: &AffineTransform) -> bool {
+    let det = t.determinant();
+    convert::affine(t).is_finite() && det.is_finite() && det != 0.0
+}
+
+/// Whether the transform only moves by whole pixels.
+fn is_whole_translation(t: &AffineTransform) -> bool {
+    let [a, b, c, d, e, f] = convert::affine(t).as_coeffs();
+    [a, b, c, d] == [1.0, 0.0, 0.0, 1.0] && e.fract() == 0.0 && f.fract() == 0.0
+}
+
+/// A paint showing `pixmap` with its corner at the origin; `None` if it has no pixels.
+fn image_paint(pixmap: &Arc<Pixmap>, quality: ResamplingQuality) -> Option<Image> {
+    (pixmap.width() > 0 && pixmap.height() > 0).then(|| Image {
+        image: ImageSource::Pixmap(Arc::clone(pixmap)),
+        sampler: ImageSampler::new().with_quality(convert::quality(quality)),
+    })
+}
+
 impl<'a> Lowering<'a> {
     /// Starts with `root` as the outermost transform.
-    pub(crate) fn new(ctx: &'a mut RenderContext, root: AffineTransform) -> Self {
+    pub(crate) fn new(
+        ctx: &'a mut RenderContext,
+        root: AffineTransform,
+        images: &'a ImageStore,
+        glyphs: &'a mut GlyphCache,
+    ) -> Self {
         Self {
             ctx,
             path: BezPath::new(),
@@ -61,6 +103,10 @@ impl<'a> Lowering<'a> {
             scopes: Vec::new(),
             ops: 0,
             skipped: 0,
+            images,
+            glyphs,
+            mask: None,
+            mask_ctx: None,
         }
     }
 
@@ -99,11 +145,32 @@ impl<'a> Lowering<'a> {
                 brush,
                 ..
             } => self.stroke(path, stroke, brush),
-            // The image and font stores arrive with B3 and B4; until then no handle resolves.
-            Op::DrawImage { image, .. } | Op::PushClipMask { image, .. } => {
-                return Err(RenderError::UnknownImage(image));
+            Op::DrawImage {
+                image,
+                dest,
+                placement,
+                quality,
+                ..
+            } => {
+                let pixmap = self.image(image)?;
+                let size = Rect::new(0.0, 0.0, pixmap.width().into(), pixmap.height().into());
+                let fit = placement.transform_to_fit(size, dest);
+                let area = placement.apply_to(size, dest).intersection(&dest);
+                self.draw_image(&pixmap, &fit, area, quality);
             }
-            Op::DrawGlyphs { font, .. } => return Err(RenderError::UnknownFont(font)),
+            Op::DrawGlyphs {
+                font,
+                size,
+                glyphs,
+                brush,
+                ..
+            } => self.draw_glyphs(font, size, glyphs, brush)?,
+            Op::PushClipMask {
+                image, transform, ..
+            } => {
+                let pixmap = self.image(image)?;
+                self.push_mask(&pixmap, &transform);
+            }
             Op::PushClipRect { rect, .. } => {
                 let rect = convert::rect(rect);
                 if rect.is_finite() && self.visible() {
@@ -142,8 +209,11 @@ impl<'a> Lowering<'a> {
     fn push_layer(&mut self, opacity: f32, blend: BlendMode) {
         let blend = peniko::BlendMode::from(convert::mix(blend));
         self.ctx
-            .push_layer(None, Some(blend), Some(opacity), None, None);
-        self.scopes.push(Scope::Layer);
+            .push_layer(None, Some(blend), Some(opacity), self.mask.clone(), None);
+        // The layer is masked once, as a whole, so its content is drawn without the mask.
+        let outer = self.mask.take();
+        self.apply_mask();
+        self.scopes.push(Scope::Layer(outer));
     }
 
     /// Closes the innermost scope; does nothing when none is open.
@@ -151,8 +221,115 @@ impl<'a> Lowering<'a> {
         match self.scopes.pop() {
             Some(Scope::Transform(outer)) => self.transform = outer,
             Some(Scope::Clip) => self.ctx.pop_clip(),
-            Some(Scope::Layer) => self.ctx.pop_layer(),
+            Some(Scope::Mask(outer)) => {
+                self.mask = outer;
+                self.apply_mask();
+            }
+            Some(Scope::Layer(outer)) => {
+                self.ctx.pop_layer();
+                self.mask = outer;
+                self.apply_mask();
+            }
             None => {}
+        }
+    }
+
+    fn image(&self, handle: ImageHandle) -> Result<Arc<Pixmap>, RenderError> {
+        let found = self.images.get(handle).cloned();
+        found.ok_or(RenderError::UnknownImage(handle))
+    }
+
+    /// Paints `area` (user units) with `pixmap`, whose pixels `fit` maps to user units.
+    fn draw_image(
+        &mut self,
+        pixmap: &Arc<Pixmap>,
+        fit: &AffineTransform,
+        area: Rect<f32>,
+        quality: ResamplingQuality,
+    ) {
+        let area = convert::rect(area);
+        // The backend's cubic filter softens even an unscaled image; pixels that land exactly on
+        // pixels are copied instead.
+        let quality = match is_whole_translation(&fit.followed_by(&self.transform)) {
+            true => ResamplingQuality::Low,
+            false => quality,
+        };
+        let paint = image_paint(pixmap, quality);
+        if let Some(paint) = paint.filter(|_| area.is_finite() && self.visible() && usable(fit)) {
+            self.ctx.set_transform(convert::affine(&self.transform));
+            self.ctx.set_paint_transform(convert::affine(fit));
+            self.ctx.set_paint(paint);
+            self.ctx.fill_rect(&area);
+        }
+    }
+
+    fn draw_glyphs(
+        &mut self,
+        font: FontHandle,
+        size: f32,
+        glyphs: &[Glyph],
+        brush: BrushRef<'_>,
+    ) -> Result<(), RenderError> {
+        let drawable = size > 0.0 && size.is_finite();
+        if !drawable {
+            return Ok(());
+        }
+        // Resolved before looking at the brush, so an unknown font always fails.
+        let visible = self.set_brush(brush, 1.0);
+        for glyph in glyphs {
+            let outline = self.glyphs.get(font, glyph.id(), size);
+            let outline = outline.ok_or(RenderError::UnknownFont(font))?;
+            if visible && self.load_at(outline.as_view(), 1.0, glyph.origin()) {
+                self.ctx.fill_path(&self.path);
+            }
+        }
+        Ok(())
+    }
+
+    /// Opens a scope in which everything drawn is multiplied by the alpha of `pixmap`, placed by
+    /// `transform`. Outside the image nothing shows.
+    fn push_mask(&mut self, pixmap: &Arc<Pixmap>, transform: &AffineTransform) {
+        let placed = transform.followed_by(&self.transform);
+        let paint = image_paint(pixmap, ResamplingQuality::Medium);
+        let Some(paint) = paint.filter(|_| usable(&placed)) else {
+            self.clip_everything();
+            self.scopes.push(Scope::Clip);
+            return;
+        };
+        let (w, h) = (self.ctx.width(), self.ctx.height());
+        let ctx = self.mask_ctx.get_or_insert_with(|| {
+            let settings = RenderSettings {
+                num_threads: 0,
+                ..*self.ctx.render_settings()
+            };
+            RenderContext::new_with(w, h, settings)
+        });
+        ctx.reset();
+        ctx.set_transform(convert::affine(&placed));
+        ctx.set_paint(paint);
+        let (iw, ih) = (f64::from(pixmap.width()), f64::from(pixmap.height()));
+        ctx.fill_rect(&kurbo::Rect::new(0.0, 0.0, iw, ih));
+        let mut drawn = Pixmap::new(w, h);
+        ctx.render(&mut drawn, &mut Resources::new());
+
+        let mut alpha: Vec<u8> = drawn.data().iter().map(|p| p.a).collect();
+        if let Some(outer) = &self.mask {
+            for (i, a) in alpha.iter_mut().enumerate() {
+                let (x, y) = (i % usize::from(w), i / usize::from(w));
+                let product = u16::from(*a) * u16::from(outer.sample(x as u16, y as u16));
+                *a = ((product + 127) / 255) as u8;
+            }
+        }
+        let outer = self.mask.replace(Mask::from_parts(alpha, w, h));
+        self.scopes.push(Scope::Mask(outer));
+        self.apply_mask();
+    }
+
+    /// Makes the backend use the current mask for what is drawn next.
+    fn apply_mask(&mut self) {
+        match &self.mask {
+            Some(mask) => self.ctx.set_mask(mask.clone()),
+            None => self.ctx.reset_mask(),
         }
     }
 
@@ -163,8 +340,7 @@ impl<'a> Lowering<'a> {
 
     /// Whether the transform maps an area onto an area.
     fn visible(&self) -> bool {
-        let det = self.transform.determinant();
-        convert::affine(&self.transform).is_finite() && det.is_finite() && det != 0.0
+        usable(&self.transform)
     }
 
     /// Sets the transform and the paint for a shape whose coordinates are user units times
@@ -183,18 +359,20 @@ impl<'a> Lowering<'a> {
         true
     }
 
-    /// Loads `path`, multiplied by `scale`, into the scratch path and sets its fill rule. False
-    /// if the path is empty or not finite.
     fn load(&mut self, path: PathView<'_>, scale: f64) -> bool {
+        self.load_at(path, scale, Point::new(0.0, 0.0))
+    }
+
+    /// Loads `path`, moved by `origin` and multiplied by `scale`, into the scratch path and sets its fill rule. False
+    /// if the path is empty or not finite.
+    fn load_at(&mut self, path: PathView<'_>, scale: f64, origin: Point<f32>) -> bool {
         self.path.truncate(0);
-        if !path
-            .points()
-            .iter()
-            .all(|p| p.x.is_finite() && p.y.is_finite())
-        {
+        let finite = |p: &Point<f32>| p.x.is_finite() && p.y.is_finite();
+        if !path.points().iter().all(finite) || !finite(&origin) {
             return false;
         }
-        let map = |p| (convert::point(p).to_vec2() * scale).to_point();
+        let origin = convert::point(origin).to_vec2();
+        let map = |p| ((convert::point(p).to_vec2() + origin) * scale).to_point();
         let limit = MAX_CURVE_PIXELS * scale / stretch(&self.transform);
         // Whether each subpath's start and the current point are out of reach. A curve is a line
         // if any of its points is, the one it starts from included.
@@ -290,9 +468,8 @@ impl ControlLength for BezPath {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use syrp_geom::Rect;
     use syrp_gfx_api::{Colour, DisplayList};
-    use vello_cpu::{Level, RenderSettings};
+    use vello_cpu::Level;
 
     fn context() -> RenderContext {
         let settings = RenderSettings {
@@ -309,9 +486,11 @@ mod tests {
         list.push_clip_rect(Rect::new(0, 0, 4, 4));
         list.fill_rect(Rect::new(0, 0, 8, 8), Colour::BLACK);
         let mut ctx = context();
+        let (images, mut glyphs) = (ImageStore::new(), GlyphCache::new(None, 1));
         let pops = [Op::Pop, Op::Pop];
         let ops = pops.into_iter().chain(list.ops()).chain(pops);
-        let played = Lowering::new(&mut ctx, AffineTransform::IDENTITY).play(ops);
+        let played =
+            Lowering::new(&mut ctx, AffineTransform::IDENTITY, &images, &mut glyphs).play(ops);
         assert_eq!(played, Ok((6, 0)));
     }
 
@@ -319,7 +498,8 @@ mod tests {
     #[test]
     fn b2_an_unknown_op_is_counted_and_left_out() {
         let mut ctx = context();
-        let mut lowering = Lowering::new(&mut ctx, AffineTransform::IDENTITY);
+        let (images, mut glyphs) = (ImageStore::new(), GlyphCache::new(None, 1));
+        let mut lowering = Lowering::new(&mut ctx, AffineTransform::IDENTITY, &images, &mut glyphs);
         lowering.skip();
         assert_eq!(lowering.play([Op::Pop].into_iter()), Ok((1, 1)));
     }
