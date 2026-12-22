@@ -7,9 +7,12 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# A PR's newer push cancels its older run. Every push to main runs to the end in its own
+# group (per commit), because main's macOS run is the safety net for portable PRs merged
+# on green Linux and Windows.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
