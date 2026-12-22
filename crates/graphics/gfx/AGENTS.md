@@ -11,11 +11,11 @@ shape building; queries follow), `stroke` and `graphics` (the `Graphics` front-e
 | Module | What |
 |---|---|
 | `colour`, `colours`, `gradient`, `fill` | WP-3.1-02's value types |
-| `path` | `PathExt` and `RectCorners`; the arc and shape geometry is in `path/shapes.rs` |
+| `path` | `PathExt` (building, in `path/shapes.rs`), `PathQuery` (`path/query.rs`), `PathFlattener` (`path/flatten.rs`) and the per-subpath edits (`path/segments.rs`) |
 
 ## Ledger rows
 juce_graphics/Colour, juce_graphics/ColourGradient, juce_graphics/FillType (WP-3.1-02);
-juce_graphics/Path (WP-3.1-01, shape builders so far).
+juce_graphics/Path and juce_graphics/PathFlatteningIterator (WP-3.1-01).
 
 ## Invariants
 - The contract owns `Colour` storage; this crate never wraps it, it extends it with a trait.
@@ -23,6 +23,9 @@ juce_graphics/Path (WP-3.1-01, shape builders so far).
   `with_rotated_hue`, which wraps. 8-bit results round to nearest.
 - The contract owns `Path` storage too; `PathExt` only calls its public verbs.
 - Path geometry is computed in `f64` and rounded to `f32` once, when a point is recorded.
+- `PathFlattener` allocates nothing and cuts each curve into equal steps of `t`, with the count
+  from the control points' second differences: the error bound is proven, not sampled. `kurbo` is
+  not used for paths; the bound and the lazy iterator are simpler without it.
 - Closed shapes wind clockwise on screen. Cubics span at most 45 degrees of arc.
 - Colour names are JUCE's spelling (`grey`, not `gray`) and match case-insensitively.
 - Named values come from the W3C CSS Color Level 4 list, never from JUCE.
@@ -63,6 +66,11 @@ at the arc; sweeps above one turn reduce to between one and two turns; a full pi
 its hole winds the other way; non-finite angles, zero-length lines and polygons or stars with
 fewer than two points add nothing; corner sizes clamp to half a side; an arrowhead is no longer
 than its line; polygons and stars start at 12 o'clock and run clockwise.
+Queries: the default tolerances are 0.25 (testing) and 0.1 (measuring), because the documentation
+names the constants but not their values; every closed subpath flattens to a last segment that
+closes it, even one with no length; `contains` closes open subpaths, as filling does;
+`scale_to_fit` measures `tight_bounds`; `clip_line_to_fill` trims the two ends and never splits;
+`with_rounded_corners` uses true arcs that take at most half of each line.
 
 ## Gradient and fill notes
 `ColourGradient` keeps stops sorted by proportion, equal proportions in insertion order (a hard

@@ -19,19 +19,31 @@ pub(crate) const NO_DRIVER: WindowsMidiError = WindowsMidiError::WinMm {
 
 #[derive(Default)]
 pub(crate) struct State {
+    pub(crate) inputs: Vec<PortRecord>,
+    pub(crate) outputs: Vec<PortRecord>,
     pub(crate) now: f64,
     /// Every call on a port fails, as when a device was unplugged.
     pub(crate) unplugged: bool,
     /// Buffers are not taken back, as when the refill thread is starved.
     pub(crate) hold_refills: bool,
+    pub(crate) sent: Vec<Vec<u8>>,
     pub(crate) queued: VecDeque<usize>,
     /// How many times each buffer was queued.
     pub(crate) uses: [usize; BUFFER_COUNT],
     sink: Option<Arc<InputSink>>,
+    signal: Option<Arc<ChangeSignal>>,
 }
 
 #[derive(Clone, Default)]
 pub(crate) struct Mock(Arc<Mutex<State>>);
+
+pub(crate) fn record(index: u32, interface: Option<&str>, name: &str) -> PortRecord {
+    PortRecord {
+        index,
+        interface: interface.map(Into::into),
+        name: name.into(),
+    }
+}
 
 /// Waits up to ten seconds for `done`, which other threads make true.
 pub(crate) fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
@@ -43,6 +55,14 @@ pub(crate) fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
 }
 
 impl Mock {
+    /// One input and one output, both called `A`.
+    pub(crate) fn one_each() -> Self {
+        let mock = Mock::default();
+        mock.state().inputs = vec![record(0, Some("path-a"), "A")];
+        mock.state().outputs = vec![record(0, Some("path-a"), "A")];
+        mock
+    }
+
     pub(crate) fn state(&self) -> MutexGuard<'_, State> {
         self.0.lock().unwrap()
     }
@@ -84,6 +104,15 @@ impl Mock {
         wait_until("queued buffers", || self.state().queued.len() >= n);
     }
 
+    pub(crate) fn signal_change(&self) {
+        let signal = self.state().signal.clone();
+        signal.expect("a watcher")();
+    }
+
+    pub(crate) fn is_watched(&self) -> bool {
+        self.state().signal.is_some()
+    }
+
     pub(crate) fn has_input(&self) -> bool {
         self.state().sink.is_some()
     }
@@ -99,8 +128,11 @@ impl Mock {
 }
 
 impl WinMmDriver for Mock {
-    fn ports(&self, _direction: Direction) -> Vec<PortRecord> {
-        Vec::new()
+    fn ports(&self, direction: Direction) -> Vec<PortRecord> {
+        match direction {
+            Direction::Input => self.state().inputs.clone(),
+            Direction::Output => self.state().outputs.clone(),
+        }
     }
 
     fn now(&self) -> f64 {
@@ -113,11 +145,21 @@ impl WinMmDriver for Mock {
     }
 
     fn open_output(&self, _index: u32) -> Result<Box<dyn OutputPort>> {
-        Err(NO_DRIVER)
+        drop(self.call()?);
+        Ok(Box::new(MockPort(self.clone())))
     }
 
-    fn watch(&self, _signal: ChangeSignal) -> Result<Box<dyn Send>> {
-        Err(NO_DRIVER)
+    fn watch(&self, signal: ChangeSignal) -> Result<Box<dyn Send>> {
+        self.call()?.signal = Some(Arc::new(signal));
+        Ok(Box::new(MockWatch(self.clone())))
+    }
+}
+
+struct MockWatch(Mock);
+
+impl Drop for MockWatch {
+    fn drop(&mut self) {
+        self.0.state().signal = None;
     }
 }
 
@@ -141,6 +183,18 @@ impl InputPort for MockPort {
 
     fn stop(&self) -> Result<()> {
         self.0.call().map(drop)
+    }
+}
+
+impl OutputPort for MockPort {
+    fn send_short(&mut self, word: u32) -> Result<()> {
+        self.0.call()?.sent.push(word.to_le_bytes().to_vec());
+        Ok(())
+    }
+
+    fn send_long(&mut self, bytes: &[u8]) -> Result<()> {
+        self.0.call()?.sent.push(bytes.to_vec());
+        Ok(())
     }
 }
 

@@ -35,3 +35,10 @@ title = "Glyph outline could not be read"
 severity = "error"
 cause = "The font holds an outline for this glyph, but its data is damaged or uses a construct that cannot be evaluated."
 fix = "Check the font with a font validator and replace it. Glyphs that are only blank do not cause this error."
+
+[[error]]
+code = "SYRP-TEXT-0006"
+title = "No such font family"
+severity = "error"
+cause = "The font collection has no family with the name in the message. Installed fonts differ from computer to computer, and a name can differ from what other programs show."
+fix = "List the names with FontCollection::typeface_names. To look the same everywhere, bring the font with the application and add it with FontCollection::register."

@@ -5,7 +5,7 @@
 use skrifa::raw::tables::glyf::CurvePoint;
 use write_fonts::FontBuilder;
 use write_fonts::tables::cmap::Cmap;
-use write_fonts::tables::fvar::{AxisInstanceArrays, Fvar, VariationAxisRecord};
+use write_fonts::tables::fvar::{AxisInstanceArrays, Fvar, InstanceRecord, VariationAxisRecord};
 use write_fonts::tables::glyf::{GlyfLocaBuilder, Glyph, SimpleGlyph};
 use write_fonts::tables::gvar::{GlyphDelta, GlyphDeltas, GlyphVariations, Gvar};
 use write_fonts::tables::head::Head;
@@ -25,6 +25,9 @@ pub struct Os2Values {
     pub use_typo: bool,
 }
 
+/// A named instance: name id, name, `wght` value.
+pub type Instance = (u16, &'static str, f64);
+
 #[derive(Clone)]
 pub struct TestFont {
     /// Name table records: id, Windows language id, text.
@@ -32,6 +35,11 @@ pub struct TestFont {
     pub units_per_em: u16,
     pub hhea: (i16, i16, i16),
     pub os2: Option<Os2Values>,
+    /// The `OS/2` weight class, and whether the italic bit is set.
+    pub weight: u16,
+    pub italic: bool,
+    /// Named instances of a variable font.
+    pub instances: Vec<Instance>,
     /// Glyph 1 is the first of these, glyph 2 the second, and so on.
     pub chars: Vec<char>,
     /// Adds a `wght` axis (100, 400, 900) that widens every box by 200 units at 900, and a `wdth`
@@ -51,6 +59,9 @@ impl TestFont {
             units_per_em: 1000,
             hhea: (800, -200, 0),
             os2: None,
+            weight: 400,
+            italic: false,
+            instances: vec![],
             chars: chars.chars().collect(),
             variable: false,
             cff: false,
@@ -86,18 +97,27 @@ impl TestFont {
         let glyphs = self.chars.iter().zip(1..);
         font.add_table(&Cmap::from_mappings(glyphs.map(|(c, g)| (*c, GlyphId::new(g)))).unwrap())
             .unwrap();
-        if let Some(values) = self.os2 {
+        if self.os2.is_some() || self.weight != 400 || self.italic {
+            let values = self.os2.unwrap_or(Os2Values {
+                typo: self.hhea,
+                win: (0, 0),
+                use_typo: false,
+            });
+            let mut fs_selection = SelectionFlags::empty();
+            if values.use_typo {
+                fs_selection.insert(SelectionFlags::USE_TYPO_METRICS);
+            }
+            if self.italic {
+                fs_selection.insert(SelectionFlags::ITALIC);
+            }
             let os2 = Os2 {
+                us_weight_class: self.weight,
                 s_typo_ascender: values.typo.0,
                 s_typo_descender: values.typo.1,
                 s_typo_line_gap: values.typo.2,
                 us_win_ascent: values.win.0,
                 us_win_descent: values.win.1,
-                fs_selection: if values.use_typo {
-                    SelectionFlags::USE_TYPO_METRICS
-                } else {
-                    SelectionFlags::empty()
-                },
+                fs_selection,
                 ..Default::default()
             };
             font.add_table(&os2).unwrap();
@@ -105,6 +125,11 @@ impl TestFont {
         let mut names = self.names.clone();
         if self.variable {
             names.push((256, ENGLISH, "Weight".into()));
+            names.extend(
+                self.instances
+                    .iter()
+                    .map(|(id, name, _)| (*id, ENGLISH, (*name).into())),
+            );
         }
         let mut records: Vec<_> = (names.into_iter())
             .map(|(id, language, text)| {
@@ -173,7 +198,15 @@ impl TestFont {
             axis(b"wght", 100.0, 400.0, 900.0, 256),
             axis(b"wdth", 50.0, 100.0, 200.0, 999),
         ];
-        font.add_table(&Fvar::new(AxisInstanceArrays::new(axes, vec![])))
+        let instances = (self.instances.iter())
+            .map(|(name, _, weight)| InstanceRecord {
+                subfamily_name_id: NameId::new(*name),
+                flags: 0,
+                coordinates: vec![Fixed::from_f64(*weight), Fixed::from_f64(100.0)],
+                post_script_name_id: None,
+            })
+            .collect();
+        font.add_table(&Fvar::new(AxisInstanceArrays::new(axes, instances)))
             .unwrap();
         let variations = (0..=self.chars.len() as u32)
             .map(|glyph| {

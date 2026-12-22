@@ -226,3 +226,21 @@ pub(crate) fn axes_of(font: &FontRef<'_>) -> Box<[VariationAxis]> {
     axes.sort_by_key(|axis| axis.tag);
     axes.into_boxed_slice()
 }
+
+/// A named instance: its name, and its settings sorted by tag.
+pub(crate) type NamedInstance = (String, Vec<FontVariation>);
+
+/// The font's named instances, in the font's order. Instances without a name are left out.
+pub(crate) fn instances_of(font: &FontRef<'_>) -> Box<[NamedInstance]> {
+    let tags: Vec<_> = (font.axes().iter())
+        .map(|axis| FontTag(axis.tag().to_be_bytes()))
+        .collect();
+    let named = font.named_instances().iter().filter_map(|instance| {
+        let name = crate::typeface::name_string(font, instance.subfamily_name_id())?;
+        let values = tags.iter().zip(instance.user_coords());
+        let mut settings: Vec<_> = values.map(|(tag, v)| FontVariation::new(*tag, v)).collect();
+        settings.sort();
+        Some((name, settings))
+    });
+    named.collect()
+}

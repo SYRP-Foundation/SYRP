@@ -19,7 +19,7 @@
 //! - [`MemoryMappedFile`]: a file's bytes as a slice.
 //! - [`GzipCompressorOutputStream`] and [`GzipDecompressorInputStream`]: zlib, gzip and raw
 //!   deflate streams.
-//! - [`ZipFile`] and [`ZipEntry`]: reading zip archives.
+//! - [`ZipFile`], [`ZipEntry`] and [`ZipBuilder`]: reading, extracting and writing zip archives.
 //! - [`IoError`]: the error type, with `SYRP-IO-*` codes, convertible to and from
 //!   [`std::io::Error`].
 //!
@@ -55,6 +55,8 @@ mod subregion;
 mod temporary_file;
 mod volume;
 mod zip;
+mod zip_builder;
+mod zip_extract;
 
 pub use buffered::BufferedInputStream;
 pub use directory::{DirectoryEntry, FileKinds, RangedDirectoryIterator};
@@ -74,3 +76,5 @@ pub use source::InputSource;
 pub use subregion::SubregionStream;
 pub use temporary_file::{TemporaryFile, TemporaryFileOptions};
 pub use zip::{ZipEntry, ZipFile};
+pub use zip_builder::ZipBuilder;
+pub use zip_extract::{FollowSymlinks, OverwriteFiles};

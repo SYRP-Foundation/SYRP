@@ -9,8 +9,9 @@ use crate::input::InputSink;
 
 pub(crate) type Result<T> = std::result::Result<T, WindowsMidiError>;
 
-/// SysEx buffers each input keeps with the driver.
-pub(crate) const BUFFER_COUNT: usize = 8;
+/// SysEx buffers each input keeps with the driver: enough that a burst from a virtual port,
+/// far faster than a cable, does not use them up before the refill thread runs.
+pub(crate) const BUFFER_COUNT: usize = 32;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Direction {

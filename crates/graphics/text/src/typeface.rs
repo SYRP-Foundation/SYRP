@@ -15,9 +15,10 @@ use skrifa::{FontRef, MetadataProvider};
 use syrp_gfx_api::Path;
 
 use crate::metrics::MetricsTable;
-use crate::variation::axes_of;
+use crate::variation::{NamedInstance, axes_of, instances_of};
 use crate::{
-    FontTag, FontVariation, TextError, TypefaceMetrics, TypefaceMetricsKind, VariationAxis,
+    FontCollection, FontTag, FontVariation, TextError, TypefaceMetrics, TypefaceMetricsKind,
+    VariationAxis,
 };
 
 /// The number of a glyph in its typeface. Glyph 0 is the missing-glyph shape.
@@ -91,6 +92,7 @@ struct Inner {
     charmap: MappingIndex,
     metrics: MetricsTable,
     axes: Box<[VariationAxis]>,
+    instances: Box<[NamedInstance]>,
 }
 
 impl Typeface {
@@ -113,11 +115,7 @@ impl Typeface {
         face_index: u32,
     ) -> Result<Self, TextError> {
         let bytes = data.as_ref();
-        let file = FileRef::new(bytes).map_err(read_error)?;
-        let count = match &file {
-            FileRef::Font(_) => 1,
-            FileRef::Collection(fonts) => fonts.len(),
-        };
+        let count = Self::face_count(bytes)?;
         if face_index >= count {
             return Err(TextError::FaceIndex {
                 index: face_index,
@@ -151,6 +149,7 @@ impl Typeface {
             charmap: MappingIndex::new(&font),
             metrics,
             axes: axes_of(&font),
+            instances: instances_of(&font),
             data: Box::new(data),
         })))
     }
@@ -174,6 +173,44 @@ impl Typeface {
             reason: error.to_string(),
         })?;
         Self::from_bytes(data, face_index)
+    }
+
+    /// The installed face of `family` that fits `style` best, from
+    /// [`FontCollection::system`]. A variable font comes back at its default settings:
+    /// [`FontCollection::find`] also gives the settings that make up the style.
+    ///
+    /// # Errors
+    /// [`TextError::NoSuchFamily`] when no family of that name is installed.
+    ///
+    /// ```no_run
+    /// # fn main() -> Result<(), syrp_text::TextError> {
+    /// let face = syrp_text::Typeface::from_system("Helvetica", "Bold")?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    #[doc(alias = "createSystemTypefaceFor")]
+    pub fn from_system(family: &str, style: &str) -> Result<Self, TextError> {
+        let found = FontCollection::system().find(family, style);
+        found
+            .map(|found| found.typeface().clone())
+            .ok_or_else(|| TextError::NoSuchFamily {
+                family: family.to_owned(),
+            })
+    }
+
+    /// How many faces a font file has: 1, or more for a collection.
+    ///
+    /// # Errors
+    /// [`TextError::Malformed`].
+    ///
+    /// ```
+    /// assert!(syrp_text::Typeface::face_count(b"not a font").is_err());
+    /// ```
+    pub fn face_count(data: &[u8]) -> Result<u32, TextError> {
+        Ok(match FileRef::new(data).map_err(read_error)? {
+            FileRef::Font(_) => 1,
+            FileRef::Collection(fonts) => fonts.len(),
+        })
     }
 
     /// The font family, such as `Noto Sans`: the typographic family name when the font has
@@ -370,6 +407,29 @@ impl Typeface {
     #[doc(alias = "getMetrics")]
     pub fn metrics(&self, kind: TypefaceMetricsKind) -> TypefaceMetrics {
         self.0.metrics.get(kind, cfg!(windows))
+    }
+
+    /// The named instances of a variable font: name, and settings sorted by tag.
+    pub(crate) fn instances(&self) -> &[NamedInstance] {
+        &self.0.instances
+    }
+
+    /// The settings as the font will take them: for its own axes only, clamped to their range,
+    /// the last one of each axis, sorted by tag. Settings equal to the default are left out.
+    pub(crate) fn supported(&self, variations: &[FontVariation]) -> Vec<FontVariation> {
+        let mut kept = Vec::new();
+        for axis in self.variation_axes() {
+            let mut settings = variations.iter().rev();
+            let Some(set) = settings.find(|v| v.tag() == axis.tag() && !v.value().is_nan()) else {
+                continue;
+            };
+            // Not `clamp`, which panics when a damaged font has its limits the wrong way round.
+            let value = set.value().min(axis.max()).max(axis.min());
+            if value != axis.default_value() {
+                kept.push(FontVariation::new(axis.tag(), value));
+            }
+        }
+        kept
     }
 
     /// The parsed font. `from_bytes` has parsed the same bytes, so this is `Some` unless the
