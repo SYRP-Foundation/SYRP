@@ -1,10 +1,8 @@
 //! Temporary measurements; never merged.
 #![cfg(target_os = "macos")]
-#[path = "core_audio.rs"]
-mod core_audio;
+mod common;
 use common::*;
-use core_audio::common;
-use core_audio::common::apple::*;
+use common::apple::*;
 use std::fmt::Write;
 use std::io::Cursor;
 use syrp_format_api::{AudioFormat, AudioReader};
