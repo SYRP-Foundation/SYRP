@@ -284,3 +284,48 @@ fn b5_sample_document_parses() {
     assert_eq!(root.string_attribute("b"), Some("A"));
     assert_eq!(root.all_sub_text(), "<raw>\n  t<ext\u{e9}");
 }
+
+fn lenient(text: &str) -> Result<XmlElement, syrp_var::VarError> {
+    XmlDocument::new(text)
+        .allow_juce_names(true)
+        .document_element()
+}
+
+#[test]
+fn b1_digit_first_names_parse_only_when_lenient() {
+    let text = r#"<1stTrack 2nd="x"/>"#;
+    assert!(XmlDocument::parse(text).is_err());
+    let root = lenient(text).expect("lenient");
+    assert_eq!(root.tag_name(), "1stTrack");
+    assert_eq!(root.string_attribute("2nd"), Some("x"));
+
+    let nested = r#"<a><1b -c="1">t</1b><3/></a>"#;
+    assert!(XmlDocument::parse(nested).is_err());
+    let root = lenient(nested).expect("lenient");
+    assert_eq!(root.num_children(), 2);
+    assert_eq!(root.child_element_all_sub_text("1b", ""), "t");
+}
+
+#[test]
+fn b1_a_name_invalid_under_the_lenient_rule_is_var_0004() {
+    for text in ["<.a/>", "< a/>", "<a .b='1'/>", "<a></.a>", "<a><%b/></a>"] {
+        let error = lenient(text).expect_err(text);
+        assert_eq!(error.code().as_str(), "SYRP-VAR-0004", "{text}");
+        assert_eq!(error.line(), 1, "{text}");
+    }
+}
+
+#[test]
+fn b1_other_rules_are_unchanged_when_lenient() {
+    for (text, code) in [
+        ("<1a></a>", "SYRP-VAR-0005"),
+        ("<a 1b='1' 1b='2'/>", "SYRP-VAR-0005"),
+        ("<a>&nope;</a>", "SYRP-VAR-0005"),
+        ("<a b c='1'/>", "SYRP-VAR-0005"),
+        ("<?1x?><a/>", "SYRP-VAR-0005"),
+        ("<a/><1b/>", "SYRP-VAR-0007"),
+    ] {
+        let error = lenient(text).expect_err(text);
+        assert_eq!(error.code().as_str(), code, "{text}");
+    }
+}

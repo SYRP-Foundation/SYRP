@@ -1,11 +1,11 @@
 //! [`XmlAttribute`] and the attribute methods of [`XmlElement`].
 
-use super::{XmlElement, check_name};
+use super::{XmlElement, check_juce_name, check_name};
 use crate::VarError;
 use crate::convert::{text_as_bool, text_as_f64, text_as_i32};
 
-/// One `name="value"` attribute of an [`XmlElement`]. The name is a valid XML name; the value
-/// is any text (entities already decoded).
+/// One `name="value"` attribute of an [`XmlElement`]. The name is a valid XML name, or a JUCE
+/// name where the caller asked for those (see [`XmlElement`]); the value is any text (entities already decoded).
 ///
 /// ```
 /// use syrp_var::xml::XmlElement;
@@ -132,7 +132,9 @@ impl XmlElement {
     /// Sets an attribute. Replacing one keeps its position; a new one is appended.
     ///
     /// # Errors
-    /// `SYRP-VAR-0004` when `name` is not a valid XML name; nothing changes.
+    /// `SYRP-VAR-0004` when there is no attribute `name` yet and it is not a valid XML name;
+    /// nothing changes. An attribute that a lenient read or
+    /// [`set_attribute_lenient`](XmlElement::set_attribute_lenient) added can be replaced here.
     ///
     /// ```
     /// use syrp_var::{Identifier, xml::XmlElement};
@@ -152,14 +154,46 @@ impl XmlElement {
         name: impl AsRef<str>,
         value: impl IntoAttributeValue,
     ) -> Result<(), VarError> {
-        let name = name.as_ref();
-        check_name(name)?;
-        let value = value.into_attribute_value();
+        self.put_attribute(name.as_ref(), value, check_name)
+    }
+
+    /// [`set_attribute`](XmlElement::set_attribute) for JUCE's names, which may start with a
+    /// digit or `-` (see [`is_valid_juce_xml_name`](super::is_valid_juce_xml_name)).
+    ///
+    /// # Errors
+    /// `SYRP-VAR-0004` when `name` is not a name even under that rule; nothing changes.
+    ///
+    /// ```
+    /// use syrp_var::xml::XmlElement;
+    /// let mut e = XmlElement::new("a")?;
+    /// e.set_attribute_lenient("2nd", "x")?;
+    /// assert_eq!(e.string_attribute("2nd"), Some("x"));
+    /// assert!(e.set_attribute_lenient("2 nd", "x").is_err());
+    /// # Ok::<(), syrp_var::VarError>(())
+    /// ```
+    pub fn set_attribute_lenient(
+        &mut self,
+        name: impl AsRef<str>,
+        value: impl IntoAttributeValue,
+    ) -> Result<(), VarError> {
+        self.put_attribute(name.as_ref(), value, check_juce_name)
+    }
+
+    /// Replaces the attribute `name`, or appends it if `check` allows the name.
+    fn put_attribute(
+        &mut self,
+        name: &str,
+        value: impl IntoAttributeValue,
+        check: fn(&str) -> Result<(), VarError>,
+    ) -> Result<(), VarError> {
         match self.attributes.iter_mut().find(|a| a.name == name) {
-            Some(existing) => existing.value = value,
-            None => self
-                .attributes
-                .push(XmlAttribute::with_valid_name(name.to_owned(), value)),
+            Some(existing) => existing.value = value.into_attribute_value(),
+            None => {
+                check(name)?;
+                let value = value.into_attribute_value();
+                self.attributes
+                    .push(XmlAttribute::with_valid_name(name.to_owned(), value));
+            }
         }
         Ok(())
     }

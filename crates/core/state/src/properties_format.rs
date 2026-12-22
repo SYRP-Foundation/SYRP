@@ -99,11 +99,19 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<Pairs, StateError> {
     } else if bytes.starts_with(&MAGIC) {
         decode_binary(bytes)?
     } else {
-        let xml = XmlDocument::parse_bytes(bytes).map_err(|_| INVALID)?;
+        let xml = XmlDocument::parse_bytes(bytes);
+        // JUCE's layout may hold nested XML with names that only JUCE allows. Syrp's own layout
+        // stays strict.
         #[cfg(feature = "juce-compat")]
-        if let Some(pairs) = juce_properties::decode_xml(&xml) {
+        if let Some(pairs) = match &xml {
+            Ok(xml) => juce_properties::decode_xml(xml),
+            Err(_) => juce_properties::parse_bytes(bytes)
+                .ok()
+                .and_then(|xml| juce_properties::decode_xml(&xml)),
+        } {
             return Ok(pairs);
         }
+        let xml = xml.map_err(|_| INVALID)?;
         if !xml.has_tag_name(ROOT_TAG) {
             return Err(INVALID);
         }

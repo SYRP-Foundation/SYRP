@@ -3,14 +3,20 @@
 use std::fmt;
 
 use super::attribute::XmlAttribute;
-use super::check_name;
 use super::node::{NodeRepr, XmlNode};
+use super::{check_juce_name, check_name};
 use crate::VarError;
 
 /// An XML element: a tag name, an ordered list of attributes and an ordered list of children
 /// ([`XmlNode`]s, each an element or text).
 ///
-/// The tag name is always a valid XML name (see [`is_valid_xml_name`](super::is_valid_xml_name)).
+/// Tag and attribute names are valid XML names (see
+/// [`is_valid_xml_name`](super::is_valid_xml_name)), unless they were given to
+/// [`new_lenient`](XmlElement::new_lenient) or
+/// [`set_attribute_lenient`](XmlElement::set_attribute_lenient), or read with
+/// [`XmlDocument::allow_juce_names`](super::XmlDocument::allow_juce_names). Those follow
+/// [`is_valid_juce_xml_name`](super::is_valid_juce_xml_name), and text holding such a name is not
+/// XML that other readers accept.
 /// Unlike JUCE's `XmlElement`, siblings are not linked: iterate a parent's
 /// [`children`](XmlElement::children) or [`child_elements`](XmlElement::child_elements) instead
 /// of following `getNextElement`.
@@ -78,6 +84,24 @@ impl XmlElement {
     /// ```
     pub fn new(tag: &str) -> Result<Self, VarError> {
         check_name(tag)?;
+        Ok(Self::with_valid_tag(tag.to_owned()))
+    }
+
+    /// [`new`](XmlElement::new) for JUCE's names, which may start with a digit or `-` (see
+    /// [`is_valid_juce_xml_name`](super::is_valid_juce_xml_name)).
+    ///
+    /// # Errors
+    /// `SYRP-VAR-0004` when `tag` is not a name even under that rule.
+    ///
+    /// ```
+    /// use syrp_var::xml::{TextFormat, XmlElement};
+    /// let e = XmlElement::new_lenient("1stTrack")?;
+    /// assert_eq!(e.to_string(&TextFormat::new().single_line().without_header()), "<1stTrack/>");
+    /// assert!(XmlElement::new_lenient("1st track").is_err());
+    /// # Ok::<(), syrp_var::VarError>(())
+    /// ```
+    pub fn new_lenient(tag: &str) -> Result<Self, VarError> {
+        check_juce_name(tag)?;
         Ok(Self::with_valid_tag(tag.to_owned()))
     }
 

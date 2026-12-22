@@ -154,10 +154,8 @@ fn b5_files_from_juce_open_with_the_same_values() {
         let binary = load(&unhex(&text(&field(&row, "binary")))).unwrap();
         let compressed = load(&unhex(&text(&field(&row, "compressed")))).unwrap();
         assert_eq!(compressed, binary, "{name}");
-        // JUCE made `<3/>` of `<3`, and `syrp_var` does not read that tag: see AGENTS.md.
-        let xml = text(&field(&row, "xml"));
-        assert_eq!(load(xml.as_bytes()).is_none(), xml.contains("<3/>"));
-        let xml = load(xml.replace("<3/>", "<A/>").as_bytes()).unwrap();
+        // JUCE made `<3/>` of `<3`; only the lenient names read that tag.
+        let xml = load(text(&field(&row, "xml")).as_bytes()).unwrap();
         let keys = |pairs: &Pairs| pairs.iter().map(|(k, _)| k.clone()).collect::<Vec<_>>();
         assert_eq!(keys(&xml), keys(&binary), "{name}");
         // Saved and read again, nothing changes any more.
@@ -313,4 +311,30 @@ proptest! {
         // Only the line end after the XML root may be missing.
         prop_assert!(load(&whole[..end]).is_none() || pick == 0 && end + 2 >= whole.len());
     }
+}
+
+#[test]
+fn b3_a_settings_file_with_digit_first_names_in_nested_xml_opens() {
+    let file = TemporaryFile::new(".settings", Default::default()).unwrap();
+    let bytes = "<PROPERTIES><VALUE name=\"1stTrack\"><T 1a=\"1\"/></VALUE></PROPERTIES>";
+    file.file().replace_with_data(bytes.as_bytes()).unwrap();
+    let settings = open(file.file(), StorageFormat::JuceXml);
+    assert!(settings.is_valid_file());
+    let properties = settings.properties();
+    assert_eq!(
+        properties.value("1stTrack").as_deref(),
+        Some("<T 1a=\"1\"/>")
+    );
+    let nested = properties.xml_value("1stTrack").expect("lenient");
+    assert_eq!(nested.string_attribute("1a"), Some("1"));
+
+    // Saved again, the value is nested as before, not escaped.
+    let saved = save(&properties.all_properties(), StorageFormat::JuceXml).unwrap();
+    assert!(String::from_utf8(saved).unwrap().contains("<T 1a=\"1\"/>"));
+}
+
+#[test]
+fn b3_syrp_layouts_stay_strict() {
+    let file = "<properties><value name=\"a\" val=\"1\"/><1x/></properties>";
+    assert_eq!(load(file.as_bytes()), None);
 }

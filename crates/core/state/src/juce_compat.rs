@@ -100,8 +100,12 @@
 //!   a string property whose own name starts with `base64:` may be read as a memory block
 //!   (`name_base64_prefix`).
 //! - Objects cannot be written as XML. JUCE writes their memory address.
-//! - Names that XML does not allow are an error. JUCE writes them, and reads back a name that
-//!   starts with a digit (`name_with_digit_first`) but not one with a space (`name_with_space`).
+//! - Writing a name that XML does not allow is an error. JUCE writes them, and reads back a name
+//!   that starts with a digit (`name_with_digit_first`) but not one with a space
+//!   (`name_with_space`).
+//! - XML with digit-first names is read when parsed with
+//!   [`XmlDocument::allow_juce_names`](syrp_var::XmlDocument::allow_juce_names), as the settings
+//!   file readers do. Parse JUCE XML that way before [`from_xml`].
 //! - Names outside ASCII are kept, although JUCE cannot read back the ones it wrote
 //!   (`names_unicode`).
 //!

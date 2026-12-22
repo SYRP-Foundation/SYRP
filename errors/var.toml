@@ -25,8 +25,8 @@ fix = "Break the cycle by removing the property that refers back to an enclosing
 code = "SYRP-VAR-0004"
 title = "Invalid XML name"
 severity = "error"
-cause = "An XmlElement tag name or attribute name is not an XML 1.0 `Name`: it is empty, starts with a digit, `-` or `.`, or contains a space or another character the production does not allow."
-fix = "Use a name that starts with a letter, `_` or `:` and continues with letters, digits, `-`, `.`, `_` or `:`. syrp_var::xml::is_valid_xml_name checks a name before use."
+cause = "An XmlElement tag name or attribute name is not an XML 1.0 `Name`: it is empty, starts with a digit, `-` or `.`, or contains a space or another character the production does not allow. With the lenient rule for JUCE's XML, a leading digit or `-` is allowed and the other limits remain."
+fix = "Use a name that starts with a letter, `_` or `:` and continues with letters, digits, `-`, `.`, `_` or `:`. syrp_var::xml::is_valid_xml_name checks a name before use. For XML that JUCE wrote with digit-first names, use XmlDocument::allow_juce_names."
 
 [[error]]
 code = "SYRP-VAR-0005"

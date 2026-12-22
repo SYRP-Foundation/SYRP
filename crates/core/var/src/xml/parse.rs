@@ -4,9 +4,11 @@
 use std::borrow::Cow;
 
 use super::attribute::XmlAttribute;
-use super::{XmlElement, XmlNode, is_name_char, is_name_start};
+use super::{XmlElement, XmlNode, is_juce_name_start, is_name_char, is_name_start};
 use crate::VarError;
-use crate::error::{MALFORMED_XML, UNSUPPORTED_ENCODING, XML_ROOT_COUNT, XML_TOO_LARGE};
+use crate::error::{
+    INVALID_XML_NAME, MALFORMED_XML, UNSUPPORTED_ENCODING, XML_ROOT_COUNT, XML_TOO_LARGE,
+};
 
 /// Parses XML text into an [`XmlElement`] tree.
 ///
@@ -21,7 +23,7 @@ use crate::error::{MALFORMED_XML, UNSUPPORTED_ENCODING, XML_ROOT_COUNT, XML_TOO_
 ///
 /// Errors carry a code and the 1-based line and column: `SYRP-VAR-0005` for text that is not
 /// well-formed (mismatched or unclosed tags, an undefined entity, a duplicate attribute, an
-/// invalid name...), `SYRP-VAR-0007` for no root element or more than one, `SYRP-VAR-0006` for
+/// invalid name...; see [`allow_juce_names`](XmlDocument::allow_juce_names)), `SYRP-VAR-0007` for no root element or more than one, `SYRP-VAR-0006` for
 /// an encoding other than UTF-8 or UTF-16 ([`XmlDocument::parse_bytes`]).
 ///
 /// Syrp's choices where JUCE's documentation is silent: character references may name any
@@ -51,6 +53,7 @@ pub struct XmlDocument<'a> {
     input: Input<'a>,
     ignore_empty_text: bool,
     only_outer: bool,
+    juce_names: bool,
 }
 
 /// What an [`XmlDocument`] reads.
@@ -92,6 +95,7 @@ impl<'a> XmlDocument<'a> {
             input,
             ignore_empty_text: true,
             only_outer: false,
+            juce_names: false,
         }
     }
 
@@ -126,6 +130,28 @@ impl<'a> XmlDocument<'a> {
         self
     }
 
+    /// Whether element and attribute names may follow the lenient rule of
+    /// [`is_valid_juce_xml_name`](super::is_valid_juce_xml_name), so that they may start with a
+    /// digit or `-`, as in XML that JUCE wrote. Off by default. Turn it on only for such input.
+    ///
+    /// Nothing else is relaxed, and processing instruction targets stay XML names. With the
+    /// option on, a name that even this rule rejects is `SYRP-VAR-0004` (off, it is
+    /// `SYRP-VAR-0005` as other malformed text is).
+    ///
+    /// ```
+    /// use syrp_var::{Diagnostic, xml::XmlDocument};
+    /// let text = r#"<1stTrack 2nd="x"/>"#;
+    /// assert_eq!(XmlDocument::parse(text).unwrap_err().code().as_str(), "SYRP-VAR-0005");
+    /// let root = XmlDocument::new(text).allow_juce_names(true).document_element()?;
+    /// assert_eq!((root.tag_name(), root.string_attribute("2nd")), ("1stTrack", Some("x")));
+    /// # Ok::<(), syrp_var::VarError>(())
+    /// ```
+    #[must_use]
+    pub fn allow_juce_names(mut self, allow: bool) -> Self {
+        self.juce_names = allow;
+        self
+    }
+
     /// Parses the input and returns its root element.
     ///
     /// # Errors
@@ -148,6 +174,7 @@ impl<'a> XmlDocument<'a> {
             pos: 0,
             ignore_empty_text: self.ignore_empty_text,
             only_outer: self.only_outer,
+            juce_names: self.juce_names,
         }
         .document()
     }
@@ -328,6 +355,7 @@ struct Parser<'t> {
     pos: usize,
     ignore_empty_text: bool,
     only_outer: bool,
+    juce_names: bool,
 }
 
 impl<'t> Parser<'t> {
@@ -362,11 +390,25 @@ impl<'t> Parser<'t> {
         }
     }
 
+    /// An element or attribute name, under the rule the options choose.
     fn name(&mut self) -> Result<&'t str, VarError> {
+        if self.juce_names {
+            self.name_starting(is_juce_name_start, INVALID_XML_NAME)
+        } else {
+            self.name_starting(is_name_start, MALFORMED_XML)
+        }
+    }
+
+    /// A name whose first character passes `starts`; `code` is the error when it does not.
+    fn name_starting(
+        &mut self,
+        starts: fn(char) -> bool,
+        code: syrp_error::ErrorCode,
+    ) -> Result<&'t str, VarError> {
         let rest = self.rest();
         let mut chars = rest.char_indices();
-        if !chars.next().is_some_and(|(_, c)| is_name_start(c)) {
-            return Err(self.malformed(self.pos, "expected an XML name"));
+        if !chars.next().is_some_and(|(_, c)| starts(c)) {
+            return Err(self.error_at(self.pos, code, "expected an XML name".into()));
         }
         let end = chars
             .find(|&(_, c)| !is_name_char(c))
@@ -517,7 +559,7 @@ impl<'t> Parser<'t> {
         } else if rest.starts_with("<?") {
             let at = self.pos;
             self.pos += 2;
-            self.name()?;
+            self.name_starting(is_name_start, MALFORMED_XML)?;
             self.pos = at;
             self.skip_past(2, "?>", "processing instruction")?;
         } else if doctype_allowed && rest.starts_with("<!DOCTYPE") {

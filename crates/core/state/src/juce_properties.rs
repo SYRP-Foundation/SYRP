@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use syrp_var::{XmlDocument, XmlElement};
+use syrp_var::{VarError, XmlDocument, XmlElement};
 
 use crate::juce_binary::{deflate, inflate};
 use crate::juce_text::{document, single_line};
@@ -81,7 +81,17 @@ fn as_element(value: &str) -> Option<XmlElement> {
     if !value.trim_start().starts_with('<') {
         return None;
     }
-    XmlDocument::parse(value).ok()
+    XmlDocument::new(value)
+        .allow_juce_names(true)
+        .document_element()
+        .ok()
+}
+
+/// Parses a file that JUCE wrote, whose names may start with a digit.
+pub(crate) fn parse_bytes(bytes: &[u8]) -> Result<XmlElement, VarError> {
+    XmlDocument::from_bytes(bytes)
+        .allow_juce_names(true)
+        .document_element()
 }
 
 /// Reads JUCE's two binary layouts, or gives `None` for anything else.

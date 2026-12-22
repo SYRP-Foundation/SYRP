@@ -1,0 +1,1 @@
+{"wp": "WP-1.1-18", "kind": "added", "summary": "syrp-var reads and builds XML with JUCE names that start with a digit, on request; syrp-state opens JUCE settings files that use them."}
