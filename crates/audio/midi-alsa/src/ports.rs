@@ -69,8 +69,17 @@ impl PortDesc {
 /// so on for further ports of the same names. `%`, `/` and `#` in names are written as `%25`,
 /// `%2F` and `%23`, so different names never give the same id.
 pub(crate) fn device_id(client_name: &str, port_name: &str, nth: usize) -> DeviceId {
-    let mut id = String::from("alsa-seq:");
-    for (i, name) in [client_name, port_name].into_iter().enumerate() {
+    escaped_id("alsa-seq:", client_name, port_name, nth)
+}
+
+/// The id of the `nth` UMP endpoint with this name and product instance id, in the same form.
+pub(crate) fn ump_device_id(name: &str, product_instance_id: &str, nth: usize) -> DeviceId {
+    escaped_id("alsa-ump:", name, product_instance_id, nth)
+}
+
+fn escaped_id(prefix: &str, first: &str, second: &str, nth: usize) -> DeviceId {
+    let mut id = String::from(prefix);
+    for (i, name) in [first, second].into_iter().enumerate() {
         if i == 1 {
             id.push('/');
         }

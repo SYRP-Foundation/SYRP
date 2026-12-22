@@ -21,6 +21,11 @@ use crate::backend::{self, Backend, EAGAIN, EINTR, ENOMEM, Seq};
 use crate::event::{Addr, Received, SeqEvent, kind};
 use crate::ports::{Direction, PortDesc};
 
+mod api;
+mod ump;
+
+pub use ump::{UmpInput, UmpInputCallback, UmpOutput};
+
 /// Events that may wait for this client; the sequencer's documented maximum is 2000.
 const INPUT_POOL: usize = 2000;
 /// alsa-lib's input buffer. It must hold the longest event that fits the pool.
@@ -268,26 +273,8 @@ impl Seq for LinuxSeq {
         let Some(event) = (unsafe { event.as_ref() }) else {
             return Ok(None);
         };
-        // SAFETY: every field of the data union is plain bytes, all of them initialised.
-        let data = unsafe { event.data.raw8 }.d;
-        let ext = if event.type_ == kind::SYSEX {
-            // SAFETY: a SysEx event is of variable length, so `ext` is the active field.
-            unsafe { variable_data(event.data.ext) }
-        } else {
-            Vec::new()
-        };
-        Ok(Some(Received {
-            source: Addr {
-                client: event.source.client,
-                port: event.source.port,
-            },
-            port: event.dest.port,
-            event: SeqEvent {
-                kind: event.type_,
-                data,
-                ext,
-            },
-        }))
+        // SAFETY: `event` is as alsa-lib returned it, and still valid.
+        Ok(Some(unsafe { received(event) }))
     }
 
     fn send(&mut self, port: u8, event: &SeqEvent<&[u8]>) -> Result<(), i32> {
@@ -326,6 +313,34 @@ impl Seq for LinuxSeq {
     }
 }
 
+/// Copies an event.
+///
+/// # Safety
+/// alsa-lib returned `event`, and there has been no other input call since.
+unsafe fn received(event: &alsa::snd_seq_event_t) -> Received {
+    // SAFETY: every field of the data union is plain bytes, all of them initialised.
+    let data = unsafe { event.data.raw8 }.d;
+    let ext = if event.type_ == kind::SYSEX {
+        // SAFETY: a SysEx event is of variable length, so `ext` is the active field, and the
+        // caller guarantees that its bytes are still valid.
+        unsafe { variable_data(event.data.ext) }
+    } else {
+        Vec::new()
+    };
+    Received {
+        source: Addr {
+            client: event.source.client,
+            port: event.source.port,
+        },
+        port: event.dest.port,
+        event: SeqEvent {
+            kind: event.type_,
+            data,
+            ext,
+        },
+    }
+}
+
 /// Copies the bytes of a variable-length event.
 ///
 /// # Safety
@@ -352,36 +367,55 @@ fn monotonic_seconds() -> f64 {
     time.tv_sec as f64 + time.tv_nsec as f64 / 1e9
 }
 
-/// The receive thread's body: waits for events until the other end of `stop` closes.
-fn receive(backend: &Backend<LinuxSeq>, mut fds: Vec<libc::pollfd>, stop: &PipeReader) {
+/// Starts a thread that calls `ready` whenever one of `fds` is, until the returned `Receiver`
+/// is dropped or `ready` fails. `ready` returns how much it has read. The descriptors must stay
+/// open as long as `ready` exists.
+fn receive(
+    mut fds: Vec<libc::pollfd>,
+    mut ready: impl FnMut() -> Result<usize, i32> + Send + 'static,
+) -> Result<Receiver, AlsaMidiError> {
+    let (stop, writer) = pipe().map_err(|_| AlsaMidiError::ThreadStart)?;
     fds.push(libc::pollfd {
         fd: stop.as_raw_fd(),
         events: libc::POLLIN,
         revents: 0,
     });
-    loop {
-        // SAFETY: `fds` is a valid array of its length. The descriptors stay open: `backend`
-        // owns the sequencer's and `stop` is borrowed.
-        let ready = unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as libc::nfds_t, -1) };
-        if ready < 0 {
-            if std::io::Error::last_os_error().raw_os_error() == Some(EINTR) {
-                continue;
+    let body = move || {
+        // Owned here, so that its descriptor stays open.
+        let _stop: PipeReader = stop;
+        loop {
+            // SAFETY: `fds` is a valid array of its length. A descriptor that was closed would
+            // give an error or a spurious wake-up, never undefined behaviour.
+            let count = unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as libc::nfds_t, -1) };
+            if count < 0 {
+                if std::io::Error::last_os_error().raw_os_error() == Some(EINTR) {
+                    continue;
+                }
+                return;
             }
-            return;
+            if fds.last().is_none_or(|stop| stop.revents != 0) {
+                return;
+            }
+            match ready() {
+                // Something is ready but cannot be read: do not spin on it.
+                Ok(0) => sleep(Duration::from_millis(1)),
+                Ok(_) => {}
+                Err(_) => return,
+            }
         }
-        if fds.last().is_none_or(|stop| stop.revents != 0) {
-            return;
-        }
-        match backend.pump(monotonic_seconds) {
-            // Something is ready but cannot be read: do not spin on it.
-            Ok(0) => sleep(Duration::from_millis(1)),
-            Ok(_) => {}
-            Err(_) => return,
-        }
-    }
+    };
+    let thread = Thread::builder("syrp-midi-alsa")
+        .priority(Priority::High)
+        .drop_timeout(Duration::ZERO)
+        .spawn(move |_| body())
+        .map_err(|_| AlsaMidiError::ThreadStart)?;
+    Ok(Receiver {
+        stop: Some(writer),
+        thread: Some(thread),
+    })
 }
 
-/// Keeps the receive thread running; dropped with the device type and its last open port.
+/// Keeps a receive thread running, and waits for it to end when dropped.
 struct Receiver {
     stop: Option<PipeWriter>,
     thread: Option<ThreadHandle>,
@@ -436,17 +470,8 @@ impl AlsaMidiDeviceType {
         let seq = LinuxSeq::open(client_name).map_err(open)?;
         let backend = Arc::new(Backend::new(seq, seq_name(client_name))?);
         let fds = backend.with_seq(|seq| seq.poll_fds()).map_err(open)?;
-        let (reader, writer) = pipe().map_err(|_| AlsaMidiError::ThreadStart)?;
         let shared = Arc::clone(&backend);
-        let thread = Thread::builder("syrp-midi-alsa")
-            .priority(Priority::High)
-            .drop_timeout(Duration::ZERO)
-            .spawn(move |_| receive(&shared, fds, &reader))
-            .map_err(|_| AlsaMidiError::ThreadStart)?;
-        let receiver = Arc::new(Receiver {
-            stop: Some(writer),
-            thread: Some(thread),
-        });
+        let receiver = Arc::new(receive(fds, move || shared.pump(monotonic_seconds))?);
         Ok(AlsaMidiDeviceType { receiver, backend })
     }
 
