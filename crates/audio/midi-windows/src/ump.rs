@@ -21,6 +21,24 @@ pub(crate) fn message_to_packets(
     Ok(())
 }
 
+/// Splits whole packets into runs of at most `max` words, never inside a packet. A packet
+/// longer than `max` gets a run of its own.
+pub(crate) fn split_packets(mut words: &[u32], max: usize) -> impl Iterator<Item = &[u32]> {
+    std::iter::from_fn(move || {
+        let mut len = 0;
+        while let Some(&first) = words.get(len) {
+            #[allow(clippy::cast_possible_truncation)] // four bits
+            let packet = UmpMessageType::from_nibble((first >> 28) as u8).word_count();
+            if len > 0 && len + packet > max {
+                break;
+            }
+            len = (len + packet).min(words.len());
+        }
+        let run = words.split_off(..len)?;
+        (!run.is_empty()).then_some(run)
+    })
+}
+
 /// Rebuilds the MIDI 1.0 messages of one group from an endpoint's packets.
 #[derive(Debug)]
 pub(crate) struct GroupReceiver {
@@ -34,6 +52,11 @@ impl GroupReceiver {
             group,
             sysex: SysExAssembler::default(),
         }
+    }
+
+    /// Forgets an unfinished SysEx.
+    pub(crate) fn reset(&mut self) {
+        self.sysex.abort();
     }
 
     /// Reads the packets in `words`, received at `seconds`, calling `emit` for each message

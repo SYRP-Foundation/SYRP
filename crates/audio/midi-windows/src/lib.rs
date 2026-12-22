@@ -23,6 +23,8 @@ mod endpoints;
 mod error;
 mod input;
 mod ports;
+#[allow(dead_code)] // as for `ump`
+mod services;
 // Nothing uses these two until the Windows MIDI Services driver lands (WP-2.2-13, B3).
 #[allow(dead_code)]
 mod ump;

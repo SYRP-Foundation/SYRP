@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-13", "kind": "added", "summary": "syrp-midi-windows: one backend over WinMM or Windows MIDI Services, and MIDI ports sharing endpoint connections, tested over a mock service (increment 5: B3 port logic, SYRP-DEVICE-0807)."}

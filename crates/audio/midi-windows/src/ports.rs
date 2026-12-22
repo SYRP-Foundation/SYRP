@@ -1,11 +1,88 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! Ids and names for the ports WinMM lists.
+//! WinMM's ports: their ids and names, and opening them through a [`WinMmDriver`].
 
 use std::collections::{HashMap, HashSet};
 
-use syrp_device_api::{DeviceId, DeviceInfo};
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
+use std::time::Duration;
 
-use crate::driver::{Direction, PortRecord};
+use syrp_device_api::{DeviceId, DeviceInfo, MidiInput, MidiInputCallback};
+use syrp_midi::{MidiData, MidiMessage, MidiMessageKind};
+
+use crate::WindowsMidiError;
+use crate::backend::{PortSource, Sender};
+use crate::codec::pack_short;
+use crate::driver::{ChangeSignal, Direction, OutputPort, PortRecord, Result, WinMmDriver};
+use crate::input::OpenInput;
+
+/// When to list the ports again after a device change. Windows reports the change before
+/// WinMM's list shows it, which can take several seconds, so look more than once.
+pub(crate) const RESCAN_DELAYS: [Duration; 4] = [
+    Duration::from_millis(100),
+    Duration::from_millis(500),
+    Duration::from_millis(2000),
+    Duration::from_millis(5000),
+];
+
+/// WinMM as a [`PortSource`].
+pub(crate) struct WinMmPorts(pub(crate) Arc<dyn WinMmDriver>);
+
+impl WinMmPorts {
+    fn find(&self, direction: Direction, id: &DeviceId) -> Result<(u32, DeviceInfo)> {
+        let records = self.0.ports(direction);
+        let infos = identify(direction, &records);
+        let mut ports = records.iter().map(|r| r.index).zip(infos);
+        ports
+            .find(|(_, info)| info.id() == id)
+            .ok_or(WindowsMidiError::PortNotFound)
+    }
+}
+
+impl PortSource for WinMmPorts {
+    fn name(&self) -> &'static str {
+        "WinMM"
+    }
+
+    fn list(&self, direction: Direction) -> Vec<DeviceInfo> {
+        identify(direction, &self.0.ports(direction))
+    }
+
+    fn open_input(
+        &self,
+        id: &DeviceId,
+        callback: Box<dyn MidiInputCallback>,
+        removed: Arc<AtomicBool>,
+    ) -> Result<Box<dyn MidiInput>> {
+        let (index, info) = self.find(Direction::Input, id)?;
+        let input = OpenInput::open(&self.0, index, info, callback, removed)?;
+        Ok(Box::new(input))
+    }
+
+    fn open_output(&self, id: &DeviceId) -> Result<(DeviceInfo, Box<dyn Sender>)> {
+        let (index, info) = self.find(Direction::Output, id)?;
+        Ok((info, Box::new(WinMmSender(self.0.open_output(index)?))))
+    }
+
+    fn watch(&self, signal: ChangeSignal) -> Result<Box<dyn Send>> {
+        self.0.watch(signal)
+    }
+}
+
+struct WinMmSender(Box<dyn OutputPort>);
+
+impl Sender for WinMmSender {
+    fn send(&mut self, message: &MidiMessage) -> Result<()> {
+        match message.kind() {
+            MidiMessageKind::SysEx => self.0.send_long(message.bytes()),
+            MidiMessageKind::Meta => Err(WindowsMidiError::NotSendable),
+            _ => {
+                let word = pack_short(message.bytes()).ok_or(WindowsMidiError::NotSendable)?;
+                self.0.send_short(word)
+            }
+        }
+    }
+}
 
 /// Gives each record a stable id and a unique name, in the order of `records`.
 ///

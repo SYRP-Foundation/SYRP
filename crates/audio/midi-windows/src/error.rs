@@ -52,6 +52,9 @@ pub enum WindowsMidiError {
     SysExTimeout,
     /// There was no memory for a message's buffer (`SYRP-DEVICE-0806`).
     OutOfMemory,
+    /// Windows MIDI Services is not installed, not supported by this version of Windows, or
+    /// switched off (`SYRP-DEVICE-0807`). WinMM still works.
+    ServicesUnavailable,
 }
 
 impl fmt::Display for WindowsMidiError {
@@ -66,6 +69,7 @@ impl fmt::Display for WindowsMidiError {
             Self::NotSendable => f.write_str("the message cannot be sent over MIDI 1.0"),
             Self::SysExTimeout => f.write_str("the MIDI driver did not finish a SysEx in time"),
             Self::OutOfMemory => f.write_str("no memory for a MIDI message buffer"),
+            Self::ServicesUnavailable => f.write_str("Windows MIDI Services is not available"),
         }
     }
 }
@@ -82,6 +86,7 @@ impl Diagnostic for WindowsMidiError {
             Self::NotSendable => "SYRP-DEVICE-0804",
             Self::SysExTimeout => "SYRP-DEVICE-0805",
             Self::OutOfMemory => "SYRP-DEVICE-0806",
+            Self::ServicesUnavailable => "SYRP-DEVICE-0807",
         })
     }
 }
@@ -91,7 +96,9 @@ impl From<WindowsMidiError> for DeviceError {
     /// `AlreadyRunning`; a WinMM failure with no closer match is `Disconnected`.
     fn from(e: WindowsMidiError) -> Self {
         match e {
-            WindowsMidiError::PortNotFound => Self::NotFound,
+            WindowsMidiError::PortNotFound | WindowsMidiError::ServicesUnavailable => {
+                Self::NotFound
+            }
             WindowsMidiError::WinMm { mmresult, .. } => match mmresult {
                 MMSYSERR_BADDEVICEID => Self::NotFound,
                 MMSYSERR_ALLOCATED | MIDIERR_NOTREADY => Self::AlreadyRunning,

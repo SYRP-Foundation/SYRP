@@ -10,9 +10,11 @@ MIDI Services follows. Written from Microsoft's public documentation.
 | `src/codec.rs` | Short-message packing, SysEx reassembly, timestamp unwrapping (B1) |
 | `src/driver.rs`, `src/mock.rs` | The private `WinMmDriver` seam and its test double |
 | `src/input.rs` | Input sink, buffer cycle, `MidiInput` |
-| `src/ports.rs`, `src/backend.rs` | Ids and names; `MidiDeviceType`, outputs, hot-plug (B2) |
+| `src/backend.rs` | `MidiDeviceType`, outputs and hot-plug over the private `PortSource` seam (B2, B3) |
+| `src/ports.rs` | WinMM as a `PortSource`: ids, names, opening |
 | `src/winmm.rs` | Windows only: the FFI and `WinMmDeviceType` |
 | `src/ump.rs`, `src/endpoints.rs` | For Windows MIDI Services: UMP conversion, endpoint groups as ports (B1, B3) |
+| `src/services.rs` | Windows MIDI Services as a `PortSource`, over the private `MidiService` seam (B3) |
 | `src/error.rs` | `WindowsMidiError`, `SYRP-DEVICE-0800` to `0899` in `errors/device.toml` |
 
 ## Ledger rows
@@ -25,6 +27,8 @@ juce_audio_devices/MidiInput, juce_audio_devices/MidiOutput
   Returned buffers go to a refill thread, which is joined before the port closes. Microsoft
   advises plenty of buffers for this design, hence `BUFFER_COUNT` of 32.
 - Memory a driver may still use is freed only when WinMM confirms it is done, else leaked.
+- Ports of one endpoint share one service connection, closed with the last of them. A message is
+  sent whole under the connection's lock, split only between packets.
 - Ids never contain WinMM's device number. Timestamps are performance-counter seconds.
 
 ## Thread affinity

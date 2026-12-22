@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! `MidiDeviceType` over any [`WinMmDriver`]: enumeration, opening and hot-plug.
+//! `MidiDeviceType` over any [`PortSource`]: enumeration, opening and hot-plug.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
@@ -11,35 +11,45 @@ use syrp_device_api::{
     DeviceChange, DeviceChangeNotifier, DeviceError, DeviceId, DeviceInfo, MidiDeviceType,
     MidiInput, MidiInputCallback, MidiOutput,
 };
-use syrp_midi::{MidiData, MidiMessage, MidiMessageKind};
+use syrp_midi::MidiMessage;
 
 use crate::WindowsMidiError;
-use crate::codec::pack_short;
-use crate::driver::{Direction, OutputPort, Result, WinMmDriver};
-use crate::input::OpenInput;
-use crate::ports::identify;
+use crate::driver::{ChangeSignal, Direction, Result};
 
-/// When to list the ports again after a device change. Windows reports the change before
-/// WinMM's list shows it, which can take several seconds, so look more than once.
-pub(crate) const RESCAN_DELAYS: [Duration; 4] = [
-    Duration::from_millis(100),
-    Duration::from_millis(500),
-    Duration::from_millis(2000),
-    Duration::from_millis(5000),
-];
+/// A MIDI API: what [`Backend`] needs to know of WinMM or Windows MIDI Services.
+pub(crate) trait PortSource: Send + Sync {
+    fn name(&self) -> &'static str;
+    /// The ports present now, with unique ids.
+    fn list(&self, direction: Direction) -> Vec<DeviceInfo>;
+    /// Opens an input, stopped. `removed` is set when its device goes away.
+    fn open_input(
+        &self,
+        id: &DeviceId,
+        callback: Box<dyn MidiInputCallback>,
+        removed: Arc<AtomicBool>,
+    ) -> Result<Box<dyn MidiInput>>;
+    fn open_output(&self, id: &DeviceId) -> Result<(DeviceInfo, Box<dyn Sender>)>;
+    /// Calls `signal` on device changes until the returned guard is dropped.
+    fn watch(&self, signal: ChangeSignal) -> Result<Box<dyn Send>>;
+}
 
-fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+/// The sending half of an open output.
+pub(crate) trait Sender: Send {
+    fn send(&mut self, message: &MidiMessage) -> Result<()>;
+}
+
+pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 pub(crate) struct Backend {
     shared: Arc<Shared>,
-    delays: [Duration; 4],
+    delays: &'static [Duration],
     watcher: Mutex<Option<Watcher>>,
 }
 
 struct Shared {
-    driver: Arc<dyn WinMmDriver>,
+    source: Box<dyn PortSource>,
     notifier: Mutex<Option<DeviceChangeNotifier>>,
     last_error: Arc<Mutex<Option<WindowsMidiError>>>,
     /// Ids at the last scan.
@@ -64,24 +74,11 @@ impl Drop for Watcher {
 }
 
 impl Shared {
-    fn list(&self, direction: Direction) -> Vec<(u32, DeviceInfo)> {
-        let records = self.driver.ports(direction);
-        let infos = identify(direction, &records);
-        records.iter().map(|r| r.index).zip(infos).collect()
-    }
-
-    fn find(&self, direction: Direction, id: &DeviceId) -> Result<(u32, DeviceInfo)> {
-        let mut ports = self.list(direction).into_iter();
-        ports
-            .find(|(_, info)| info.id() == id)
-            .ok_or(WindowsMidiError::PortNotFound)
-    }
-
     fn scan(&self) -> Vec<DeviceId> {
         [Direction::Input, Direction::Output]
             .into_iter()
-            .flat_map(|d| self.list(d))
-            .map(|(_, info)| info.id().clone())
+            .flat_map(|d| self.source.list(d))
+            .map(|info| info.id().clone())
             .collect()
     }
 
@@ -141,10 +138,10 @@ fn watch_loop(shared: &Shared, delays: &[Duration], signals: &Receiver<()>) {
 }
 
 impl Backend {
-    pub(crate) fn new(driver: Arc<dyn WinMmDriver>, delays: [Duration; 4]) -> Self {
+    pub(crate) fn new(source: Box<dyn PortSource>, delays: &'static [Duration]) -> Self {
         Backend {
             shared: Arc::new(Shared {
-                driver,
+                source,
                 notifier: Mutex::default(),
                 last_error: Arc::default(),
                 known: Mutex::default(),
@@ -170,7 +167,7 @@ impl Backend {
         let signal = Box::new(move || {
             let _ = tx.send(());
         });
-        let Ok(guard) = self.shared.record(self.shared.driver.watch(signal)) else {
+        let Ok(guard) = self.shared.record(self.shared.source.watch(signal)) else {
             return;
         };
         // Listed after watching began, so a change in between is not missed.
@@ -179,28 +176,23 @@ impl Backend {
         *watcher = Some(Watcher {
             guard: Some(guard),
             thread: Some(std::thread::spawn(move || {
-                watch_loop(&shared, &delays, &rx);
+                watch_loop(&shared, delays, &rx);
             })),
         });
-    }
-
-    fn infos(&self, direction: Direction) -> Vec<DeviceInfo> {
-        let ports = self.shared.list(direction);
-        ports.into_iter().map(|(_, info)| info).collect()
     }
 }
 
 impl MidiDeviceType for Backend {
     fn name(&self) -> &str {
-        "WinMM"
+        self.shared.source.name()
     }
 
     fn inputs(&self) -> Vec<DeviceInfo> {
-        self.infos(Direction::Input)
+        self.shared.source.list(Direction::Input)
     }
 
     fn outputs(&self) -> Vec<DeviceInfo> {
-        self.infos(Direction::Output)
+        self.shared.source.list(Direction::Output)
     }
 
     fn open_input(
@@ -211,23 +203,17 @@ impl MidiDeviceType for Backend {
         self.ensure_watcher();
         let shared = &self.shared;
         let removed = shared.track(id);
-        let input = shared.find(Direction::Input, id).and_then(|(index, info)| {
-            OpenInput::open(&shared.driver, index, info, callback, removed)
-        });
-        Ok(Box::new(shared.record(input)?))
+        shared.record(shared.source.open_input(id, callback, removed))
     }
 
     fn open_output(&self, id: &DeviceId) -> std::result::Result<Box<dyn MidiOutput>, DeviceError> {
         self.ensure_watcher();
         let shared = &self.shared;
         let removed = shared.track(id);
-        let output = shared
-            .find(Direction::Output, id)
-            .and_then(|(index, info)| Ok((info, shared.driver.open_output(index)?)));
-        let (info, port) = shared.record(output)?;
+        let (info, sender) = shared.record(shared.source.open_output(id))?;
         Ok(Box::new(OpenOutput {
             info,
-            port,
+            sender,
             removed,
             last_error: Arc::clone(&shared.last_error),
         }))
@@ -244,25 +230,9 @@ impl MidiDeviceType for Backend {
 
 struct OpenOutput {
     info: DeviceInfo,
-    port: Box<dyn OutputPort>,
+    sender: Box<dyn Sender>,
     removed: Arc<AtomicBool>,
     last_error: Arc<Mutex<Option<WindowsMidiError>>>,
-}
-
-impl OpenOutput {
-    fn try_send(&mut self, message: &MidiMessage) -> Result<()> {
-        if self.removed.load(Ordering::Acquire) {
-            return Err(WindowsMidiError::PortRemoved);
-        }
-        match message.kind() {
-            MidiMessageKind::SysEx => self.port.send_long(message.bytes()),
-            MidiMessageKind::Meta => Err(WindowsMidiError::NotSendable),
-            _ => {
-                let word = pack_short(message.bytes()).ok_or(WindowsMidiError::NotSendable)?;
-                self.port.send_short(word)
-            }
-        }
-    }
 }
 
 impl MidiOutput for OpenOutput {
@@ -271,7 +241,12 @@ impl MidiOutput for OpenOutput {
     }
 
     fn send(&mut self, message: &MidiMessage) -> std::result::Result<(), DeviceError> {
-        self.try_send(message).map_err(|e| {
+        let sent = if self.removed.load(Ordering::Acquire) {
+            Err(WindowsMidiError::PortRemoved)
+        } else {
+            self.sender.send(message)
+        };
+        sent.map_err(|e| {
             *lock(&self.last_error) = Some(e);
             e.into()
         })

@@ -200,6 +200,7 @@ fn b1_errors_are_catalogued_and_map_to_device_errors() {
         (WindowsMidiError::NotSendable, DeviceError::UnsupportedSetup),
         (WindowsMidiError::SysExTimeout, DeviceError::Disconnected),
         (WindowsMidiError::OutOfMemory, DeviceError::UnsupportedSetup),
+        (WindowsMidiError::ServicesUnavailable, DeviceError::NotFound),
     ];
     let catalogue = include_str!("../../../../../errors/device.toml");
     for (error, device) in cases {

@@ -22,13 +22,14 @@ use windows_sys::Win32::System::Performance::{QueryPerformanceCounter, QueryPerf
 use windows_sys::Win32::System::Threading::{CreateEventW, WaitForSingleObject};
 
 use crate::WindowsMidiError;
-use crate::backend::{Backend, RESCAN_DELAYS};
+use crate::backend::Backend;
 use crate::codec::sysex_timeout;
 use crate::driver::{
     BUFFER_COUNT, ChangeSignal, Direction, InputEvent, InputPort, OutputPort, PortRecord, Result,
     WinMmDriver,
 };
 use crate::input::InputSink;
+use crate::ports::{RESCAN_DELAYS, WinMmPorts};
 
 /// Size of each SysEx input buffer; longer messages span several.
 const BUFFER_BYTES: usize = 4096;
@@ -63,7 +64,8 @@ impl WinMmDeviceType {
     /// ```
     #[must_use]
     pub fn new() -> Self {
-        WinMmDeviceType(Backend::new(Arc::new(Driver), RESCAN_DELAYS))
+        let ports = WinMmPorts(Arc::new(Driver));
+        WinMmDeviceType(Backend::new(Box::new(ports), &RESCAN_DELAYS))
     }
 
     /// The last failure of this device type or an output it opened, with the Windows error

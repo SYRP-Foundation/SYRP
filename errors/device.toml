@@ -85,3 +85,10 @@ title = "No memory for a MIDI message"
 severity = "error"
 cause = "A buffer for an outgoing system-exclusive message could not be allocated, or the message is over 4 GiB."
 fix = "Send the data as several smaller messages."
+
+[[error]]
+code = "SYRP-DEVICE-0807"
+title = "Windows MIDI Services unavailable"
+severity = "error"
+cause = "The Windows MIDI Services API is missing, too old, or switched off. It needs Windows 11 25H2 or later with the MIDI service enabled."
+fix = "Use the WinMM device type, which works on every version of Windows, or update Windows and select the new MIDI API mode."

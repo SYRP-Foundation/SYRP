@@ -12,10 +12,12 @@ use crate::WindowsMidiError;
 use crate::backend::Backend;
 use crate::driver::Direction;
 use crate::mock::{Mock, NO_DRIVER, record, wait_until};
-use crate::ports::identify;
+use crate::ports::{WinMmPorts, identify};
+
+const DELAYS: [Duration; 4] = [Duration::from_millis(1); 4];
 
 fn backend(mock: &Mock) -> Backend {
-    Backend::new(Arc::new(mock.clone()), [Duration::from_millis(1); 4])
+    Backend::new(Box::new(WinMmPorts(Arc::new(mock.clone()))), &DELAYS)
 }
 
 #[test]
