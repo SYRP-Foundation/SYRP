@@ -2,7 +2,7 @@
 use crate::File;
 use std::io;
 
-#[cfg(unix)]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 fn path(f: &File) -> io::Result<std::ffi::CString> {
     use std::os::unix::ffi::OsStrExt;
     Ok(std::ffi::CString::new(f.as_ref().as_os_str().as_bytes())?)

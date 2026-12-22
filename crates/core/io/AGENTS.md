@@ -9,7 +9,8 @@ traits over `std::io::Read`/`Write` with JUCE's positioned, typed API; `StdInput
 fresh streams on demand. `BufferedInputStream` reads ahead over another stream and
 `SubregionStream` shows a window of one. Modules: `error`, `input`, `output`, `memory_block`,
 `memory_stream`, `buffered`, `subregion`, `source`, `gzip`. WP-1.1-04 adds `File` and its streams (`file`, `file_stream`, `volume`), standard folders
-(`locations`), `TemporaryFile`, and searching: `directory`, `file_filter`, `search_path`. WP-1.1-05 adds `gzip`: zlib, gzip and raw deflate streams (`flate2`, pure-Rust backend); `zip` adds `ZipFile` and `ZipEntry` (in-crate container code; `flate2` does the deflate); extraction and `ZipBuilder` are in the next PR.
+(`locations`), `TemporaryFile`, and searching: `directory`, `file_filter`, `search_path`, and
+`MemoryMappedFile` (`mapped_file`). WP-1.1-05 adds `gzip`: zlib, gzip and raw deflate streams (`flate2`, pure-Rust backend); `zip` adds `ZipFile` and `ZipEntry` (in-crate container code; `flate2` does the deflate); extraction and `ZipBuilder` are in the next PR.
 
 ## Ledger rows
 juce_core/InputStream, juce_core/OutputStream, juce_core/MemoryBlock,
@@ -18,6 +19,7 @@ juce_core/SubregionStream, juce_core/InputSource,
 juce_core/File, juce_core/FileInputStream, juce_core/FileOutputStream, juce_core/FileInputSource,
 juce_core/TemporaryFile, juce_core/RangedDirectoryIterator, juce_core/DirectoryEntry,
 juce_core/FileFilter, juce_core/WildcardFileFilter, juce_core/FileSearchPath,
+juce_core/MemoryMappedFile,
 juce_core/GZIPCompressorOutputStream, juce_core/GZIPDecompressorInputStream, juce_core/ZipFile (reading).
 
 ## Invariants
@@ -65,6 +67,9 @@ juce_core/GZIPCompressorOutputStream, juce_core/GZIPDecompressorInputStream, juc
   restarts from the source position seen at construction (a source that cannot seek leaves the
   stream unchanged and returns its error). Multi-member gzip reads as one stream. Raw deflate
   cannot be auto-detected.
+- `MemoryMappedFile::data` is the requested range clipped to the length at opening; page alignment
+  is `memmap2`'s business. An empty range is never given to the OS, which refuses to map one.
+- Errors from `File` operations carry the path, and the OS error code when the OS gave one.
 - `ZipFile` reads the central directory once (EOCD search in the last 64 KiB, Zip64 locator,
   Zip64 extra field); bad structure is `SYRP-IO-0004`, unsupported method or encryption is
   `SYRP-IO-0006`. Entry names use `/`. Streams over one shared stream serialise reads and re-seek
@@ -97,7 +102,7 @@ B2 and B3 use proptest (typed round trips; `MemoryBlock` against a `Vec<u8>` mod
 
 ## Known gaps
 WP-1.1-05 B1 to B3 are done; B4 (extraction) and B5 (`ZipBuilder`) follow. Not done: Zip64 writing, encrypted entries, methods other than stored and deflate, entry CRC checking on read, Unix permission bits on extraction.
-WP-1.1-04 B1–B6 are done. B7 (memory-mapped files) and B8 remain for the last PR.
+WP-1.1-04 is done. A failed write to a mapped page is reported by no call.
 Case-sensitive macOS volumes and non-Unicode case folding are outside the comparison model.
 WP-1.1-03 B1 to B7 are done. Miri has not been run locally (no nightly toolchain here); the nightly CI
 job covers it.
