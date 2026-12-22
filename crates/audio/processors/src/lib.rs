@@ -47,7 +47,8 @@ pub use bypass::BypassSwitch;
 pub use error::ProcessorError;
 pub use graph::{
     CompileTicket, Connection, GraphError, GraphEvent, GraphListener, GraphListenerId, GraphNode,
-    GraphProcessor, IoKind, IoNode, NodeChannel, NodeId, ProcessorGraph, RenderPlan,
+    GraphProcessor, IoKind, IoNode, NewNode, NodeChannel, NodeFactory, NodeId, ProcessorGraph,
+    RenderPlan,
 };
 pub use layout::{BusDirection, BusRef};
 pub use notify::{DetailsChange, ListenerId, ProcessorListener, ProcessorNotifier};

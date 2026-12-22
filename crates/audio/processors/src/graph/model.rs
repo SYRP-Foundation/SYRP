@@ -19,7 +19,9 @@ use super::compile::{CompileTicket, Compiler, Garbage, Job, Snapshot};
 use super::io::default_layout;
 use super::listen::Listeners;
 use super::plan::RenderPlan;
-use super::{Connection, GraphError, GraphEvent, GraphNode, GraphProcessor, IoNode, NodeId};
+use super::{
+    Connection, GraphError, GraphEvent, GraphNode, GraphProcessor, IoNode, NodeFactory, NodeId,
+};
 use crate::{DetailsChange, ProcessorListener, ProcessorNotifier, ProcessorRuntime};
 
 /// A node, with its runtime unless it is an I/O node.
@@ -30,6 +32,9 @@ struct Entry {
     /// Differs from that of every other node the graph has or had, also of one with the same id.
     serial: u64,
 }
+
+/// A node as it is saved and loaded.
+type Contents = (GraphNode, Option<Arc<NodeCell>>);
 
 /// The nodes and connections.
 #[derive(Debug)]
@@ -119,6 +124,46 @@ impl Model {
         }
     }
 
+    pub(super) fn node_mut(&mut self, id: NodeId) -> Result<&mut GraphNode, GraphError> {
+        let node = self.nodes.get_mut(&id);
+        node.map(|node| &mut node.info)
+            .ok_or(GraphError::NodeNotFound(id))
+    }
+
+    /// A copy of all that is saved.
+    pub(super) fn contents(&self) -> (BusLayout, Vec<Contents>, Vec<Connection>) {
+        let nodes = self.nodes.values();
+        (
+            self.layout.clone(),
+            nodes.map(|n| (n.info.clone(), n.cell.clone())).collect(),
+            self.connections.iter().copied().collect(),
+        )
+    }
+
+    /// Exchanges the whole contents. Returns the old runtimes, and the first error from the
+    /// connections, those with an error being left out.
+    pub(super) fn replace(
+        &mut self,
+        layout: BusLayout,
+        nodes: Vec<Contents>,
+        connections: Vec<Connection>,
+    ) -> (Vec<Arc<NodeCell>>, Result<(), GraphError>) {
+        let ids: Vec<_> = self.nodes.keys().copied().collect();
+        let old = ids.into_iter().filter_map(|id| self.remove(id)?.cell);
+        let old = old.collect();
+        self.layout = layout;
+        // Even if there was nothing before and is nothing now, the layout may be new.
+        self.touch();
+        for (info, cell) in nodes {
+            self.insert(info, cell);
+        }
+        let mut result = Ok(());
+        for c in connections {
+            result = result.and(self.connect(c));
+        }
+        (old, result)
+    }
+
     fn touch(&mut self) {
         self.revision += 1;
     }
@@ -196,6 +241,8 @@ impl Model {
 
 /// What a graph shares with its processor.
 pub(super) struct Shared {
+    /// Locked before all others.
+    factory: Mutex<Option<Box<dyn NodeFactory>>>,
     /// Locked before `model` where both are needed.
     compiler: Mutex<Compiler>,
     model: Mutex<Model>,
@@ -206,6 +253,11 @@ pub(super) struct Shared {
 }
 
 impl Shared {
+    /// Never on the rendering thread.
+    pub(super) fn factory(&self) -> MutexGuard<'_, Option<Box<dyn NodeFactory>>> {
+        self.factory.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     /// Never on the rendering thread.
     pub(super) fn model(&self) -> MutexGuard<'_, Model> {
         // No edit leaves the model half done when something in it panics.
@@ -319,6 +371,7 @@ impl ProcessorGraph {
         };
         Self {
             shared: Arc::new(Shared {
+                factory: Mutex::default(),
                 compiler: Mutex::new(Compiler::new()),
                 model: Mutex::new(model),
                 garbage: Mutex::default(),
@@ -627,18 +680,16 @@ impl ProcessorGraph {
         let erased: &mut dyn Any = &mut **runtime;
         let result = f(erased.downcast_mut()?);
         let facts = runtime.facts();
-        let (config, info) = (facts.config, GraphNode::new_processor(id, facts));
+        let config = facts.config;
         if config.is_none() || config != before {
             cell.needs_prepare();
         }
         drop(runtime);
         let mut model = self.shared.model();
         if let Some(node) = model.nodes.get_mut(&id) {
-            let same_plan = config == before
-                && info.layout() == node.info.layout()
-                && info.timing() == node.info.timing();
-            node.info = info;
-            if !same_plan {
+            let old = (node.info.layout().clone(), node.info.timing());
+            node.info.update(facts);
+            if config != before || old != (node.info.layout().clone(), node.info.timing()) {
                 model.touch();
             }
         }

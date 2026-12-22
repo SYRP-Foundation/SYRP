@@ -39,6 +39,12 @@ pub(super) trait NodeRuntime: Any + Send {
         play_head: Option<PlayHeadInfo>,
     ) -> Result<(), ProcessorError>;
 
+    fn set_layout(&mut self, layout: &BusLayout) -> Result<(), ProcessorError>;
+
+    fn save_state(&self) -> Result<Vec<u8>, ProcessorError>;
+
+    fn load_state(&mut self, blob: &[u8]) -> Result<(), ProcessorError>;
+
     /// Clears the processor's memory of what it has heard.
     fn reset(&mut self);
 
@@ -97,6 +103,21 @@ impl<P: Processor + ?Sized> NodeRuntime for ProcessorRuntime<P> {
         play_head: Option<PlayHeadInfo>,
     ) -> Result<(), ProcessorError> {
         ProcessorRuntime::process_f64(self, audio, inputs, events, &ParamChanges::new(), play_head)
+    }
+
+    fn set_layout(&mut self, layout: &BusLayout) -> Result<(), ProcessorError> {
+        if self.layout().same_channel_sets(layout) {
+            return Ok(());
+        }
+        ProcessorRuntime::set_layout(self, layout).map(|_| ())
+    }
+
+    fn save_state(&self) -> Result<Vec<u8>, ProcessorError> {
+        ProcessorRuntime::save_state(self)
+    }
+
+    fn load_state(&mut self, blob: &[u8]) -> Result<(), ProcessorError> {
+        ProcessorRuntime::load_state(self, blob)
     }
 
     fn reset(&mut self) {
