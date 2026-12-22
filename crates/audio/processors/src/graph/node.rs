@@ -2,9 +2,10 @@
 //! [`GraphNode`]: what the graph knows about a node.
 
 use syrp_audio_api::BusLayout;
-use syrp_plugin_api::ParamHandles;
+use syrp_plugin_api::{ParamHandles, Tail};
 
 use super::cell::Facts;
+use super::plan::PlanNode;
 use super::{IoKind, IoNode, NodeChannel, NodeId};
 use crate::BypassSwitch;
 
@@ -38,6 +39,7 @@ enum NodeKind {
 #[derive(Debug, Clone)]
 struct ProcessorNode {
     latency: u32,
+    tail: Tail,
     params: ParamHandles,
     bypass: BypassSwitch,
 }
@@ -153,10 +155,28 @@ impl GraphNode {
             layout: facts.layout,
             kind: NodeKind::Processor(ProcessorNode {
                 latency: facts.latency,
+                tail: facts.tail,
                 params: facts.params,
                 bypass: facts.bypass,
             }),
         }
+    }
+
+    pub(super) fn plan_node(&self) -> PlanNode {
+        let (latency, tail) = self.timing();
+        PlanNode {
+            id: self.id,
+            io: self.io(),
+            inputs: self.layout.input_channels(),
+            outputs: self.layout.output_channels(),
+            latency,
+            tail,
+        }
+    }
+
+    pub(super) fn timing(&self) -> (u32, Tail) {
+        self.processor()
+            .map_or((0, Tail::None), |p| (p.latency, p.tail))
     }
 
     /// `None` for an I/O node.

@@ -1,0 +1,1 @@
+{"wp": "WP-2.3-04", "kind": "added", "summary": "syrp-processors: RenderPlan, a graph's deterministic render order with slot reuse and latency compensation."}

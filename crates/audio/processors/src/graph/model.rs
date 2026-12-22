@@ -14,6 +14,7 @@ use syrp_plugin_api::Processor;
 
 use super::cell::{NodeCell, NodeRuntime};
 use super::io::default_layout;
+use super::plan::RenderPlan;
 use super::{Connection, GraphError, GraphNode, GraphProcessor, IoNode, NodeId};
 use crate::ProcessorRuntime;
 
@@ -32,6 +33,12 @@ pub(super) struct Model {
     connections: BTreeSet<Connection>,
     /// Every id a node has or had.
     used: BTreeSet<NodeId>,
+    /// Goes up with every edit that calls for a new plan.
+    revision: u64,
+    /// The revision of the last plan, 0 before the first one.
+    compiled: u64,
+    /// The last plan that was compiled.
+    plan: Option<Arc<RenderPlan>>,
 }
 
 impl Model {
@@ -46,6 +53,11 @@ impl Model {
     fn insert(&mut self, info: GraphNode, cell: Option<Arc<NodeCell>>) {
         self.used.insert(info.id());
         self.nodes.insert(info.id(), Entry { info, cell });
+        self.touch();
+    }
+
+    fn touch(&mut self) {
+        self.revision += 1;
     }
 
     /// Whether both ends exist and are of one kind.
@@ -177,6 +189,9 @@ impl ProcessorGraph {
             nodes: BTreeMap::new(),
             connections: BTreeSet::new(),
             used: BTreeSet::new(),
+            revision: 1,
+            compiled: 0,
+            plan: None,
         };
         Self {
             shared: Arc::new(Shared {
@@ -244,6 +259,7 @@ impl ProcessorGraph {
             node.info.follow_layout(&layout);
         }
         model.layout = layout;
+        model.touch();
     }
 
     /// Adds a processor as a node and returns the node's id.
@@ -354,6 +370,9 @@ impl ProcessorGraph {
         let mut model = self.shared.model();
         let removed = model.nodes.remove(&id);
         model.connections.retain(|c| !c.touches(id));
+        if removed.is_some() {
+            model.touch();
+        }
         // The processor's own `drop` must not run under the lock.
         drop(model);
         removed.is_some()
@@ -438,10 +457,16 @@ impl ProcessorGraph {
         let mut runtime = cell.lock();
         let erased: &mut dyn Any = &mut **runtime;
         let result = f(erased.downcast_mut()?);
-        let facts = runtime.facts();
+        let info = GraphNode::new_processor(id, runtime.facts());
         drop(runtime);
-        if let Some(node) = self.shared.model().nodes.get_mut(&id) {
-            node.info = GraphNode::new_processor(id, facts);
+        let mut model = self.shared.model();
+        if let Some(node) = model.nodes.get_mut(&id) {
+            let same_plan =
+                info.layout() == node.info.layout() && info.timing() == node.info.timing();
+            node.info = info;
+            if !same_plan {
+                model.touch();
+            }
         }
         Some(result)
     }
@@ -467,6 +492,7 @@ impl ProcessorGraph {
         let mut model = self.shared.model();
         model.check(c)?;
         model.connections.insert(c);
+        model.touch();
         Ok(())
     }
 
@@ -500,7 +526,12 @@ impl ProcessorGraph {
     /// ```
     #[doc(alias = "removeConnection")]
     pub fn disconnect(&mut self, _: &MessageThread<'_>, c: Connection) -> bool {
-        self.shared.model().connections.remove(&c)
+        let mut model = self.shared.model();
+        let removed = model.connections.remove(&c);
+        if removed {
+            model.touch();
+        }
+        removed
     }
 
     /// Removes every connection to and from a node, and returns how many there were.
@@ -533,7 +564,69 @@ impl ProcessorGraph {
         connections.retain(|c| keep(&model, *c));
         let removed = before - connections.len();
         model.connections = connections;
+        if removed > 0 {
+            model.touch();
+        }
         removed
+    }
+
+    /// Whether something has changed since the last plan.
+    /// ```
+    /// # syrp_loop_api::ManualLoop::new().with_token(|mt| {
+    /// use syrp_processors::{IoNode, ProcessorGraph};
+    /// let mut graph = ProcessorGraph::new(mt);
+    /// graph.compile_now(mt).unwrap();
+    /// assert!(!graph.needs_compile());
+    /// graph.add_io(mt, IoNode::audio_input());
+    /// assert!(graph.needs_compile());
+    /// # });
+    /// ```
+    #[must_use]
+    pub fn needs_compile(&self) -> bool {
+        let model = self.shared.model();
+        model.revision > model.compiled
+    }
+
+    /// Compiles the graph as it is now into a new [`plan`](Self::plan).
+    /// ```
+    /// # syrp_loop_api::ManualLoop::new().with_token(|mt| {
+    /// let mut graph = syrp_processors::ProcessorGraph::new(mt);
+    /// assert!(graph.plan().is_none());
+    /// graph.compile_now(mt).unwrap();
+    /// assert!(graph.plan().is_some());
+    /// # });
+    /// ```
+    #[doc(alias = "rebuild")]
+    pub fn compile_now(&mut self, _: &MessageThread<'_>) -> Result<(), GraphError> {
+        let mut model = self.shared.model();
+        let nodes: Vec<_> = model.nodes.values().map(|n| n.info.plan_node()).collect();
+        let legal = |c: &&Connection| model.check_ends(**c).is_ok();
+        let connections: Vec<_> = model.connections.iter().filter(legal).copied().collect();
+        model.plan = Some(Arc::new(RenderPlan::new(&nodes, &connections)));
+        model.compiled = model.revision;
+        Ok(())
+    }
+
+    /// The last plan that was compiled.
+    /// ```
+    /// # fn f(graph: &syrp_processors::ProcessorGraph) {
+    /// if let Some(plan) = graph.plan() { println!("{}", plan.describe()); }
+    /// # }
+    /// ```
+    #[must_use]
+    pub fn plan(&self) -> Option<Arc<RenderPlan>> {
+        self.shared.model().plan.clone()
+    }
+
+    /// The latency of the last plan, 0 before the first one.
+    /// ```
+    /// # syrp_loop_api::ManualLoop::new().with_token(|mt| {
+    /// assert_eq!(syrp_processors::ProcessorGraph::new(mt).latency_samples(), 0);
+    /// # });
+    /// ```
+    #[must_use]
+    pub fn latency_samples(&self) -> u32 {
+        self.plan().map_or(0, |plan| plan.latency_samples())
     }
 
     /// Every connection, in their sort order.

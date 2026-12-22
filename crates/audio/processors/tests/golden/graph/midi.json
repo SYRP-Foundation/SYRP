@@ -1,0 +1,13 @@
+{"latency": 32, "slots": 2, "midi_buffers": 4, "levels": [[1], [2], [3], [4, 5]], "steps": [
+  {"do": "run", "node": 1, "slots": [0, 0], "midi_out": 0},
+  {"do": "midi", "from": 0, "to": 1, "delay": 0},
+  {"do": "run", "node": 2, "slots": [0, 0], "midi_in": 1, "midi_out": 2},
+  {"do": "clear", "to": 0},
+  {"do": "clear", "to": 1},
+  {"do": "midi", "from": 0, "to": 1, "delay": 32},
+  {"do": "midi", "from": 2, "to": 1, "delay": 0},
+  {"do": "run", "node": 3, "slots": [0, 2], "midi_in": 1, "midi_out": 3},
+  {"do": "midi", "from": 3, "to": 0, "delay": 0},
+  {"do": "run", "node": 4, "slots": [0, 0], "midi_in": 0},
+  {"do": "run", "node": 5, "slots": [0, 2]}
+]}
