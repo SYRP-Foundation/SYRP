@@ -27,7 +27,7 @@ pub mod value;
 pub mod zone;
 
 pub use error::MpeError;
-pub use instrument::{MpeInstrument, MpeInstrumentListener};
+pub use instrument::{MpeInstrument, MpeInstrumentListener, MpeTrackingMode};
 pub use note::{MpeKeyState, MpeNote};
 pub use value::MpeValue;
 pub use zone::{MpeZone, MpeZoneKind, MpeZoneLayout, MpeZoneLayoutListener};

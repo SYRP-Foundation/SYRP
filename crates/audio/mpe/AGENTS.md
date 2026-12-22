@@ -9,12 +9,12 @@ Association) for zones and messages, and JUCE's public documentation for class b
 |---|---|
 | `src/value.rs`, `src/note.rs`; `tests/value_note.rs` | `MpeValue`, `MpeNote`, `MpeKeyState` (B1) |
 | `src/zone.rs`; `tests/zone.rs` | `MpeZone`, `MpeZoneLayout` and its listener (B2) |
-| `src/instrument/`; `tests/instrument.rs` | `MpeInstrument` and its listener: notes, layouts, legacy mode (B3, first part) |
+| `src/instrument/`; `tests/instrument.rs`, `tests/instrument_expression.rs`, `tests/instrument_pedals.rs` | `MpeInstrument`, its listener, tracking modes, pedals and lookups (B3) |
 | `src/error.rs`, `errors/mpe.toml` | `MpeError`, `SYRP-MPE-0001` onwards |
 
 ## Ledger rows
 juce_audio_basics/MPEValue, juce_audio_basics/MPENote, juce_audio_basics/MPEZone,
-juce_audio_basics/MPEZoneLayout (done here); MPEInstrument, MPEMessages,
+juce_audio_basics/MPEZoneLayout, juce_audio_basics/MPEInstrument (done here); MPEMessages,
 MPEChannelAssigner and MPEChannelRemapper follow in WP-2.1-06.
 
 ## Invariants
@@ -35,8 +35,8 @@ MPEChannelAssigner and MPEChannelRemapper follow in WP-2.1-06.
   `change`, which recomputes the total pitch bend and reports only real differences.
 - Channel values are remembered while a channel is idle and start the next note. They reset
   when the channel changes zone or role (`set_zone_layout` resets all of them).
-- Controllers 120 and 123 count on a master channel only; in legacy mode on their own channel
-  (Syrp's choice), where RPNs are ignored.
+- Pedals and controllers 120 and 123 count on a master channel only; in legacy mode on their
+  own channel (Syrp's choice), where RPNs are ignored.
 
 ## Thread affinity
 Values and notes: any thread. `MpeZoneLayout` and `MpeInstrument` belong to one thread at a
@@ -54,6 +54,6 @@ cargo syrp wp check WP-2.1-06
 ```
 
 ## Known gaps
-`MpeInstrument` does not follow expression or pedals yet. That, messages, channel assignment and remapping are the next increments
-of WP-2.1-06. The MPE synthesiser is out of scope (compat, over `VoicePool`). No behaviour has
+Messages, channel assignment and remapping are the last increment of WP-2.1-06.
+The MPE synthesiser is out of scope (compat, over `VoicePool`). No behaviour has
 been compared with JUCE by a parity scenario yet.
