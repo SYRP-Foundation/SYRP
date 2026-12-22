@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-04", "kind": "added", "summary": "syrp-format-platform: WindowsMediaAudioFormat reports tags; damaged-file and seek tests on Windows; parity scenarios (increment 5, final: B4-B6)."}

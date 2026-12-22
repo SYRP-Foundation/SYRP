@@ -41,10 +41,10 @@ struct Functions {
     create_reader: CreateFromWith,
 }
 
-type Proc = unsafe extern "system" fn() -> isize;
+pub(super) type Proc = unsafe extern "system" fn() -> isize;
 
 /// Finds one exported function, loading its system DLL. The DLL stays loaded for good.
-fn find(dll: PCWSTR, name: PCSTR) -> Result<Proc> {
+pub(super) fn find(dll: PCWSTR, name: PCSTR) -> Result<Proc> {
     // SAFETY: both names are NUL-terminated literals; only system32 is searched, so no DLL
     // planted beside the application is loaded.
     unsafe {

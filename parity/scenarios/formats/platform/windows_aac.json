@@ -1,0 +1,18 @@
+{
+  "id": "formats/platform/windows_aac",
+  "title": "AAC in MPEG-4 decodes through Media Foundation",
+  "juce_tag": "9.0.4",
+  "os": "windows",
+  "tolerance": "lossy-decode",
+  "wp": "WP-2.2-04",
+  "ledger_rows": ["juce_audio_formats/WindowsMediaAudioFormat"],
+  "docs": [
+    {"page": "WindowsMediaAudioFormat", "member": "WindowsMediaAudioFormat", "says": "Reads audio files through the codecs that Windows provides."},
+    {"page": "AudioFormatReader", "member": "read", "says": "Samples requested outside the file come back as zero."}
+  ],
+  "steps": [
+    {"op": "encode_and_read", "format": "WindowsMediaAudioFormat", "encoder": "media_foundation", "file": "mp4_aac", "channels": 1, "frames": 50001, "quantize": 16, "ranges": [[0, 50001], [49990, 20], [20000, 3000], [7, 1], [-10, 20]]},
+    {"op": "encode_and_read", "format": "WindowsMediaAudioFormat", "encoder": "media_foundation", "file": "mp4_aac", "channels": 2, "frames": 50001, "quantize": 16, "ranges": [[0, 50001], [49990, 20], [20000, 3000], [7, 1], [-10, 20]]}
+  ],
+  "notes": "The length is the container's duration in 100 ns units turned into frames; Syrp rounds to the nearest frame, and the documentation states no rule."
+}
