@@ -1,9 +1,9 @@
 # syrp-image
 
 ## Purpose
-CPU images (master plan §4.6, §5.7). WP-3.1-03 covers JUCE's `Image` and its pixel
-types (this increment); `BitmapData`, the handle registry and image operations, then codecs,
-`ImageCache`, convolution and effects follow in later increments.
+CPU images (master plan §4.6, §5.7). WP-3.1-03 covers JUCE's `Image`, its pixel types and
+`BitmapData`, and the handle registry renderers use (this increment); codecs, `ImageCache`,
+convolution and effects follow in the next two increments.
 
 ## Ledger rows
 juce_graphics/Image, juce_graphics/ImagePixelData, juce_graphics/ImageType,
@@ -19,11 +19,15 @@ juce_graphics/DropShadow, juce_graphics/DropShadowEffect, juce_graphics/GlowEffe
 - `Image` clones share pixel data (`Arc`); every write goes through `Image::data_mut`, which
   first copies the data if anything else (a clone, a registry's weak reference) can see it.
 - A pixel size is at most 2^28 pixels, checked before allocating (`try_reserve_exact`).
-- Pixel-data ids come from one process-wide counter starting at 1 and are never reused (they
-  become `ImageHandle`s in a later increment).
+- Handle ids come from one process-wide counter starting at 1 and are never reused.
+- No lock is held while a caller uses a resolved `ImagePixels`.
 
 ## Syrp choices (JUCE's documentation is silent)
-- Rgb stores colour composited over black; single-channel colour reads back as black.
+- Handles: registering an image's data makes its next write copy it, so the written image gets a
+  new handle and a renderer's `ImagePixels` never changes (test `b2_..._syrp_choice`).
+- `clipped` copies; JUCE's may refer to the original.
+- `desaturate` weights 0.299 / 0.587 / 0.114; Rgb conversions composite over black;
+  single-channel colour is black.
 - `new(.., clear)` always zeroes.
 
 ## Thread affinity
@@ -46,4 +50,4 @@ Codecs, `ImageCache`, convolution and effects (next increments); `NativeImageTyp
 upload (WP-3.1-07/08); animated formats.
 
 ## Open questions
-None yet.
+Handle id scheme and copy-on-write of registered images (above).
