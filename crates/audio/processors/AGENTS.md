@@ -22,7 +22,8 @@ Plugin wrappers, `ParamTree`, `ProcessorGraph` and hosted plugins drive processo
 | `src/graph/render.rs`, `work.rs`, `delay.rs`; `tests/graph_render.rs` | Rendering, sleep, delay lines (WP-2.3-04 B4, B5, B6) |
 | `src/graph/state.rs`; `tests/graph_state.rs`, `tests/golden/graph/state.hex` | `NodeFactory`, saving and loading (WP-2.3-04 B7) |
 | `src/graph/listen.rs`; `tests/graph_random.rs` | `GraphListener` (WP-2.3-04 B7); random edits, and random graphs against a reference (B8), within 1e-6 of the peak where that is above 1 |
-| `src/param_tree/mod.rs`; `tests/param_tree.rs` | `ParamTree`, `ParamRef` (WP-2.3-03 B1, B2) |
+| `src/param_tree/mod.rs`; `tests/param_tree.rs` | `ParamTree`, `ParamRef`, gestures (WP-2.3-03 B1 to B3) |
+| `src/param_tree/state.rs`; `tests/param_tree_state.rs` | `state`, `replace_state`, `BoundState` (WP-2.3-03 B4) |
 | `src/param_tree/layout.rs` | `ParamTreeLayout`, `ParamTreeGroup` (WP-2.3-03 B1) |
 | `src/param_tree/mirror.rs` | The exchange of one value between atomic and store, with its loom models (WP-2.3-03 B2) |
 | `benches/graph.rs` | Compile and block times of a 200-node graph (WP-2.3-04 B8) |
@@ -104,6 +105,8 @@ juce_audio_processors.
   not taken for edits.
 - The timer and the subscriptions hold the tree weakly. `Mirror` is generic over the atomic so that
   the loom models run the shipped code; they are part of `cargo test`, without `--cfg loom`.
+- `replace_state` and `BoundState::load` work out a `Plan` that cannot fail before they change
+  anything. The payload is documented on `BoundState::save`; change it only with a new version.
 - Nothing here names `syrp-ui`; `NodeHandle` and `EditorHost` stay in `syrp-plugin-api`.
 
 ## Thread affinity
@@ -166,6 +169,11 @@ on the build machine, 0.4 ms to edit, compile and render once, and 0.13 ms for 5
 - A store edit that gives a parameter an illegal value sets the nearest legal one, and one that is
   no number leaves it alone; the next tick puts the store right
   (`b2_unusable_edits_of_the_store_are_put_right_syrp_choice`).
+- A gesture that starts while another is going on joins its undo transaction
+  (`b3_overlapping_gestures_are_one_transaction_syrp_choice`).
+- `replace_state` sets the state's root properties over the present ones, and its other children
+  replace the present ones only if it has any
+  (`b4_what_the_caller_added_stays_unless_the_state_has_its_own_syrp_choice`).
 - UMP does not pass through a graph (known gap); nodes and I/O nodes carry `MidiBuffer`s only.
 - If a graph's latency grows after its own runtime was prepared, bypassing the whole graph delays
   by the prepared latency only, until the host prepares it again (known gap).
@@ -177,7 +185,10 @@ on the build machine, 0.4 ms to edit, compile and render once, and 0.13 ms for 5
 - The runtime does not compare bus counts itself: `supports_layout` decides.
 
 ## Known gaps
-- `ParamTree` (WP-2.3-03) has no gestures, saving or attachments yet. It takes the message loop, for
+- `ParamTree` (WP-2.3-03) has no attachments yet. `ProcessorRuntime::save_state`
+  alone saves the parameters but not what the caller added to the tree; `ParamTree::bind_state` saves
+  both, on the message thread. What was added inside group and parameter nodes is saved but not
+  restored. `ParamTree::new` takes the message loop, for
   its timer, and an `Rc<Store>`, which the spec's signature leaves out; compat types wrap the same
   `Rc`. A group in a `ParamLayout` is one string, so the grouping of the two layouts is not compared.
 - JUCE-compatible state blobs belong to `syrp-plugin`. No behaviour has been compared with JUCE yet.

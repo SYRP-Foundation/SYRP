@@ -181,3 +181,17 @@ title = "Invalid id in a tree's layout"
 severity = "error"
 cause = "A ParamTreeLayout has two parameters or two groups with the id that the message names, or a group whose id is empty. No tree was made."
 fix = "Give every parameter, and every group, an id of its own. A parameter and a group may share one."
+
+[[error]]
+code = "SYRP-PROCESSOR-0204"
+title = "Malformed parameter state"
+severity = "error"
+cause = "A state tree given to a ParamTree has a root of another type than the tree, a parameter node without an id, or the parameter that the message names twice or without a finite number as its value. Nothing was changed."
+fix = "Restore only trees that ParamTree::state gave, in a ParamTree with the same root type. Convert the states of other programs or older versions first."
+
+[[error]]
+code = "SYRP-PROCESSOR-0205"
+title = "ParamTree of another runtime"
+severity = "error"
+cause = "ParamTree::bind_state was called with a runtime that the tree was not made for, so the two do not share their parameter values."
+fix = "Pass the runtime that was given to ParamTree::new."
