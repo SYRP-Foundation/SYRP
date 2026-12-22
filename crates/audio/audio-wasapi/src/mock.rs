@@ -129,6 +129,9 @@ pub(crate) struct MockRegistration(Arc<Mutex<Option<Listener>>>);
 
 impl Drop for MockRegistration {
     fn drop(&mut self) {
+        // Windows crashes when a COM object outlives its apartment.
+        let detached = !ATTACHED.get() && !std::thread::panicking();
+        assert!(!detached, "dropped after its attachment");
         *self.0.lock().unwrap() = None;
     }
 }

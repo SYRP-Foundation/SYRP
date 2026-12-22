@@ -107,13 +107,13 @@ impl Watcher {
                 if let Ok(now) = active(&*backend) {
                     known.update(&now);
                 }
-                Ok((known, registration, attachment))
+                Ok((attachment, registration, known))
             };
-            // The registration is dropped before the attachment, which has to outlive it.
-            let (mut known, _registration, _attachment) = match setup() {
-                Ok((known, registration, attachment)) => {
+            // Variables are dropped last to first, and the attachment has to outlive the rest.
+            let (_attachment, _registration, mut known) = match setup() {
+                Ok(watching) => {
                     let _ = ready.send(Ok(()));
-                    (known, registration, attachment)
+                    watching
                 }
                 Err(e) => {
                     let _ = ready.send(Err(e));

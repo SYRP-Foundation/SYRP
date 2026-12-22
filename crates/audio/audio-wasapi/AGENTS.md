@@ -35,7 +35,8 @@ juce_audio_devices/AudioIODeviceType, juce_audio_devices/AudioIODevice
   mean that an endpoint became active or stopped being active.
 - When a running stream is lost, its callback gets `stopped` at once, on a short-lived
   `syrp-wasapi-stopped` thread. `stop` still returns the callback, without a second `stopped`.
-- COM objects never leave the thread that made them (`src/com.rs`). Every `unsafe` block has a
+- COM objects never leave the thread that made them (`src/com.rs`) and are dropped before its
+  attachment; Windows crashes otherwise, and the mock checks it for registrations. Every `unsafe` block has a
   `// SAFETY:` comment.
 
 ## Thread affinity
