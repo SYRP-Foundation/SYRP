@@ -49,7 +49,9 @@ cargo syrp wp check WP-3.1-03
 ## Third-party crates
 - `png` 0.18 (MIT OR Apache-2.0): PNG decode and encode.
 - `zune-jpeg` 0.5 (MIT OR Apache-2.0 OR Zlib): JPEG decode; brings `zune-core`.
-- `jpeg-encoder` 0.7 (MIT OR Apache-2.0): JPEG encode, pure Rust.
+- `jpeg-encoder` 0.7 ((MIT OR Apache-2.0) AND IJG): JPEG encode, pure Rust. deny.toml allows IJG for
+  this crate only. Binary distributions must credit the Independent JPEG Group in their
+  documentation (the IJG licence asks for it).
 - `gif` 0.14 (MIT OR Apache-2.0): GIF decode (first frame).
 - `image-webp` 0.2 (MIT OR Apache-2.0): WebP decode. Its lossy path has no committed test
   file yet (no clean-room lossy fixture could be written by hand); lossless is tested.
