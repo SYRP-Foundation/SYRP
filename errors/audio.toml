@@ -18,7 +18,7 @@ fix = "Allocate `channels * stride` samples, including the padding after the las
 code = "SYRP-AUDIO-0003"
 title = "Invalid sample rate"
 severity = "error"
-cause = "ProcessConfig::new was given a sample rate that is zero, negative, NaN or infinite."
+cause = "ProcessConfig::new, Reverb::new or Reverb::set_sample_rate was given a sample rate that is zero, negative, NaN or infinite."
 fix = "Pass the device or host sample rate in Hz, for example 48000.0."
 
 [[error]]
@@ -97,3 +97,10 @@ title = "IIR coefficients are not representable"
 severity = "error"
 cause = "After division by a0, a filter coefficient is NaN or beyond the range of f32: a0 is zero or not finite, or Q or the gain factor is extreme."
 fix = "Check that a[0] passed to IirCoefficients::from_raw is not zero, and keep Q and gain within musical ranges."
+
+[[error]]
+code = "SYRP-AUDIO-0015"
+title = "Reverb delay lines too large"
+severity = "error"
+cause = "Reverb::new or Reverb::set_sample_rate was given a sample rate so high that its delay lines (about half a second of f32 samples in total) cannot be allocated."
+fix = "Pass the device or host sample rate in Hz, for example 48000.0; a corrupt file header is the usual source of a huge value."
