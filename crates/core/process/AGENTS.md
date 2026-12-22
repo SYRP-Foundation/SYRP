@@ -3,7 +3,7 @@
 ## Purpose
 The L2 process layer (master plan §5.2): `ChildProcess` launches a program and captures its
 output, `InterProcessLock` excludes other processes of the same user, `DynamicLibrary` opens
-shared libraries. `Process` follows. Covers JUCE's ChildProcess,
+shared libraries, `Process` controls the current process. Covers JUCE's ChildProcess,
 InterProcessLock, DynamicLibrary and Process. Behaviour comes from the WP spec and the public
 JUCE class documentation only.
 
@@ -24,7 +24,10 @@ juce_core/ChildProcess, juce_core/InterProcessLock, juce_core/DynamicLibrary, ju
 - Lock names map to OS names one-to-one (`src/lock/mod.rs`, `os_name`; long names end in a hash).
   Lock files are never deleted: removing one would let two holders lock different files.
 - `Symbol` borrows its `DynamicLibrary`, so the library outlives it.
-- Every `unsafe` block has a `// SAFETY:` comment and sits in `src/lock/` or `src/library.rs`.
+- Every `unsafe` block has a `// SAFETY:` comment and sits in `src/lock/`, `src/library.rs` or
+  `src/process/`.
+- `Process::open_document` checks a path before it starts anything, so tests can reach its error
+  path without launching an application. Never test it with something that exists.
 - Errors are `ProcessError` (`SYRP-PROCESS-*`, `errors/process.toml`) and carry the OS message.
 
 ## Thread affinity
@@ -43,4 +46,5 @@ Tests never run a shell: they start their own binary again and land in the ignor
 `helper_main` (`tests/common/mod.rs`).
 
 ## Known gaps
-WP-1.1-08 increment 2 (B1-B3). Still to come: `Process` (B4). `ChildProcessCoordinator` and `ChildProcessWorker` belong to `syrp-ipc`.
+On Linux the foreground functions do nothing, because this crate has no windowing connection.
+Hiding the application, dock icon visibility and privilege changes are not here. `ChildProcessCoordinator` and `ChildProcessWorker` belong to `syrp-ipc`.
