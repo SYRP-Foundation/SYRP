@@ -7,8 +7,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, macos-14, macos-15, macos-26]
+        os: [macos-27, macos-26, macos-latest, macos-15, macos-14]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 5
     steps:
-      - run: uname -a; sw_vers; sysctl -n machdep.cpu.brand_string; rustc --version || true
+      - run: uname -m; uname -a; sw_vers; sysctl -n machdep.cpu.brand_string; rustc --version || true
