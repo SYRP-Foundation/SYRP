@@ -59,6 +59,8 @@ pub enum StateErrorKind {
     MessagePathNotFound,
     /// `SYRP-STATE-0022`: a full sync is for a root of another type.
     RootTypeMismatch,
+    /// `SYRP-STATE-0023`: stored properties that are corrupt or not Syrp's.
+    InvalidProperties,
 }
 
 impl StateErrorKind {
@@ -93,6 +95,7 @@ impl StateErrorKind {
             Self::UnsupportedMessage => "SYRP-STATE-0020",
             Self::MessagePathNotFound => "SYRP-STATE-0021",
             Self::RootTypeMismatch => "SYRP-STATE-0022",
+            Self::InvalidProperties => "SYRP-STATE-0023",
         })
     }
 
@@ -122,6 +125,7 @@ impl StateErrorKind {
                 "the change message names a node or index that does not exist"
             }
             Self::RootTypeMismatch => "the full sync is for a root node of another type",
+            Self::InvalidProperties => "corrupt or unknown stored properties",
         }
     }
 }

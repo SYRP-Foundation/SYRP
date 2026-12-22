@@ -153,3 +153,10 @@ title = "Full sync for another type of root"
 severity = "error"
 cause = "A full sync replaces a node's properties and children but cannot change its type, and the source's root has a different type from the target root."
 fix = "Create the target root with the same type as the source's root."
+
+[[error]]
+code = "SYRP-STATE-0023"
+title = "Invalid stored properties"
+severity = "error"
+cause = "The data is not a property set that Syrp stored: it is corrupt, cut short, repeats a name, or was written by another program such as a JUCE application."
+fix = "Restore the file from a backup or delete it to start with empty settings, and pass restore_from_xml only elements that create_xml made."
