@@ -436,6 +436,29 @@ fn b5_a_node_in_use_elsewhere_is_silent_for_the_block_syrp_choice() {
 }
 
 #[test]
+fn b5_a_graph_can_be_a_node_of_another() {
+    setup(|s| {
+        let mut inner = ProcessorGraph::new(s.mt);
+        let input = inner.add_io(s.mt, IoNode::audio_input());
+        let output = inner.add_io(s.mt, IoNode::audio_output());
+        let unit = inner.add(s.mt, Box::new(Unit::new(3.0, 8))).unwrap();
+        for ch in 0..2 {
+            for (from, to) in [(input, unit), (unit, output)] {
+                let wire = Connection::audio(from, ch, to, ch);
+                inner.connect(s.mt, wire).unwrap();
+            }
+        }
+        let processor = inner.create_processor(s.mt).unwrap();
+        let node = s.graph.add(s.mt, Box::new(processor)).unwrap();
+        s.chain(&[node]);
+        s.chain(&[]);
+        s.prepare(Precision::Single);
+        assert_eq!(s.host.latency_samples(), 8);
+        assert_eq!(s.play(&sparse(50, &[(20, 1.0)])), sparse(50, &[(28, 4.0)]));
+    });
+}
+
+#[test]
 fn b6_double_precision_renders_and_converts_single_precision_nodes() {
     setup(|s| {
         let mut single = Unit::new(1.0, 5);

@@ -218,8 +218,11 @@ impl<T: Audio> Pool<T> {
         };
         let (from, to) = if from < to { (low, high) } else { (high, low) };
         if let Some(delay) = delay {
-            if let Some(mut line) = self.delays[delay].try_lock() {
-                line.run(from, to, add);
+            // Nobody else locks a line.
+            match self.delays[delay].try_lock() {
+                Some(mut line) => line.run(from, to, add),
+                None if add => {}
+                None => to.fill(T::default()),
             }
         } else if add {
             to.iter_mut().zip(from).for_each(|(to, from)| *to += *from);

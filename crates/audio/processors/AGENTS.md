@@ -20,6 +20,8 @@ Plugin wrappers, `ParamTree`, `ProcessorGraph` and hosted plugins drive processo
 | `src/graph/plan.rs`; `tests/graph_plan.rs`, `tests/golden/graph/` | `RenderPlan`: order, slots, delays (WP-2.3-04 B3, B4) |
 | `src/graph/compile.rs`; `tests/graph_compile.rs` | The compile worker, `CompileTicket`, plan handover (WP-2.3-04 B3) |
 | `src/graph/render.rs`, `work.rs`, `delay.rs`; `tests/graph_render.rs` | Rendering, sleep, delay lines (WP-2.3-04 B4, B5, B6) |
+| `src/graph/listen.rs`; `tests/graph_random.rs` | `GraphListener` (WP-2.3-04 B7); random edits and random graphs against a reference (B8) |
+| `benches/graph.rs` | Compile and block times of a 200-node graph (WP-2.3-04 B8) |
 | `src/error.rs`, `errors/processor.toml` | `ProcessorError`, `SYRP-PROCESSOR-0001` onwards; `GraphError` from 0100 |
 
 ## Ledger rows
@@ -81,6 +83,8 @@ All are juce_audio_processors_headless classes.
   be the memory of its inputs.
 - A delay line belongs to a connection and a length. The next plan goes on with it if it has the
   same one, so an edit does not interrupt the paths it leaves alone.
+- `Model` notes each edit as a `GraphEvent`, whoever makes it; only `dispatch_changes` calls
+  listeners.
 - Nothing here names `syrp-ui`; `NodeHandle` and `EditorHost` stay in `syrp-plugin-api`.
 
 ## Thread affinity
@@ -102,7 +106,8 @@ cargo syrp wp check WP-2.3-02
 ```
 `tests/process.rs`, `tests/bypass.rs`, `tests/smoothing.rs`, `tests/graph_compile.rs` and
 `tests/graph_render.rs` install `syrp_rt::GuardedAllocator`: an allocation in a `process` call aborts
-the test binary.
+the test binary. `cargo bench -p syrp-processors --bench graph` prints times and checks nothing:
+on the build machine, 0.4 ms to edit, compile and render once, and 0.13 ms for 512 frames.
 
 ## Open questions (Syrp's choice where JUCE's documentation is silent)
 - `enable_all_buses` brings a bus back with the set it last had, else the main bus's, else
