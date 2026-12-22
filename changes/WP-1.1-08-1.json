@@ -1,0 +1,1 @@
+{"wp": "WP-1.1-08", "kind": "added", "summary": "syrp-process: new crate with ChildProcess (captured, interleaved output that never stalls on a full pipe, timed waits, exit codes, kill); errors/process.toml domain."}
