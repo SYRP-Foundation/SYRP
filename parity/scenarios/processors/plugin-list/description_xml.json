@@ -1,0 +1,28 @@
+{
+  "id": "processors/plugin-list/description_xml",
+  "title": "The XML JUCE writes for three plugin descriptions",
+  "juce_tag": "9.0.4",
+  "tolerance": "exact",
+  "wp": "WP-2.3-05",
+  "ledger_rows": [
+    "juce_audio_processors_headless/PluginDescription"
+  ],
+  "docs": [
+    {
+      "page": "classjuce_1_1PluginDescription.html",
+      "member": "createXml",
+      "says": "Creates an XML object containing these details."
+    },
+    {
+      "page": "classjuce_1_1PluginDescription.html",
+      "member": "loadFromXml",
+      "says": "Reloads the info in this structure from an XML record that was previously saved with createXml()."
+    }
+  ],
+  "notes": "Inputs only. Expected outputs come from harness runs. The scenario records the tag name, every attribute name and value in order, and whether loadFromXml accepts the element and gives back equal fields.",
+  "steps": [
+    {"op": "describe", "name": "effect", "about": "An ordinary effect.", "plugin_name": "Gain", "descriptive_name": "Gain (stereo)", "format_name": "VST3", "category": "Dynamics", "manufacturer": "Example Audio", "version": "1.2.0", "file_or_identifier": "/plugins/gain.vst3", "file_mod_time_ms": 1700000000123, "info_update_time_ms": 1700000005456, "deprecated_uid": 4660, "uid": 48879, "is_instrument": false, "num_input_channels": 2, "num_output_channels": 2, "has_shared_container": false, "has_ara_extension": false},
+    {"op": "describe", "name": "instrument", "about": "An instrument with a shell container and ARA, and characters XML escapes.", "plugin_name": "Big Synth & <Co>", "descriptive_name": "Big \"Synth\"", "format_name": "AudioUnit", "category": "Synth|Pad", "manufacturer": "Ex'ample", "version": "2.1.0", "file_or_identifier": "AudioUnit:Synths/aumu,Bsyn,Exmp", "file_mod_time_ms": 0, "info_update_time_ms": 1, "deprecated_uid": 0, "uid": -559038737, "is_instrument": true, "num_input_channels": 0, "num_output_channels": 2, "has_shared_container": true, "has_ara_extension": true},
+    {"op": "describe", "name": "empty", "about": "Every text empty and every number zero.", "plugin_name": "", "descriptive_name": "", "format_name": "", "category": "", "manufacturer": "", "version": "", "file_or_identifier": "", "file_mod_time_ms": 0, "info_update_time_ms": 0, "deprecated_uid": 0, "uid": 0, "is_instrument": false, "num_input_channels": 0, "num_output_channels": 0, "has_shared_container": false, "has_ara_extension": false}
+  ]
+}

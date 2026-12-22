@@ -2360,6 +2360,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "syrp-plugin-list"
+version = "0.0.1"
+dependencies = [
+ "syrp-error",
+ "syrp-plugin-api",
+ "syrp-sys",
+ "syrp-var",
+]
+
+[[package]]
 name = "syrp-process"
 version = "0.0.1"
 dependencies = [

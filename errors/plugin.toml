@@ -76,3 +76,31 @@ title = "Plugin state from a newer version"
 severity = "error"
 cause = "The blob's state version is above the plugin's PluginState::state_version, or its envelope format is newer than this build reads. The plugin was not called."
 fix = "Update the plugin to a version that understands the saved state."
+
+[[error]]
+code = "SYRP-PLUGIN-0100"
+title = "Plugin description XML lacks a required attribute"
+severity = "error"
+cause = "PluginDescription::from_xml was given a PLUGIN element with no `name`, `format` or `file` attribute. The message names the missing one."
+fix = "Write the attribute, or rescan the plugin to get a fresh description. Optional attributes may be left out."
+
+[[error]]
+code = "SYRP-PLUGIN-0101"
+title = "Plugin description XML has an invalid attribute value"
+severity = "error"
+cause = "An attribute of a PLUGIN element does not parse: a count or time is not a decimal number (counts are not negative), a uid is not up to 8 hexadecimal digits, or a flag is not 0 or 1."
+fix = "Correct the value named in the message, or rescan the plugin. Unknown attributes are ignored, only known ones are checked."
+
+[[error]]
+code = "SYRP-PLUGIN-0102"
+title = "Unexpected XML element for a plugin description"
+severity = "error"
+cause = "PluginDescription::from_xml was given an element whose tag name is not PLUGIN."
+fix = "Pass the element that PluginDescription::to_xml produced, or the PLUGIN child of a saved list."
+
+[[error]]
+code = "SYRP-PLUGIN-0103"
+title = "Descriptor has no id for the requested format"
+severity = "error"
+cause = "PluginDescription::from_descriptor was asked for a format in which the PluginDescriptor has no unique id."
+fix = "Add the id with PluginDescriptor::with_id, or ask for a format the descriptor has an id for."
