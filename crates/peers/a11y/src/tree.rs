@@ -1,11 +1,11 @@
 //! Turns element trees into AccessKit updates.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use syrp_geom::Rect;
 use syrp_peer_api::{
     TreeUpdate,
-    accesskit::{self, Affine, Node, NodeId, TextSelection, TreeId, TreeInfo},
+    accesskit::{self, Affine, Live, Node, NodeId, TextSelection, TreeId, TreeInfo},
 };
 
 use crate::{
@@ -14,6 +14,47 @@ use crate::{
     routing::ACTIONS,
     text::{self, TextMap},
 };
+
+/// How many announcements stay in the tree, so that a screen reader still finds the text
+/// of one when it asks for it after another was posted.
+const KEPT_ANNOUNCEMENTS: usize = 4;
+
+/// How urgent an announcement is.
+///
+/// ```
+/// use syrp_a11y::AnnouncementPriority;
+/// use syrp_peer_api::accesskit::Live;
+/// assert_eq!(AnnouncementPriority::Low.to_live(), Live::Polite);
+/// assert_eq!(AnnouncementPriority::High.to_live(), Live::Assertive);
+/// ```
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum AnnouncementPriority {
+    /// Read when the screen reader is free.
+    Low,
+    /// Read when the screen reader is free: AccessKit has no level between the other two.
+    #[default]
+    Medium,
+    /// Interrupts what is being read.
+    High,
+}
+
+impl AnnouncementPriority {
+    /// The live-region politeness an announcement is given.
+    ///
+    /// ```
+    /// use syrp_a11y::AnnouncementPriority;
+    /// use syrp_peer_api::accesskit::Live;
+    /// assert_eq!(AnnouncementPriority::Medium.to_live(), Live::Polite);
+    /// ```
+    #[must_use]
+    pub const fn to_live(self) -> Live {
+        match self {
+            Self::Low | Self::Medium => Live::Polite,
+            Self::High => Live::Assertive,
+        }
+    }
+}
 
 /// Keeps the last element tree and turns the next one into an update for
 /// [`Peer::update_accessibility`](syrp_peer_api::Peer::update_accessibility).
@@ -44,11 +85,12 @@ pub struct TreeBuilder {
     /// Whether the receiver has the tree in `nodes`.
     synced: bool,
     root: Option<NodeId>,
-    /// The nodes as last sent.
+    /// The nodes as last sent, the root without the announcements.
     nodes: HashMap<NodeId, Node>,
     pub(crate) entries: HashMap<NodeId, Entry>,
     /// The text runs of each element, kept so that a run's id is stable.
     pub(crate) runs: HashMap<ElementId, Vec<NodeId>>,
+    pub(crate) announcements: VecDeque<(NodeId, Node)>,
     next_reserved: u64,
     pub(crate) focus: Option<ElementId>,
     /// The element whose state last said that it is focused.
@@ -125,6 +167,7 @@ impl TreeBuilder {
             nodes: HashMap::new(),
             entries: HashMap::new(),
             runs: HashMap::new(),
+            announcements: VecDeque::new(),
             next_reserved: ElementId::RESERVED,
             focus: None,
             flagged: None,
@@ -143,6 +186,7 @@ impl TreeBuilder {
     /// ```
     pub fn activate(&mut self) {
         self.synced = false;
+        self.announcements.clear();
     }
 
     /// Sets how many physical pixels a logical unit is, as the peer reports it. AccessKit
@@ -262,9 +306,53 @@ impl TreeBuilder {
         Ok(self.send(changed, full))
     }
 
-    /// Wraps up nodes.
+    /// Has a message read out, and returns the update that does it, or `None` if there is
+    /// no tree to add it to because assistive technology is not active.
+    ///
+    /// The message becomes a live region under the root, which stays until a few more
+    /// were posted.
+    ///
+    /// ```
+    /// use syrp_a11y::{AnnouncementPriority, Element, Role, TreeBuilder};
+    /// let mut builder = TreeBuilder::new();
+    /// assert!(builder.announce("Saved", AnnouncementPriority::Low).is_none());
+    /// builder.update(Element::new(1, Role::Window))?;
+    /// let update = builder.announce("Saved", AnnouncementPriority::Low).unwrap();
+    /// assert!(update.nodes.iter().any(|(_, node)| node.value() == Some("Saved")));
+    /// # Ok::<(), syrp_a11y::A11yError>(())
+    /// ```
+    #[doc(alias = "postAnnouncement")]
+    pub fn announce(
+        &mut self,
+        text: impl Into<String>,
+        priority: AnnouncementPriority,
+    ) -> Option<TreeUpdate> {
+        let root = self.root.filter(|_| self.synced)?;
+        // A new node each time, so that the same text is read out again.
+        let id = NodeId(self.next_reserved);
+        self.next_reserved += 1;
+        let mut node = Node::new(accesskit::Role::Label);
+        node.set_value(text.into());
+        node.set_live(priority.to_live());
+        self.announcements.push_back((id, node.clone()));
+        if self.announcements.len() > KEPT_ANNOUNCEMENTS {
+            self.announcements.pop_front();
+        }
+        let root_node = self.nodes.get(&root)?.clone();
+        Some(self.send(vec![(root, root_node), (id, node)], false))
+    }
+
+    /// Wraps up nodes, adding the announcements to the root's children.
     fn send(&self, mut nodes: Vec<(NodeId, Node)>, full: bool) -> TreeUpdate {
         let root = self.root.unwrap_or(NodeId(0));
+        if let Some((_, node)) = nodes.iter_mut().find(|(id, _)| *id == root) {
+            for (id, _) in &self.announcements {
+                node.push_child(*id);
+            }
+        }
+        if full {
+            nodes.extend(self.announcements.iter().cloned());
+        }
         // The root goes last: accesskit_consumer 0.39 drops a new root that used to be below
         // a node which comes after it, and then panics.
         nodes.sort_by_key(|(id, _)| (*id == root, id.0));

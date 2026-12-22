@@ -6,7 +6,8 @@
 //! in, what can be done to it ([`Actions`]) and, if it has them, its value, text, table or
 //! cell. [`TreeBuilder`] turns a tree of elements into updates for
 //! [`Peer::update_accessibility`](syrp_peer_api::Peer::update_accessibility), sending only
-//! what changed, and carries out what comes back ([`TreeBuilder::handle`]).
+//! what changed. [`A11yTree`] reads those updates the way a screen reader does, for tests and
+//! scripts.
 //!
 //! ```
 //! use syrp_a11y::{Element, Role, State, TreeBuilder};
@@ -21,6 +22,7 @@
 //! ```
 
 mod actions;
+mod consumer;
 mod element;
 mod error;
 mod interfaces;
@@ -31,6 +33,7 @@ mod text;
 mod tree;
 
 pub use actions::{ActionKind, Actions};
+pub use consumer::{A11yNode, A11yTree};
 pub use element::{Element, ElementId};
 pub use error::A11yError;
 pub use interfaces::{
@@ -40,4 +43,4 @@ pub use interfaces::{
 pub use role::Role;
 pub use routing::Handled;
 pub use state::State;
-pub use tree::TreeBuilder;
+pub use tree::{AnnouncementPriority, TreeBuilder};

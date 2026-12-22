@@ -7,3 +7,10 @@ title = "Two accessible elements share an id"
 severity = "error"
 cause = "The element tree given to TreeBuilder::update holds the same ElementId twice. Ids name one element for its whole lifetime, so assistive technology could not tell the two apart. The builder kept its previous tree."
 fix = "Derive each ElementId from something unique to the component, such as its ComponentId, and add every component to the tree once."
+
+[[error]]
+code = "SYRP-ACCESS-0051"
+title = "Accessibility tree update does not fit the tree"
+severity = "error"
+cause = "A TreeUpdate given to A11yTree::apply would leave a broken tree: the first one had no tree information, a child or the focus is not in the tree, or a node has two parents or none. The tree was left as it was."
+fix = "Apply every update of one TreeBuilder, in order, starting with a full one. Call TreeBuilder::activate before feeding a new A11yTree."

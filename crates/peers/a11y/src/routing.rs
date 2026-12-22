@@ -96,6 +96,13 @@ impl TreeBuilder {
         if request.target_tree != TreeId::ROOT {
             return Handled::NotFound;
         }
+        if self
+            .announcements
+            .iter()
+            .any(|(id, _)| *id == request.target_node)
+        {
+            return Handled::Unsupported;
+        }
         let Some(id) = self.element_of(request.target_node) else {
             return Handled::NotFound;
         };

@@ -6,7 +6,8 @@ use std::{cell::RefCell, rc::Rc};
 
 use common::{Field, Grid, Number, node, request};
 use syrp_a11y::{
-    ActionKind, Actions, Element, ElementId, Handled, Role, State, TreeBuilder, ValueInterface,
+    ActionKind, Actions, AnnouncementPriority, Element, ElementId, Handled, Role, State,
+    TreeBuilder, ValueInterface,
 };
 use syrp_peer_api::accesskit::{
     Action, ActionData, NodeId, TextPosition, TextSelection, TreeId, Uuid,
@@ -142,6 +143,19 @@ fn b4_requests_for_missing_elements_are_not_found() {
     };
     assert_eq!(builder.handle(other), Handled::NotFound);
     assert!(log.borrow().is_empty());
+}
+
+#[test]
+fn b4_announcements_take_no_actions() {
+    let mut builder = built(Element::new(1, Role::Window));
+    let update = builder
+        .announce("Saved", AnnouncementPriority::Low)
+        .unwrap();
+    let id = node(&update, 1).children()[0].0;
+    assert_eq!(
+        builder.handle(request(id, Action::Click, None)),
+        Handled::Unsupported
+    );
 }
 
 #[test]

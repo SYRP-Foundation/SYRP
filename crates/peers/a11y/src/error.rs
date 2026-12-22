@@ -20,6 +20,8 @@ use crate::ElementId;
 pub enum A11yError {
     /// The same id appears twice in one element tree (`SYRP-ACCESS-0050`).
     DuplicateElement(ElementId),
+    /// An update cannot be applied to the tree; the message says why (`SYRP-ACCESS-0051`).
+    InvalidUpdate(&'static str),
 }
 
 impl fmt::Display for A11yError {
@@ -28,6 +30,7 @@ impl fmt::Display for A11yError {
             Self::DuplicateElement(id) => {
                 write!(f, "accessible element {} is in the tree twice", id.get())
             }
+            Self::InvalidUpdate(why) => write!(f, "accessibility update does not fit: {why}"),
         }
     }
 }
@@ -38,6 +41,7 @@ impl Diagnostic for A11yError {
     fn code(&self) -> ErrorCode {
         ErrorCode::new(match self {
             Self::DuplicateElement(_) => "SYRP-ACCESS-0050",
+            Self::InvalidUpdate(_) => "SYRP-ACCESS-0051",
         })
     }
 }

@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc c6845fafdab220efc1a86e82b5f48088d0d15eb2d800295f6698304e7cb08304 # shrinks to edits = [([Spec { id: 2, parent: 0, role: 0, title: 0, flags: 0, text: None }, Spec { id: 1, parent: 0, role: 0, title: 0, flags: 4, text: None }], 0, 0), ([Spec { id: 1, parent: 0, role: 0, title: 0, flags: 0, text: None }, Spec { id: 2, parent: 0, role: 0, title: 0, flags: 12, text: None }], 0, 0)]
+cc bef2e7ad98a5b3d7bfa4f8f146d7c3d41955df0509fdbadfb6067e41b3d4761e # shrinks to edits = [[Spec { id: 6, parent: 0, role: 0, title: 0, flags: 0, text: None }, Spec { id: 1, parent: 0, role: 0, title: 0, flags: 124, text: None }], [Spec { id: 1, parent: 0, role: 0, title: 0, flags: 0, text: None }, Spec { id: 2, parent: 0, role: 0, title: 0, flags: 0, text: None }, Spec { id: 3, parent: 0, role: 0, title: 0, flags: 0, text: None }, Spec { id: 4, parent: 0, role: 0, title: 0, flags: 0, text: None }, Spec { id: 5, parent: 0, role: 0, title: 0, flags: 0, text: None }, Spec { id: 6, parent: 0, role: 0, title: 0, flags: 0, text: None }]], activate = 0

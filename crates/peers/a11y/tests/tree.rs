@@ -3,10 +3,10 @@
 mod common;
 
 use common::{Field, ids, node};
-use syrp_a11y::{A11yError, Element, ElementId, Role, State, TreeBuilder};
+use syrp_a11y::{A11yError, AnnouncementPriority, Element, ElementId, Role, State, TreeBuilder};
 use syrp_error::Diagnostic;
 use syrp_geom::Rect;
-use syrp_peer_api::accesskit::{self, Affine, NodeId, TreeId};
+use syrp_peer_api::accesskit::{self, Affine, Live, NodeId, TreeId};
 
 fn window(children: impl IntoIterator<Item = Element>) -> Element {
     Element::new(1, Role::Window)
@@ -219,4 +219,49 @@ fn b3_text_runs_keep_their_ids() {
     assert_eq!(longer.nodes.len(), 3); // the field, its second line and its third
     let edited = builder.update(window([field("a\nB\nc")])).unwrap();
     assert_eq!(ids(&edited), [runs[1].0]);
+}
+
+#[test]
+fn b3_announcements_are_live_regions() {
+    let mut builder = TreeBuilder::new();
+    assert!(
+        builder
+            .announce("lost", AnnouncementPriority::High)
+            .is_none()
+    );
+    builder.update(window([button(2)])).unwrap();
+    for (priority, live) in [
+        (AnnouncementPriority::Low, Live::Polite),
+        (AnnouncementPriority::Medium, Live::Polite),
+        (AnnouncementPriority::High, Live::Assertive),
+    ] {
+        let update = builder.announce("Saved", priority).unwrap();
+        let added = *node(&update, 1).children().last().unwrap();
+        let message = node(&update, added.0);
+        assert_eq!(
+            (message.value(), message.live()),
+            (Some("Saved"), Some(live))
+        );
+        assert_eq!(update.nodes.len(), 2);
+    }
+}
+
+#[test]
+fn b3_repeated_announcements_are_new_nodes_and_old_ones_go() {
+    let mut builder = TreeBuilder::new();
+    builder.update(window([button(2)])).unwrap();
+    let mut seen = Vec::new();
+    for _ in 0..6 {
+        let update = builder
+            .announce("Again", AnnouncementPriority::Low)
+            .unwrap();
+        let children = node(&update, 1).children().to_vec();
+        assert!(children.len() <= 5 && !seen.contains(children.last().unwrap()));
+        seen.push(*children.last().unwrap());
+    }
+    // They stay through ordinary updates and go when accessibility is activated again.
+    let update = builder.update(window([button(2), button(3)])).unwrap();
+    assert_eq!(node(&update, 1).children().len(), 6);
+    builder.activate();
+    assert_eq!(ids(&builder.update(window([button(2)])).unwrap()), [1, 2]);
 }

@@ -14,10 +14,15 @@ layer = "L3"
 wp = "WP-3.1-13"
 
 [dependencies]
+accesskit_consumer = "0.39.3"
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
 syrp-geom = { version = "0.0.1", path = "../../foundation/geom" }
 syrp-peer-api = { version = "0.0.1", path = "../../contracts/peer-api" }
 unicode-segmentation = "1.12"
+
+[dev-dependencies]
+proptest = { version = "1.5", default-features = false, features = ["std"] }
+syrp-loop-api = { version = "0.0.1", path = "../../contracts/loop-api" }
 
 [lints]
 workspace = true
