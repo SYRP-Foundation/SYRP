@@ -2700,11 +2700,13 @@ version = "0.0.1"
 dependencies = [
  "proptest",
  "slotmap",
+ "syrp-crypto",
  "syrp-error",
  "syrp-events",
  "syrp-io",
  "syrp-loop-api",
  "syrp-rt",
+ "syrp-state",
  "syrp-var",
 ]
 

@@ -28,6 +28,9 @@
 //! A [`sync::Synchroniser`] turns the changes under a node into byte messages for a copy of the
 //! subtree elsewhere, such as in another process.
 //!
+//! With the `juce-compat` cargo feature, the `juce_compat` module reads and writes `ValueTree`s as
+//! JUCE stores them.
+//!
 //! Application settings are separate from the store: a [`PropertySet`] is a thread-safe set of
 //! named strings, a [`PropertiesFile`] is one that is
 //! loaded from a file and saved after changes, and [`PropertiesFileOptions`] say where that file
@@ -61,6 +64,10 @@ mod binary;
 mod copy;
 mod delivery;
 mod error;
+#[cfg(feature = "juce-compat")]
+mod juce_binary;
+#[cfg(feature = "juce-compat")]
+pub mod juce_compat;
 mod log;
 mod node;
 pub mod persist;
