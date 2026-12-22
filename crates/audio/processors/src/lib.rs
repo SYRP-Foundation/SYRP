@@ -38,6 +38,7 @@ mod params;
 mod process;
 mod runtime;
 mod smoothing;
+mod state;
 
 pub use bypass::BypassSwitch;
 pub use error::ProcessorError;

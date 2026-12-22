@@ -13,6 +13,7 @@ Plugin wrappers, `ParamTree`, `ProcessorGraph` and hosted plugins drive processo
 | `src/bypass.rs`; `tests/bypass.rs` | `BypassSwitch`, the bypass delay line (B4) |
 | `src/smoothing.rs`; `tests/smoothing.rs` | `ParamSmoothers` (B6) |
 | `src/params.rs`; `tests/params.rs` | `FloatParam`, `IntParam`, `BoolParam`, `ChoiceParam`, their handles, `ParamGroups` (B5) |
+| `src/state.rs`; `tests/state.rs` | `save_state`, `load_state`, `with_state` (B7) |
 | `src/notify.rs`; `tests/notify.rs` | `ProcessorNotifier`, `ProcessorListener`, `DetailsChange` (B8) |
 | `src/error.rs`, `errors/processor.toml` | `ProcessorError`, `SYRP-PROCESSOR-0001` onwards |
 
@@ -50,6 +51,9 @@ All are juce_audio_processors_headless classes.
 - Typed parameters are builders over `ParamSpec`; a `ParamHandle<K>` holds only the index.
   Int, bool and choice values survive normalising exactly (proptests); integer bounds beyond
   2^24 are refused because `Params` stores `f32`.
+- `load_state` checks the whole blob and loads the processor's own state before it writes the
+  first parameter, so a failure leaves every parameter as it was. The payload layout is
+  documented on `save_state` and pinned by a golden test; change it only with a new version.
 - Writers only mark changes (`ChangeFlags`); listeners run in `dispatch_changes` alone. All
   changes are collected before the first listener runs. The audio thread never takes the
   gesture lock.
@@ -62,7 +66,7 @@ Message thread: construction, `prepare`, `release`, layout changes. `ParamHandle
 processing apart. Audio thread, RT-safe: `process_f32`, `process_f64`.
 `set_bypassed` and `BypassSwitch`: any thread, RT-safe.
 `ParamSmoothers`: message thread to build, RT-safe afterwards.
-Message thread: `ProcessorNotifier` (it is not `Send`) and listeners.
+Message thread: `save_state`, `load_state`, `ProcessorNotifier` (it is not `Send`) and listeners.
 
 ## Stability
 experimental
@@ -89,6 +93,8 @@ aborts the test binary.
   repeated one is `SYRP-PROCESSOR-0008` (`b5_groups_nest_in_registration_order_syrp_choice`).
 - `BoolParam` reads "on", "true", "yes", "1" and their opposites; `ChoiceParam` prefers an exact
   label, then ignores ASCII case. A choice needs at least two labels.
+- `load_state` leaves parameters the blob does not mention as they are
+  (`b7_missing_ids_keep_their_value_syrp_choice`) and ignores state it has no use for.
 - `dispatch_changes` is on a `ProcessorNotifier`, not on the runtime, which may be on the audio
   thread at the time. There is one notifier at a time.
 - Splitting a long block needs at most `param_change_capacity()` changes, 1024 events and
@@ -97,11 +103,10 @@ aborts the test binary.
 - The runtime does not compare bus counts itself: `supports_layout` decides.
 
 ## Known gaps
-- To come in WP-2.3-02: state (B7).
 - `ParamTree` (WP-2.3-03) and `ProcessorGraph` (WP-2.3-04) add their own modules here. JUCE-compatible
   state blobs belong to `syrp-plugin`. No behaviour has been compared with JUCE yet.
-- Contract: `Processor` has no name (the runtime carries one), no programs
-  and no audio workgroup hook (WP-2.3-11).
+- Contract: `Processor` has no name (the runtime carries one), no programs, no tie to
+  `PluginState` (hence `with_state`) and no audio workgroup hook (WP-2.3-11).
 - Contract: `prepare` does not see the `ParamLayout`, so a processor builds its
   `ParamSmoothers` in `register_params` and only sets the sample rate in `prepare`.
 - Contract: `ParamSpec` has no category, meta-parameter, inverted or version-hint attribute, and

@@ -12,6 +12,7 @@ use syrp_plugin_api::{
 use crate::layout::LayoutState;
 use crate::notify::{ChangeFlags, Details};
 use crate::process::Engine;
+use crate::state::StateHooks;
 use crate::{BypassSwitch, ProcessorError};
 
 /// What a successful `prepare` leaves behind until `release`.
@@ -61,6 +62,7 @@ pub struct ProcessorRuntime<P: Processor + ?Sized> {
     pub(crate) params: Arc<Params>,
     pub(crate) buses: LayoutState,
     pub(crate) changes: Arc<ChangeFlags>,
+    pub(crate) state: Option<StateHooks<P>>,
     name: String,
     pub(crate) bypass: BypassSwitch,
     pub(crate) delays_bypass: bool,
@@ -97,6 +99,7 @@ impl<P: Processor + ?Sized> ProcessorRuntime<P> {
         let changes = ChangeFlags::new(params.len(), &*processor)?;
         Ok(Self {
             changes: Arc::new(changes),
+            state: None,
             name: String::new(),
             param_layout: Arc::new(layout),
             params,
