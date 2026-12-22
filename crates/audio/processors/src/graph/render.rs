@@ -48,7 +48,7 @@ use super::model::Shared;
 /// # });
 /// ```
 pub struct GraphProcessor {
-    shared: Arc<Shared>,
+    pub(super) shared: Arc<Shared>,
     /// The plans to render, once prepared.
     plans: Option<HandoffReader<LivePlan>>,
 }

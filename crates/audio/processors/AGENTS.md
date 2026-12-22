@@ -20,7 +20,8 @@ Plugin wrappers, `ParamTree`, `ProcessorGraph` and hosted plugins drive processo
 | `src/graph/plan.rs`; `tests/graph_plan.rs`, `tests/golden/graph/` | `RenderPlan`: order, slots, delays (WP-2.3-04 B3, B4) |
 | `src/graph/compile.rs`; `tests/graph_compile.rs` | The compile worker, `CompileTicket`, plan handover (WP-2.3-04 B3) |
 | `src/graph/render.rs`, `work.rs`, `delay.rs`; `tests/graph_render.rs` | Rendering, sleep, delay lines (WP-2.3-04 B4, B5, B6) |
-| `src/graph/listen.rs`; `tests/graph_random.rs` | `GraphListener` (WP-2.3-04 B7); random edits and random graphs against a reference (B8) |
+| `src/graph/state.rs`; `tests/graph_state.rs`, `tests/golden/graph/state.hex` | `NodeFactory`, saving and loading (WP-2.3-04 B7) |
+| `src/graph/listen.rs`; `tests/graph_random.rs` | `GraphListener` (WP-2.3-04 B7); random edits, and random graphs against a reference (B8), within 1e-6 of the peak where that is above 1 |
 | `benches/graph.rs` | Compile and block times of a 200-node graph (WP-2.3-04 B8) |
 | `src/error.rs`, `errors/processor.toml` | `ProcessorError`, `SYRP-PROCESSOR-0001` onwards; `GraphError` from 0100 |
 
@@ -74,7 +75,7 @@ All are juce_audio_processors_headless classes.
   connections. After an intended change, `SYRP_BLESS=1` writes the golden plans again.
 - Everything that arrives at a node, audio or MIDI, is delayed to its latest path, and everything
   that arrives at any of the graph's outputs to the latest of them all.
-- Locks are taken in this order: `Shared::compiler`, then `Shared::model`. A `NodeCell` that a plan
+- Locks are taken in this order: `Shared::factory`, `Shared::compiler`, `Shared::model`. A `NodeCell` that a plan
   holds may be locked only for moments off the audio thread, and the audio thread only ever tries.
 - Processors and plans are dropped on the message thread: removed cells wait in `Garbage` until no
   plan holds them, and old plans come back through the `Collector`. `dispatch_changes` empties both.
@@ -84,7 +85,9 @@ All are juce_audio_processors_headless classes.
 - A delay line belongs to a connection and a length. The next plan goes on with it if it has the
   same one, so an edit does not interrupt the paths it leaves alone.
 - `Model` notes each edit as a `GraphEvent`, whoever makes it; only `dispatch_changes` calls
-  listeners.
+  listeners, and it takes the notifiers of nodes that a load brought in.
+- A graph's payload is documented on `ProcessorGraph::save` and pinned by `state.hex`; change it
+  only with a new version. Loading reads all of it before it touches the graph.
 - Nothing here names `syrp-ui`; `NodeHandle` and `EditorHost` stay in `syrp-plugin-api`.
 
 ## Thread affinity
@@ -135,6 +138,12 @@ on the build machine, 0.4 ms to edit, compile and render once, and 0.13 ms for 5
   (`b5_nodes_that_may_sound_by_themselves_never_sleep_syrp_choice`).
 - A graph node whose runtime is in use on another thread is silent for that block
   (`b5_a_node_in_use_elsewhere_is_silent_for_the_block_syrp_choice`).
+- Loading a graph leaves out nodes whose key the factory does not know or cannot make, loads the
+  rest and returns the first error
+  (`b7_unknown_keys_are_left_out_and_the_rest_is_loaded_syrp_choice`). A node that refuses its
+  saved layout or state stays with its defaults
+  (`b7_a_node_that_refuses_its_state_stays_with_its_defaults_syrp_choice`).
+- A graph with a processor that has no key cannot be saved, rather than losing it silently.
 - MIDI buffers in a graph hold 1024 events and 16 KiB per block; more events are dropped.
 - UMP does not pass through a graph (known gap); nodes and I/O nodes carry `MidiBuffer`s only.
 - If a graph's latency grows after its own runtime was prepared, bypassing the whole graph delays

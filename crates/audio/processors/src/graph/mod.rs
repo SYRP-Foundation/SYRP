@@ -12,6 +12,7 @@ mod model;
 mod node;
 mod plan;
 mod render;
+mod state;
 mod work;
 
 pub use compile::CompileTicket;
@@ -23,3 +24,4 @@ pub use model::ProcessorGraph;
 pub use node::GraphNode;
 pub use plan::RenderPlan;
 pub use render::GraphProcessor;
+pub use state::{NewNode, NodeFactory};

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
 //! [`GraphNode`]: what the graph knows about a node.
 
+use std::sync::Arc;
+
 use syrp_audio_api::BusLayout;
 use syrp_plugin_api::{ParamHandles, Tail};
 
@@ -28,6 +30,8 @@ pub struct GraphNode {
     kind: NodeKind,
     name: String,
     layout: BusLayout,
+    key: Option<Arc<str>>,
+    position: Option<(f64, f64)>,
 }
 
 #[derive(Debug, Clone)]
@@ -115,6 +119,38 @@ impl GraphNode {
         }
     }
 
+    /// The [key](crate::ProcessorGraph::set_node_key) by which a factory can make the node again.
+    /// ```
+    /// # fn f(node: &syrp_processors::GraphNode) { println!("{:?}", node.key()); }
+    /// ```
+    #[must_use]
+    pub fn key(&self) -> Option<&str> {
+        self.key.as_deref()
+    }
+
+    /// Where an editor [shows](crate::ProcessorGraph::set_node_position) the node, if noted.
+    /// ```
+    /// # fn f(node: &syrp_processors::GraphNode) -> (f64, f64) { node.position().unwrap_or_default() }
+    /// ```
+    #[must_use]
+    pub fn position(&self) -> Option<(f64, f64)> {
+        self.position
+    }
+
+    pub(super) fn set_key(&mut self, key: &str) {
+        self.key = Some(key.into());
+    }
+
+    pub(super) fn set_position(&mut self, position: (f64, f64)) {
+        self.position = Some(position);
+    }
+
+    /// Takes over what its runtime now says, which leaves the key and the position.
+    pub(super) fn update(&mut self, facts: Facts) {
+        let new = Self::new_processor(self.id, facts);
+        (self.kind, self.name, self.layout) = (new.kind, new.name, new.layout);
+    }
+
     fn processor(&self) -> Option<&ProcessorNode> {
         match &self.kind {
             NodeKind::Io(_) => None,
@@ -145,6 +181,8 @@ impl GraphNode {
             kind: NodeKind::Io(io),
             name: io.name().to_owned(),
             layout: io.layout(graph),
+            key: None,
+            position: None,
         }
     }
 
@@ -153,6 +191,8 @@ impl GraphNode {
             id,
             name: facts.name,
             layout: facts.layout,
+            key: None,
+            position: None,
             kind: NodeKind::Processor(ProcessorNode {
                 latency: facts.latency,
                 tail: facts.tail,

@@ -125,3 +125,31 @@ title = "Graph plan out of memory"
 severity = "error"
 cause = "The buffers and delay lines of a ProcessorGraph's new plan do not fit in memory, or a delay would be longer than 16,777,216 samples. The graph's processor keeps the plan it has. A node that reports a far too large latency is the likeliest reason, because the paths beside it are delayed by as much."
 fix = "Check what the nodes return from latency_samples, and prepare the graph with a smaller block size if there are very many nodes."
+
+[[error]]
+code = "SYRP-PROCESSOR-0110"
+title = "Graph node without a key"
+severity = "error"
+cause = "A ProcessorGraph was saved while one of its processors had no key. The key is what the NodeFactory is given to make the processor again, so without one the saved graph could not be loaded."
+fix = "Add the node with ProcessorGraph::add_from_factory, or give it a key with set_node_key."
+
+[[error]]
+code = "SYRP-PROCESSOR-0111"
+title = "Unknown graph node key"
+severity = "error"
+cause = "The graph's NodeFactory returned no node for the key of the node that the message names, or the graph has no factory. When a state is loaded, that node and its connections are left out and the rest is there."
+fix = "Set a factory with ProcessorGraph::set_factory that knows every key the application ever saved, and tell the user which plugin or effect is missing."
+
+[[error]]
+code = "SYRP-PROCESSOR-0112"
+title = "Graph node could not be made"
+severity = "error"
+cause = "The graph's NodeFactory knows the key but failed to make the node. When a state is loaded, that node and its connections are left out and the rest is there."
+fix = "See the inner error, which the message ends with."
+
+[[error]]
+code = "SYRP-PROCESSOR-0113"
+title = "Graph node refused its state"
+severity = "warning"
+cause = "A node of a loaded graph did not accept its saved bus layout or its saved state, for example because an older version of the processor is installed. The node is in the graph with its defaults for what it refused."
+fix = "See the inner error, which the message ends with. Load the graph again once the newer version of the processor is there."
