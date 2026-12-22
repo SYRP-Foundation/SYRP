@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "parity/scenarios/devices/playback/scenario.schema.json",
+  "title": "Transport and source player scenario",
+  "description": "Inputs only; expected outputs come solely from harness runs. Everything is rendered offline, without a device. A `source` step makes a mono AudioBuffer whose frame i (from 0) is (i + 1) / 65536, wraps it in a MemoryAudioSource (copying, with the given looping), and passes it to AudioTransportSource::setSource with no read-ahead, `correct_for` as the sample rate to correct for and 1 channel. `prepare` calls prepareToPlay, `release` releaseResources; `start`, `stop`, `set_position`, `set_gain` and `set_next_read_position` call the methods of those names. A `render` step fills a mono buffer with 0.5 and calls getNextAudioBlock on all of it, `blocks` times, and records every sample. After every step, and after each block of a `render`, the runner records getCurrentPosition, getLengthInSeconds, isPlaying, hasStreamFinished, getNextReadPosition and getTotalLength, then dispatches pending messages and records how many change messages a listener got. In a scenario with a `player` step, which comes first and makes an AudioSourcePlayer with the transport as its source, `prepare` and `set_gain` go to the player instead, and `render` calls its audio callback with one silent input channel and one output channel filled with 0.5.",
+  "type": "object",
+  "required": ["id", "title", "juce_tag", "tolerance", "wp", "ledger_rows", "docs", "steps"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"type": "string"},
+    "title": {"type": "string"},
+    "juce_tag": {"const": "9.0.4"},
+    "tolerance": {"const": "f32-arith"},
+    "wp": {"const": "WP-2.2-06"},
+    "ledger_rows": {"type": "array", "items": {"type": "string"}},
+    "docs": {"type": "array", "items": {"type": "object", "required": ["page", "member", "says"]}},
+    "notes": {"type": "string"},
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {"$ref": "#/$defs/player"},
+          {"$ref": "#/$defs/source"},
+          {"$ref": "#/$defs/prepare"},
+          {"$ref": "#/$defs/release"},
+          {"$ref": "#/$defs/start"},
+          {"$ref": "#/$defs/stop"},
+          {"$ref": "#/$defs/set_position"},
+          {"$ref": "#/$defs/set_next_read_position"},
+          {"$ref": "#/$defs/set_gain"},
+          {"$ref": "#/$defs/render"}
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "player": {"type": "object", "required": ["op"], "additionalProperties": false, "properties": {"op": {"const": "player"}}},
+    "source": {
+      "type": "object",
+      "required": ["op", "frames", "correct_for", "looping"],
+      "additionalProperties": false,
+      "properties": {"op": {"const": "source"}, "frames": {"type": "integer", "minimum": 1}, "correct_for": {"type": "number"}, "looping": {"type": "boolean"}}
+    },
+    "prepare": {
+      "type": "object",
+      "required": ["op", "block", "rate"],
+      "additionalProperties": false,
+      "properties": {"op": {"const": "prepare"}, "block": {"type": "integer", "minimum": 1}, "rate": {"type": "number"}}
+    },
+    "release": {"type": "object", "required": ["op"], "additionalProperties": false, "properties": {"op": {"const": "release"}}},
+    "start": {"type": "object", "required": ["op"], "additionalProperties": false, "properties": {"op": {"const": "start"}}},
+    "stop": {"type": "object", "required": ["op"], "additionalProperties": false, "properties": {"op": {"const": "stop"}}},
+    "set_position": {
+      "type": "object",
+      "required": ["op", "seconds"],
+      "additionalProperties": false,
+      "properties": {"op": {"const": "set_position"}, "seconds": {"type": "number"}}
+    },
+    "set_next_read_position": {
+      "type": "object",
+      "required": ["op", "frame"],
+      "additionalProperties": false,
+      "properties": {"op": {"const": "set_next_read_position"}, "frame": {"type": "integer"}}
+    },
+    "set_gain": {
+      "type": "object",
+      "required": ["op", "gain"],
+      "additionalProperties": false,
+      "properties": {"op": {"const": "set_gain"}, "gain": {"type": "number"}}
+    },
+    "render": {
+      "type": "object",
+      "required": ["op", "frames", "blocks"],
+      "additionalProperties": false,
+      "properties": {"op": {"const": "render"}, "frames": {"type": "integer", "minimum": 1}, "blocks": {"type": "integer", "minimum": 1}}
+    }
+  }
+}

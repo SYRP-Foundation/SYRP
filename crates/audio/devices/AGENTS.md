@@ -4,9 +4,6 @@
 Layer L3 (WP-2.2-06, master plan §5.2): the backend-neutral layer an app opens audio and MIDI
 devices with. Covers JUCE's `AudioDeviceManager`, `MidiMessageCollector`, `AudioSourcePlayer` and
 `AudioTransportSource`. It knows only the `syrp-device-api` traits; the app registers backends.
-Delivered in stacked increments: (1) opening, changing and closing a device (B1); (2) hot-plugging,
-changing the type and `initialise` (B1); (3) callback mixing, meters, CPU use and the test sound
-(B2); then B3 to B6.
 
 | Path | What |
 |---|---|
@@ -105,5 +102,8 @@ cargo syrp wp check WP-2.2-06
 ## Known gaps
 - One device serves input and output, because the contract's `AudioDevice` does. JUCE can name a
   separate input device.
-- Later increment of this WP: the parity scenarios.
+- `MidiMessageCollector` does not listen to an on-screen keyboard's state, as JUCE's does. Forward
+  its notes with `add_message_to_queue`.
+- Nothing has been compared with JUCE yet: the scenarios in `parity/scenarios/devices/` (transport
+  and player, collector, state XML) hold inputs only and wait for a harness run.
 - `AudioWorkgroup` access is Wave 2.3's.
