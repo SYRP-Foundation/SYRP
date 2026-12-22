@@ -35,16 +35,28 @@ pub fn sample(ch: usize, frame: u64) -> f32 {
     (v as f32 - 32_768.0) / 32_768.0
 }
 
-/// A 16-bit file of [`sample`]s written by `format`.
+/// A 16-bit file of [`sample`]s at 48 kHz written by `format`.
 pub fn encode(format: &dyn AudioFormat, channels: usize, frames: usize) -> Vec<u8> {
+    encode_with(format, 48_000.0, channels, frames, sample)
+}
+
+/// A 16-bit file written by `format`, with `signal(channel, frame)` in every frame.
+pub fn encode_with(
+    format: &dyn AudioFormat,
+    rate: f64,
+    channels: usize,
+    frames: usize,
+    signal: impl Fn(usize, u64) -> f32,
+) -> Vec<u8> {
     let set = if channels == 1 {
         ChannelSet::mono()
     } else {
         ChannelSet::stereo()
     };
-    let spec = AudioSpec::new(48_000.0, set, 16, SampleKind::Int).unwrap();
+    let spec = AudioSpec::new(rate, set, 16, SampleKind::Int).unwrap();
+    let signal = &signal;
     let data: Vec<f32> = (0..channels)
-        .flat_map(|ch| (0..frames as u64).map(move |i| sample(ch, i)))
+        .flat_map(|ch| (0..frames as u64).map(move |i| signal(ch, i)))
         .collect();
     let out = SharedFile::default();
     let mut writer = format

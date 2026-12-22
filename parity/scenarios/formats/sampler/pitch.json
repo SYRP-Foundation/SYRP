@@ -1,0 +1,72 @@
+{
+  "id": "formats/sampler/pitch",
+  "title": "A sampled note plays at the speed its key and the rates ask for",
+  "juce_tag": "9.0.4",
+  "tolerance": "f32-arith",
+  "wp": "WP-2.2-05",
+  "ledger_rows": ["juce_audio_formats/SamplerSound", "juce_audio_formats/SamplerVoice"],
+  "docs": [{"page": "SamplerSound", "member": "SamplerSound", "says": "midiNoteForNormalPitch plays at the natural rate; other notes are pitched up or down relative to it."}],
+  "steps": [
+    {
+      "op": "render",
+      "sounds": [{"file": "inputs/mono_48k.wav", "notes": [0, 127], "root": 60, "attack": 0, "release": 0, "max_seconds": 10}],
+      "voices": 4,
+      "sample_rate": 48000,
+      "outputs": 2,
+      "frames": 600,
+      "block": 128,
+      "events": [[0, "on", 60, 1]]
+    },
+    {
+      "op": "render",
+      "sounds": [{"file": "inputs/mono_48k.wav", "notes": [0, 127], "root": 60, "attack": 0, "release": 0, "max_seconds": 10}],
+      "voices": 4,
+      "sample_rate": 48000,
+      "outputs": 2,
+      "frames": 600,
+      "block": 128,
+      "events": [[0, "on", 72, 1]]
+    },
+    {
+      "op": "render",
+      "sounds": [{"file": "inputs/mono_48k.wav", "notes": [0, 127], "root": 60, "attack": 0, "release": 0, "max_seconds": 10}],
+      "voices": 4,
+      "sample_rate": 48000,
+      "outputs": 2,
+      "frames": 600,
+      "block": 128,
+      "events": [[0, "on", 67, 1]]
+    },
+    {
+      "op": "render",
+      "sounds": [{"file": "inputs/mono_48k.wav", "notes": [0, 127], "root": 60, "attack": 0, "release": 0, "max_seconds": 10}],
+      "voices": 4,
+      "sample_rate": 48000,
+      "outputs": 2,
+      "frames": 600,
+      "block": 128,
+      "events": [[0, "on", 53, 1]]
+    },
+    {
+      "op": "render",
+      "sounds": [{"file": "inputs/stereo_24k.wav", "notes": [0, 127], "root": 60, "attack": 0, "release": 0, "max_seconds": 10}],
+      "voices": 4,
+      "sample_rate": 48000,
+      "outputs": 2,
+      "frames": 600,
+      "block": 128,
+      "events": [[5, "on", 60, 1]]
+    },
+    {
+      "op": "render",
+      "sounds": [{"file": "inputs/stereo_24k.wav", "notes": [0, 127], "root": 64, "attack": 0, "release": 0, "max_seconds": 10}],
+      "voices": 4,
+      "sample_rate": 44100,
+      "outputs": 2,
+      "frames": 600,
+      "block": 77,
+      "events": [[0, "on", 61, 0.5]]
+    }
+  ],
+  "notes": "No fades, so these show the interpolation rule, the velocity gain, the last frame, and how channels are routed. Syrp interpolates linearly and uses the velocity as the gain. If the harness shows another interpolation, change the tolerance to `resample` and list the gap in the crate's AGENTS.md."
+}

@@ -1,0 +1,85 @@
+{
+  "id": "formats/sampler/envelope_and_sounds",
+  "title": "Fades, sound choice, length limit and a single output",
+  "juce_tag": "9.0.4",
+  "tolerance": "f32-arith",
+  "wp": "WP-2.2-05",
+  "ledger_rows": ["juce_audio_formats/SamplerSound", "juce_audio_formats/SamplerVoice"],
+  "docs": [
+    {
+      "page": "SamplerSound",
+      "member": "SamplerSound",
+      "says": "attackTimeSecs is the fade-in and releaseTimeSecs the fade-out, in seconds; maxSampleLengthSeconds limits what is read."
+    },
+    {"page": "SamplerSound", "member": "appliesToNote", "says": "True if the sound should play for the note."}
+  ],
+  "steps": [
+    {
+      "op": "render",
+      "sounds": [{"file": "inputs/mono_48k.wav", "notes": [0, 127], "root": 60, "attack": 0.002, "release": 0.003, "max_seconds": 10}],
+      "voices": 4,
+      "sample_rate": 48000,
+      "outputs": 2,
+      "frames": 600,
+      "block": 128,
+      "events": [[0, "on", 60, 1], [300, "off", 60, 0]]
+    },
+    {
+      "op": "render",
+      "sounds": [{"file": "inputs/mono_48k.wav", "notes": [0, 127], "root": 60, "attack": 0.01, "release": 0.002, "max_seconds": 10}],
+      "voices": 4,
+      "sample_rate": 48000,
+      "outputs": 2,
+      "frames": 600,
+      "block": 128,
+      "events": [[0, "on", 60, 1], [100, "off", 60, 0]]
+    },
+    {
+      "op": "render",
+      "sounds": [{"file": "inputs/mono_48k.wav", "notes": [0, 127], "root": 60, "attack": 0, "release": 0, "max_seconds": 0.005}],
+      "voices": 4,
+      "sample_rate": 48000,
+      "outputs": 2,
+      "frames": 600,
+      "block": 128,
+      "events": [[0, "on", 60, 1]]
+    },
+    {
+      "op": "render",
+      "sounds": [
+        {"file": "inputs/mono_48k.wav", "notes": [0, 59], "root": 60, "attack": 0, "release": 0, "max_seconds": 10},
+        {"file": "inputs/stereo_24k.wav", "notes": [60, 127], "root": 60, "attack": 0, "release": 0, "max_seconds": 10}
+      ],
+      "voices": 4,
+      "sample_rate": 48000,
+      "outputs": 2,
+      "frames": 600,
+      "block": 128,
+      "events": [[0, "on", 59, 1], [200, "on", 60, 0.75]]
+    },
+    {
+      "op": "render",
+      "sounds": [
+        {"file": "inputs/mono_48k.wav", "notes": [0, 127], "root": 60, "attack": 0, "release": 0, "max_seconds": 10},
+        {"file": "inputs/stereo_24k.wav", "notes": [0, 127], "root": 60, "attack": 0, "release": 0, "max_seconds": 10}
+      ],
+      "voices": 4,
+      "sample_rate": 48000,
+      "outputs": 2,
+      "frames": 600,
+      "block": 128,
+      "events": [[0, "on", 60, 1]]
+    },
+    {
+      "op": "render",
+      "sounds": [{"file": "inputs/stereo_24k.wav", "notes": [0, 127], "root": 60, "attack": 0, "release": 0, "max_seconds": 10}],
+      "voices": 4,
+      "sample_rate": 48000,
+      "outputs": 1,
+      "frames": 600,
+      "block": 128,
+      "events": [[0, "on", 60, 1]]
+    }
+  ],
+  "notes": "The second step releases during the attack. The fifth gives two sounds the same notes: Syrp plays only the first, and the recording shows what a Synthesiser does. The last shows how a stereo sound reaches one output, where Syrp takes the mean."
+}
