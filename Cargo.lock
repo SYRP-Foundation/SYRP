@@ -1787,6 +1787,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "syrp-gfx"
+version = "0.0.1"
+dependencies = [
+ "syrp-gfx-api",
+]
+
+[[package]]
 name = "syrp-gfx-api"
 version = "0.0.1"
 dependencies = [
