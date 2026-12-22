@@ -11,7 +11,7 @@ shape building; queries follow), `stroke` and `graphics` (the `Graphics` front-e
 | Module | What |
 |---|---|
 | `colour`, `colours`, `gradient`, `fill` | WP-3.1-02's value types |
-| `path` | `PathExt` (building, in `path/shapes.rs`), `PathQuery` (`path/query.rs`), `PathFlattener` (`path/flatten.rs`) and whole segments (`path/segments.rs`) |
+| `path` | `PathExt` (building, in `path/shapes.rs`), `PathQuery` (`path/query.rs`), `PathFlattener` (`path/flatten.rs`) and the per-subpath edits (`path/segments.rs`) |
 
 ## Ledger rows
 juce_graphics/Colour, juce_graphics/ColourGradient, juce_graphics/FillType (WP-3.1-02);
@@ -69,7 +69,8 @@ than its line; polygons and stars start at 12 o'clock and run clockwise.
 Queries: the default tolerances are 0.25 (testing) and 0.1 (measuring), because the documentation
 names the constants but not their values; every closed subpath flattens to a last segment that
 closes it, even one with no length; `contains` closes open subpaths, as filling does;
-`scale_to_fit` measures `tight_bounds`.
+`scale_to_fit` measures `tight_bounds`; `clip_line_to_fill` trims the two ends and never splits;
+`with_rounded_corners` uses true arcs that take at most half of each line.
 
 ## Gradient and fill notes
 `ColourGradient` keeps stops sorted by proportion, equal proportions in insertion order (a hard

@@ -39,6 +39,14 @@ impl EllipseFrame {
         }
     }
 
+    pub(super) fn circle(centre: Point<f64>, radius: f64) -> Self {
+        EllipseFrame {
+            centre,
+            x_axis: Point::new(radius, 0.0),
+            y_axis: Point::new(0.0, radius),
+        }
+    }
+
     fn scaled(&self, k: f64) -> Self {
         EllipseFrame {
             centre: self.centre,
@@ -57,7 +65,7 @@ impl EllipseFrame {
     }
 
     /// Appends cubics from `from` to `to`; the path must already be at `point(from)`.
-    fn curve_to(&self, path: &mut Path, from: f64, to: f64) {
+    pub(super) fn curve_to(&self, path: &mut Path, from: f64, to: f64) {
         let sweep = to - from;
         let count = (sweep.abs() / MAX_CUBIC_SWEEP - 1e-6).ceil().max(1.0);
         let step = sweep / count;

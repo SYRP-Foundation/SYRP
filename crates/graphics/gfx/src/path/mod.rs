@@ -17,7 +17,7 @@ use syrp_geom::{AffineTransform, Coord, Justification, Line, Point, Rect};
 use syrp_gfx_api::{Path, PathView};
 
 pub use flatten::{FlatSegment, PathFlattener, TOLERANCE_FOR_MEASUREMENT, TOLERANCE_FOR_TESTING};
-pub use query::PathQuery;
+pub use query::{NearestPoint, PathQuery};
 
 /// Which corners of a rectangle are rounded, for
 /// [`add_rounded_rectangle_corners`](PathExt::add_rounded_rectangle_corners). Combine with `|`.

@@ -4,9 +4,50 @@
 use syrp_geom::{AffineTransform, Justification, Line, Point, Rect};
 use syrp_gfx_api::{FillRule, Path, PathView};
 
-use super::flatten::{PathFlattener, TOLERANCE_FOR_MEASUREMENT};
-use super::segments::{Segment, subpaths};
+use super::flatten::{PathFlattener, TOLERANCE_FOR_MEASUREMENT, TOLERANCE_FOR_TESTING};
+use super::segments::{self, Segment, subpaths};
 use super::shapes;
+
+/// The answer of [`PathQuery::nearest_point`].
+/// ```
+/// use syrp_geom::Point;
+/// use syrp_gfx::PathQuery;
+/// let mut p = syrp_gfx_api::Path::new();
+/// p.line_to(10.0, 0.0);
+/// let n = p.nearest_point(Point::new(4.0, 3.0)).unwrap();
+/// assert_eq!((n.point(), n.distance_along()), (Point::new(4.0, 0.0), 4.0));
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NearestPoint {
+    point: Point<f32>,
+    along: f32,
+}
+
+impl NearestPoint {
+    /// The point on the path.
+    /// ```
+    /// use syrp_gfx::PathQuery;
+    /// let mut p = syrp_gfx_api::Path::new();
+    /// p.line_to(10.0, 0.0);
+    /// let end = syrp_geom::Point::new(10.0, 0.0);
+    /// assert_eq!(p.nearest_point(syrp_geom::Point::new(99.0, 0.0)).unwrap().point(), end);
+    /// ```
+    pub fn point(self) -> Point<f32> {
+        self.point
+    }
+
+    /// How far along the path the point is, from the start.
+    /// ```
+    /// use syrp_gfx::PathQuery;
+    /// let mut p = syrp_gfx_api::Path::new();
+    /// p.line_to(10.0, 0.0);
+    /// let n = p.nearest_point(syrp_geom::Point::new(99.0, 0.0)).unwrap();
+    /// assert_eq!(n.distance_along(), 10.0);
+    /// ```
+    pub fn distance_along(self) -> f32 {
+        self.along
+    }
+}
 
 /// Queries and derived paths, the behaviour of the reading half of JUCE's `Path`. Implemented
 /// for [`Path`] and for the [`PathView`]s a display list hands back.
@@ -215,6 +256,45 @@ pub trait PathQuery {
         Some(end)
     }
 
+    /// The point on the path closest to `target`, with no transform and
+    /// [`TOLERANCE_FOR_MEASUREMENT`]; the earliest one if several are as close. `None` for an
+    /// empty path.
+    /// ```
+    /// use syrp_geom::Point;
+    /// use syrp_gfx::PathQuery;
+    /// let mut p = syrp_gfx_api::Path::new();
+    /// p.line_to(0.0, 8.0);
+    /// assert_eq!(p.nearest_point(Point::new(5.0, 2.0)).unwrap().distance_along(), 2.0);
+    /// ```
+    #[doc(alias = "getNearestPoint")]
+    fn nearest_point(&self, target: Point<f32>) -> Option<NearestPoint> {
+        self.nearest_point_with(
+            target,
+            &AffineTransform::IDENTITY,
+            TOLERANCE_FOR_MEASUREMENT,
+        )
+    }
+
+    /// The point on the path after `transform` that is closest to `target`.
+    /// ```
+    /// use syrp_geom::{AffineTransform, Point};
+    /// use syrp_gfx::PathQuery;
+    /// let mut p = syrp_gfx_api::Path::new();
+    /// p.line_to(0.0, 8.0);
+    /// let t = AffineTransform::scale(1.0, 0.5);
+    /// let n = p.nearest_point_with(Point::new(0.0, 9.0), &t, 0.1).unwrap();
+    /// assert_eq!(n.point(), Point::new(0.0, 4.0));
+    /// ```
+    #[doc(alias = "getNearestPoint")]
+    fn nearest_point_with(
+        &self,
+        target: Point<f32>,
+        transform: &AffineTransform,
+        tolerance: f32,
+    ) -> Option<NearestPoint> {
+        nearest(self.view(), target.cast(), transform, tolerance)
+    }
+
     /// True if `point` is inside the path under its fill rule. Open subpaths count as closed by
     /// a straight line, as they are when filled. The answer can be wrong for a point within
     /// `tolerance` of a curved edge.
@@ -251,6 +331,54 @@ pub trait PathQuery {
         self.flatten(&AffineTransform::IDENTITY, tolerance)
             .any(|s| widen(s.line()).intersection(&line).is_some())
     }
+
+    /// Trims the ends of `line` that are outside the filled path, or inside it when
+    /// `keep_outside` is true. Only the ends are cut: the result runs from the first to the last
+    /// part worth keeping, so a line that leaves the wanted region and comes back is not split.
+    /// `None` if no part is worth keeping.
+    /// ```
+    /// use syrp_geom::{Line, Point, Rect};
+    /// use syrp_gfx::{PathExt, PathQuery};
+    /// let mut p = syrp_gfx_api::Path::new();
+    /// p.add_rectangle(Rect::new(0.0, 0.0, 10.0, 10.0));
+    /// let line = Line::new(Point::new(5.0, 5.0), Point::new(25.0, 5.0));
+    /// assert_eq!(p.clip_line_to_fill(line, false).unwrap().end, Point::new(10.0, 5.0));
+    /// assert_eq!(p.clip_line_to_fill(line, true).unwrap().start, Point::new(10.0, 5.0));
+    /// ```
+    #[doc(alias = "getClippedLine")]
+    fn clip_line_to_fill(&self, line: Line<f32>, keep_outside: bool) -> Option<Line<f32>> {
+        clip_line(self.view(), line, keep_outside)
+    }
+
+    /// A copy in which every corner between two straight lines becomes an arc of `radius` that
+    /// touches both. Where the lines are too short, the radius shrinks so that no arc uses more
+    /// than half of a line. Corners next to a curve, and lines that fold straight back, are kept.
+    /// ```
+    /// use syrp_geom::Rect;
+    /// use syrp_gfx::{PathExt, PathQuery};
+    /// let mut p = syrp_gfx_api::Path::new();
+    /// p.add_rectangle(Rect::new(0.0, 0.0, 30.0, 20.0));
+    /// let round = p.with_rounded_corners(4.0);
+    /// assert_eq!(round.as_view().points()[0], syrp_geom::Point::new(0.0, 4.0));
+    /// ```
+    #[doc(alias = "createPathWithRoundedCorners")]
+    fn with_rounded_corners(&self, radius: f32) -> Path {
+        segments::with_rounded_corners(self.view(), radius)
+    }
+
+    /// A copy that draws the same outline backwards: the last subpath comes first and each runs
+    /// the other way. A closed subpath keeps its starting point.
+    /// ```
+    /// use syrp_geom::Point;
+    /// use syrp_gfx::PathQuery;
+    /// let mut p = syrp_gfx_api::Path::new();
+    /// p.line_to(1.0, 0.0);
+    /// p.line_to(2.0, 5.0);
+    /// assert_eq!(p.reversed().as_view().points()[0], Point::new(2.0, 5.0));
+    /// ```
+    fn reversed(&self) -> Path {
+        segments::reversed(self.view())
+    }
 }
 
 impl PathQuery for Path {
@@ -284,6 +412,35 @@ fn measured<'a>(
     PathFlattener::new(path, transform, tolerance * 0.4).map(|s| widen(s.line()))
 }
 
+fn nearest(
+    path: PathView<'_>,
+    target: Point<f64>,
+    transform: &AffineTransform,
+    tolerance: f32,
+) -> Option<NearestPoint> {
+    let first: Point<f64> = transform.transform_point(path.points().first()?.cast());
+    let mut best = (f64::INFINITY, first, 0.0);
+    let mut travelled = 0.0;
+    for line in measured(path, transform, tolerance) {
+        let (len, d, to) = (line.length(), line.end - line.start, target - line.start);
+        let t = if len > 0.0 {
+            ((d.x * to.x + d.y * to.y) / (len * len)).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let p = line.start + d * t;
+        let distance = p.distance_from(target);
+        if distance < best.0 {
+            best = (distance, p, travelled + len * t);
+        }
+        travelled += len;
+    }
+    Some(NearestPoint {
+        point: best.1.cast(),
+        along: best.2 as f32,
+    })
+}
+
 /// Which way, if at all, the line from `a` to `b` passes the ray from `p` towards +x. An edge
 /// owns its upper end only, so a ray through a shared corner is counted once.
 fn crossing(a: Point<f64>, b: Point<f64>, p: Point<f64>) -> i32 {
@@ -314,6 +471,48 @@ fn contains(path: PathView<'_>, p: Point<f64>, tolerance: f32) -> bool {
         FillRule::NonZero => winding != 0,
         FillRule::EvenOdd => winding % 2 != 0,
     }
+}
+
+fn clip_line(path: PathView<'_>, line: Line<f32>, keep_outside: bool) -> Option<Line<f32>> {
+    let wide = widen(line);
+    let len = wide.length();
+    let wanted = |p: Point<f64>| contains(path, p, TOLERANCE_FOR_TESTING) != keep_outside;
+    if len <= 0.0 {
+        return wanted(wide.start).then_some(line);
+    }
+    // Where the line meets the outline, as proportions of its length.
+    let mut cuts = vec![0.0, 1.0];
+    let mut meet = |edge: Line<f64>| {
+        let hit = wide.intersection(&edge);
+        cuts.extend(hit.map(|p| wide.start.distance_from(p) / len));
+    };
+    let mut start = Point::new(0.0, 0.0);
+    for s in PathFlattener::new(path, &AffineTransform::IDENTITY, TOLERANCE_FOR_TESTING) {
+        let edge = widen(s.line());
+        if s.index_in_sub_path() == 0 {
+            start = edge.start;
+        }
+        meet(edge);
+        if s.is_last_in_sub_path() && !s.closes_sub_path() {
+            meet(Line::new(edge.end, start));
+        }
+    }
+    cuts.sort_by(f64::total_cmp);
+    // Pieces shorter than this are rounding noise at a corner.
+    let kept = |w: &[f64]| {
+        w[1] - w[0] > 1e-9 && wanted(wide.point_along_proportionally((w[0] + w[1]) * 0.5))
+    };
+    let from = cuts.windows(2).find(|w| kept(w))?[0];
+    let to = cuts.windows(2).rev().find(|w| kept(w))?[1];
+    // An untouched end keeps its exact value.
+    let at = |t: f64, end: Point<f32>, whole: f64| {
+        if t == whole {
+            end
+        } else {
+            wide.point_along_proportionally(t).cast()
+        }
+    };
+    Some(Line::new(at(from, line.start, 0.0), at(to, line.end, 1.0)))
 }
 
 /// A bounding box that skips points with a NaN.

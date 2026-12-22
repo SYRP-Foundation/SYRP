@@ -6,7 +6,7 @@ use std::f32::consts::{PI, TAU};
 use proptest::prelude::*;
 use syrp_geom::{AffineTransform, Justification, Line, Point, Rect};
 use syrp_gfx::{PathExt, PathQuery, TOLERANCE_FOR_MEASUREMENT, TOLERANCE_FOR_TESTING};
-use syrp_gfx_api::{Brush, Colour, DisplayList, FillRule, Op, Path};
+use syrp_gfx_api::{Brush, Colour, DisplayList, FillRule, Op, Path, PathVerb};
 
 const ID: AffineTransform = AffineTransform::IDENTITY;
 
@@ -124,6 +124,22 @@ fn b2_point_along_walks_every_subpath_and_clamps() {
 }
 
 #[test]
+fn b2_nearest_point_gives_the_point_and_its_distance_along() {
+    let path = circle(10.0);
+    let n = path.nearest_point(p(50.0, 0.0)).unwrap();
+    assert!(near(n.point(), p(10.0, 0.0), 0.1));
+    assert!((n.distance_along() - 5.0 * PI).abs() < 0.1);
+    assert!(near(
+        path.point_along(n.distance_along()).unwrap(),
+        n.point(),
+        1e-3
+    ));
+    assert_eq!(Path::new().nearest_point(p(0.0, 0.0)), None);
+    let dot = build(|q| q.move_to(3.0, 4.0));
+    assert_eq!(dot.nearest_point(p(0.0, 0.0)).unwrap().point(), p(3.0, 4.0));
+}
+
+#[test]
 fn b2_contains_follows_the_fill_rule_and_closes_open_subpaths() {
     let mut path = circle(10.0);
     path.add_ellipse(Rect::new(-5.0, -5.0, 10.0, 10.0));
@@ -149,6 +165,19 @@ fn b2_intersects_line_ignores_inside_and_open_ends() {
         q.line_to(10.0, 10.0);
     });
     assert!(!open.intersects_line(line(p(0.0, 5.0), p(6.0, 5.0)), 0.1));
+}
+
+#[test]
+fn b2_clip_line_trims_only_the_ends_syrp_choice() {
+    let square = build(|q| q.add_rectangle(Rect::new(0.0, 0.0, 10.0, 10.0)));
+    let through = Line::new(p(-5.0, 5.0), p(15.0, 5.0));
+    let inside = square.clip_line_to_fill(through, false).unwrap();
+    assert!(near(inside.start, p(0.0, 5.0), 1e-5) && near(inside.end, p(10.0, 5.0), 1e-5));
+    // Keeping the outside would need two pieces, so the line is left whole.
+    assert_eq!(square.clip_line_to_fill(through, true), Some(through));
+    let far = Line::new(p(20.0, 20.0), p(30.0, 21.0));
+    assert_eq!(square.clip_line_to_fill(far, false), None);
+    assert_eq!(square.clip_line_to_fill(far, true), Some(far));
 }
 
 #[test]
@@ -190,6 +219,60 @@ fn b2_scale_to_fit_preserves_or_stretches() {
     let mut flat = build(|q| q.line_to(10.0, 0.0));
     flat.scale_to_fit(area, true);
     assert_eq!(flat.bounds(), Some(Rect::new(100.0, 120.0, 40.0, 0.0)));
+}
+
+#[test]
+fn b2_rounded_corners_touch_only_corners_between_lines() {
+    let path = build(|q| {
+        q.move_to(0.0, 0.0);
+        q.line_to(20.0, 0.0);
+        q.line_to(20.0, 20.0);
+        q.quad_to(10.0, 30.0, 0.0, 20.0);
+    });
+    let round = path.with_rounded_corners(5.0);
+    let pts = round.as_view().points();
+    assert!(!pts.contains(&p(20.0, 0.0)), "{pts:?}");
+    for kept in [p(0.0, 0.0), p(20.0, 20.0), p(0.0, 20.0)] {
+        assert!(pts.contains(&kept), "{kept:?}");
+    }
+    let gap = round.nearest_point(p(20.0, 0.0)).unwrap().point();
+    let want = 5.0 * (2.0_f64.sqrt() - 1.0);
+    assert!((gap.distance_from(p(20.0, 0.0)) - want).abs() < 0.05);
+    // The radius shrinks to half of the short side.
+    let slim = build(|q| q.add_rectangle(Rect::new(0.0, 0.0, 30.0, 4.0)));
+    let pill = build(|q| q.add_rounded_rectangle(Rect::new(0.0, 0.0, 30.0, 4.0), 2.0));
+    let (a, b) = (slim.with_rounded_corners(50.0), pill);
+    for (a, b) in a.as_view().points().iter().zip(b.as_view().points()) {
+        assert!(near(*a, *b, 1e-4));
+    }
+    assert_eq!(slim.with_rounded_corners(f32::NAN).bounds(), slim.bounds());
+}
+
+#[test]
+fn b2_reversed_runs_the_same_outline_backwards() {
+    let path = build(|q| {
+        q.move_to(0.0, 0.0);
+        q.line_to(5.0, 0.0);
+        q.cubic_to(6.0, 0.0, 7.0, 1.0, 7.0, 5.0);
+        q.move_to(20.0, 20.0);
+        q.line_to(30.0, 20.0);
+        q.line_to(30.0, 30.0);
+        q.close();
+    });
+    let back = path.reversed();
+    let want = [
+        p(20.0, 20.0),
+        p(30.0, 30.0),
+        p(30.0, 20.0),
+        p(7.0, 5.0),
+        p(7.0, 1.0),
+        p(6.0, 0.0),
+        p(5.0, 0.0),
+        p(0.0, 0.0),
+    ];
+    assert_eq!(back.as_view().points(), &want);
+    assert_eq!(back.as_view().verbs()[3], PathVerb::Close);
+    assert_eq!(back.reversed(), path);
 }
 
 #[test]
@@ -286,5 +369,16 @@ proptest! {
         for s in path.flatten(&ID, 0.1) {
             prop_assert!(tight.contains_point(s.start()) && tight.contains_point(s.end()));
         }
+    }
+
+    #[test]
+    fn b2_reversing_keeps_length_and_filling(
+        path in any_path(), x in -50.0_f32..50.0, y in -50.0_f32..50.0,
+    ) {
+        let back = path.reversed();
+        prop_assert!((back.length() - path.length()).abs() < 1e-2);
+        let n = path.nearest_point(p(x, y));
+        prop_assume!(n.is_some_and(|n| n.point().distance_from(p(x, y)) > 0.1));
+        prop_assert_eq!(back.contains(p(x, y), 0.1), path.contains(p(x, y), 0.1));
     }
 }
