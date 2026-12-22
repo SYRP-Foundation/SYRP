@@ -1,0 +1,1 @@
+{"wp": "WP-2.1-06", "kind": "added", "summary": "syrp-mpe: MpeInstrument tracks the notes of a zone layout or of legacy mode in a fixed-size table and reports them to listeners (increment 3: B3, first part)."}

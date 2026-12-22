@@ -1,0 +1,12 @@
+id = "WP-3.1-02"
+title = "syrp-gfx: colours, gradients and fill types"
+crate = "crates/graphics/gfx"
+paths = ["parity/scenarios/gfx/colours/"]
+depends_on = ["WP-0.2-07"]
+ledger_rows = ["juce_graphics/Colour", "juce_graphics/ColourGradient", "juce_graphics/FillType"]
+spec = "work/specs/WP-3.1-02.md"
+risk = ["public-api"]
+acceptance = "cargo syrp wp check WP-3.1-02 --json"
+platforms = ["linux", "macos", "windows"]
+role = "implementer"
+budget = { agent_hours = 16, max_review_rounds = 3, max_restarts = 2 }

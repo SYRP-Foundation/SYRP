@@ -4,7 +4,8 @@
 
 use proptest::prelude::*;
 use syrp_error::Diagnostic;
-use syrp_midi::{SysExStatus, UmpPacket};
+use syrp_midi::{MidiData, SysExStatus, UmpPacket};
+use syrp_midi_utils::MidiRpnGenerator;
 use syrp_midi_utils::ump::{
     BytestreamToUmpDispatcher, Midi1ToMidi2Translator, MidiProtocol, ToBytestreamDispatcher,
     U32ToUmpDispatcher, UmpError, midi2_to_midi1, scale_down, scale_up,
@@ -189,6 +190,17 @@ fn b2_repeated_lsb_keeps_the_msb() {
 fn b2_lsb_before_msb_is_one_value() {
     let out = up(&ccs(&[(99, 0), (98, 7), (38, 1), (6, 2), (38, 3), (6, 4)]));
     assert_eq!(out, [parameter(0x3, 7, 2, 1), parameter(0x3, 7, 4, 3)]);
+    // The order this crate's own generator uses.
+    let generated: Vec<UmpPacket> = MidiRpnGenerator::generate(1, 300, 9000, false, true)
+        .unwrap()
+        .iter()
+        .map(|m| m1(m.bytes()[0], m.bytes()[1], m.bytes()[2]))
+        .collect();
+    let index = ((300 / 128) << 8) | (300 % 128);
+    assert_eq!(
+        up(&generated),
+        [parameter(0x2, index, 9000 >> 7, 9000 & 127)]
+    );
 }
 
 #[test]
@@ -701,6 +713,29 @@ fn b6_errors_are_catalogued() {
         ToBytestreamDispatcher::new(usize::MAX / 16).unwrap_err(),
         UmpError::OutOfMemory
     );
+}
+
+/// The scenario files hold well-formed inputs and no expected outputs.
+#[test]
+fn b6_parity_scenarios_are_inputs_only() {
+    let files = [
+        include_str!("../../../../parity/scenarios/midi/ump/midi1_to_midi2.json"),
+        include_str!("../../../../parity/scenarios/midi/ump/midi2_to_midi1.json"),
+        include_str!("../../../../parity/scenarios/midi/ump/bytestream_to_ump.json"),
+        include_str!("../../../../parity/scenarios/midi/ump/ump_to_bytestream.json"),
+    ];
+    for text in files {
+        assert!(!text.contains("expected"));
+        let mut d = U32ToUmpDispatcher::new();
+        let mut packets = 0;
+        for token in text.split('"').filter(|t| t.len() == 8) {
+            if let Ok(word) = u32::from_str_radix(token, 16) {
+                d.dispatch(&[word], 0.0, &mut |_: UmpPacket, _: f64| packets += 1);
+            }
+        }
+        assert_eq!(d.malformed_packets(), 0);
+        assert!(packets > 0 || text.contains("\"bytes\""));
+    }
 }
 
 proptest! {
