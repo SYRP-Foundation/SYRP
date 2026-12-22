@@ -22,7 +22,8 @@ juce_graphics/LowLevelGraphicsContext, juce_graphics/LowLevelGraphicsSoftwareRen
 
 ## Invariants
 - No list makes `render` panic, hang or run out of memory. `tests/b2_hostile.rs` fuzzes this with
-  every `f32` magnitude; run it with `PROPTEST_CASES=60000` in release after touching `lower`.
+  every `f32` magnitude; after touching `lower`, run it in release with `PROPTEST_CASES=60000` and
+  `CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true`, or it misses overflows inside the backend.
 - A failed render leaves the target alone: ops are recorded first, pixels are written last.
 - `Deterministic` is one thread, the `u8` pipeline and the baseline SIMD level. Never compare
   renders by hash: SIMD families differ by one unit (ADR 0004).

@@ -472,3 +472,45 @@ fn b2_costly_shapes_stay_cheap() {
     assert_eq!(area(&t), 1600.0);
     assert!(start.elapsed().as_secs() < 10, "{:?}", start.elapsed());
 }
+
+#[test]
+fn b2_tens_of_thousands_of_edges_beside_the_target_add_up() {
+    // Shapes that all cross the left edge in the same direction, some of them open.
+    let mut p = Path::new();
+    for i in 0..35_000 {
+        p.move_to(-5.0, 2.0);
+        p.line_to(8.0, 2.0);
+        p.quad_to(8.0, 5.0, 8.0, 8.0);
+        p.line_to(-5.0, 8.0);
+        if i % 2 == 0 {
+            p.close();
+        }
+    }
+    let turn = AffineTransform::new(0.0, 1.0, 0.0, 1.0, 0.0, 0.0);
+    let brush = Brush::linear(
+        Point::new(0.0, 0.0),
+        Point::new(0.0, 10.0),
+        [GradientStop::new(0.5, RED), GradientStop::new(0.5, BLUE)],
+    );
+    let t = draw(20, 20, |l| {
+        l.push_transform(AffineTransform::scale(2.0, 2.0));
+        l.push_clip_path(&p);
+        l.fill_path(&p, &brush);
+    });
+    assert_eq!((area(&t), px(&t, 0, 7)), (192.0, [255, 0, 0, 255]));
+    assert_eq!(px(&t, 15, 12), [0, 0, 255, 255]);
+    let turned = draw(20, 20, |l| {
+        l.push_transform(turn);
+        l.fill_path(&p, RED);
+    });
+    assert_eq!((area(&turned), px(&turned, 2, 7)), (48.0, [255, 0, 0, 255]));
+    let stroked = draw(20, 20, |l| {
+        l.push_transform(AffineTransform::scale(2.0, 2.0));
+        l.stroke_path(&p, &Stroke::new(1.0), &brush);
+    });
+    assert_eq!(
+        (px(&stroked, 3, 4), px(&stroked, 3, 8)),
+        ([255, 0, 0, 255], [0; 4])
+    );
+    assert_eq!(px(&stroked, 3, 16), [0, 0, 255, 255]);
+}

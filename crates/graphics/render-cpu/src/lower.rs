@@ -37,6 +37,14 @@ const MAX_CURVE_PIXELS: f64 = 1.0e6;
 /// Strokes are drawn at most this wide, for the same reason: round caps and joins are curves.
 const MAX_STROKE_PIXELS: f64 = 1.0e6;
 
+/// How far the lines of a curve may be from it, in physical pixels: what the backend uses.
+const TOLERANCE: f64 = 0.25;
+
+/// Paths with more elements than this are cut off at the left edge of the target before the backend
+/// sees them. It adds up the edges beyond that edge in an `i16` per row of tiles, and an element
+/// makes a few edges at most, also when it is stroked.
+const MAX_UNCUT_ELEMENTS: usize = 4_000;
+
 /// What the image masks of one render may cost. The backend keeps every mask that something was
 /// drawn under until the render ends, so closed masks count as much as open ones.
 struct MaskBudget {
@@ -178,7 +186,7 @@ impl<'a> Lowering<'a> {
             }
             Op::FillPath { path, brush, .. } => {
                 if self.load(path, 1.0) && self.set_brush(brush, 1.0) {
-                    self.ctx.fill_path(&self.path);
+                    self.fill_loaded(1.0);
                 }
             }
             Op::StrokePath {
@@ -227,6 +235,7 @@ impl<'a> Lowering<'a> {
             Op::PushClipPath { path, .. } => {
                 if self.load(path, 1.0) && self.visible() {
                     self.ctx.set_transform(convert::affine(&self.transform));
+                    self.cut_loaded(1.0);
                     self.ctx.push_clip_path(&self.path);
                 } else {
                     self.clip_everything();
@@ -336,7 +345,7 @@ impl<'a> Lowering<'a> {
             let outline = self.glyphs.get(font, glyph.id(), size);
             let outline = outline.ok_or(RenderError::UnknownFont(font))?;
             if visible && self.load_at(outline.as_view(), 1.0, glyph.origin()) {
-                self.ctx.fill_path(&self.path);
+                self.fill_loaded(1.0);
             }
         }
         Ok(())
@@ -500,10 +509,77 @@ impl<'a> Lowering<'a> {
             style = style.with_dashes(f64::from(stroke.dash_offset()) * scale, dashes);
         }
         if self.set_brush(brush, scale) {
-            self.ctx.set_stroke(style);
-            self.ctx.stroke_path(&self.path);
+            if self.path.elements().len() > MAX_UNCUT_ELEMENTS {
+                let options = kurbo::StrokeOpts::default();
+                self.path = kurbo::stroke(self.path.iter(), &style, &options, TOLERANCE);
+                self.ctx.set_fill_rule(peniko::Fill::NonZero);
+                self.fill_loaded(scale);
+            } else {
+                self.ctx.set_stroke(style);
+                self.ctx.stroke_path(&self.path);
+            }
         }
     }
+
+    /// Fills the scratch path, which was loaded with `scale`, with the brush that is set.
+    fn fill_loaded(&mut self, scale: f64) {
+        let user = *self.ctx.transform();
+        let cut = self.cut_loaded(scale);
+        self.ctx.fill_path(&self.path);
+        if cut {
+            // The next glyph of a run relies on the transforms that the brush was set with.
+            self.ctx.set_transform(user);
+            self.ctx.set_paint_transform(Affine::scale(scale));
+        }
+    }
+
+    /// Cuts a very long scratch path at the left edge of the target, and turns it into lines in
+    /// physical pixels. Whether it did.
+    fn cut_loaded(&mut self, scale: f64) -> bool {
+        let long = self.path.elements().len() > MAX_UNCUT_ELEMENTS;
+        if long {
+            let user = convert::affine(&self.transform);
+            self.path.apply_affine(user * Affine::scale(1.0 / scale));
+            self.path = cut_at_zero(&self.path);
+            self.ctx.set_transform(Affine::IDENTITY);
+            self.ctx.set_paint_transform(user);
+        }
+        long
+    }
+}
+
+/// Flattens `path` and moves everything left of x = 0 onto that line, which changes nothing to
+/// the right of it: an edge still passes the same rows, in the same direction.
+fn cut_at_zero(path: &BezPath) -> BezPath {
+    let mut out = BezPath::new();
+    let (mut start, mut last) = (kurbo::Point::ZERO, kurbo::Point::ZERO);
+    let line = |out: &mut BezPath, from: kurbo::Point, to: kurbo::Point| {
+        if (from.x < 0.0) != (to.x < 0.0) {
+            let y = from.y + (to.y - from.y) * (from.x / (from.x - to.x));
+            out.line_to((0.0, y));
+        }
+        out.line_to((to.x.max(0.0), to.y));
+    };
+    kurbo::flatten(path, TOLERANCE, |el| match el {
+        kurbo::PathEl::MoveTo(p) => {
+            // A fill closes open subpaths, and that edge has to be cut as well.
+            if !out.elements().is_empty() {
+                line(&mut out, last, start);
+            }
+            (start, last) = (p, p);
+            out.move_to((p.x.max(0.0), p.y));
+        }
+        kurbo::PathEl::LineTo(p) => {
+            line(&mut out, last, p);
+            last = p;
+        }
+        _ => {
+            line(&mut out, last, start);
+            last = start;
+        }
+    });
+    line(&mut out, last, start);
+    out
 }
 
 /// The length of a path's control polygon, which is never less than the path's own.
