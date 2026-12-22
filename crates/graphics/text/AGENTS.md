@@ -4,7 +4,8 @@
 Fonts and text (master plan §4.7, §5.7). WP-3.1-04 covers fonts: JUCE's `Typeface`,
 `TypefaceMetrics`, `FontVariableSetting` (`FontVariation`), `FontOptions`, `Font`, the static
 lookups of `Font` (`FontCollection`), and fallback (`FallbackResolver`). WP-3.1-05 adds
-`FontFeatureSetting` (`FontFeature`) and is building shaping; layout is WP-3.1-06.
+`FontFeatureSetting` (`FontFeature`) and shaping (`shape`); bidi and line breaking follow. Layout is
+WP-3.1-06.
 
 ## Ledger rows
 juce_graphics/Typeface, juce_graphics/TypefaceMetrics, juce_graphics/Font,
@@ -17,7 +18,7 @@ juce_graphics/FontOptions, juce_graphics/FontVariableSetting, juce_graphics/Font
 - `size` is always an em size in pixels (JUCE's "point height"), not JUCE's font height.
 - Outlines are drawn in font units and scaled in `PathPen`: unhinted, y down, exactly linear in
   size. Every renderer must take outlines from here, or CPU and GPU pictures drift apart.
-- No type of skrifa or read-fonts appears in the public API.
+- No type of skrifa, read-fonts, harfrust or unicode-bidi appears in the public API.
 - `TypefaceMetrics` stores proportions of the em. `ascent`, `descent` and `line_gap` are JUCE's
   proportions of the height; the `em_` accessors are the font's values over its units per em.
 - A `FontCollection` hands out one `Typeface` per face (file path or data, and face index) for
@@ -64,6 +65,13 @@ axes it has. Variations set by hand replace the style here too.
 With fallback disabled everything stays on the font's own typeface, as JUCE documents. Test fonts
 have no system answer, so tests reach step 3 through `set_script_fallback`.
 
+## Shaping rules
+- A text is split where the face changes (`FallbackResolver`) and where the script changes, never
+  inside a grapheme cluster. Each part sees the text around it, so Arabic joins across faces.
+- `ShapedRun` holds glyphs in drawing order, left to right: clusters go down in right-to-left text.
+- Sizes are harfrust's whole font units times pixels per unit. y points down, as for outlines.
+- `shape` never fails; `try_shape` reports the parts that harfrust gave up on.
+
 ## Thread affinity
 Everything is `Send + Sync` and any-thread. A `FontCollection`'s first lookup lists the installed
 fonts while holding its lock: use `preload` to keep that off the message thread. Nothing is RT-safe: loading does file I/O, and
@@ -89,6 +97,10 @@ cargo syrp wp check WP-3.1-05
 - `icu_segmenter` 2.4 (Unicode-3.0, Unicode): grapheme clusters, without its line-break models.
 - `icu_properties` 2.4 (Unicode-3.0, Unicode): scripts, emoji and invisible characters. Not in the
   spec's list: fontique looks system fallback up by script, but does not say a character's script.
+- `harfrust` 0.15 (MIT, HarfBuzz project): shaping, following HarfBuzz 15.0.0. 0.15 because it is
+  built on read-fonts 0.46; 0.16 needs 0.47. No unsafe code of its own.
+- `unicode-bidi` 0.3.18 (MIT OR Apache-2.0, Servo): direction. Its data comes from `icu_properties`,
+  so that both have one Unicode version.
 - `write-fonts` 0.55 (MIT OR Apache-2.0): tests only.
 
 ## Open questions (Syrp's choices; the public documentation is silent)
@@ -107,10 +119,14 @@ Pinned by `*_syrp_choice` tests:
 - registry handles count up from 1 in registration order;
 - `has_glyphs_for` ignores joiners and variation selectors;
 - characters shared between scripts take the script of the text before them, else after them;
-- line breaks and other invisible characters stay in the run before them.
+- line breaks and other invisible characters stay in the run before them;
+- control characters take no space, and a tab is as wide as a space;
+- the kerning factor adds its space after every cluster, the last one too, and turns `liga` and
+  `clig` off unless the options set them. The horizontal scale stretches that space as well.
 
 ## Known gaps
-- Font features are only stored until WP-3.1-05's shaper lands.
+- No vertical text, no optical size chosen from the font's size, and no `trak` tracking (Apple's
+  system fonts have it). A kerning factor pulls joined letters apart. Shape plans are not cached.
 - Not covered: named instances, glyph bounds, colour glyph formats and layers (WP-3.1-06),
   hinting (never), WOFF and `.dfont` files.
 - `Font` has no ascent and descent overrides, no `setHeightWithoutChangingWidth`, no string form

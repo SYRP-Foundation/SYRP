@@ -3,7 +3,7 @@
 
 use std::fmt;
 use std::path::Path as FilePath;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use skrifa::charmap::MappingIndex;
 use skrifa::instance::{Location, Size};
@@ -83,7 +83,7 @@ impl GlyphId {
 pub struct Typeface(Arc<Inner>);
 
 struct Inner {
-    data: Box<dyn AsRef<[u8]> + Send + Sync>,
+    data: Arc<dyn AsRef<[u8]> + Send + Sync>,
     face_index: u32,
     family: String,
     style: String,
@@ -93,6 +93,8 @@ struct Inner {
     metrics: MetricsTable,
     axes: Box<[VariationAxis]>,
     instances: Box<[NamedInstance]>,
+    /// The font as the shaper reads it, at its default settings. Made on first use.
+    shaper: OnceLock<Option<harfrust::Font>>,
 }
 
 impl Typeface {
@@ -150,7 +152,8 @@ impl Typeface {
             metrics,
             axes: axes_of(&font),
             instances: instances_of(&font),
-            data: Box::new(data),
+            data: Arc::new(data),
+            shaper: OnceLock::new(),
         })))
     }
 
@@ -439,6 +442,23 @@ impl Typeface {
         };
         let table = varied().unwrap_or(self.0.metrics);
         table.get(kind, cfg!(windows))
+    }
+
+    /// The font for the shaper, with these settings. `None` only when the data changed since
+    /// it was loaded, as for [`font`](Self::font).
+    pub(crate) fn shaper_font(&self, variations: &[FontVariation]) -> Option<harfrust::Font> {
+        let open = || {
+            let blob = harfrust::font::Blob::from(self.0.data.clone());
+            harfrust::Font::new(blob, self.0.face_index)
+        };
+        let font = self.0.shaper.get_or_init(open).as_ref()?;
+        if variations.is_empty() {
+            return Some(font.clone());
+        }
+        let settings = variations.iter().filter(|v| !v.value().is_nan());
+        let settings =
+            settings.map(|v| harfrust::font::variation::Variation::new(v.tag().raw(), v.value()));
+        Some(font.instance_builder().variations(settings).build())
     }
 
     /// The named instances of a variable font: name, and settings sorted by tag.

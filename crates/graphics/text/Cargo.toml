@@ -1,6 +1,6 @@
 [package]
 name = "syrp-text"
-description = "Syrp text: typefaces, font metrics, fonts, system font enumeration and fallback over skrifa and fontique."
+description = "Syrp text: typefaces, fonts, system font enumeration, fallback and shaping over skrifa, fontique and harfrust."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,16 +15,22 @@ wp = "WP-3.1-04"
 
 [dependencies]
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
+syrp-geom = { version = "0.0.1", path = "../../foundation/geom" }
 syrp-gfx-api = { version = "0.0.1", path = "../../contracts/gfx-api" }
 # System font listing, matching and fallback. `fontconfig-dlopen` loads libfontconfig at run time
 # on Linux, so nothing has to be installed to build, and a system without it has no fonts listed.
 fontique = { version = "0.13", features = ["fontconfig-dlopen"] }
 # Font tables, metrics, variable axes and glyph outlines. It re-exports read-fonts as `raw`.
 skrifa = "0.49"
+# Shaping, with HarfBuzz's semantics. 0.15 is built on read-fonts 0.46, like skrifa 0.49.
+harfrust = "0.15"
 # Grapheme clusters, for fallback that never splits one. Without the line-breaking models.
 icu_segmenter = { version = "2.4", default-features = false, features = ["compiled_data"] }
-# The script of a character, which system fallback is looked up by.
-icu_properties = { version = "2.4", default-features = false, features = ["compiled_data"] }
+# The script of a character, which system fallback is looked up by, and its bidi class, in the
+# form that unicode-bidi takes, so that both use one version of Unicode.
+icu_properties = { version = "2.4", default-features = false, features = ["compiled_data", "unicode_bidi"] }
+# Which way a text reads. Its own character data is left out.
+unicode-bidi = { version = "0.3.18", default-features = false, features = ["std"] }
 
 [dev-dependencies]
 # Builds test fonts in code, so no font files are committed.
