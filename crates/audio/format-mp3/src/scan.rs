@@ -17,6 +17,8 @@ pub(crate) struct Frame {
 
 /// What a scan learned.
 pub(crate) struct Scan {
+    /// Bytes of ID3v2 tags at the start of the input.
+    pub(crate) tag_len: u64,
     pub(crate) header: Header,
     pub(crate) frames: Vec<Frame>,
     /// Frame count a Xing, Info or VBRI frame declares.
@@ -125,6 +127,7 @@ pub(crate) fn scan(input: &mut Input) -> Result<Scan, FormatError> {
     let io = FormatError::Io;
     let total = input.len;
     let mut pos = audio_start(input).map_err(io)?;
+    let tag_len = pos;
     let mut first: Option<Header> = None;
     let mut frames: Vec<Frame> = Vec::new();
     let mut declared = None;
@@ -190,6 +193,7 @@ pub(crate) fn scan(input: &mut Input) -> Result<Scan, FormatError> {
     }
     match first {
         Some(header) => Ok(Scan {
+            tag_len,
             header,
             frames,
             declared_frames: declared,

@@ -1,0 +1,12 @@
+id = "WP-3.1-03"
+title = "syrp-image: Image, pixel formats, codecs, ImageCache, convolution and effects"
+crate = "crates/graphics/image"
+paths = ["parity/scenarios/gfx/images/"]
+depends_on = ["WP-0.2-07", "WP-1.1-03"]
+ledger_rows = ["juce_graphics/Image", "juce_graphics/ImagePixelData", "juce_graphics/ImageType", "juce_graphics/SoftwareImageType", "juce_graphics/PixelARGB", "juce_graphics/PixelRGB", "juce_graphics/PixelAlpha", "juce_graphics/ImageFileFormat", "juce_graphics/PNGImageFormat", "juce_graphics/JPEGImageFormat", "juce_graphics/GIFImageFormat", "juce_graphics/WebPImageFormat", "juce_graphics/ImageCache", "juce_graphics/ImageConvolutionKernel", "juce_graphics/ImageEffectFilter", "juce_graphics/DropShadow", "juce_graphics/DropShadowEffect", "juce_graphics/GlowEffect"]
+spec = "work/specs/WP-3.1-03.md"
+risk = ["public-api", "supply-chain"]
+acceptance = "cargo syrp wp check WP-3.1-03 --json"
+platforms = ["linux", "macos", "windows"]
+role = "implementer"
+budget = { agent_hours = 32, max_review_rounds = 3, max_restarts = 2 }

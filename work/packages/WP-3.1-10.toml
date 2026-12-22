@@ -1,0 +1,10 @@
+id = "WP-3.1-10"
+title = "syrp-peer-win32: Win32 window peer, desktop, input, IME, drag and drop and dialogs"
+crate = "crates/peers/peer-win32"
+depends_on = ["WP-0.2-08", "WP-1.1-14"]
+spec = "work/specs/WP-3.1-10.md"
+risk = ["public-api", "unsafe", "ffi", "supply-chain"]
+acceptance = "cargo syrp wp check WP-3.1-10 --json"
+platforms = ["windows"]
+role = "implementer"
+budget = { agent_hours = 48, max_review_rounds = 3, max_restarts = 2 }

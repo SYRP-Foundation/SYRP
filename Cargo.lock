@@ -1707,6 +1707,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "syrp-format-ogg"
+version = "0.0.1"
+dependencies = [
+ "proptest",
+ "syrp-error",
+ "syrp-format-api",
+]
+
+[[package]]
+name = "syrp-format-opus"
+version = "0.0.1"
+dependencies = [
+ "proptest",
+ "syrp-audio-api",
+ "syrp-error",
+ "syrp-format-api",
+]
+
+[[package]]
 name = "syrp-format-wav"
 version = "0.0.1"
 dependencies = [
@@ -1740,6 +1759,7 @@ dependencies = [
 name = "syrp-io"
 version = "0.0.1"
 dependencies = [
+ "flate2",
  "libc",
  "objc2-foundation",
  "proptest",
@@ -1787,6 +1807,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "syrp-midi-alsa"
+version = "0.0.1"
+dependencies = [
+ "proptest",
+ "syrp-device-api",
+ "syrp-error",
+ "syrp-loop-api",
+ "syrp-midi",
+ "syrp-thread",
+]
+
+[[package]]
 name = "syrp-midi-utils"
 version = "0.0.1"
 dependencies = [
@@ -1802,6 +1834,9 @@ version = "0.0.1"
 dependencies = [
  "proptest",
  "syrp-error",
+ "syrp-midi",
+ "syrp-midi-utils",
+ "syrp-rt",
 ]
 
 [[package]]

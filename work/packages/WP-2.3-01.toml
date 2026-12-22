@@ -1,0 +1,11 @@
+id = "WP-2.3-01"
+title = "syrp-midi-ci: MIDI-CI device over UMP: discovery, profile configuration and property exchange"
+crate = "crates/audio/midi-ci"
+depends_on = ["WP-0.2-03", "WP-2.1-09", "WP-1.1-11"]
+ledger_rows = ["juce_midi_ci/midi_ci::Device", "juce_midi_ci/midi_ci::DeviceOptions", "juce_midi_ci/midi_ci::DeviceListener", "juce_midi_ci/midi_ci::DeviceFeatures", "juce_midi_ci/midi_ci::MUID", "juce_midi_ci/midi_ci::ChannelAddress", "juce_midi_ci/midi_ci::Encodings", "juce_midi_ci/midi_ci::EncodingUtils", "juce_midi_ci/midi_ci::Parser", "juce_midi_ci/midi_ci::Message::Header", "juce_midi_ci/midi_ci::Message::Generic", "juce_midi_ci/midi_ci::Message::Parsed", "juce_midi_ci/midi_ci::ProfileHost", "juce_midi_ci/midi_ci::ProfileDelegate", "juce_midi_ci/midi_ci::SupportedAndActive", "juce_midi_ci/midi_ci::BlockProfileStates", "juce_midi_ci/midi_ci::GroupProfileStates", "juce_midi_ci/midi_ci::ChannelProfileStates", "juce_midi_ci/midi_ci::PropertyHost", "juce_midi_ci/midi_ci::PropertyDelegate", "juce_midi_ci/midi_ci::PropertyExchangeResult", "juce_midi_ci/midi_ci::PropertyRequestHeader", "juce_midi_ci/midi_ci::PropertyReplyHeader", "juce_midi_ci/midi_ci::Pagination", "juce_midi_ci/midi_ci::RequestID", "juce_midi_ci/midi_ci::SubscriptionManager", "juce_midi_ci/midi_ci::SubscriptionKey"]
+spec = "work/specs/WP-2.3-01.md"
+risk = ["public-api"]
+acceptance = "cargo syrp wp check WP-2.3-01 --json"
+platforms = ["linux", "macos", "windows"]
+role = "implementer"
+budget = { agent_hours = 40, max_review_rounds = 3, max_restarts = 2 }
