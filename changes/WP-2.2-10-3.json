@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-10", "kind": "added", "summary": "syrp-audio-alsa: the device state machine with its real-time audio thread and keeper thread, device creation and create_duplex, and the alsa-lib binding of a PCM through alsa-sys (increment 3: B1 binding, B2 creation, B3 devices)."}
