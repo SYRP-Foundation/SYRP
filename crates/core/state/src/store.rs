@@ -14,6 +14,7 @@ use crate::delivery::{Listener, Subscription};
 use crate::error::{StateError, StateErrorKind};
 use crate::log::{Change, LogCursor, LogRecord};
 use crate::node::{NodeKey, NodeRef, Properties};
+use crate::sync::SyncSlot;
 
 /// One arena slot.
 pub(crate) struct Node {
@@ -53,6 +54,9 @@ pub(crate) struct Inner {
     pub(crate) capture_from: Option<u64>,
     /// Records captured for that call, each counting the nodes it names.
     pub(crate) captured: Vec<Change>,
+    /// Registered synchronisers, in registration order.
+    pub(crate) syncs: Vec<SyncSlot>,
+    pub(crate) next_sync: u64,
     /// Whether an `UndoManager` is replaying a transaction on this store.
     pub(crate) undoing: bool,
 }
