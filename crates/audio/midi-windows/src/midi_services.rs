@@ -23,9 +23,11 @@ use crate::services::{
 };
 use crate::ump_ports::{UmpInput, UmpInputCallback, UmpOutput, VirtualUmpEndpoint};
 use crate::{
-    UmpDirection, UmpEndpointDetails, UmpEndpointInfo, UmpFunctionBlock, UmpProtocol,
-    WindowsMidiError,
+    UmpDirection, UmpEndpointDetails, UmpEndpointInfo, UmpFunctionBlock, WindowsMidiError,
 };
+
+mod details;
+mod virtual_device;
 
 windows_link::link!("combase.dll" "system" fn RoGetActivationFactory(class: *mut c_void, iid: *const GUID, factory: *mut *mut c_void) -> HRESULT);
 
@@ -189,7 +191,8 @@ impl MidiServicesDeviceType {
     /// until the endpoint is dropped. Programs that use older MIDI APIs see a port for each
     /// group of its active function blocks, so give it at least one.
     ///
-    /// Set a [product instance id](UmpEndpointDetails::with_product_instance_id) that is the
+    /// This can take a few seconds, so call it away from the message thread. Set a
+    /// [product instance id](UmpEndpointDetails::with_product_instance_id) that is the
     /// same on every run.
     ///
     /// # Errors
@@ -494,22 +497,7 @@ impl MidiService for Service {
         let api = self.api()?;
         let session = self.session(&api)?;
         let id = HSTRING::from(endpoint);
-        let connection = object("MidiSession.CreateEndpointConnection", |c| {
-            // SAFETY: `id` lives through the call and `c` is writable.
-            unsafe { session.0.0.CreateEndpointConnection(handle(&id), c) }
-        })?;
-        let source: IMidiEndpointConnectionSource = query(&connection)?;
-        let connection_id = out("MidiEndpointConnection.ConnectionId", |id| {
-            // SAFETY: `id` is writable.
-            unsafe { source.get_ConnectionId(id) }
-        })?;
-        // From here on, dropping `open` undoes everything.
-        let open = OpenConnection {
-            raw: Agile::new(query(&connection)?)?,
-            id: connection_id,
-            session,
-            send_now: api.send_now,
-        };
+        let (connection, open) = OpenConnection::create(&api, session, &id)?;
         let callback: IMidiEndpointConnectionMessagesReceivedCallback = Receiver {
             sink,
             ticks_per_second: api.ticks_per_second,
@@ -519,21 +507,19 @@ impl MidiService for Service {
         // set before `Open`, as the API demands.
         let set = unsafe { open.raw.0.SetMessagesReceivedCallback(callback.as_raw()) };
         ok("SetMessagesReceivedCallback", set)?;
-        let call = "MidiEndpointConnection.Open";
-        // SAFETY: `b` is writable.
-        if !out(call, |b| unsafe { connection.Open(b) })? {
-            ok(call, E_FAIL)?;
-        }
+        OpenConnection::open(&connection)?;
         Ok(Box::new(open))
     }
 
     fn create_virtual(
         &self,
-        _name: &str,
-        _details: &UmpEndpointDetails,
-        _sink: Arc<WordSink>,
+        name: &str,
+        details: &UmpEndpointDetails,
+        sink: Arc<WordSink>,
     ) -> Result<(String, Box<dyn Connection>)> {
-        Err(WindowsMidiError::VirtualUnsupported) // the next increment of WP-2.2-13
+        let api = self.api()?;
+        let session = self.session(&api)?;
+        virtual_device::create(&api, session, name, details, sink)
     }
 
     fn watch(&self, signal: ChangeSignal) -> Result<Box<dyn Send>> {
@@ -601,25 +587,13 @@ fn endpoint(info: &IMidiEndpointDeviceInformation) -> Result<Endpoint> {
     unsafe {
         let id: HSTRING = out("EndpointDeviceId", |s| info.get_EndpointDeviceId(s))?;
         let name: HSTRING = out("Name", |s| info.get_Name(s))?;
-        let declared = object("GetDeclaredFunctionBlocks", |b| {
-            info.GetDeclaredFunctionBlocks(b)
-        })?;
+        let (protocol, details) = details::details(info)?;
         let terminal = object("GetGroupTerminalBlocks", |b| info.GetGroupTerminalBlocks(b))?;
         Ok(Endpoint {
             id: id.to_string_lossy(),
             name: name.to_string_lossy(),
-            protocol: UmpProtocol::Midi2,
-            details: Some(
-                items(&declared)?
-                    .iter()
-                    .map(function_block)
-                    .collect::<Result<Vec<_>>>()?
-                    .into_iter()
-                    .fold(
-                        UmpEndpointDetails::new(),
-                        UmpEndpointDetails::with_function_block,
-                    ),
-            ),
+            protocol,
+            details,
             terminal_blocks: items(&terminal)?
                 .iter()
                 .map(terminal_block)
@@ -672,6 +646,42 @@ struct OpenConnection {
     send_now: u64,
 }
 
+impl OpenConnection {
+    /// A connection to the endpoint `id`, not open yet. Dropping the second value undoes it.
+    fn create(
+        api: &Api,
+        session: Arc<Session>,
+        id: &HSTRING,
+    ) -> Result<(IMidiEndpointConnection, Self)> {
+        let connection = object("MidiSession.CreateEndpointConnection", |c| {
+            // SAFETY: `id` lives through the call and `c` is writable.
+            unsafe { session.0.0.CreateEndpointConnection(handle(id), c) }
+        })?;
+        let source: IMidiEndpointConnectionSource = query(&connection)?;
+        let id = out("MidiEndpointConnection.ConnectionId", |id| {
+            // SAFETY: `id` is writable.
+            unsafe { source.get_ConnectionId(id) }
+        })?;
+        let open = OpenConnection {
+            raw: Agile::new(query(&connection)?)?,
+            id,
+            session,
+            send_now: api.send_now,
+        };
+        Ok((connection, open))
+    }
+
+    fn open(connection: &IMidiEndpointConnection) -> Result<()> {
+        let call = "MidiEndpointConnection.Open";
+        // SAFETY: `b` is writable.
+        if out(call, |b| unsafe { connection.Open(b) })? {
+            Ok(())
+        } else {
+            ok(call, E_FAIL)
+        }
+    }
+}
+
 impl Connection for OpenConnection {
     fn max_words(&self) -> usize {
         // SAFETY: no preconditions.
@@ -700,6 +710,15 @@ impl Drop for OpenConnection {
     }
 }
 
+/// Passes packets on, for the callbacks that Windows calls.
+fn deliver(sink: &Arc<WordSink>, words: &[u32], ticks: u64, ticks_per_second: f64) {
+    #[allow(clippy::cast_precision_loss)] // exact for 28 years of ticks
+    let seconds = ticks as f64 / ticks_per_second;
+    // A panic must not cross into the service. A callback that panicked is not called again.
+    let deliver = std::panic::AssertUnwindSafe(|| sink(words, seconds));
+    let _ = std::panic::catch_unwind(deliver);
+}
+
 /// What a connection calls with the packets it receives.
 #[implement(IMidiEndpointConnectionMessagesReceivedCallback)]
 struct Receiver {
@@ -721,11 +740,7 @@ impl IMidiEndpointConnectionMessagesReceivedCallback_Impl for Receiver_Impl {
         }
         // SAFETY: the service lends `word_count` words at `words` for the length of the call.
         let words = unsafe { std::slice::from_raw_parts(words, word_count as usize) };
-        #[allow(clippy::cast_precision_loss)] // exact for 28 years of ticks
-        let seconds = timestamp as f64 / self.ticks_per_second;
-        // A panic must not cross into the service. A callback that panicked is not called again.
-        let deliver = std::panic::AssertUnwindSafe(|| (self.sink)(words, seconds));
-        let _ = std::panic::catch_unwind(deliver);
+        deliver(&self.sink, words, timestamp, self.ticks_per_second);
         HRESULT(0)
     }
 }
