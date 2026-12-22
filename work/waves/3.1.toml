@@ -12,7 +12,7 @@ title = "Graphics foundations, first slice: syrp-gfx colours, fills, paths, stro
 # Graphics front-end records fills from 02 (02 is the short one, so it goes first).
 # Error codes: 02 owns SYRP-GFX-0100..0149 and 01 owns SYRP-GFX-0150..0199 (errors/gfx.toml),
 # 03 owns SYRP-IMAGE-0001..0099 (new errors/image.toml), 04 owns SYRP-TEXT-0001..0049 (new
-# errors/text.toml; 05 and 06 take later blocks), 07 owns SYRP-GFX-0200..0249 (08 takes
+# errors/text.toml; 05 owns SYRP-TEXT-0050..0099 and 06 takes a later block), 07 owns SYRP-GFX-0200..0249 (08 takes
 # 0250..0299), 10 owns SYRP-PEER-0100..0149, 11 SYRP-PEER-0150..0199 and 12 SYRP-PEER-0200..0249
 # (errors/peer.toml), 13 owns SYRP-A11Y-0001..0049 (new errors/a11y.toml).
 # Pixel goldens (§9.4) wait for render-cpu (07); until then these WPs test op streams, path

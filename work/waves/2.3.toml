@@ -17,7 +17,7 @@ title = "Processors and hosting, first slice: the processor runtime with typed p
 # Error codes: 02 owns SYRP-PROCESSOR-0001..0099 (new errors/processor.toml), 11 owns
 # SYRP-THREAD-0100..0149 (errors/thread.toml), 01 owns SYRP-MIDICI-0001..0099 (new
 # errors/midici.toml), 04 owns SYRP-PROCESSOR-0100..0199, 05 owns SYRP-PLUGIN-0100..0149 and
-# 13 owns SYRP-PLUGIN-0150..0199 (errors/plugin.toml).
+# 13 owns SYRP-PLUGIN-0150..0199 (errors/plugin.toml), and 03 owns SYRP-PROCESSOR-0200..0249.
 enabled = true
 packages = [
   "WP-2.3-01", "WP-2.3-02", "WP-2.3-03", "WP-2.3-04", "WP-2.3-05", "WP-2.3-11", "WP-2.3-13",
