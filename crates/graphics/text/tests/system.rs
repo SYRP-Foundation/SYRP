@@ -2,7 +2,10 @@
 //! B6: the fonts installed on this computer. What is installed differs from one computer to
 //! the next, so each test that needs a font says so and stops when there is none.
 
-use syrp_text::{DefaultFamily, FallbackResolver, Font, FontCollection, FontOptions};
+use syrp_text::{
+    DefaultFamily, Direction, FallbackResolver, Font, FontCollection, FontOptions, ShapedParagraph,
+    break_lines, shape,
+};
 
 /// The installed fonts, or `None` with a message on a computer without any.
 fn system() -> Option<FontCollection> {
@@ -83,4 +86,65 @@ fn b6_a_latin_text_is_covered() {
 fn b6_a_cjk_text_is_covered() {
     covers("漢字", "ja");
     covers("汉字", "zh-CN");
+}
+
+/// Shapes `text` with the default font and the system's fallback, and checks what holds for any
+/// font. Skips when no installed font covers it.
+fn shapes(text: &str, language: &str, direction: Direction) {
+    if system().is_none() {
+        return;
+    }
+    let font = Font::new(FontOptions::new());
+    let mut faces = FallbackResolver::resolve(&font, text, Some(language));
+    if !faces.all(|(range, found)| found.typeface().has_glyphs_for(&text[range])) {
+        eprintln!("skipped: this computer has no font for {text}");
+        return;
+    }
+    let shaped = shape(&font, text, Direction::Auto, None, Some(language));
+    assert_eq!(shaped.direction(), direction);
+    let glyphs = shaped.glyphs();
+    assert!(!glyphs.is_empty());
+    for run in shaped.runs() {
+        println!("{}: {}", run.typeface().family(), &text[run.text_range()]);
+    }
+
+    let in_order = glyphs.is_sorted_by(|a, b| match direction {
+        Direction::RightToLeft => a.cluster() >= b.cluster(),
+        _ => a.cluster() <= b.cluster(),
+    });
+    assert!(in_order, "{glyphs:?}");
+    // Marks may take no space, but what they sit on does.
+    for cluster in glyphs.chunk_by(|a, b| a.cluster() == b.cluster()) {
+        assert!(
+            cluster.iter().any(|glyph| glyph.advance() > 0.0),
+            "{cluster:?}"
+        );
+    }
+    let sum: f32 = glyphs.iter().map(|glyph| glyph.advance()).sum();
+    assert_eq!(shaped.width(), sum);
+
+    let paragraph = ShapedParagraph::new(&font, text, Direction::Auto, Some(language));
+    let lines = break_lines(&paragraph, sum / 2.0);
+    assert!(lines.len() > 1, "{lines:?}");
+    assert!(lines.iter().all(|line| line.width() <= sum / 2.0 + 0.01));
+    let end = lines.iter().fold(0, |end, line| {
+        assert_eq!(line.text_range().start, end);
+        line.text_range().end
+    });
+    assert_eq!(end, text.len());
+}
+
+#[test]
+fn b6_a_latin_text_is_shaped() {
+    shapes("Office waveform, 120 bpm", "en", Direction::LeftToRight);
+}
+
+#[test]
+fn b6_a_cjk_text_is_shaped() {
+    shapes("漢字かな交じり文", "ja", Direction::LeftToRight);
+}
+
+#[test]
+fn b6_an_arabic_text_is_shaped() {
+    shapes("السلام عليكم", "ar", Direction::RightToLeft);
 }

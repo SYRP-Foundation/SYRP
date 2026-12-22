@@ -6,9 +6,10 @@ use std::sync::{Arc, OnceLock};
 
 use syrp_gfx_api::FontHandle;
 
+use crate::lines::single_line;
 use crate::{
-    DefaultFamily, FontCollection, FontMatch, FontOptions, FontRegistry, FontVariation, Typeface,
-    TypefaceMetrics,
+    DefaultFamily, Direction, FontCollection, FontMatch, FontOptions, FontRegistry, FontVariation,
+    Line, ShapedGlyph, ShapedParagraph, Typeface, TypefaceMetrics,
 };
 
 /// The metrics of a font that found no typeface at all, so that layout still has a line height.
@@ -277,6 +278,49 @@ impl Font {
             Some(found) => registry.register(found.typeface(), found.variations()),
             None => FontRegistry::NO_FONT,
         }
+    }
+
+    /// The width of `text` on one line in pixels: the sum of its glyphs' advances, after
+    /// shaping and fallback. Spaces at either end count, and line breaks take no space.
+    ///
+    /// To lay the text out as well, make a [`ShapedParagraph`], which shapes it only once.
+    /// ```
+    /// use syrp_text::{Font, FontOptions};
+    /// let font = Font::new(FontOptions::new());
+    /// assert_eq!(font.string_width(""), 0.0);
+    /// ```
+    #[doc(alias = "getStringWidth")]
+    #[doc(alias = "getStringWidthFloat")]
+    pub fn string_width(&self, text: &str) -> f32 {
+        self.line_of(text).shaped().width()
+    }
+
+    /// The glyphs of `text` on one line, from left to right, each with the x to draw it at. The
+    /// text starts at 0 and is [`string_width`](Self::string_width) wide.
+    ///
+    /// Glyph numbers belong to the font's own typeface only while that has all of the text. With
+    /// fallback, use [`ShapedParagraph`] and [`Line::shaped`], which tell the typefaces apart.
+    /// ```no_run
+    /// use syrp_text::{Font, FontOptions};
+    /// let font = Font::new(FontOptions::new());
+    /// for (glyph, x) in font.glyph_positions("Tempo") {
+    ///     println!("byte {} is drawn at {x}", glyph.cluster());
+    /// }
+    /// ```
+    #[doc(alias = "getGlyphPositions")]
+    pub fn glyph_positions(&self, text: &str) -> Vec<(ShapedGlyph, f32)> {
+        let line = self.line_of(text);
+        let mut pen = 0.0;
+        let place = |glyph: &ShapedGlyph| {
+            let x = pen + glyph.offset().x;
+            pen += glyph.advance();
+            (*glyph, x)
+        };
+        line.shaped().glyphs().iter().map(place).collect()
+    }
+
+    fn line_of(&self, text: &str) -> Line {
+        single_line(&ShapedParagraph::new(self, text, Direction::Auto, None))
     }
 
     /// The same font at another size, which keeps a typeface already found.
