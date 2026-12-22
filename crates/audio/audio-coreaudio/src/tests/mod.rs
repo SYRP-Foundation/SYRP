@@ -13,6 +13,8 @@ mod changes;
 mod duplex;
 mod enumerate;
 mod open;
+#[cfg(target_os = "macos")]
+mod probe;
 mod run;
 
 /// Lets `syrp_rt::no_alloc` abort the test when the IO path touches the allocator.
