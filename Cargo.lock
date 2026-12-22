@@ -2250,6 +2250,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "syrp-a11y"
+version = "0.0.1"
+dependencies = [
+ "syrp-peer-api",
+]
+
+[[package]]
 name = "syrp-agent-eval"
 version = "0.0.1"
 dependencies = [
