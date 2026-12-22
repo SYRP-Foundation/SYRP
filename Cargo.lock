@@ -1998,6 +1998,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "syrp-unlock"
+version = "0.0.1"
+dependencies = [
+ "proptest",
+ "syrp-crypto",
+ "syrp-error",
+ "syrp-maths",
+ "syrp-sys",
+ "syrp-var",
+]
+
+[[package]]
 name = "syrp-var"
 version = "0.0.1"
 dependencies = [
