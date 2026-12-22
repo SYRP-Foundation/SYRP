@@ -1504,6 +1504,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "syrp-audio-wasapi"
+version = "0.0.1"
+dependencies = [
+ "syrp-device-api",
+ "syrp-error",
+]
+
+[[package]]
 name = "syrp-cli"
 version = "0.0.1"
 dependencies = [
