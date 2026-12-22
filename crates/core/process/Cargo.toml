@@ -15,7 +15,15 @@ wp = "WP-1.1-08"
 
 [dependencies]
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
+syrp-io = { version = "0.0.1", path = "../io" }
 syrp-thread = { version = "0.0.1", path = "../thread" }
+
+[target.'cfg(unix)'.dependencies]
+libc = { version = "0.2.186", default-features = false }
+
+[target.'cfg(windows)'.dependencies.windows-sys]
+version = "0.61.2"
+features = ["Win32_Foundation", "Win32_Security", "Win32_System_LibraryLoader", "Win32_System_Threading"]
 
 [lints]
 workspace = true
