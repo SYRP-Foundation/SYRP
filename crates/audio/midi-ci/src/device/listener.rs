@@ -2,7 +2,7 @@
 //! What a [`Device`](super::Device) calls: [`Output`] and [`DeviceListener`].
 
 use super::DiscoveredDevice;
-use crate::Muid;
+use crate::{Acknowledgement, Muid};
 
 /// Takes the messages a [`Device`](super::Device) sends. Closures taking the same arguments
 /// are outputs too.
@@ -53,4 +53,11 @@ pub trait DeviceListener: Send + Sync {
     fn device_changed(&self, _device: &DiscoveredDevice) {}
     /// This device has a new MUID, because the old one was in use twice or was invalidated.
     fn muid_changed(&self, _muid: Muid) {}
+    /// A device answered [`send_endpoint_inquiry`](super::Device::send_endpoint_inquiry).
+    /// The device does not store the answer.
+    #[doc(alias = "endpointReceived")]
+    fn endpoint_received(&self, _muid: Muid, _status: u8, _data: &[u8]) {}
+    /// A device refused or could not read a message.
+    #[doc(alias = "messageNotAcknowledged")]
+    fn nak_received(&self, _muid: Muid, _nak: &Acknowledgement) {}
 }

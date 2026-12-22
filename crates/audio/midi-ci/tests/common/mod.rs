@@ -6,7 +6,8 @@ use std::time::Duration;
 
 use syrp_maths::Random;
 use syrp_midi_ci::{
-    Device, DeviceIdentity, DeviceListener, DeviceOptions, DiscoveredDevice, Message, Muid, Parsed,
+    Acknowledgement, Device, DeviceIdentity, DeviceListener, DeviceOptions, DiscoveredDevice,
+    Message, Muid, Parsed,
 };
 
 /// What a device sent: the group and the payload.
@@ -38,6 +39,14 @@ impl DeviceListener for Events {
     }
     fn muid_changed(&self, _: Muid) {
         self.push("new muid".into());
+    }
+    fn endpoint_received(&self, muid: Muid, status: u8, data: &[u8]) {
+        let text = String::from_utf8_lossy(data);
+        self.push(format!("endpoint {} {status} {text}", muid.get()));
+    }
+    fn nak_received(&self, muid: Muid, nak: &Acknowledgement) {
+        let (about, status) = (nak.original_sub_id, nak.status);
+        self.push(format!("nak {} {about:#x} {status:#x}", muid.get()));
     }
 }
 

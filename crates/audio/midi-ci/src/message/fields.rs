@@ -107,3 +107,37 @@ impl std::ops::BitOr for DeviceFeatures {
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub struct Profile(pub [u8; 5]);
+
+/// The number, 0 to 127, that ties the messages of one property request together.
+/// ```
+/// use syrp_midi_ci::RequestId;
+/// assert_eq!(RequestId::new(127)?.get(), 127);
+/// assert!(RequestId::new(128).is_err());
+/// # Ok::<(), syrp_midi_ci::MidiCiError>(())
+/// ```
+#[doc(alias = "midi_ci::RequestID")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+pub struct RequestId(u8);
+
+impl RequestId {
+    /// A request id, which must be below 128.
+    /// ```
+    /// assert_eq!(syrp_midi_ci::RequestId::new(0)?, syrp_midi_ci::RequestId::default());
+    /// # Ok::<(), syrp_midi_ci::MidiCiError>(())
+    /// ```
+    pub fn new(id: u8) -> Result<Self, MidiCiError> {
+        if id >= 0x80 {
+            return Err(MidiCiError::ValueOutOfRange);
+        }
+        Ok(RequestId(id))
+    }
+
+    /// The number.
+    /// ```
+    /// assert_eq!(syrp_midi_ci::RequestId::default().get(), 0);
+    /// ```
+    #[must_use]
+    pub const fn get(self) -> u8 {
+        self.0
+    }
+}

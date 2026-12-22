@@ -175,6 +175,7 @@ fn b1_every_error_code_is_catalogued() {
         MidiCiError::InvalidEncoding,
         MidiCiError::TooLarge,
         MidiCiError::MessageTooLarge,
+        MidiCiError::UnknownDevice,
     ];
     let emitted: Vec<_> = errors.iter().map(|e| e.code().as_str()).collect();
     assert_eq!(codes, emitted);

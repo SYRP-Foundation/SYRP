@@ -5,7 +5,8 @@ use proptest::collection::vec;
 use proptest::prelude::*;
 use syrp_midi_ci::{
     Acknowledgement, ChannelInGroup, DeviceFeatures, DeviceIdentity, DeviceInfo, Header, Message,
-    MidiCiError, Muid, Parsed, Profile,
+    MessageReport, MidiCiError, Muid, Parsed, Profile, PropertyCapabilities, PropertyChunk,
+    RequestId,
 };
 
 /// The header fields after the sub-id: version, source 1, destination 2.
@@ -43,6 +44,12 @@ fn b1_messages_match_the_specification_tables() {
         text: b"hi".to_vec(),
         ..Acknowledgement::new(0x34, 0x43, 5)
     };
+    let chunk = PropertyChunk {
+        total_chunks: 300,
+        body: b"abc".to_vec(),
+        ..PropertyChunk::single(RequestId::new(7).unwrap(), b"{}")
+    };
+    let report = MessageReport { system: 1, channel: 2, note: 3 };
     let profile = PROFILE;
     let cases: Vec<(u8, &[u8], Message)> = vec![
         (0x70, &table_6, Message::Discovery { info: INFO, output_path_id: 9 }),
@@ -59,6 +66,12 @@ fn b1_messages_match_the_specification_tables() {
             &[0x7E, 1, 2, 3, 4, 2, 0, 0, 0, 8, 9],
             Message::ProfileSpecificData { profile, data: vec![8, 9] },
         ),
+        (
+            0x35,
+            &[7, 2, 0, b'{', b'}', 44, 2, 1, 0, 3, 0, b'a', b'b', b'c'],
+            Message::PropertyGetReply(chunk),
+        ),
+        (0x42, &[0x7F, 1, 0, 2, 3], Message::MessageReportInquiry { control: 0x7F, report }),
     ];
     for (sub_id, body, message) in cases {
         let bytes = payload(sub_id, 2, body);
@@ -97,8 +110,19 @@ fn b1_version_1_messages_get_defaults() {
         channels: 0,
     };
     assert_eq!(parse(0x22, &PROFILE.0), on);
+    let capabilities = Message::PropertyCapabilities(PropertyCapabilities {
+        simultaneous_requests: 4,
+        ..Default::default()
+    });
+    assert_eq!(parse(0x30, &[4]), capabilities);
+
     // The same messages of version 2 are incomplete.
-    for (sub_id, body) in [(0x71, &identity[..]), (0x7F, &[]), (0x22, &PROFILE.0)] {
+    for (sub_id, body) in [
+        (0x71, &identity[..]),
+        (0x7F, &[]),
+        (0x22, &PROFILE.0),
+        (0x30, &[4]),
+    ] {
         let malformed = Err(MidiCiError::Malformed);
         assert_eq!(Message::parse(&payload(sub_id, 2, body)), malformed);
     }
@@ -115,7 +139,7 @@ fn b1_version_1_messages_get_defaults() {
 #[test]
 fn b1_unknown_messages_are_generic() {
     // 0x10 is the deprecated Initiate Protocol Negotiation, 0x55 is reserved.
-    for sub_id in [0x10, 0x34, 0x45, 0x55] {
+    for sub_id in [0x10, 0x32, 0x45, 0x55] {
         let message = Message::parse(&payload(sub_id, 2, &[1, 2]))
             .unwrap()
             .message;
@@ -190,11 +214,13 @@ fn message() -> impl Strategy<Value = Message> {
     let parts = (
         number::<16>(),
         data(),
+        data(),
+        0u16..1 << 14,
         0u16..1 << 14,
         0u32..1 << 28,
         vec(number::<5>().prop_map(Profile), 0..4),
     );
-    (0usize..19, parts).prop_map(|(kind, (b, data, channels, large, profiles))| {
+    (0usize..33, parts).prop_map(|(kind, (b, data, more, small, other, large, profiles))| {
         let identity = DeviceIdentity {
             manufacturer: [b[0], b[1], b[2]],
             family: [b[3], b[4]],
@@ -203,6 +229,7 @@ fn message() -> impl Strategy<Value = Message> {
         };
         let features = DeviceFeatures::from_bits(b[11]).unwrap();
         let info = DeviceInfo { identity, features, max_sysex_size: large };
+        let limits = PropertyCapabilities { simultaneous_requests: b[0], major: b[1], minor: b[2] };
         let profile = Profile([b[0], b[1], b[2], b[3], b[4]]);
         let ack = Acknowledgement {
             original_sub_id: b[5],
@@ -211,8 +238,20 @@ fn message() -> impl Strategy<Value = Message> {
             details: profile.0,
             text: data.clone(),
         };
+        let chunk = PropertyChunk {
+            request_id: RequestId::new(b[0]).unwrap(),
+            header: data.clone(),
+            total_chunks: small,
+            this_chunk: other,
+            body: more,
+        };
+        let report = MessageReport {
+            system: b[0],
+            channel: b[1],
+            note: b[2],
+        };
         let (output_path_id, function_block) = (b[12], b[13]);
-        let (status, target) = (b[5], b[5]);
+        let (status, target, channels) = (b[5], b[5], small);
         match kind {
             0 => Message::Discovery { info, output_path_id },
             1 => Message::DiscoveryReply { info, output_path_id, function_block },
@@ -232,7 +271,21 @@ fn message() -> impl Strategy<Value = Message> {
             15 => Message::ProfileRemoved { profile },
             16 => Message::ProfileDetailsInquiry { profile, target },
             17 => Message::ProfileDetailsReply { profile, target, data },
-            _ => Message::ProfileSpecificData { profile, data },
+            18 => Message::ProfileSpecificData { profile, data },
+            19 => Message::PropertyCapabilities(limits),
+            20 => Message::PropertyCapabilitiesReply(limits),
+            21 => Message::PropertyGet(chunk),
+            22 => Message::PropertyGetReply(chunk),
+            23 => Message::PropertySet(chunk),
+            24 => Message::PropertySetReply(chunk),
+            25 => Message::PropertySubscribe(chunk),
+            26 => Message::PropertySubscribeReply(chunk),
+            27 => Message::PropertyNotify(chunk),
+            28 => Message::ProcessInquiry,
+            29 => Message::ProcessInquiryReply { features: b[0] },
+            30 => Message::MessageReportInquiry { control: b[3], report },
+            31 => Message::MessageReportReply { report },
+            _ => Message::MessageReportEnd,
         }
     })
 }

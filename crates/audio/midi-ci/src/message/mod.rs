@@ -10,7 +10,7 @@ mod fields;
 
 pub use address::{ChannelAddress, ChannelInGroup, Header, Muid};
 pub(crate) use codec::split;
-pub use fields::{DeviceFeatures, DeviceIdentity, DeviceInfo, Profile};
+pub use fields::{DeviceFeatures, DeviceIdentity, DeviceInfo, Profile, RequestId};
 
 /// A message with its header, as [`Message::parse`] returns it.
 /// ```
@@ -31,8 +31,7 @@ pub struct Parsed {
     pub message: Message,
 }
 
-/// The management and profile configuration messages of MIDI-CI 1.2 (M2-101-UM, message
-/// format version 2). Property exchange and process inquiry are still generic.
+/// Every message of MIDI-CI 1.2 (M2-101-UM, message format version 2).
 ///
 /// The Protocol Negotiation messages of version 1.1, deprecated in 1.2, and any message this
 /// crate does not know are [`Message::Generic`].
@@ -157,6 +156,47 @@ pub enum Message {
         data: Vec<u8>,
     },
 
+    /// Asks for, and declares, property exchange limits (`0x30`).
+    PropertyCapabilities(PropertyCapabilities),
+    /// Answers [`Message::PropertyCapabilities`] (`0x31`).
+    PropertyCapabilitiesReply(PropertyCapabilities),
+    /// Asks for a resource (`0x34`).
+    PropertyGet(PropertyChunk),
+    /// Answers [`Message::PropertyGet`] (`0x35`).
+    PropertyGetReply(PropertyChunk),
+    /// Changes a resource (`0x36`).
+    PropertySet(PropertyChunk),
+    /// Answers [`Message::PropertySet`] (`0x37`).
+    PropertySetReply(PropertyChunk),
+    /// Starts, updates or ends a subscription (`0x38`).
+    PropertySubscribe(PropertyChunk),
+    /// Answers [`Message::PropertySubscribe`] (`0x39`).
+    PropertySubscribeReply(PropertyChunk),
+    /// Reports the state of a request, in older devices (`0x3F`).
+    PropertyNotify(PropertyChunk),
+
+    /// Asks which process inquiry features there are (`0x40`).
+    ProcessInquiry,
+    /// Answers [`Message::ProcessInquiry`] (`0x41`).
+    ProcessInquiryReply {
+        /// A bitmap: bit 0 is the MIDI message report.
+        features: u8,
+    },
+    /// Asks for the current values of MIDI parameters (`0x42`).
+    MessageReportInquiry {
+        /// How much to report: 0 nothing, 1 what is not at its default, `0x7F` everything.
+        control: u8,
+        /// The kinds of message to report.
+        report: MessageReport,
+    },
+    /// Announces the messages of a report (`0x43`).
+    MessageReportReply {
+        /// The kinds of message that follow.
+        report: MessageReport,
+    },
+    /// Ends a report (`0x44`).
+    MessageReportEnd,
+
     /// A message this crate does not know. Writing one with the sub-id of a known message
     /// and parsing it again gives that message.
     #[doc(alias = "Message::Generic")]
@@ -203,4 +243,76 @@ impl Acknowledgement {
             ..Self::default()
         }
     }
+}
+
+/// The property exchange limits of a device.
+/// ```
+/// assert_eq!(syrp_midi_ci::PropertyCapabilities::default().major, 0);
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub struct PropertyCapabilities {
+    /// How many requests it can handle at once.
+    pub simultaneous_requests: u8,
+    /// The major version of property exchange. New in version 2.
+    pub major: u8,
+    /// The minor version of property exchange. New in version 2.
+    pub minor: u8,
+}
+
+/// One chunk of a property exchange message. A get and a reply to a set have no body, so
+/// they are always one chunk.
+/// ```
+/// use syrp_midi_ci::{PropertyChunk, RequestId};
+/// let get = PropertyChunk::single(RequestId::default(), br#"{"resource":"DeviceInfo"}"#);
+/// assert_eq!((get.total_chunks, get.this_chunk, get.body.len()), (1, 1, 0));
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PropertyChunk {
+    /// The request this belongs to.
+    pub request_id: RequestId,
+    /// The JSON header, 7-bit. Only the first chunk has one.
+    pub header: Vec<u8>,
+    /// How many chunks the message has, or 0 while the sender does not know.
+    pub total_chunks: u16,
+    /// This chunk's number, from 1. 0 ends a message whose data may be unusable.
+    pub this_chunk: u16,
+    /// This chunk's part of the body, 7-bit.
+    pub body: Vec<u8>,
+}
+
+impl PropertyChunk {
+    /// A whole message with a header and no body.
+    /// ```
+    /// use syrp_midi_ci::{PropertyChunk, RequestId};
+    /// let ok = PropertyChunk::single(RequestId::new(3)?, br#"{"status":200}"#);
+    /// assert_eq!(ok.request_id.get(), 3);
+    /// # Ok::<(), syrp_midi_ci::MidiCiError>(())
+    /// ```
+    #[must_use]
+    pub fn single(request_id: RequestId, header: &[u8]) -> Self {
+        PropertyChunk {
+            request_id,
+            header: header.to_vec(),
+            total_chunks: 1,
+            this_chunk: 1,
+            body: Vec::new(),
+        }
+    }
+}
+
+/// The kinds of message in a MIDI message report, as three bitmaps (M2-101-UM §9.5).
+/// ```
+/// let notes = syrp_midi_ci::MessageReport { note: 1, ..Default::default() };
+/// assert_eq!(notes.system, 0);
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub struct MessageReport {
+    /// System messages: time code, song position, song select, from bit 0.
+    pub system: u8,
+    /// Channel controllers: pitch bend, control change, registered controller, assignable
+    /// controller, program change, channel pressure, from bit 0.
+    pub channel: u8,
+    /// Note data: notes, poly pressure, per-note pitch bend, registered per-note controller,
+    /// assignable per-note controller, from bit 0.
+    pub note: u8,
 }

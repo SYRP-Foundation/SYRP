@@ -31,6 +31,8 @@ pub enum MidiCiError {
     /// A message larger than the receiver accepts, or than the options allow to send
     /// (`SYRP-MIDICI-0008`).
     MessageTooLarge,
+    /// No device with this MUID was discovered (`SYRP-MIDICI-0009`).
+    UnknownDevice,
 }
 
 impl fmt::Display for MidiCiError {
@@ -44,6 +46,7 @@ impl fmt::Display for MidiCiError {
             MidiCiError::InvalidEncoding => "invalid data for the property encoding",
             MidiCiError::TooLarge => "decoded property data exceeds the size limit",
             MidiCiError::MessageTooLarge => "MIDI-CI message too large for the receiver",
+            MidiCiError::UnknownDevice => "no MIDI-CI device with this MUID is known",
         })
     }
 }
@@ -61,6 +64,7 @@ impl Diagnostic for MidiCiError {
             MidiCiError::InvalidEncoding => "SYRP-MIDICI-0006",
             MidiCiError::TooLarge => "SYRP-MIDICI-0007",
             MidiCiError::MessageTooLarge => "SYRP-MIDICI-0008",
+            MidiCiError::UnknownDevice => "SYRP-MIDICI-0009",
         })
     }
 }

@@ -21,6 +21,7 @@ const NO_FUNCTION_BLOCK: u8 = 0x7F;
 /// use syrp_midi_ci::{DeviceIdentity, DeviceOptions};
 /// let options = DeviceOptions {
 ///     identity: DeviceIdentity { manufacturer: [0x7D, 0, 0], ..Default::default() },
+///     product_instance_id: "serial 42".into(),
 ///     ..DeviceOptions::default()
 /// };
 /// assert_eq!(options.max_sysex_size, 4096);
@@ -38,6 +39,9 @@ pub struct DeviceOptions {
     /// The largest SysEx message the device sends, whatever the receiver could take. At least
     /// 512. The default is 4096 (Syrp's choice).
     pub max_send_size: u32,
+    /// Names this unit, such as its serial number: up to 16 printable ASCII characters. It
+    /// should stay the same after a restart. Empty means that there is none to report.
+    pub product_instance_id: String,
     /// The UMP function block the device stands for (0 to 31), or `0x7F` for none.
     pub function_block: u8,
     /// The UMP group (0 to 15) for messages that do not answer another. It must belong to
@@ -52,6 +56,7 @@ impl Default for DeviceOptions {
             features: DeviceFeatures::default(),
             max_sysex_size: 4096,
             max_send_size: 4096,
+            product_instance_id: String::new(),
             function_block: NO_FUNCTION_BLOCK,
             group: 0,
         }
@@ -68,6 +73,7 @@ impl DeviceOptions {
     }
 
     pub(super) fn check(&self) -> Result<(), MidiCiError> {
+        let id = self.product_instance_id.as_bytes();
         let least = match self.features {
             f if f.contains(DeviceFeatures::PROFILES) => MIN_INITIATOR_SYSEX_SIZE,
             f if f.contains(DeviceFeatures::PROPERTIES) => MIN_INITIATOR_SYSEX_SIZE,
@@ -75,6 +81,8 @@ impl DeviceOptions {
         };
         let good = (least..1 << 28).contains(&self.max_sysex_size)
             && self.max_send_size >= MIN_INITIATOR_SYSEX_SIZE
+            && id.len() <= 16
+            && id.iter().all(|byte| (32..=126).contains(byte))
             && matches!(self.function_block, 0..=31 | NO_FUNCTION_BLOCK)
             && self.group < 16;
         let identity = &self.identity;
