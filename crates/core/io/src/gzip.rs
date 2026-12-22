@@ -435,7 +435,8 @@ impl<R: InputStream> GzipDecompressorInputStream<R> {
         self.format
     }
 
-    /// Gives the source stream back, left wherever decoding stopped reading it.
+    /// Gives the source stream back, left wherever decoding stopped reading it. The decoder
+    /// reads ahead, so the source can be positioned past the end of the compressed data.
     ///
     /// ```
     /// use syrp_io::{GzipDecompressorInputStream, GzipFormat, MemoryInputStream};
