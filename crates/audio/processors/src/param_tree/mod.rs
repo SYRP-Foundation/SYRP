@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
 //! [`ParamTree`]: a processor's parameters mirrored into a state store.
 
+use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::fmt;
 use std::rc::{Rc, Weak};
+use std::sync::Arc;
 use std::time::Duration;
 
 use syrp_loop_api::{MessageLoop, MessageThread, TimerGuard};
-use syrp_plugin_api::{ParamHandles, ParamIndex, ParamSpec, Processor};
+use syrp_plugin_api::{ParamHandles, ParamIndex, ParamSpec, Params, Processor};
 use syrp_state::{NodeKey, NodeRef, StateError, Store, Subscription, UndoManager};
 use syrp_var::{Identifier, Var, VarView};
 
@@ -15,11 +18,13 @@ use crate::ProcessorRuntime;
 mod error;
 mod layout;
 mod mirror;
+mod state;
 
 pub use error::ParamTreeError;
 use layout::Item;
 pub use layout::{ParamTreeGroup, ParamTreeLayout};
 use mirror::{Live, Mirror, legal};
+pub use state::BoundState;
 
 /// The names used in the store.
 struct Names {
@@ -59,6 +64,10 @@ struct Tree {
     /// For each `ParamIndex`, the position in `slots`.
     by_index: Vec<usize>,
     value: Identifier,
+    /// The runtime's values, to tell runtimes apart.
+    params: Arc<Params>,
+    /// The parameters in a gesture.
+    gestures: RefCell<BTreeSet<ParamIndex>>,
 }
 
 /// A processor's parameters as a tree in a [`Store`], for saving, undo, listeners and editors.
@@ -182,6 +191,8 @@ impl ParamTree {
             slots,
             by_index,
             value: names.value,
+            params: Arc::clone(&runtime.params),
+            gestures: RefCell::default(),
         });
         let subscriptions = subscribe(mt, &tree)?;
         let weak = Rc::downgrade(&tree);
@@ -210,10 +221,9 @@ impl ParamTree {
     #[doc(alias = "getRawParameterValue")]
     #[must_use]
     pub fn param(&self, id: &str) -> Option<ParamRef<'_>> {
-        let slot = self.tree.slot(id)?;
         Some(ParamRef {
             handles: &self.tree.handles,
-            slot,
+            slot: self.tree.slot(id).ok()?,
         })
     }
 
@@ -283,9 +293,63 @@ impl ParamTree {
         value: f64,
         undo: Option<&mut UndoManager>,
     ) -> Result<(), ParamTreeError> {
-        let slot = self.tree.slot(id);
-        let slot = slot.ok_or_else(|| ParamTreeError::UnknownParam(id.to_owned()))?;
+        let slot = self.tree.slot(id)?;
         Ok(self.tree.set(mt, slot, value, undo)?)
+    }
+
+    /// Starts a gesture: the user takes hold of a control. The runtime's
+    /// [`ProcessorNotifier`](crate::ProcessorNotifier) reports it to the host.
+    ///
+    /// With an undo manager, every change recorded from here to the
+    /// [`end_gesture`](Self::end_gesture) is undone as one, under the parameter's name. A gesture
+    /// that starts while another is going on joins the transaction of that one. Starting one that
+    /// has started already does nothing.
+    ///
+    /// Outside gestures, [`set`](Self::set) starts no transaction by itself, so that you can
+    /// change several parameters as one.
+    ///
+    /// Fails with [`ParamTreeError::UnknownParam`].
+    /// ```
+    /// # fn f(mt: &syrp_loop_api::MessageThread<'_>, tree: &syrp_processors::ParamTree, undo: &mut syrp_state::UndoManager) -> Result<(), syrp_processors::ParamTreeError> {
+    /// tree.begin_gesture(mt, "gain", Some(undo))?;
+    /// for value in [0.1, 0.2, 0.3] { tree.set(mt, "gain", value, Some(undo))?; }
+    /// tree.end_gesture(mt, "gain", Some(undo))?;
+    /// assert_eq!(undo.undo_description(), Some("Gain"));
+    /// # Ok(()) }
+    /// ```
+    #[doc(alias = "beginChangeGesture")]
+    pub fn begin_gesture(
+        &self,
+        _: &MessageThread<'_>,
+        id: &str,
+        undo: Option<&mut UndoManager>,
+    ) -> Result<(), ParamTreeError> {
+        let slot = self.tree.slot(id)?;
+        self.tree.begin_gesture(slot, undo);
+        Ok(())
+    }
+
+    /// Ends a gesture. What is recorded after the last one has ended goes into a new
+    /// transaction. Ending one that has not started does nothing.
+    ///
+    /// Fails with [`ParamTreeError::UnknownParam`].
+    /// ```
+    /// # fn f(mt: &syrp_loop_api::MessageThread<'_>, tree: &syrp_processors::ParamTree) -> Result<(), syrp_processors::ParamTreeError> {
+    /// tree.begin_gesture(mt, "gain", None)?;
+    /// tree.set(mt, "gain", 0.3, None)?;
+    /// tree.end_gesture(mt, "gain", None)?;
+    /// # Ok(()) }
+    /// ```
+    #[doc(alias = "endChangeGesture")]
+    pub fn end_gesture(
+        &self,
+        _: &MessageThread<'_>,
+        id: &str,
+        undo: Option<&mut UndoManager>,
+    ) -> Result<(), ParamTreeError> {
+        let slot = self.tree.slot(id)?;
+        self.tree.end_gesture(slot, undo);
+        Ok(())
     }
 
     /// Brings the store up to date now instead of at the next tick, for example before saving.
@@ -411,9 +475,16 @@ impl fmt::Debug for ParamRef<'_> {
 }
 
 impl Tree {
-    fn slot(&self, id: &str) -> Option<&Slot> {
+    /// Where in `slots` the parameter with this id is.
+    fn position(&self, id: &str) -> Option<usize> {
         let index = self.handles.index_of(id)?;
-        self.slots.get(self.by_index[index.as_usize()])
+        Some(self.by_index[index.as_usize()])
+    }
+
+    fn slot(&self, id: &str) -> Result<&Slot, ParamTreeError> {
+        let at = self.position(id);
+        let at = at.ok_or_else(|| ParamTreeError::UnknownParam(id.to_owned()))?;
+        Ok(&self.slots[at])
     }
 
     fn live(&self, slot: &Slot) -> Live<'_> {
@@ -462,6 +533,29 @@ impl Tree {
         self.pull(mt, slot);
         slot.mirror.push(&live, value);
         store.set_property_with_undo(mt, undo, node, self.value, new)
+    }
+
+    fn begin_gesture(&self, slot: &Slot, undo: Option<&mut UndoManager>) {
+        let mut gestures = self.gestures.borrow_mut();
+        let first = gestures.is_empty();
+        if !gestures.insert(slot.index) {
+            return;
+        }
+        if let (true, Some(undo)) = (first, undo) {
+            undo.begin_new_transaction(slot.spec.name());
+        }
+        self.handles.begin_gesture(slot.index);
+    }
+
+    fn end_gesture(&self, slot: &Slot, undo: Option<&mut UndoManager>) {
+        let mut gestures = self.gestures.borrow_mut();
+        if !gestures.remove(&slot.index) {
+            return;
+        }
+        if let (true, Some(undo)) = (gestures.is_empty(), undo) {
+            undo.begin_new_transaction("");
+        }
+        self.handles.end_gesture(slot.index);
     }
 
     /// Takes over the store's value of a parameter, if it did not come from here.
