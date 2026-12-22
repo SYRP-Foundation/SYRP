@@ -298,6 +298,55 @@ cause = "The system could not start one of the backend's own threads, or that th
 fix = "Free resources, close the device and open it again."
 
 [[error]]
+code = "SYRP-DEVICE-0400"
+title = "ALSA device could not be opened"
+severity = "error"
+cause = "alsa-lib refused to open the PCM. The errno says why: -2 means no such PCM or direction, -13 no permission for the files in /dev/snd, -22 a mistake in the alsa-lib configuration."
+fix = "For -13, add the user to the audio group or log in at the machine. For -2 and -22, list the devices again and check ~/.asoundrc or the configuration text."
+
+[[error]]
+code = "SYRP-DEVICE-0401"
+title = "ALSA device in use"
+severity = "error"
+cause = "Another program has the device open. A hw: device allows one program at a time, and a sound server such as PipeWire often holds it."
+fix = "Close the other program, or open the default device, which goes through the sound server and can be shared."
+
+[[error]]
+code = "SYRP-DEVICE-0402"
+title = "ALSA device does not support that setup"
+severity = "error"
+cause = "No combination of sample format and channel count gave exactly the requested sample rate and buffer size with at least two periods, or a channel past the device's last one was requested."
+fix = "Use values from available_sample_rates and available_buffer_sizes. The default device converts rates that the hardware lacks."
+
+[[error]]
+code = "SYRP-DEVICE-0403"
+title = "ALSA stream failed"
+severity = "error"
+cause = "The stream could not start, or stopped with an error that restarting it did not cure."
+fix = "Close and open the device again. If it repeats, try a larger buffer size and look for driver messages in the kernel log."
+
+[[error]]
+code = "SYRP-DEVICE-0404"
+title = "Sound card disconnected"
+severity = "error"
+cause = "The sound card was unplugged or its driver went away."
+fix = "Close the device, wait for its Added change or list the devices again, and open the same DeviceId once it is back."
+
+[[error]]
+code = "SYRP-DEVICE-0405"
+title = "ALSA devices could not be listed"
+severity = "error"
+cause = "alsa-lib could not enumerate the sound cards or its PCM names, or /dev could not be watched for changes. The errno says why; -28 from a watch means the inotify limit is used up."
+fix = "Check that alsa-lib's configuration is installed (usually /usr/share/alsa/alsa.conf). For -28, raise fs.inotify.max_user_instances."
+
+[[error]]
+code = "SYRP-DEVICE-0406"
+title = "ALSA audio thread failed"
+severity = "error"
+cause = "The audio thread could not be created, its callback panicked, or the callback did not return within five seconds of a stop request. The device is closed."
+fix = "Look for a panic message from the callback and make sure it never blocks, then open the device again."
+
+[[error]]
 code = "SYRP-DEVICE-0900"
 title = "ALSA sequencer unavailable"
 severity = "error"
