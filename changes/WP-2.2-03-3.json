@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-03", "kind": "added", "summary": "syrp-format-opus: OpusTags metadata (Vorbis-comment mapping, R128 kept, pictures) and the libopus writer: 8/12/16/24/48 kHz float input, bitrate list, family 0/1/255 layouts, paged output with exact length (increment 3 of 4: B3, B4)."}
