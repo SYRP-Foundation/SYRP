@@ -163,12 +163,12 @@ fn covers(face: &Typeface, text: &str) -> bool {
 
 /// Whether a font must have the character: not for line breaks and other controls, nor for
 /// joiners, selectors and other characters that Unicode says to ignore when drawing.
-fn is_visible(c: char) -> bool {
+pub(crate) fn is_visible(c: char) -> bool {
     !c.is_control() && !CodePointSetData::new::<DefaultIgnorableCodePoint>().contains(c)
 }
 
 /// The script of the first character that belongs to one.
-fn first_script(text: &str) -> Option<Script> {
+pub(crate) fn first_script(text: &str) -> Option<Script> {
     let scripts = CodePointMapData::<Script>::new();
     (text.chars().map(|c| scripts.get(c))).find(|script| {
         !matches!(
@@ -179,7 +179,7 @@ fn first_script(text: &str) -> Option<Script> {
 }
 
 /// The ISO 15924 code of a script.
-fn script_tag(script: Script) -> FontTag {
+pub(crate) fn script_tag(script: Script) -> FontTag {
     let name = PropertyNamesShort::<Script>::new().get(script);
     let tag = name.and_then(|name| name.as_bytes().try_into().ok());
     FontTag::new(tag.unwrap_or(b"Zyyy"))
