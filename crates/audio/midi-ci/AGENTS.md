@@ -14,6 +14,7 @@ gives the roles of the types. The crate works on whole SysEx payloads and owns n
 | `src/device/`; `tests/device.rs`, `tests/common/` | `Device`, `DeviceOptions`, `DeviceListener`, `Output`: discovery (B3) and NAK answers (B4) |
 | `src/profile.rs`, `src/device/profiles.rs`; `tests/profile.rs` | `ProfileHost`, `ProfileStates`, `ProfileDelegate` and the profile calls of `Device` (B5) |
 | `src/property/header.rs`; `tests/property_header.rs` | The JSON headers of property exchange (start of B6) |
+| `src/property/`, `src/device/properties.rs`; `tests/property.rs` | Chunks, `PropertyDelegate` and the answers to property requests (B6) |
 | `src/error.rs`, `errors/midici.toml` | `MidiCiError`, `SYRP-MIDICI-0001` onwards |
 
 ## Ledger rows
@@ -36,6 +37,9 @@ gives the roles of the types. The crate works on whole SysEx payloads and owns n
 | `midi_ci::ChannelProfileStates` | `ChannelProfileStates` |
 | `midi_ci::PropertyRequestHeader`, `midi_ci::PropertyReplyHeader`, `midi_ci::PropertySubscriptionHeader` | the same names in `property`; unknown properties go to `extended` |
 | `midi_ci::Pagination`, `midi_ci::PropertySubscriptionCommand` | `Pagination`, `SubscriptionCommand` |
+| `midi_ci::PropertyHost`, `midi_ci::PropertyDelegate`, `midi_ci::PropertyReplyData` | `PropertyDelegate`, `PropertyReply`; the `Device` is the host |
+| `midi_ci::PropertyRequestData` | the arguments of `PropertyDelegate::set` |
+| `midi_ci::ResponderPropertyExchangeCache` | inside `Device`; `incoming_property_requests` counts them |
 | `midi_ci::DeviceMessageHandler` | `Output` for sending, `Device::process_message` for receiving |
 
 ## Invariants
@@ -50,6 +54,8 @@ gives the roles of the types. The crate works on whole SysEx payloads and owns n
 - No message is larger than what its receiver accepts or than `max_send_size`, counting the
   `0xF0` and `0xF7`.
 - A device knows at most 1024 others.
+- Every property request that arrives whole gets a reply or a NAK. One that stops arriving is
+  forgotten 3 s after its last chunk.
 - Every granted or denied request to turn a profile on or off is answered with a report to
   everyone that gives the state afterwards.
 
@@ -91,6 +97,13 @@ Syrp's choices, where the specifications and JUCE's documentation say nothing:
   is refused with a NAK of status 0x00.
 - Profile specific data always goes to the listeners, whether or not the profile is known.
 - A header with a known property of the wrong type is refused, not read with a default.
+- A device receives at most 8 property requests at once from one device by default, 128 from all
+  together, and bodies of up to 16 MiB. More requests get status 343, larger bodies 413.
+- The bodies of all requests that are arriving, from every device, are at most 16 MiB together. A
+  chunk that goes over it ends its request with status 343, so the sender can try again.
+- A chunk that belongs to no known request is ignored, because it may be the rest of a refused one.
+- A request that names an unknown encoding gets status 415, a bad header 400, a body that does
+  not decode 342.
 
 ## Known gaps
 A device that sees discoveries from 1024 invented MUIDs has no room for real devices until its
@@ -98,7 +111,11 @@ next `send_discovery`.
 
 Profiles that use the same channels at the same time are not detected.
 
+Flow control is not supported: a request that asks for it gets status 406.
+
+All chunks of a message are handed to the `Output` at once.
+
 Process inquiry is only messages: a device refuses it with a NAK.
 
-In progress: property exchange (B6, B7) and the loopback tests (B8) come in later
+In progress: sending property requests (rest of B6), subscriptions (B7) and the loopback tests (B8) come in later
 increments of WP-2.3-01. No behaviour has been compared with JUCE by a parity scenario.
