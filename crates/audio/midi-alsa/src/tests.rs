@@ -4,6 +4,7 @@
 use crate::AlsaMidiError as E;
 use crate::event::{Addr, SeqEvent, encode, kind};
 
+mod backend;
 mod convert;
 
 const KEYS: Addr = Addr {
