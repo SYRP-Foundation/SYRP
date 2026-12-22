@@ -160,3 +160,17 @@ title = "Ogg size needs more memory than is available"
 severity = "error"
 cause = "A size read from the file needs an allocation that could not be reserved."
 fix = "Free memory, or check that the file is not corrupt."
+
+[[error]]
+code = "SYRP-FORMAT-0110"
+title = "Ogg Vorbis quality index out of range"
+severity = "error"
+cause = "WriterOptions::quality is not an index into OggVorbisAudioFormat::quality_options."
+fix = "Pick an index below the length of quality_options(), or leave the quality unset for the default."
+
+[[error]]
+code = "SYRP-FORMAT-0111"
+title = "Ogg Vorbis encoding failed"
+severity = "error"
+cause = "libvorbis refused the stream or its settings, or the output sink failed while the encoder wrote pages."
+fix = "Check the output (disk space, permissions) and that the sample rate and channel count are ones the format lists."

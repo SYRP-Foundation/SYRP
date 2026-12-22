@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-01", "kind": "added", "summary": "syrp-format-ogg: Vorbis comment tags (read and write) and the vorbis_rs writer with VBR qualities, deterministic serial and quality-index errors (increment 3, non-final: B3-B4)."}
