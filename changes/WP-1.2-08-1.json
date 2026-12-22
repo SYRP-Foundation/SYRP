@@ -1,0 +1,1 @@
+{"wp": "WP-1.2-08", "kind": "added", "summary": "Parity scenarios for the storage layouts of ValueTree (binary, zlib and XML) and PropertiesFile: 183 input-only steps for the JUCE comparison harness."}
