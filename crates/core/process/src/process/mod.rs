@@ -25,6 +25,7 @@ const SUPPORTED: bool = cfg!(any(target_os = "linux", target_os = "macos", windo
 /// assert!(ProcessPriority::Low < ProcessPriority::Realtime);
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub enum ProcessPriority {
     /// For work that should give way to everything else.
     #[doc(alias = "LowPriority")]
