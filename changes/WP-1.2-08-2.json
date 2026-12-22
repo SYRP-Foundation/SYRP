@@ -1,0 +1,1 @@
+{"wp": "WP-1.2-08", "kind": "added", "summary": "syrp-state juce-compat feature, increment 2. juce_compat::write_binary and read_binary use the same bytes as JUCE's ValueTree streams, and nodes now remember the order their properties were added in."}
