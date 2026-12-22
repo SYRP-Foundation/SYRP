@@ -2,8 +2,10 @@
 //! The Linux backend and the public device types built on it.
 
 mod cards;
+pub(crate) mod inotify;
 mod pcm;
 
+use std::path::Path;
 use std::sync::Arc;
 
 use syrp_device_api::{
@@ -16,6 +18,7 @@ use crate::AlsaError;
 use crate::device::Device;
 use crate::device_type::DeviceType;
 use crate::pcm::{Backend, CardPcm, Direction, Errno, Hint, PcmSource};
+use crate::watch::CardWatch;
 
 /// The system's alsa-lib.
 pub(crate) struct Alsa;
@@ -34,9 +37,13 @@ impl Backend for Alsa {
     fn open(&self, source: &PcmSource, direction: Direction) -> Result<Self::Pcm, Errno> {
         pcm::AlsaPcm::open(source, direction)
     }
+
+    fn watch(&self) -> Result<Box<dyn CardWatch>, Errno> {
+        Ok(Box::new(inotify::DirWatch::new(Path::new("/dev"))?))
+    }
 }
 
-/// The ALSA backend: lists devices and creates [`AlsaDevice`]s.
+/// The ALSA backend: lists devices, creates [`AlsaDevice`]s and reports hot-plug changes.
 ///
 /// The list holds every PCM device of every sound card (`hw:CARD=<id>,DEV=<n>`, which opens
 /// the hardware directly), then the system-wide PCMs the alsa-lib configuration advertises,
@@ -116,6 +123,23 @@ impl AlsaDeviceType {
         let device = self.inner.create_duplex(input, output);
         device.map(|inner| AlsaDevice { inner })
     }
+
+    /// [`set_change_notifier`](AudioDeviceType::set_change_notifier), or why changes cannot be
+    /// watched.
+    ///
+    /// # Errors
+    /// [`AlsaError::ListFailed`] if the watch or the first list fails,
+    /// [`AlsaError::ThreadFailed`] if its thread cannot start.
+    /// ```
+    /// let alsa = syrp_audio_alsa::AlsaDeviceType::new();
+    /// assert_eq!(alsa.try_set_change_notifier(None), Ok(()));
+    /// ```
+    pub fn try_set_change_notifier(
+        &self,
+        notifier: Option<DeviceChangeNotifier>,
+    ) -> Result<(), AlsaError> {
+        self.inner.set_change_notifier(notifier)
+    }
 }
 
 impl Default for AlsaDeviceType {
@@ -142,9 +166,8 @@ impl AudioDeviceType for AlsaDeviceType {
     }
 
     fn set_change_notifier(&self, notifier: Option<DeviceChangeNotifier>) {
-        // Hot-plug is the next increment of WP-2.2-10; until then, say that nothing will come.
-        if notifier.is_some() {
-            syrp_sys::write_to_log("warning: no ALSA hot-plug events: not implemented yet");
+        if let Err(e) = self.inner.set_change_notifier(notifier) {
+            syrp_sys::write_to_log(&format!("warning: no ALSA hot-plug events: {e}"));
         }
     }
 }
