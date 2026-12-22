@@ -2150,12 +2150,15 @@ dependencies = [
 name = "syrp-formats"
 version = "0.0.1"
 dependencies = [
+ "proptest",
  "syrp-audio-api",
+ "syrp-audio-basics",
  "syrp-error",
  "syrp-format-aiff",
  "syrp-format-api",
  "syrp-format-flac",
  "syrp-format-wav",
+ "syrp-thread",
 ]
 
 [[package]]

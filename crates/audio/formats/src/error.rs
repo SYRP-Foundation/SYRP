@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use syrp_error::{Diagnostic, ErrorCode};
 use syrp_format_api::FormatError;
 
-/// Errors from opening audio files, catalogued in `errors/format.toml`.
+/// Errors from opening and buffering audio files, catalogued in `errors/format.toml`.
 ///
 /// ```
 /// use syrp_error::Diagnostic;
@@ -38,6 +38,14 @@ pub enum FormatsError {
         /// Why that format could not open it.
         source: FormatError,
     },
+    /// The memory for a read-ahead buffer could not be allocated (`SYRP-FORMAT-0503`).
+    #[non_exhaustive]
+    BufferTooLarge {
+        /// The number of channels to buffer.
+        channels: usize,
+        /// The number of frames to buffer.
+        frames: usize,
+    },
 }
 
 impl fmt::Display for FormatsError {
@@ -53,6 +61,10 @@ impl fmt::Display for FormatsError {
                     "this looks like a {format} but cannot be opened: {source}"
                 )
             }
+            Self::BufferTooLarge { channels, frames } => write!(
+                f,
+                "cannot allocate a read-ahead buffer of {channels} channels and {frames} frames"
+            ),
         }
     }
 }
@@ -62,6 +74,7 @@ impl std::error::Error for FormatsError {
         match self {
             Self::OpenFile { source, .. } | Self::Stream(source) => Some(source),
             Self::Unreadable { source, .. } => Some(source),
+            Self::BufferTooLarge { .. } => None,
         }
     }
 }
@@ -72,6 +85,7 @@ impl Diagnostic for FormatsError {
             Self::OpenFile { .. } => "SYRP-FORMAT-0500",
             Self::Stream(_) => "SYRP-FORMAT-0501",
             Self::Unreadable { .. } => "SYRP-FORMAT-0502",
+            Self::BufferTooLarge { .. } => "SYRP-FORMAT-0503",
         })
     }
 }

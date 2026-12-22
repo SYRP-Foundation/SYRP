@@ -264,7 +264,7 @@ fn b1_io_failures_are_errors_with_catalogued_codes() {
         assert_eq!(e.code().as_str(), code);
         assert!(std::error::Error::source(&e).is_some());
     }
-    for n in 500..=502 {
+    for n in 500..=503 {
         assert!(catalogue.contains(&format!("code = \"SYRP-FORMAT-0{n}\"")));
     }
 }
