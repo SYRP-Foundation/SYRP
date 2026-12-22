@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-14", "kind": "added", "summary": "syrp-midi-alsa: the conversion between ALSA sequencer events and MIDI 1.0 messages, with SysEx split and reassembly, and AlsaMidiError (increment 1: B1)."}

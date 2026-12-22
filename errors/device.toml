@@ -48,3 +48,66 @@ title = "CoreAudio call failed"
 severity = "error"
 cause = "A CoreAudio HAL call returned an error status. The message names the operation and shows the OSStatus, as a four-character code when it is one."
 fix = "Look the status up in Apple's Core Audio documentation. '!obj' and '!dev' mean the device has gone: list the devices again. For other codes, check the device in Audio MIDI Setup and whether another app holds it exclusively."
+
+[[error]]
+code = "SYRP-DEVICE-0900"
+title = "ALSA sequencer unavailable"
+severity = "error"
+cause = "The sequencer device /dev/snd/seq could not be opened: the snd-seq kernel module is not loaded, the user may not use the device, or no more clients are allowed."
+fix = "Load the module (modprobe snd-seq), add the user to the group that owns /dev/snd/seq (often audio), and run again. In a container, pass /dev/snd through."
+
+[[error]]
+code = "SYRP-DEVICE-0901"
+title = "ALSA port not created"
+severity = "error"
+cause = "ALSA refused to add a port to the program's sequencer client, usually because it has too many."
+fix = "Drop inputs and outputs that are no longer used, then try again."
+
+[[error]]
+code = "SYRP-DEVICE-0902"
+title = "ALSA ports not connected"
+severity = "error"
+cause = "ALSA refused to connect the program's port to the device's port. The device may have just gone, or another program may hold it exclusively."
+fix = "List the devices again and open one that is still there. Close other programs that use it."
+
+[[error]]
+code = "SYRP-DEVICE-0903"
+title = "ALSA did not accept a MIDI message"
+severity = "error"
+cause = "The receiver has gone, or it was too full to take more for two seconds, or it was full while other receivers shared the port."
+fix = "Check that the device is still listed. Send long SysEx messages less often."
+
+[[error]]
+code = "SYRP-DEVICE-0904"
+title = "Malformed sequencer event"
+severity = "error"
+cause = "A program sent a sequencer event whose channel, note, controller or value is outside MIDI's range, or a SysEx with status bytes inside."
+fix = "Fix the sending program. The event was dropped; later ones are unaffected."
+
+[[error]]
+code = "SYRP-DEVICE-0905"
+title = "SysEx out of sequence"
+severity = "error"
+cause = "A SysEx event continued a message that never started, or another message interrupted an unfinished one."
+fix = "Check the cable and the sending device. The incomplete SysEx was dropped; ask for it again."
+
+[[error]]
+code = "SYRP-DEVICE-0906"
+title = "Incoming SysEx too long"
+severity = "error"
+cause = "A SysEx passed 16 MiB without ending, or there was no memory left for it."
+fix = "Split the data into several SysEx messages at the sender."
+
+[[error]]
+code = "SYRP-DEVICE-0907"
+title = "Message cannot be sent to a MIDI device"
+severity = "error"
+cause = "The message is a Standard MIDI File meta event, or its status byte is undefined in MIDI 1.0."
+fix = "Leave out meta events (tempo, text, end of track) when playing a file to a device."
+
+[[error]]
+code = "SYRP-DEVICE-0908"
+title = "MIDI receive thread not started"
+severity = "error"
+cause = "The operating system refused the thread, or the pipe that stops it, that the backend receives MIDI on."
+fix = "Raise the limits on threads and open files, or close what is not used."
