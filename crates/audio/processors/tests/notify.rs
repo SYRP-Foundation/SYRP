@@ -184,6 +184,17 @@ fn b8_values_written_past_the_runtime_are_noticed() {
 }
 
 #[test]
+fn b8_loaded_state_reaches_the_listeners() {
+    with_listener(|_, mut runtime, dispatch| {
+        let blob = runtime.save_state().unwrap();
+        runtime.handles().set(ParamIndex::new(7), 1.0);
+        dispatch();
+        runtime.load_state(&blob).unwrap();
+        assert_eq!(dispatch(), [Event::Param(7, 0.0)]);
+    });
+}
+
+#[test]
 fn b8_details_report_what_changed() {
     with_listener(|_, mut runtime, dispatch| {
         let details = |events: Vec<Event>| match events[..] {
