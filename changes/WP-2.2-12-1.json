@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-12", "kind": "added", "summary": "syrp-midi-coremidi: the OS-neutral core of the CoreMIDI backend: UmpDecoder and encode_message (MIDI 1.0 messages to and from UMP words, with SysEx split and reassembly), HostClock and CoreMidiError (increment 1: B1)."}
