@@ -320,8 +320,11 @@ impl TransportHandle {
     ///
     /// If the transport is prepared, the new source is prepared first and the last one is
     /// released, both in this call. Waits for the audio thread to finish its current block, if
-    /// it is in one. To read a file ahead on another thread, wrap its source in a buffering
-    /// source first, such as `syrp_formats::BufferingAudioSource`.
+    /// it is in one.
+    ///
+    /// The audio thread reads and seeks the source itself, so a source that reads a file would
+    /// block it. Wrap such a source in one that reads ahead on another thread first, such as
+    /// `syrp_formats::BufferingAudioSource`.
     ///
     /// # Errors
     /// [`SourceError::TooManyChannels`] above 256 channels. Nothing changes, but the new source
