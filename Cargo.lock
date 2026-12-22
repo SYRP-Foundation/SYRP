@@ -2610,6 +2610,7 @@ dependencies = [
  "syrp-plugin-api",
  "syrp-rt",
  "syrp-simd",
+ "syrp-thread",
 ]
 
 [[package]]

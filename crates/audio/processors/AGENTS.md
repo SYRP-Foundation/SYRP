@@ -15,7 +15,8 @@ Plugin wrappers, `ParamTree`, `ProcessorGraph` and hosted plugins drive processo
 | `src/params.rs`; `tests/params.rs` | `FloatParam`, `IntParam`, `BoolParam`, `ChoiceParam`, their handles, `ParamGroups` (B5) |
 | `src/state.rs`; `tests/state.rs` | `save_state`, `load_state`, `with_state` (B7) |
 | `src/notify.rs`; `tests/notify.rs` | `ProcessorNotifier`, `ProcessorListener`, `DetailsChange` (B8) |
-| `src/error.rs`, `errors/processor.toml` | `ProcessorError`, `SYRP-PROCESSOR-0001` onwards |
+| `src/graph/`; `tests/graph_model.rs` | `ProcessorGraph`: nodes and connections (WP-2.3-04 B1; not rendered yet) |
+| `src/error.rs`, `errors/processor.toml` | `ProcessorError`, `SYRP-PROCESSOR-0001` onwards; `GraphError` from 0100 |
 
 ## Ledger rows
 All are juce_audio_processors_headless classes.
@@ -28,6 +29,7 @@ All are juce_audio_processors_headless classes.
 | AudioProcessorParameterWithIDAttributes, RangedAudioParameterAttributes | the `with_*` methods of `Param<K>` |
 | AudioParameterFloat, -Int, -Bool, -Choice and their Attributes | `FloatParam`, `IntParam`, `BoolParam`, `ChoiceParam` and `FloatHandle` etc. |
 | AudioProcessorParameterGroup | `ParamGroups`, `ParamGroup` |
+| AudioProcessorGraph, its Node, Connection and NodeAndChannel | `ProcessorGraph`, `GraphNode`, `Connection`, `NodeChannel` |
 
 ## Invariants
 - `register_params` runs once, in the constructor. `ParamLayout` and `Params` never change
@@ -58,6 +60,8 @@ All are juce_audio_processors_headless classes.
   changes are collected before the first listener runs. The audio thread never takes the
   gesture lock.
 - Contract errors are wrapped in `ProcessorError::Plugin` and keep their own code.
+- A refused graph edit changes nothing. Its connections never form a cycle (proptest), and a
+  node id is never given out twice.
 - Nothing here names `syrp-ui`; `NodeHandle` and `EditorHost` stay in `syrp-plugin-api`.
 
 ## Thread affinity
@@ -66,7 +70,8 @@ Message thread: construction, `prepare`, `release`, layout changes. `ParamHandle
 processing apart. Audio thread, RT-safe: `process_f32`, `process_f64`.
 `set_bypassed` and `BypassSwitch`: any thread, RT-safe.
 `ParamSmoothers`: message thread to build, RT-safe afterwards.
-Message thread: `save_state`, `load_state`, `ProcessorNotifier` (it is not `Send`) and listeners.
+Message thread: `save_state`, `load_state`, `ProcessorNotifier` (it is not `Send`) and listeners,
+`ProcessorGraph`.
 
 ## Stability
 experimental
@@ -103,7 +108,7 @@ aborts the test binary.
 - The runtime does not compare bus counts itself: `supports_layout` decides.
 
 ## Known gaps
-- `ParamTree` (WP-2.3-03) and `ProcessorGraph` (WP-2.3-04) add their own modules here. JUCE-compatible
+- `ParamTree` (WP-2.3-03) adds its own module here. JUCE-compatible
   state blobs belong to `syrp-plugin`. No behaviour has been compared with JUCE yet.
 - Contract: `Processor` has no name (the runtime carries one), no programs, no tie to
   `PluginState` (hence `with_state`) and no audio workgroup hook (WP-2.3-11).
