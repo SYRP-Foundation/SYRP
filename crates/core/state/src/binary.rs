@@ -8,7 +8,9 @@ use syrp_io::{InputStream, OutputStream};
 use syrp_loop_api::MessageThread;
 use syrp_var::{DynamicObject, Identifier, Var, VarView};
 
+use crate::node::NodeKey;
 use crate::persist::{Entry, install, ordered};
+use crate::store::Inner;
 use crate::{NodeRef, StateError, StateErrorKind, Store, StreamError};
 
 const MAGIC: [u8; 8] = *b"SyrpTree";
@@ -191,7 +193,7 @@ const INVALID: StateError = err(StateErrorKind::InvalidBinary);
 const LIMIT: StateError = err(StateErrorKind::ReadLimitExceeded);
 
 /// Appends `n` in the shortest unsigned LEB128 form.
-fn put_count(out: &mut Vec<u8>, mut n: usize) {
+pub(crate) fn put_count(out: &mut Vec<u8>, mut n: usize) {
     while n >= 0x80 {
         out.push(n as u8 | 0x80);
         n >>= 7;
@@ -199,7 +201,7 @@ fn put_count(out: &mut Vec<u8>, mut n: usize) {
     out.push(n as u8);
 }
 
-fn put_blob(out: &mut Vec<u8>, bytes: &[u8]) {
+pub(crate) fn put_blob(out: &mut Vec<u8>, bytes: &[u8]) {
     put_count(out, bytes.len());
     out.extend_from_slice(bytes);
 }
@@ -290,12 +292,17 @@ impl Writer {
         Ok(())
     }
 
+    /// Appends the name table.
+    fn put_names(&self, out: &mut Vec<u8>) {
+        put_count(out, self.names.len());
+        for name in &self.names {
+            put_blob(out, name.as_str().as_bytes());
+        }
+    }
+
     fn finish(self) -> Vec<u8> {
         let mut table = Vec::new();
-        put_count(&mut table, self.names.len());
-        for name in &self.names {
-            put_blob(&mut table, name.as_str().as_bytes());
-        }
+        self.put_names(&mut table);
         let payload = table.len() + self.body.len();
         let mut out = Vec::with_capacity(HEADER_LEN + payload);
         out.extend_from_slice(&MAGIC);
@@ -330,8 +337,13 @@ impl Writer {
 /// # });
 /// ```
 pub fn to_bytes(store: &Store, node: &NodeRef) -> Result<Vec<u8>, StateError> {
-    let mut stack = vec![store.own(node)?];
-    let inner = store.rc().borrow();
+    let key = store.own(node)?;
+    encode_tree(&store.rc().borrow(), key)
+}
+
+/// [`to_bytes`] inside an existing borrow of the store.
+pub(crate) fn encode_tree(inner: &Inner, root: NodeKey) -> Result<Vec<u8>, StateError> {
+    let mut stack = vec![root];
     let mut out = Writer::default();
     while let Some(key) = stack.pop() {
         let slot = inner.node(key);
@@ -345,6 +357,20 @@ pub fn to_bytes(store: &Store, node: &NodeRef) -> Result<Vec<u8>, StateError> {
         stack.extend(slot.children.iter().rev());
     }
     Ok(out.finish())
+}
+
+/// Appends one property as a name table, a name and a value.
+pub(crate) fn put_property(
+    out: &mut Vec<u8>,
+    id: Identifier,
+    value: &Var,
+) -> Result<(), StateError> {
+    let mut writer = Writer::default();
+    writer.name(id);
+    writer.value(value)?;
+    writer.put_names(out);
+    out.extend_from_slice(&writer.body);
+    Ok(())
 }
 
 /// Checks a header and returns the payload length it declares.
