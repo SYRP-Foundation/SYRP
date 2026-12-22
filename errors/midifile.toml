@@ -1,0 +1,78 @@
+# Error catalogue: Standard MIDI File reading and writing (syrp-midi-utils). Never renumber.
+
+[[error]]
+code = "SYRP-MIDIFILE-0001"
+title = "Not a Standard MIDI File"
+severity = "error"
+cause = "The input does not start with an MThd chunk of at least 6 bytes. It may be empty, another format, or a MIDI file inside a wrapper such as RIFF (RMID), which MidiFile does not read."
+fix = "Check that the stream is positioned at the start of a .mid file. Unwrap RMID or XMF containers before calling MidiFile::read_from."
+
+[[error]]
+code = "SYRP-MIDIFILE-0002"
+title = "Unsupported MIDI file type"
+severity = "error"
+cause = "The header's file type is not 0, 1 or 2, or it is a type 0 file that declares more than one track."
+fix = "Export the file again as type 0 or 1. If a type 0 file really holds several tracks, its header should say type 1."
+
+[[error]]
+code = "SYRP-MIDIFILE-0003"
+title = "Invalid MIDI file time format"
+severity = "error"
+cause = "The time format is neither 1 to 32767 ticks per quarter note nor an SMPTE rate of 24, 25, 29 or 30 frames per second with at least 1 tick per frame. It comes from a file's header, or from set_ticks_per_quarter_note or set_smpte_time_format."
+fix = "Pass values in those ranges, for example 480 ticks per quarter note, or 25 frames per second with 40 ticks per frame for millisecond ticks. A file with this error has a damaged header."
+
+[[error]]
+code = "SYRP-MIDIFILE-0004"
+title = "MIDI file ends too early"
+severity = "error"
+cause = "The input ended inside a chunk, or before all the tracks its header declares: the file was cut short, or a length or the track count is wrong."
+fix = "Get a complete copy of the file. MidiFile::read_from never returns a partly read file."
+
+[[error]]
+code = "SYRP-MIDIFILE-0005"
+title = "Malformed event in a MIDI track"
+severity = "error"
+cause = "A track holds bytes that are not a valid event: a delta time or length of more than four bytes, a data byte of 0x80 or above, running status with no channel message to repeat (SysEx and meta events cancel it), a bare system message, a SysEx that is interrupted or never closed with 0xF7, or an event that runs past the end of its chunk."
+fix = "The error gives the track (from 0) and the byte offset in the track's data where the event starts. Repair the file there, or export it again from the program that wrote it."
+
+[[error]]
+code = "SYRP-MIDIFILE-0006"
+title = "MIDI file exceeds the read limits"
+severity = "error"
+cause = "The file declares more tracks, or holds more events or bytes, than the ReadLimits passed to MidiFile::read_from allow."
+fix = "For a trusted file, raise the limit with ReadLimits::with_max_tracks, with_max_events or with_max_bytes. For untrusted input, treat the file as rejected."
+
+[[error]]
+code = "SYRP-MIDIFILE-0007"
+title = "Too many tracks for the MIDI file type"
+severity = "error"
+cause = "MidiFile::write_to was asked for a type 0 file from more than one track, or for more than 65535 tracks. Nothing was written."
+fix = "Write SmfType::Multi, or merge the tracks into one with MidiMessageSequence::add_sequence first."
+
+[[error]]
+code = "SYRP-MIDIFILE-0008"
+title = "Timestamp cannot be stored in a MIDI file"
+severity = "error"
+cause = "MidiFile::write_to found a timestamp that is negative, infinite or NaN, or two neighbouring events (or the start and the first event) more than 268435455 ticks apart. Nothing was written."
+fix = "Timestamps must be ticks from the start of the track. Shift or rescale the sequence before adding it, or use a coarser time format."
+
+[[error]]
+code = "SYRP-MIDIFILE-0009"
+title = "Event or track too long for a MIDI file"
+severity = "error"
+cause = "MidiFile::write_to found an event of more than 268435455 bytes, or a track whose data needs 4 GiB or more. Nothing was written."
+fix = "Split large SysEx data into several messages, or split the track."
+
+[[error]]
+code = "SYRP-MIDIFILE-0010"
+title = "Out of memory for a MIDI file"
+severity = "error"
+cause = "The allocator could not provide the memory needed to read or write the file."
+fix = "Free memory, or lower the ReadLimits so that large files are refused earlier."
+
+[[error]]
+code = "SYRP-MIDIFILE-0011"
+title = "MIDI file stream error"
+severity = "error"
+cause = "The stream passed to MidiFile::read_from or write_to returned an I/O error; the error value holds its std::io::ErrorKind. After a failed write the output may hold part of the file."
+fix = "Check the file's path, permissions and free disk space, then try again."
