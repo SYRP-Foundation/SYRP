@@ -117,6 +117,24 @@ pub enum ProcessError {
         /// The OS error code, when the OS reported one (the Unix loader has only a message).
         os_error: Option<i32>,
     },
+    /// SYRP-PROCESS-0011: the OS refused to change this process's priority.
+    #[non_exhaustive]
+    PriorityRefused {
+        /// The operating system's message.
+        message: String,
+        /// The OS error code, when the OS reported one.
+        os_error: Option<i32>,
+    },
+    /// SYRP-PROCESS-0012: a document could not be handed to the application for it.
+    #[non_exhaustive]
+    DocumentNotOpened {
+        /// The path or URL that was asked for.
+        document: String,
+        /// What went wrong, in the operating system's words where it reported something.
+        message: String,
+        /// The OS error code, when the OS reported one.
+        os_error: Option<i32>,
+    },
 }
 
 impl ProcessError {
@@ -147,7 +165,9 @@ impl ProcessError {
             | Self::KillFailed { os_error, .. }
             | Self::LockFailed { os_error, .. }
             | Self::LibraryNotOpened { os_error, .. }
-            | Self::SymbolNotFound { os_error, .. } => *os_error,
+            | Self::SymbolNotFound { os_error, .. }
+            | Self::PriorityRefused { os_error, .. }
+            | Self::DocumentNotOpened { os_error, .. } => *os_error,
             Self::NoProgram
             | Self::UnterminatedQuote { .. }
             | Self::Unsupported { .. }
@@ -169,6 +189,8 @@ impl Diagnostic for ProcessError {
             Self::LockFailed { .. } => "SYRP-PROCESS-0008",
             Self::LibraryNotOpened { .. } => "SYRP-PROCESS-0009",
             Self::SymbolNotFound { .. } => "SYRP-PROCESS-0010",
+            Self::PriorityRefused { .. } => "SYRP-PROCESS-0011",
+            Self::DocumentNotOpened { .. } => "SYRP-PROCESS-0012",
         })
     }
 
@@ -191,6 +213,12 @@ impl Diagnostic for ProcessError {
             }
             Self::SymbolNotFound { .. } => {
                 "check the spelling, and that the library exports it without name mangling".into()
+            }
+            Self::PriorityRefused { .. } => {
+                "carry on without it; raising the priority usually needs extra privileges".into()
+            }
+            Self::DocumentNotOpened { .. } => {
+                "check that it exists, and that an application is set up to open it".into()
             }
         })
     }
@@ -238,6 +266,12 @@ impl fmt::Display for ProcessError {
             Self::SymbolNotFound {
                 symbol, message, ..
             } => write!(f, "{code}: could not find the symbol {symbol:?}: {message}"),
+            Self::PriorityRefused { message, .. } => {
+                write!(f, "{code}: the process priority was not changed: {message}")
+            }
+            Self::DocumentNotOpened {
+                document, message, ..
+            } => write!(f, "{code}: could not open {document:?}: {message}"),
         }
     }
 }

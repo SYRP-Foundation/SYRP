@@ -69,3 +69,17 @@ title = "Symbol not found in a dynamic library"
 severity = "error"
 cause = "The library does not export a symbol of that name, or the name contains a NUL character."
 fix = "Check the spelling and case, and that the library exports the symbol with C linkage."
+
+[[error]]
+code = "SYRP-PROCESS-0011"
+title = "Process priority not changed"
+severity = "error"
+cause = "The OS refused Process::set_priority. Raising the priority above normal, or back to normal after lowering it, needs extra privileges on Linux and macOS, and Realtime needs them on Windows."
+fix = "Carry on at the current priority. For audio work, use the realtime options of syrp-thread instead of raising the whole process."
+
+[[error]]
+code = "SYRP-PROCESS-0012"
+title = "Document could not be opened"
+severity = "error"
+cause = "Process::open_document was given a path that does not exist, or the OS could not hand the document to an application: none is set up for it, or (on Linux) xdg-open is not installed."
+fix = "The message carries the reason. Pass an existing path, or a URL with its scheme, such as https://example.com."
