@@ -36,6 +36,13 @@ juce_graphics/DropShadow, juce_graphics/DropShadowEffect, juce_graphics/GlowEffe
   decodes to Argb, otherwise Rgb; GIF is the logical screen with the first frame placed on it;
   input is capped at 1 GiB and images at 2^28 pixels.
 
+## Parity
+Scenarios live in `parity/scenarios/gfx/images/` (decode, convolution, effects; inputs only). The
+five input files under `inputs/` are written by Syrp's encoders; run
+`SYRP_REGEN_PARITY=1 cargo test -p syrp-image --test b6_parity_and_robustness` to rewrite them.
+Ledger rows: see above; the scenarios cover ImageFileFormat, the four codecs, the kernel and the
+three effects.
+
 ## Thread affinity
 Any thread; nothing is RT-safe (allocation).
 
