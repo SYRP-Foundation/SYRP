@@ -34,3 +34,59 @@ title = "Device disconnected"
 severity = "error"
 cause = "The device was unplugged or its driver went away while it was in use."
 fix = "Close it, list devices again, and open the same DeviceId when it comes back or choose another device."
+
+[[error]]
+code = "SYRP-DEVICE-0700"
+title = "CoreMIDI client not created"
+severity = "error"
+cause = "CoreMIDI refused to create the process's client, usually because the MIDI server could not start. The OSStatus is in the message."
+fix = "Check that Audio MIDI Setup opens and lists MIDI devices, then try again: the backend retries on the next call. On a headless or sandboxed machine the MIDI server may not be available."
+
+[[error]]
+code = "SYRP-DEVICE-0701"
+title = "CoreMIDI port not created"
+severity = "error"
+cause = "CoreMIDI refused to create an input or output port. The OSStatus is in the message."
+fix = "Look up the OSStatus in Apple's CoreMIDI documentation. If it is -10844 (not permitted) on iOS, enable the audio background mode for the app."
+
+[[error]]
+code = "SYRP-DEVICE-0702"
+title = "CoreMIDI source not connected"
+severity = "error"
+cause = "An input port was opened but could not be connected to its source, most often because the source went away in between."
+fix = "List the inputs again and open the port again if the device is still there."
+
+[[error]]
+code = "SYRP-DEVICE-0703"
+title = "CoreMIDI did not accept a message"
+severity = "error"
+cause = "Sending an event list to a destination failed. The OSStatus is in the message."
+fix = "Treat the output as disconnected: close it, list the outputs again and reopen it when it is there."
+
+[[error]]
+code = "SYRP-DEVICE-0704"
+title = "Malformed Universal MIDI Packet received"
+severity = "warning"
+cause = "Words received from CoreMIDI are cut short or have fields their message type does not allow. The packet, and any SysEx in progress, was dropped."
+fix = "Check the driver or application at the other end of the connection. Messages after the bad packet are still delivered."
+
+[[error]]
+code = "SYRP-DEVICE-0705"
+title = "SysEx packet out of sequence"
+severity = "warning"
+cause = "A SysEx continued or ended without a start, or a new one started before the last had ended. The incomplete SysEx was dropped."
+fix = "Start the input before the sender begins its SysEx, and have the sender end each one before starting the next."
+
+[[error]]
+code = "SYRP-DEVICE-0706"
+title = "Incoming SysEx too long"
+severity = "error"
+cause = "A SysEx passed the backend's 16 MiB limit without ending, or memory ran out while it was assembled. It was dropped."
+fix = "Check that the sender ends its SysEx messages, and split larger transfers into several messages."
+
+[[error]]
+code = "SYRP-DEVICE-0707"
+title = "Message cannot be sent to a MIDI device"
+severity = "error"
+cause = "The message is a Standard MIDI File meta event or has an undefined status byte. Neither exists on a MIDI connection."
+fix = "Filter meta events (kind MidiMessageKind::Meta) out of file data before sending it to an output."
