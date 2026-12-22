@@ -14,6 +14,7 @@ layer = "L2"
 wp = "WP-1.1-03"
 
 [dependencies]
+memmap2 = "0.9"
 same-file = "1.0.6"
 syrp-sys = { version = "0.0.1", path = "../sys" }
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }

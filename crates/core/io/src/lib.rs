@@ -16,6 +16,7 @@
 //!   ([`SpecialLocation`]). [`FileInputStream`] and [`FileOutputStream`] stream its contents.
 //! - [`RangedDirectoryIterator`], [`FileFilter`] and [`FileSearchPath`]: finding files.
 //! - [`TemporaryFile`]: a file deleted on drop, or moved over a target in one step.
+//! - [`MemoryMappedFile`]: a file's bytes as a slice.
 //! - [`IoError`]: the error type, with `SYRP-IO-*` codes, convertible to and from
 //!   [`std::io::Error`].
 //!
@@ -40,6 +41,7 @@ mod file_filter;
 mod file_stream;
 mod input;
 mod locations;
+mod mapped_file;
 mod memory_block;
 mod memory_stream;
 mod output;
@@ -57,6 +59,7 @@ pub use file_filter::{FileFilter, WildcardFileFilter};
 pub use file_stream::{FileInputSource, FileInputStream, FileOutputStream};
 pub use input::{InputStream, StdInputStream};
 pub use locations::SpecialLocation;
+pub use mapped_file::{MapMode, MemoryMappedFile};
 pub use memory_block::MemoryBlock;
 pub use memory_stream::{MemoryInputStream, MemoryOutputStream};
 pub use output::{DEFAULT_NEW_LINE, OutputStream, StdOutputStream};
