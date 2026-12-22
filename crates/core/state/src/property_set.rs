@@ -12,6 +12,9 @@ const PROPERTY_TAG: &str = "property";
 const NAME: &str = "name";
 const VALUE: &str = "value";
 
+/// Keys and values in order.
+type Pairs = Vec<(String, String)>;
+
 /// The text [`PropertySet::set_value`] stores for a value.
 ///
 /// Numbers and `bool` are written as [`Var::to_text`] writes them, and an [`XmlElement`] as
@@ -89,7 +92,7 @@ impl From<&XmlElement> for PropertyText {
 #[derive(Clone, Default)]
 struct Entries {
     ignore_case: bool,
-    list: Vec<(String, String)>,
+    list: Pairs,
     index: HashMap<String, usize>,
 }
 
@@ -135,6 +138,17 @@ impl Entries {
         self.index.insert(self.fold(key), self.list.len());
         self.list.push((key.to_owned(), value));
         true
+    }
+
+    /// Returns whether anything changed.
+    fn replace(&mut self, pairs: Pairs) -> bool {
+        let mut next = Self::new(self.ignore_case);
+        for (key, value) in pairs {
+            next.set(&key, value);
+        }
+        let changed = self.list != next.list;
+        *self = next;
+        changed
     }
 
     fn remove(&mut self, key: &str) -> bool {
@@ -228,14 +242,17 @@ impl PropertySet {
 
     /// Changes the entries, then runs the callback, with no lock held, if `f` returns `true`.
     fn change(&self, f: impl FnOnce(&mut Entries) -> bool) -> bool {
-        let (changed, callback) = self.write(|state| {
-            let changed = f(&mut state.entries);
-            (changed, state.callback.clone().filter(|_| changed))
-        });
-        if let Some(callback) = callback {
-            callback(self);
+        let changed = self.write(|state| f(&mut state.entries));
+        if changed {
+            self.run_callback();
         }
         changed
+    }
+
+    fn run_callback(&self) {
+        if let Some(callback) = self.read(|state| state.callback.clone()) {
+            callback(self);
+        }
     }
 
     /// The value of `key`, from this set or else from its fallback sets.
@@ -503,16 +520,7 @@ impl PropertySet {
     /// ```
     #[doc(alias = "createXml")]
     pub fn create_xml(&self, tag: &str) -> Result<XmlElement, StateError> {
-        let invalid = |_| StateError::new(StateErrorKind::InvalidXmlName);
-        let mut root = XmlElement::new(tag).map_err(invalid)?;
-        for (key, value) in self.all_properties() {
-            let child = root
-                .create_new_child_element(PROPERTY_TAG)
-                .map_err(invalid)?;
-            child.set_attribute(NAME, key).map_err(invalid)?;
-            child.set_attribute(VALUE, value).map_err(invalid)?;
-        }
-        Ok(root)
+        pairs_to_xml(&self.all_properties(), tag)
     }
 
     /// Replaces this set's values with those [`create_xml`](Self::create_xml) stored. The tag of
@@ -532,42 +540,58 @@ impl PropertySet {
     /// ```
     #[doc(alias = "restoreFromXml")]
     pub fn restore_from_xml(&self, xml: &XmlElement) -> Result<(), StateError> {
-        let invalid = StateError::new(StateErrorKind::InvalidProperties);
-        if xml.num_attributes() != 0 {
+        let pairs = pairs_from_xml(xml)?;
+        check_keys(&pairs)?;
+        self.change(|entries| entries.replace(pairs));
+        Ok(())
+    }
+}
+
+/// See the layout in the [`PropertySet`] documentation.
+fn pairs_to_xml(pairs: &Pairs, tag: &str) -> Result<XmlElement, StateError> {
+    let invalid = |_| StateError::new(StateErrorKind::InvalidXmlName);
+    let mut root = XmlElement::new(tag).map_err(invalid)?;
+    for (key, value) in pairs {
+        let child = root
+            .create_new_child_element(PROPERTY_TAG)
+            .map_err(invalid)?;
+        child.set_attribute(NAME, key).map_err(invalid)?;
+        child.set_attribute(VALUE, value).map_err(invalid)?;
+    }
+    Ok(root)
+}
+
+fn pairs_from_xml(xml: &XmlElement) -> Result<Pairs, StateError> {
+    let invalid = StateError::new(StateErrorKind::InvalidProperties);
+    if xml.num_attributes() != 0 {
+        return Err(invalid);
+    }
+    let mut pairs = Pairs::new();
+    for child in xml.children() {
+        let child = child.as_element().ok_or(invalid)?;
+        let name = child.string_attribute(NAME).ok_or(invalid)?;
+        let value = child.string_attribute(VALUE).ok_or(invalid)?;
+        if !child.has_tag_name(PROPERTY_TAG)
+            || child.num_attributes() != 2
+            || child.num_children() != 0
+        {
             return Err(invalid);
         }
-        let mut properties = Vec::new();
-        for child in xml.children() {
-            let child = child.as_element().ok_or(invalid)?;
-            let name = child.string_attribute(NAME).ok_or(invalid)?;
-            let value = child.string_attribute(VALUE).ok_or(invalid)?;
-            if !child.has_tag_name(PROPERTY_TAG)
-                || child.num_attributes() != 2
-                || child.num_children() != 0
-            {
-                return Err(invalid);
-            }
-            properties.push((name.to_owned(), value.to_owned()));
-        }
-        self.replace_all(properties)
+        pairs.push((name.to_owned(), value.to_owned()));
     }
+    Ok(pairs)
+}
 
-    /// Replaces every value with `properties`, or fails if a key is empty or repeated.
-    pub(crate) fn replace_all(&self, properties: Vec<(String, String)>) -> Result<(), StateError> {
-        let mut keys = HashSet::with_capacity(properties.len());
-        if !(properties.iter()).all(|(key, _)| !key.is_empty() && keys.insert(key.as_str())) {
-            return Err(StateError::new(StateErrorKind::InvalidProperties));
-        }
-        let mut next = Entries::new(self.read(|s| s.entries.ignore_case));
-        for (key, value) in properties {
-            next.set(&key, value);
-        }
-        self.change(|entries| {
-            let changed = entries.list != next.list;
-            *entries = next;
-            changed
-        });
+/// Fails if a key is empty or repeated, which no stored set can have.
+fn check_keys(pairs: &Pairs) -> Result<(), StateError> {
+    let mut keys = HashSet::with_capacity(pairs.len());
+    if pairs
+        .iter()
+        .all(|(key, _)| !key.is_empty() && keys.insert(key.as_str()))
+    {
         Ok(())
+    } else {
+        Err(StateError::new(StateErrorKind::InvalidProperties))
     }
 }
 

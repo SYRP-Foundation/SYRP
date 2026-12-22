@@ -93,9 +93,10 @@ juce_data_structures/ValueTreeSynchroniser (WP-1.2-07), juce_core/PropertySet (W
   (the same text, an empty key) runs no callback (Syrp's choice).
 - The XML layout of a property set is Syrp's, pinned by `b1_xml_layout_is_pinned`. The reader
   accepts only what `create_xml` writes; JUCE's files are WP-1.2-08.
+- `PropertiesFileOptions::default_file` never leaves the base folder, whatever the names are.
 
 ## Thread affinity
-`PropertySet` is `Send + Sync` and needs no token.
+`PropertySet` and `PropertiesFileOptions` are `Send + Sync` and need no token.
 `Store`, `NodeRef` and `Properties` are `!Send` and `!Sync` (they hold `Rc<RefCell<_>>`).
 Every mutation takes `&MessageThread`; reads do not need the token. `NodeKey` is `Copy + Send`
 but only meaningful to its store. Nothing here is for the audio thread.
@@ -122,14 +123,16 @@ Instructions per operation from `cargo bench -p syrp-state` (Callgrind, release,
 | `set_property` (`f64`), listener on node and parent | 902 | 922 | 942 |
 
 ## Known gaps
-WP-1.2-06 has B1 (`PropertySet`); the settings files (B2-B6) follow. How JUCE treats equal and
-empty keys is not documented, so those are Syrp's choices and not parity-checked.
+WP-1.2-06 has B1 (`PropertySet`) and B2 (`PropertiesFileOptions`); `PropertiesFile` and
+`ApplicationProperties` (B3-B6) follow, and nothing reads the options' saving rules until then.
+Which defaults JUCE gives the options, and how it treats equal or empty keys, is not documented,
+so those are Syrp's choices and not parity-checked.
 WP-1.2-07 (B1-B5) is complete. Messages are read with the default `ReadLimits`, so a larger
 subtree cannot be synchronised. Two sides that change the same tree at once can diverge; nothing
 detects it until a path does not fit. The message format is Syrp's own: the JUCE documentation does not describe `ValueTreeSynchroniser`'s bytes, so Syrp
 cannot exchange messages with a JUCE program. Finding a node's path costs a scan of the
 children at each level.
-WP-1.2-13 (B1-B6) is complete. The next free state code is 0024. Reading an object with n
+WP-1.2-13 (B1-B6) is complete. The next free state code is 0027. Reading an object with n
 properties takes O(n^2) time, because `DynamicObject` looks names up linearly (syrp-var).
 WP-1.2-03 (B1-B8) and WP-1.2-04 (B1-B6) are complete. The CLI catalogue entry for the new
 `errors/state.toml` domain needs a change request (the CLI crate is not owned here).
