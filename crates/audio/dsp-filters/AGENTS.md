@@ -3,7 +3,7 @@
 ## Purpose
 Layer L3: the filters of JUCE's `juce_dsp` (master plan §4.9; WP-2.1-11) on `syrp-dsp-core`'s
 processor model. Done: IIR (B1) and FIR (B2) coefficients and filters,
-the FIR half of `FilterDesign` (B3).
+`FilterDesign` (B3).
 
 ## Ledger rows
 juce_dsp/dsp::IIR::Coefficients, juce_dsp/dsp::IIR::ArrayCoefficients,
@@ -27,6 +27,9 @@ juce_dsp/dsp::FilterDesign
 - `FilterDesign` computes in `f64`; FIR results are exactly symmetric; orders are capped at
   16,384 (least squares 2,048, equiripple 4,094). The equiripple method is a Remez exchange in
   `t = cos²ω` for the smallest tap count.
+- IIR designs meet the passband edge exactly (Chebyshev II: the stopband edge) with the lowest
+  order, sections ordered from low to high Q, each with unit DC gain except the last section of
+  an even-order equiripple passband.
 - `process` copies a non-replacing input to the output and works in place; channels beyond
   `LANES` are not filtered (use `ProcessorDuplicator`). Bypassed filters output their input
   and keep their state running.
@@ -42,10 +45,11 @@ against JUCE's documentation pages. For the parity harness to confirm:
 - FIR: `normalise` divides by the sum of the squared taps (not its root); the filter reports
   latency 0 and the taps report `order / 2` when linear phase
   (`b2_normalise_and_latency_syrp_choice`).
-- `FilterDesign` (`b3_fir_conventions_syrp_choice`):
+- `FilterDesign` (`b3_fir_conventions_syrp_choice`, `b3_iir_conventions_syrp_choice`):
   `frequency` is the middle of the transition band; the window method does not rescale to unit
   DC gain; Kaiser's published length and `beta` formulas; spline transition = `sinc^p`; least
-  squares adds a 1e-13 ridge.
+  squares adds a 1e-13 ridge; even-order equiripple passbands peak at 0 dB; the polyphase
+  delayed path starts with a pure one-sample delay section.
 
 ## Thread affinity
 Any thread. RT-safe: `process`, `process_sample`, `reset`, `snap_to_zero`,
@@ -66,5 +70,5 @@ Responses are checked with the `filter` profile (±0.01 dB, ±0.1°, 20 Hz to 20
 sample rates). RT tests install `syrp_rt::GuardedAllocator`.
 
 ## Known gaps
-The IIR half of `FilterDesign` (B3), TPT and state-variable filters (B4), Linkwitz-Riley, ladder and
+TPT and state-variable filters (B4), Linkwitz-Riley, ladder and
 ballistics (B5) and `DelayLine` (B6) arrive in later increments of WP-2.1-11.

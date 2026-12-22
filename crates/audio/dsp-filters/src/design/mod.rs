@@ -3,6 +3,10 @@
 
 mod equiripple;
 mod fir;
+mod iir;
+mod polyphase;
+
+pub use polyphase::PolyphaseAllpass;
 
 use std::marker::PhantomData;
 
@@ -12,8 +16,9 @@ use crate::FilterError;
 
 /// Designs low-pass filters from specifications (JUCE's `dsp::FilterDesign`).
 ///
-/// FIR designs return linear-phase [`FirCoefficients`](crate::FirCoefficients).
-/// They allocate, so design off the audio thread.
+/// FIR designs return linear-phase [`FirCoefficients`](crate::FirCoefficients); IIR designs return a cascade of
+/// second-order sections (and a first-order one for odd orders) to run one after another.
+/// All of them allocate, so design off the audio thread.
 ///
 /// # Conventions
 /// - `frequency` is the middle of the transition band. Where a design takes a
@@ -34,6 +39,10 @@ use crate::FilterError;
 /// // 1 kHz low-pass, 960 Hz wide transition, 80 dB down.
 /// let fir = FilterDesign::<f32>::design_fir_lowpass_kaiser_method(1_000.0, 48_000.0, 0.02, -80.0)?;
 /// assert!(fir.magnitude_for_frequency(1_480.0, 48_000.0) < 1.1e-4);
+/// // The elliptic design needs far fewer operations, but its phase is not linear.
+/// let iir = FilterDesign::<f32>::design_iir_lowpass_high_order_elliptic_method(
+///     1_000.0, 48_000.0, 0.02, -0.1, -80.0)?;
+/// assert!(fir.order() > 200 && iir.len() <= 4);
 /// # Ok::<(), syrp_dsp_filters::FilterError>(())
 /// ```
 #[doc(alias = "dsp::FilterDesign")]

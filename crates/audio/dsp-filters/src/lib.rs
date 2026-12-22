@@ -5,7 +5,7 @@
 //! - IIR: [`IirCoefficients`] and [`ArrayCoefficients`] (the bilinear-transform designs of
 //!   R. Bristow-Johnson's *Audio EQ Cookbook*), run by [`IirFilter`].
 //! - FIR: [`FirCoefficients`], run by [`FirFilter`].
-//! - [`FilterDesign`]: linear-phase FIR low-passes from specifications.
+//! - [`FilterDesign`]: linear-phase FIR and high-order IIR low-passes from specifications.
 //! - [`CoefficientsPublisher`] swaps the coefficients of running filters from another thread
 //!   without locking or freeing on the audio thread.
 //!
@@ -37,7 +37,7 @@ mod lanes;
 mod response;
 mod shared;
 
-pub use design::FilterDesign;
+pub use design::{FilterDesign, PolyphaseAllpass};
 pub use error::FilterError;
 pub use fir::{FirCoefficients, FirFilter};
 pub use iir::{ArrayCoefficients, BUTTERWORTH_Q, IirCoefficients, IirFilter};
