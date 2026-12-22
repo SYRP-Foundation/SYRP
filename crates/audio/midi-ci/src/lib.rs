@@ -9,7 +9,7 @@
 //!
 //! - [`device`]: [`Device`], which finds other devices and answers them.
 //! - [`message`]: [`Message`], the MIDI-CI messages, with their parser and writer.
-//! - [`profile`]: the states of profiles.
+//! - [`profile`]: the states of profiles, and the trait that decides about them.
 //! - [`encoding`]: the 7-bit encodings that message fields and property bodies use.
 //!
 //! ```

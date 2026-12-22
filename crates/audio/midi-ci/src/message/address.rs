@@ -151,6 +151,12 @@ pub struct ChannelAddress {
 }
 
 impl ChannelAddress {
+    /// The whole function block. Its group is 0, and has no meaning.
+    pub const BLOCK: Self = ChannelAddress {
+        group: 0,
+        channel: ChannelInGroup::WHOLE_BLOCK,
+    };
+
     /// An address in `group`, which must be below 16.
     /// ```
     /// use syrp_midi_ci::{ChannelAddress, ChannelInGroup};

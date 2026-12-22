@@ -3,6 +3,7 @@
 
 mod listener;
 mod options;
+mod profiles;
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -16,7 +17,10 @@ pub use options::DeviceOptions;
 use options::{MIN_INITIATOR_SYSEX_SIZE, MIN_SYSEX_SIZE};
 
 use crate::message::split;
-use crate::{Acknowledgement, ChannelInGroup, DeviceInfo, Header, Message, MidiCiError, Muid};
+use crate::profile::{ProfileHost, ProfileStates};
+use crate::{
+    Acknowledgement, ChannelAddress, ChannelInGroup, DeviceInfo, Header, Message, MidiCiError, Muid,
+};
 
 /// How long to wait for replies to a discovery (M2-101-UM §5.5.5).
 const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(3);
@@ -33,6 +37,7 @@ mod nak {
     pub const REFUSED: u8 = 0x00;
     pub const NOT_SUPPORTED: u8 = 0x01;
     pub const VERSION_NOT_SUPPORTED: u8 = 0x02;
+    pub const PROFILE_NOT_SUPPORTED: u8 = 0x04;
     pub const MALFORMED: u8 = 0x41;
 }
 
@@ -62,6 +67,7 @@ pub struct DiscoveredDevice {
 struct Known {
     device: DiscoveredDevice,
     replies: u32,
+    profiles: ProfileStates,
 }
 
 /// A MIDI-CI device: it finds other devices, answers their inquiries and keeps its MUID
@@ -97,6 +103,7 @@ pub struct Device {
     muid: Muid,
     now: Duration,
     known: BTreeMap<Muid, Known>,
+    profiles: ProfileHost,
     /// When the discoveries that may still be answered were sent.
     discoveries: Vec<Duration>,
     /// How many answers one device may send: one to each of `discoveries` at the last one.
@@ -153,6 +160,7 @@ impl Device {
             random,
             now: Duration::ZERO,
             known: BTreeMap::new(),
+            profiles: ProfileHost::new(),
             discoveries: Vec::new(),
             expected_replies: 1,
             lost_muids: (0, Duration::ZERO),
@@ -266,7 +274,7 @@ impl Device {
             info: self.options.info(),
             output_path_id: 0,
         };
-        self.broadcast(ChannelInGroup::WHOLE_BLOCK, &message);
+        self.broadcast(self.options.group, ChannelInGroup::WHOLE_BLOCK, &message);
     }
 
     /// Asks a device about its UMP endpoint. `status` 0 asks for the product instance id, and
@@ -378,6 +386,9 @@ impl Device {
     /// Handles a message from another device to this one or to everyone.
     fn handle(&mut self, from: &Sender<'_>, message: Message) {
         let muid = from.header.source;
+        let Some(message) = self.handle_profile_report(from, message) else {
+            return;
+        };
         match message {
             Message::Discovery {
                 info,
@@ -414,7 +425,11 @@ impl Device {
             Message::Nak(nak) => self.notify(|l| l.nak_received(muid, &nak)),
             // Nothing waits for an ACK yet.
             Message::Ack(_) => {}
-            _ => self.send_nak(from, nak::NOT_SUPPORTED),
+            message => {
+                if self.handle_profile_message(from, message).is_some() {
+                    self.send_nak(from, nak::NOT_SUPPORTED);
+                }
+            }
         }
     }
 
@@ -431,7 +446,15 @@ impl Device {
         let Some(known) = self.known.get_mut(&muid) else {
             if self.known.len() < MAX_DEVICES {
                 let replies = u32::from(reply);
-                self.known.insert(muid, Known { device, replies });
+                let profiles = ProfileStates::default();
+                self.known.insert(
+                    muid,
+                    Known {
+                        device,
+                        replies,
+                        profiles,
+                    },
+                );
                 self.notify(|l| l.device_added(&device));
             }
             return;
@@ -440,7 +463,7 @@ impl Device {
         if known.device.info.identity != info.identity || known.replies > self.expected_replies {
             // Two devices use this MUID. Both must choose a new one (M2-101-UM §5.9.2).
             let message = Message::InvalidateMuid { target: muid };
-            self.broadcast(ChannelInGroup::WHOLE_BLOCK, &message);
+            self.broadcast(self.options.group, ChannelInGroup::WHOLE_BLOCK, &message);
             self.forget(muid);
             return;
         }
@@ -472,7 +495,7 @@ impl Device {
     /// Another device uses this device's MUID (M2-101-UM §5.9.1, option B).
     fn collided(&mut self) {
         let message = Message::InvalidateMuid { target: self.muid };
-        self.broadcast(ChannelInGroup::WHOLE_BLOCK, &message);
+        self.broadcast(self.options.group, ChannelInGroup::WHOLE_BLOCK, &message);
         self.change_muid();
     }
 
@@ -534,8 +557,8 @@ impl Device {
     }
 
     /// Sends a small message of this device's own to everyone.
-    fn broadcast(&mut self, address: ChannelInGroup, message: &Message) {
-        let sent = self.send(self.options.group, address, Muid::BROADCAST, message);
+    fn broadcast(&mut self, group: u8, address: ChannelInGroup, message: &Message) {
+        let sent = self.send(group, address, Muid::BROADCAST, message);
         debug_assert_eq!(sent, Ok(()), "the options were checked");
     }
 
@@ -565,7 +588,7 @@ impl Device {
 impl Drop for Device {
     fn drop(&mut self) {
         let message = Message::InvalidateMuid { target: self.muid };
-        self.broadcast(ChannelInGroup::WHOLE_BLOCK, &message);
+        self.broadcast(self.options.group, ChannelInGroup::WHOLE_BLOCK, &message);
     }
 }
 
@@ -578,6 +601,11 @@ struct Sender<'a> {
 }
 
 impl Sender<'_> {
+    /// What the message is about.
+    fn address(&self) -> ChannelAddress {
+        ChannelAddress::new(self.group, self.header.address).unwrap_or(ChannelAddress::BLOCK)
+    }
+
     /// The details for a NAK about this message (M2-101-UM §5.11.3), as far as it has them.
     fn details(&self) -> [u8; 5] {
         let mut details = [0; 5];
