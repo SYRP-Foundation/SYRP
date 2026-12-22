@@ -89,10 +89,17 @@ fix = "Drop every JackDeviceType and JackDevice of the first server before using
 # 0600-0649: device management (syrp-devices, WP-2.2-06).
 
 [[error]]
+code = "SYRP-DEVICE-0600"
+title = "Unknown audio device type"
+severity = "error"
+cause = "The device manager was asked to switch to a backend that is not registered under that name."
+fix = "Register the backend with AudioDeviceManager::add_device_type first, and use a name that device_types lists."
+
+[[error]]
 code = "SYRP-DEVICE-0601"
 title = "No audio device to open"
 severity = "error"
-cause = "No backend is registered, or the last device was to be restarted before one had been open."
+cause = "No backend is registered, no registered backend lists a device, or the last device was to be restarted before one had been open."
 fix = "Register the platform's backends, check that the system has an audio device, and open one before restarting it."
 
 [[error]]
