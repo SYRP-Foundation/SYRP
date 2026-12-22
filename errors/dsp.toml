@@ -37,10 +37,10 @@ fix = "Clamp the frequency below the Nyquist frequency, for example to 0.49 * sa
 
 [[error]]
 code = "SYRP-DSP-0006"
-title = "Filter design parameter must be positive"
+title = "Filter design parameter out of range"
 severity = "error"
-cause = "A filter design got a Q, gain factor or similar parameter that is zero, negative, infinite or NaN."
-fix = "Pass a finite value above zero. Gain factors are linear: convert decibels with 10^(dB / 20), which is always positive."
+cause = "A filter design got a Q or gain factor that is not finite and positive, a decibel amplitude that is not negative, a transition width outside 0 to 0.5 of the sample rate, an order of zero, or a specification that needs a higher order than the method supports."
+fix = "Use the ranges in the method's documentation. Gain factors are linear (convert decibels with 10^(dB / 20)); amplitudes of FilterDesign are negative decibels. If the order is the problem, widen the transition band or ask for less attenuation."
 
 [[error]]
 code = "SYRP-DSP-0007"
