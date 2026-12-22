@@ -195,7 +195,11 @@ impl AudioReader for BufferingReader {
         // `None` (a deadline past the end of time) means no limit.
         let deadline = Instant::now().checked_add(self.timeout);
         let block = self.shared.block as u64;
-        let frames = dest.frames();
+        // `read` stays inside the file, but a direct caller may not. Blocks past the end never
+        // load, so waiting for one could last forever.
+        let inside = usize::try_from(self.length.saturating_sub(start)).unwrap_or(usize::MAX);
+        let frames = dest.frames().min(inside);
+        dest.slice_frames_mut(frames..dest.frames()).clear();
         let mut first_missing = None;
         let mut st = self.shared.lock();
         st.position = start;

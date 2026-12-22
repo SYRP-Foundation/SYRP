@@ -279,3 +279,36 @@ fn b2_a_read_never_hangs_once_the_thread_or_the_source_is_gone() {
     assert_eq!(read(&mut r, 1, 0, 10).unwrap(), [0.0; 10]);
     assert_eq!(r.timed_out_reads(), 1);
 }
+
+#[test]
+fn b2_reads_across_the_end_do_not_wait_for_frames_past_it() {
+    let thread = disk();
+    let mut r = BufferingReader::new(Box::new(FakeReader::new(1, 1000)), &thread, 1000).unwrap();
+    r.set_read_timeout(Duration::MAX);
+    assert_eq!(
+        read(&mut r, 1, 900, 5000).unwrap(),
+        expected(1, 900, 5000, 1000)
+    );
+    assert_eq!(read(&mut r, 1, 7000, 10).unwrap(), [0.0; 10]);
+    assert_eq!(r.timed_out_reads(), 0);
+}
+
+#[test]
+fn b2_calling_read_samples_across_the_end_does_not_hang_either() {
+    // `read` never asks for frames past the end, but `read_samples` can be called directly.
+    let (done, wait) = mpsc::channel();
+    std::thread::spawn(move || {
+        let thread = disk();
+        let source = Box::new(FakeReader::new(1, 1000));
+        let mut r = BufferingReader::new(source, &thread, 1000).unwrap();
+        r.set_read_timeout(Duration::MAX);
+        for start in [900, 7000] {
+            let mut out = vec![f32::NAN; 5000];
+            let block = AudioBlockMut::new(&mut out, 1, 5000, 5000).unwrap();
+            r.read_samples(block.into(), start).unwrap();
+            assert_eq!(out, expected(1, start as i64, 5000, 1000));
+        }
+        done.send(r.timed_out_reads()).unwrap();
+    });
+    assert_eq!(wait.recv_timeout(Duration::from_secs(20)), Ok(0));
+}
