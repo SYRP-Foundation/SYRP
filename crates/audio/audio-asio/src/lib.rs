@@ -2,9 +2,9 @@
 //! The ASIO audio backend for Windows (master plan §6), implementing the `syrp-device-api`
 //! contract.
 //!
-//! This first increment has the error type, the seam to a driver, the list of installed
-//! drivers, the rules for sample rates and buffer sizes, and sample conversion. The device
-//! type follows. Syrp does not contain or download any part of Steinberg's ASIO SDK; see the
+//! So far it has the error type, the seam to a driver, the list of installed
+//! drivers, the rules for sample rates and buffer sizes, sample conversion, and
+//! the host side that drivers call. The device type follows. Syrp does not contain or download any part of Steinberg's ASIO SDK; see the
 //! crate's `AGENTS.md`.
 //!
 //! ```
@@ -19,6 +19,7 @@ mod caps;
 mod catalog;
 mod driver;
 mod error;
+mod host;
 mod sample;
 #[cfg(test)]
 mod tests;

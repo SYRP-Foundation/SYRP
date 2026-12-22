@@ -1652,8 +1652,11 @@ dependencies = [
 name = "syrp-audio-asio"
 version = "0.0.1"
 dependencies = [
+ "syrp-audio-api",
  "syrp-device-api",
  "syrp-error",
+ "syrp-rt",
+ "syrp-simd",
  "windows-registry",
 ]
 
