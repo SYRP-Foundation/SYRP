@@ -51,6 +51,14 @@ pub enum StateErrorKind {
     OutOfMemory,
     /// `SYRP-STATE-0018`: the binary format cannot represent this kind of value.
     UnsupportedBinaryValue,
+    /// `SYRP-STATE-0019`: a change message that is corrupt or cut short.
+    InvalidMessage,
+    /// `SYRP-STATE-0020`: a change message of an unknown version or kind.
+    UnsupportedMessage,
+    /// `SYRP-STATE-0021`: a change message names a node or child index the copy does not have.
+    MessagePathNotFound,
+    /// `SYRP-STATE-0022`: a full sync is for a root of another type.
+    RootTypeMismatch,
 }
 
 impl StateErrorKind {
@@ -81,6 +89,10 @@ impl StateErrorKind {
             Self::ValueTooDeep => "SYRP-STATE-0016",
             Self::OutOfMemory => "SYRP-STATE-0017",
             Self::UnsupportedBinaryValue => "SYRP-STATE-0018",
+            Self::InvalidMessage => "SYRP-STATE-0019",
+            Self::UnsupportedMessage => "SYRP-STATE-0020",
+            Self::MessagePathNotFound => "SYRP-STATE-0021",
+            Self::RootTypeMismatch => "SYRP-STATE-0022",
         })
     }
 
@@ -104,6 +116,12 @@ impl StateErrorKind {
             Self::ValueTooDeep => "a property value nests too deeply or contains itself",
             Self::OutOfMemory => "not enough memory to read binary state",
             Self::UnsupportedBinaryValue => "the binary format cannot represent this kind of value",
+            Self::InvalidMessage => "corrupt or truncated change message",
+            Self::UnsupportedMessage => "unknown version or kind of change message",
+            Self::MessagePathNotFound => {
+                "the change message names a node or index that does not exist"
+            }
+            Self::RootTypeMismatch => "the full sync is for a root node of another type",
         }
     }
 }
