@@ -9,7 +9,8 @@ traits over `std::io::Read`/`Write` with JUCE's positioned, typed API; `StdInput
 fresh streams on demand. `BufferedInputStream` reads ahead over another stream and
 `SubregionStream` shows a window of one. Modules: `error`, `input`, `output`, `memory_block`,
 `memory_stream`, `buffered`, `subregion`, `source`. WP-1.1-04 adds `File` and its streams (`file`, `file_stream`, `volume`), standard folders
-(`locations`), `TemporaryFile`, and searching: `directory`, `file_filter`, `search_path`. Zip/gzip is WP-1.1-05.
+(`locations`), `TemporaryFile`, and searching: `directory`, `file_filter`, `search_path`, and
+`MemoryMappedFile` (`mapped_file`). Zip/gzip is WP-1.1-05.
 
 ## Ledger rows
 juce_core/InputStream, juce_core/OutputStream, juce_core/MemoryBlock,
@@ -17,7 +18,7 @@ juce_core/MemoryInputStream, juce_core/MemoryOutputStream, juce_core/BufferedInp
 juce_core/SubregionStream, juce_core/InputSource,
 juce_core/File, juce_core/FileInputStream, juce_core/FileOutputStream, juce_core/FileInputSource,
 juce_core/TemporaryFile, juce_core/RangedDirectoryIterator, juce_core/DirectoryEntry,
-juce_core/FileFilter, juce_core/WildcardFileFilter, juce_core/FileSearchPath.
+juce_core/FileFilter, juce_core/WildcardFileFilter, juce_core/FileSearchPath, juce_core/MemoryMappedFile.
 
 ## Invariants
 - Typed readers and writers are byte-for-byte inverses; floats are bit-exact (NaN included).
@@ -57,6 +58,10 @@ juce_core/FileFilter, juce_core/WildcardFileFilter, juce_core/FileSearchPath.
 - An empty wildcard list matches nothing. `?` matches one character, and case folding never
   changes the length of a name.
 
+- `MemoryMappedFile::data` is the requested range clipped to the length at opening; page alignment
+  is `memmap2`'s business. An empty range is never given to the OS, which refuses to map one.
+- Errors from `File` operations carry the path, and the OS error code when the OS gave one.
+
 ## Thread affinity
 Any thread, not RT-safe: streams allocate and do I/O. Never use them on the audio thread.
 
@@ -83,7 +88,7 @@ B2 and B3 use proptest (typed round trips; `MemoryBlock` against a `Vec<u8>` mod
 - `write_text` with `write_bom` writes `FF FE` for UTF-16 only; UTF-8 never gets a BOM.
 
 ## Known gaps
-WP-1.1-04 B1–B6 are done. B7 (memory-mapped files) and B8 remain for the last PR.
+WP-1.1-04 is done. A failed write to a mapped page is reported by no call.
 Case-sensitive macOS volumes and non-Unicode case folding are outside the comparison model.
 WP-1.1-03 B1 to B7 are done. Miri has not been run locally (no nightly toolchain here); the nightly CI
 job covers it.
