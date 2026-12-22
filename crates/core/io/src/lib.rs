@@ -12,6 +12,9 @@
 //!   and a window onto part of one.
 //! - [`InputSource`]: something that opens fresh input streams on demand.
 //! - [`MemoryBlock`]: an owned, growable byte block.
+//! - [`File`]: an absolute path and the operations on what it names, including standard folders
+//!   ([`SpecialLocation`]). [`FileInputStream`] and [`FileOutputStream`] stream its contents.
+//! - [`TemporaryFile`]: a file deleted on drop, or moved over a target in one step.
 //! - [`IoError`]: the error type, with `SYRP-IO-*` codes, convertible to and from
 //!   [`std::io::Error`].
 //!
@@ -33,11 +36,13 @@ mod error;
 mod file;
 mod file_stream;
 mod input;
+mod locations;
 mod memory_block;
 mod memory_stream;
 mod output;
 mod source;
 mod subregion;
+mod temporary_file;
 mod volume;
 
 pub use buffered::BufferedInputStream;
@@ -45,8 +50,10 @@ pub use error::{IoError, IoErrorKind};
 pub use file::File;
 pub use file_stream::{FileInputSource, FileInputStream, FileOutputStream};
 pub use input::{InputStream, StdInputStream};
+pub use locations::SpecialLocation;
 pub use memory_block::MemoryBlock;
 pub use memory_stream::{MemoryInputStream, MemoryOutputStream};
 pub use output::{DEFAULT_NEW_LINE, OutputStream, StdOutputStream};
 pub use source::InputSource;
 pub use subregion::SubregionStream;
+pub use temporary_file::{TemporaryFile, TemporaryFileOptions};

@@ -8,13 +8,15 @@ traits over `std::io::Read`/`Write` with JUCE's positioned, typed API; `StdInput
 `MemoryInputStream`/`MemoryOutputStream` stream over bytes in memory and `InputSource` opens
 fresh streams on demand. `BufferedInputStream` reads ahead over another stream and
 `SubregionStream` shows a window of one. Modules: `error`, `input`, `output`, `memory_block`,
-`memory_stream`, `buffered`, `subregion`, `source`. WP-1.1-04 adds absolute paths, filesystem operations and file streams. Zip/gzip is WP-1.1-05.
+`memory_stream`, `buffered`, `subregion`, `source`. WP-1.1-04 adds `File` and its streams (`file`, `file_stream`, `volume`), standard folders
+(`locations`) and `TemporaryFile`. Zip/gzip is WP-1.1-05.
 
 ## Ledger rows
 juce_core/InputStream, juce_core/OutputStream, juce_core/MemoryBlock,
 juce_core/MemoryInputStream, juce_core/MemoryOutputStream, juce_core/BufferedInputStream,
 juce_core/SubregionStream, juce_core/InputSource,
-juce_core/File, juce_core/FileInputStream, juce_core/FileOutputStream, juce_core/FileInputSource.
+juce_core/File, juce_core/FileInputStream, juce_core/FileOutputStream, juce_core/FileInputSource,
+juce_core/TemporaryFile.
 
 ## Invariants
 - Typed readers and writers are byte-for-byte inverses; floats are bit-exact (NaN included).
@@ -42,7 +44,12 @@ juce_core/File, juce_core/FileInputStream, juce_core/FileOutputStream, juce_core
   original error back, source included.
 - File paths are absolute and lexically normalised. Windows and macOS comparisons fold case.
 - File output seeks to the end once on open. Later seeks overwrite at the chosen position.
-- Platform FFI is confined to `volume`. Directory copying skips symlinks.
+- Platform FFI is confined to `volume` and `locations`. Directory copying skips symlinks.
+- Special locations need not exist. `CurrentExecutable` is the module holding this code, so it
+  is the plugin, not the host. On Linux `dladdr` reports `argv[0]` for the program itself, so
+  the program is recognised by load address, never by name.
+- `TemporaryFile` names a file without creating it, and replaces its target with one rename.
+  Across volumes it copies beside the target first, so the last step is still a rename.
 
 ## Thread affinity
 Any thread, not RT-safe: streams allocate and do I/O. Never use them on the audio thread.
@@ -70,7 +77,7 @@ B2 and B3 use proptest (typed round trips; `MemoryBlock` against a `Vec<u8>` mod
 - `write_text` with `write_bom` writes `FF FE` for UTF-16 only; UTF-8 never gets a BOM.
 
 ## Known gaps
-WP-1.1-04 B1–B3 landed in this increment. B4–B8 remain for later PRs.
+WP-1.1-04 B1–B4 and B6 are done. B5 (directory iteration), B7 and B8 remain for later PRs.
 Case-sensitive macOS volumes and non-Unicode case folding are outside the comparison model.
 WP-1.1-03 B1 to B7 are done. Miri has not been run locally (no nightly toolchain here); the nightly CI
 job covers it.
