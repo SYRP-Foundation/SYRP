@@ -16,7 +16,9 @@ juce_audio_processors_headless/AudioPluginFormat, juce_audio_processors_headless
 |---|---|
 | PluginDescription | `PluginDescription` (private fields, `with_` builders) |
 | KnownPluginList | `KnownPluginList` (internal `Mutex`, `Send + Sync`), `SortMethod`, `PluginTree` |
-| AudioPluginFormat, AudioPluginFormatManager | later increment |
+| AudioPluginFormat | `PluginFormatHandler` (not `PluginFormat`: the contract's enum has that name) |
+| AudioPluginFormatManager | `FormatManager` |
+| (test double) | `FakeFormat`, feature `test-support` |
 
 ## Invariants
 - Fields are private (ADR 0003 D3); read with getters, set with `with_` builders.
@@ -46,6 +48,18 @@ juce_audio_processors_headless/AudioPluginFormat, juce_audio_processors_headless
 - Saved list: `KNOWNPLUGINS` with `PLUGIN` and `BLACKLISTED file=` children, golden `known_list.xml`.
   A bad root or child leaves the list unchanged.
 
+- `PluginFormatHandler` has no instance creation: the host crates (WP-2.3-06 to 2.3-10) add it and
+  return their own `HostedPlugin`. `FormatManager::find_all_types_for_file` skips blacklisted files,
+  tries each format whose `file_might_contain_plugins` says yes, adds what it finds to the list, and
+  returns the first failure only when nothing was found.
+- `FakeFormat` scripts descriptions, failures (`SYRP-PLUGIN-0104`), delays and crashes (a panic) per
+  file; it counts scans. Tree goldens: `tests/golden/tree_*.json`, rewritten by `SYRP_BLESS=1`.
+
+## Split with WP-2.3-13
+This crate is the data and the format trait. WP-2.3-13 adds `scan` (directory walking, the
+dead-man's-pedal file, the scanner process) on top of `PluginFormatHandler`, `KnownPluginList`
+and `FakeFormat`; it should reuse `PluginListError::ScanFailed` and add its own codes from 0105.
+
 ## Open questions
 - Whether a JUCE-compatible XML reader is worth adding: the parity scenario
   `parity/scenarios/processors/plugin-list/` asks JUCE for its XML so the ledger can show the gap.
@@ -62,5 +76,5 @@ cargo syrp test --crate syrp-plugin-list
 ```
 
 ## Known gaps
-Increments 1-3 (B1-B4). The format trait, manager and `FakeFormat`
-(B5, B6) follow.
+Complete after increment 4 (B1-B6). Creating plugin instances, directory scanning and the scanner
+process are other WPs.

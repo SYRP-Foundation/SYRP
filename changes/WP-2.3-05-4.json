@@ -1,0 +1,1 @@
+{"wp": "WP-2.3-05", "kind": "added", "summary": "syrp-plugin-list: PluginFormatHandler trait, FormatManager and the FakeFormat test double, with tree goldens for every sort method."}
