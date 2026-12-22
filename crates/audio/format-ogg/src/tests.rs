@@ -733,3 +733,22 @@ fn b4_non_finite_samples_become_silence() {
     let mut r = open(write_ogg(&options, &bad, 3000)).unwrap();
     assert!(read(&mut *r, 0, 3000).iter().all(|v| v.abs() < 1e-3));
 }
+
+#[test]
+fn b2_header_counts_the_header_cannot_hold_are_refused() {
+    // `lewton` would reserve memory from these counts before reading the data they promise.
+    let good = encode(44_100, 1, 3000);
+    let find = |magic: &[u8]| good.windows(7).position(|w| w == magic).unwrap();
+    let (comment, setup) = (find(b"\x03vorbis"), find(b"\x05vorbis"));
+    // The top byte of the vendor length; the top byte of the first codebook's entry count.
+    for (at, what) in [
+        (comment + 10, "vendor length"),
+        (setup + 15, "codebook entries"),
+    ] {
+        let mut bad = good.clone();
+        bad[at] = 0x7F;
+        let bad: Vec<u8> = pages(&bad).into_iter().flat_map(seal).collect();
+        let err = open(bad).err().unwrap().to_string();
+        assert!(err.contains("SYRP-FORMAT-0103"), "{what}: {err}");
+    }
+}

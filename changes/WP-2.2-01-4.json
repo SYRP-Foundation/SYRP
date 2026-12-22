@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-01", "kind": "added", "summary": "syrp-format-ogg: B5 tests (SNR per quality, exact seeks, damaged-input and allocation bound) and Ogg parity scenarios under parity/scenarios/formats/ogg (increment 4, final: B5-B6)."}

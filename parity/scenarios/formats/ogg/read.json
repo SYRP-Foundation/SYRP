@@ -1,0 +1,74 @@
+{
+  "id": "formats/ogg/read",
+  "title": "Ogg Vorbis files written by Syrp decode alike, with the same length and tags",
+  "juce_tag": "9.0.4",
+  "tolerance": "lossy-decode",
+  "wp": "WP-2.2-01",
+  "ledger_rows": [
+    "juce_audio_formats/OggVorbisAudioFormat"
+  ],
+  "docs": [
+    {
+      "page": "OggVorbisAudioFormat",
+      "member": "OggVorbisAudioFormat",
+      "says": "Reads and writes the Ogg-Vorbis audio format."
+    }
+  ],
+  "steps": [
+    {
+      "op": "read",
+      "file": "inputs/mono_44100.ogg",
+      "ranges": [
+        [
+          0,
+          3000
+        ],
+        [
+          -10,
+          20
+        ],
+        [
+          2990,
+          20
+        ],
+        [
+          1500,
+          7
+        ]
+      ]
+    },
+    {
+      "op": "read",
+      "file": "inputs/stereo_tags.ogg",
+      "ranges": [
+        [
+          0,
+          2000
+        ],
+        [
+          1999,
+          1
+        ],
+        [
+          700,
+          300
+        ]
+      ]
+    },
+    {
+      "op": "read",
+      "file": "inputs/six_48000.ogg",
+      "ranges": [
+        [
+          0,
+          1200
+        ],
+        [
+          1100,
+          200
+        ]
+      ]
+    }
+  ],
+  "notes": "The inputs are produced by Syrp's writer from the schema's signal (tests/scenarios.rs in syrp-format-ogg regenerates them with SYRP_BLESS=1 and checks what they decode to): mono 44.1 kHz 3,000 frames at quality index 5 (the default); stereo 48 kHz 2,000 frames at index 8 with TITLE=Sine and ARTIST=Syrp; six channels 48 kHz 1,200 frames at index 5."
+}
