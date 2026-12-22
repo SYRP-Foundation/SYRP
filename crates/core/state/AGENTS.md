@@ -11,7 +11,8 @@ semantics; the JUCE-shaped `ValueTree` lives in `syrp-compat-state` (WP-1.9-01),
 
 ## Ledger rows
 juce_data_structures/UndoManager, juce_data_structures/UndoableAction (WP-1.2-04),
-juce_data_structures/ValueTreeSynchroniser (WP-1.2-07), juce_core/PropertySet (WP-1.2-06).
+juce_data_structures/ValueTreeSynchroniser (WP-1.2-07), juce_core/PropertySet and
+juce_data_structures/PropertiesFile (WP-1.2-06).
 `syrp-compat-state` owns the `juce_data_structures/ValueTree` rows.
 
 ## Invariants
@@ -94,9 +95,20 @@ juce_data_structures/ValueTreeSynchroniser (WP-1.2-07), juce_core/PropertySet (W
 - The XML layout of a property set is Syrp's, pinned by `b1_xml_layout_is_pinned`. The reader
   accepts only what `create_xml` writes; JUCE's files are WP-1.2-08.
 - `PropertiesFileOptions::default_file` never leaves the base folder, whatever the names are.
+- `PropertiesFile` learns of changes through `PropertySet`'s crate-private hook, which runs before
+  the user's callback, on any thread. The message-thread half (the subscription and the delay
+  timer) sits in `AutoSave`; the rest is `Shared`, which the hook holds weakly.
+- `Shared::file_access` is held for every load and save, and no user code runs under it. `reload`
+  replaces the values with `replace_quietly`, because the hook could save and so lock it again.
+- `needs_saving` is cleared before the values are copied for a save (or replaced by a reload) and
+  set again on failure, so a change made meanwhile by another thread is never lost.
+- The file layouts are documented on `PropertiesFile` and pinned by `b3_layouts_are_pinned`; the
+  binary one shares `Reader` with `persist`. `decode` accepts only what `encode` writes, and tells
+  the formats apart by their first bytes, not by the options.
 
 ## Thread affinity
-`PropertySet` and `PropertiesFileOptions` are `Send + Sync` and need no token.
+`PropertySet` and `PropertiesFileOptions` are `Send + Sync` and need no token. `PropertiesFile` is
+`!Send` (it owns a loop timer), but the `Arc<PropertySet>` in it may be used on any thread.
 `Store`, `NodeRef` and `Properties` are `!Send` and `!Sync` (they hold `Rc<RefCell<_>>`).
 Every mutation takes `&MessageThread`; reads do not need the token. `NodeKey` is `Copy + Send`
 but only meaningful to its store. Nothing here is for the audio thread.
@@ -123,8 +135,9 @@ Instructions per operation from `cargo bench -p syrp-state` (Callgrind, release,
 | `set_property` (`f64`), listener on node and parent | 902 | 922 | 942 |
 
 ## Known gaps
-WP-1.2-06 has B1 (`PropertySet`) and B2 (`PropertiesFileOptions`); `PropertiesFile` and
-`ApplicationProperties` (B3-B6) follow, and nothing reads the options' saving rules until then.
+WP-1.2-06 has B1 to B4; `ApplicationProperties` and the random round trips (B5, B6) follow.
+`PropertiesFile::new` takes the message loop as well as the options, because delayed saves and
+change messages need one. The process lock does not merge changes: the last save wins.
 Which defaults JUCE gives the options, and how it treats equal or empty keys, is not documented,
 so those are Syrp's choices and not parity-checked.
 WP-1.2-07 (B1-B5) is complete. Messages are read with the default `ReadLimits`, so a larger

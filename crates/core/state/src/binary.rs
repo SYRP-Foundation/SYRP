@@ -510,7 +510,7 @@ impl<'a> Reader<'a> {
         Ok(n)
     }
 
-    fn value_count(&mut self, min_len: usize) -> Result<usize, StateError> {
+    pub(crate) fn value_count(&mut self, min_len: usize) -> Result<usize, StateError> {
         let n = self.count(min_len)?;
         self.values = self.values.checked_sub(n).ok_or(LIMIT)?;
         Ok(n)
@@ -650,7 +650,7 @@ impl<'a> Reader<'a> {
     }
 }
 
-fn reserved<T>(n: usize) -> Result<Vec<T>, StateError> {
+pub(crate) fn reserved<T>(n: usize) -> Result<Vec<T>, StateError> {
     let mut out = Vec::new();
     out.try_reserve_exact(n)
         .map_err(|_| err(StateErrorKind::OutOfMemory))?;
