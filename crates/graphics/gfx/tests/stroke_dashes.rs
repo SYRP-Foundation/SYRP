@@ -193,6 +193,15 @@ fn b3_arrowheads_share_a_short_path_and_skip_closed_ones_syrp_choice() {
 }
 
 #[test]
+fn b3_infinite_arrowheads_are_not_drawn_syrp_choice() {
+    let stroke = Stroke::new(2.0);
+    let draw = |head| stroke_with_arrowheads(&line(40.0), &stroke, head, head, &ID, 0.1);
+    let plain = draw(Arrowhead::NONE);
+    assert_eq!(draw(Arrowhead::new(5.0, f32::INFINITY)), plain);
+    assert_eq!(draw(Arrowhead::new(f32::INFINITY, 5.0)), plain);
+}
+
+#[test]
 fn b3_arrowhead_on_a_curve_points_from_its_base_to_the_end() {
     use std::f32::consts::FRAC_PI_2;
     let quarter = build(|q| q.add_centred_arc(p(0.0, 0.0), 50.0, 50.0, 0.0, 0.0, FRAC_PI_2, true));

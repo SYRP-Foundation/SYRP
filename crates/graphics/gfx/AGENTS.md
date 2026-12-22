@@ -13,11 +13,12 @@ shape building; queries follow), `stroke` and `graphics` (the `Graphics` front-e
 | `colour`, `colours`, `gradient`, `fill` | WP-3.1-02's value types |
 | `path` | `PathExt` (building, in `path/shapes.rs`), `PathQuery` (`path/query.rs`), `PathFlattener` (`path/flatten.rs`) and the per-subpath edits (`path/segments.rs`) |
 | `stroke` | `stroke_to_path`, `dashed`, `stroke_with_arrowheads`; the outline is built in `stroke/outline.rs`, whose header explains why it never leaves holes |
+| `graphics` | `Graphics`: the state stack (`state.rs`), clip bounds without a renderer (`clip.rs`), `GraphicsError` (`error.rs`) |
 
 ## Ledger rows
 juce_graphics/Colour, juce_graphics/ColourGradient, juce_graphics/FillType (WP-3.1-02);
 juce_graphics/Path and juce_graphics/PathFlatteningIterator, juce_graphics/PathStrokeType and
-juce_graphics/StrokeOptions (WP-3.1-01).
+juce_graphics/StrokeOptions, juce_graphics/Graphics (WP-3.1-01).
 
 ## Invariants
 - The contract owns `Colour` storage; this crate never wraps it, it extends it with a trait.
@@ -31,6 +32,10 @@ juce_graphics/StrokeOptions (WP-3.1-01).
 - The stroker is ours, not `kurbo`'s: it works on the flattened path, keeps true tangents at caps
   and corners, and its outline has a winding number of at least 1 everywhere in the stroke (two
   property tests compare it with the definition of a stroke). Fill it with the non-zero rule.
+- `Graphics` counts the display-list scopes it opens per saved state, so `restore_state` and `Drop`
+  pop exactly those. The table of calls and ops is in the rustdoc of `Graphics`; keep it current.
+- Clip bounds always contain the clip region. They live in the space the context started in.
+- Working buffers of `Graphics` are kept per thread, so a new context does not allocate.
 - Closed shapes wind clockwise on screen. Cubics span at most 45 degrees of arc.
 - Colour names are JUCE's spelling (`grey`, not `gray`) and match case-insensitively.
 - Named values come from the W3C CSS Color Level 4 list, never from JUCE.
@@ -82,6 +87,9 @@ Dashes: the pattern carries on across subpaths; an odd list swaps on and off at 
 closed subpath's first and last dash are not merged; a dash without length is an upright dot.
 Arrowheads: every open subpath gets both, tip at the end point, base centred on the path; heads
 longer than the path share it.
+Graphics: `exclude_clip_region` is an even-odd clip path around the clip bounds, grown by one unit;
+the starting clip bounds are not recorded; the first fill is opaque black; nothing is drawn while
+the clip bounds are empty or the transform is singular; unmatched restores are errors, not panics.
 
 ## Gradient and fill notes
 `ColourGradient` keeps stops sorted by proportion, equal proportions in insertion order (a hard

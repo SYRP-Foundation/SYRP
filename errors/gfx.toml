@@ -41,3 +41,17 @@ title = "Colour text has a non-hex character"
 severity = "error"
 cause = "The strict colour parser found a character that is not a hexadecimal digit, such as a '#' prefix or a stray letter."
 fix = "Use only the digits 0-9 and a-f, with no prefix. Strip a leading '#' first, or use from_string_lenient."
+
+[[error]]
+code = "SYRP-GFX-0150"
+title = "No saved graphics state to restore"
+severity = "error"
+cause = "Graphics::restore_state was called more often than save_state, or while a transparency layer begun after the matching save_state is still open."
+fix = "Pair every save_state with one restore_state. End open transparency layers with end_transparency_layer first."
+
+[[error]]
+code = "SYRP-GFX-0151"
+title = "No transparency layer to end"
+severity = "error"
+cause = "Graphics::end_transparency_layer was called without an open begin_transparency_layer, or while a state saved inside the layer has not been restored."
+fix = "Pair every begin_transparency_layer with one end_transparency_layer, and restore states saved inside the layer before ending it."
