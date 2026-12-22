@@ -25,7 +25,20 @@ use super::model::Shared;
 /// If it outlives the graph, the nodes are its own and are dropped with it, so drop it on the
 /// message thread.
 ///
-/// Rendering is not part of this version yet: the output is silence.
+/// It renders in the precision it is prepared for; nodes without double precision are converted
+/// to and from it. The audio thread takes a new plan at the start of a block and never waits:
+/// a node whose runtime is in use elsewhere, as in
+/// [`with_runtime`](crate::ProcessorGraph::with_runtime), is silent for that block. So is the
+/// whole graph while it has no audio output node.
+///
+/// A node *sleeps*, which means it is not called, once its audio input has been exactly 0 for
+/// as long as its latency and [tail](Processor::tail) and its output was exactly 0 in the last
+/// block. The first other sample at its input wakes it. Nodes without an audio connection to
+/// their input, or with one for MIDI, never sleep. A processor that can sound by itself has to
+/// report [`Tail::Infinite`].
+///
+/// Each MIDI buffer in the graph holds 1,024 events and 16 KiB for one block. Events beyond
+/// that are dropped.
 /// ```
 /// # syrp_loop_api::ManualLoop::new().with_token(|mt| {
 /// use syrp_processors::{ProcessorGraph, ProcessorRuntime};
@@ -94,12 +107,25 @@ impl Processor for GraphProcessor {
         self.plan().map_or(Tail::None, |live| live.plan.tail())
     }
 
-    fn process(&mut self, io: &mut ProcessIo<'_>, _: &Params, _: &mut RtCtx<'_>) {
+    /// Clears the delay lines between the nodes, and every node that is not in use elsewhere.
+    fn reset(&mut self) {
+        if let Some(live) = self.plan() {
+            live.work.borrow_mut().reset();
+            for cell in live.cells.iter().flatten() {
+                if let Some(mut runtime) = cell.try_lock() {
+                    runtime.reset();
+                }
+            }
+        }
+    }
+
+    fn process(&mut self, io: &mut ProcessIo<'_>, _: &Params, rt: &mut RtCtx<'_>) {
         if let Some(plans) = &mut self.plans {
             // A new plan starts with a block, never within one.
-            plans.latest();
-        }
-        if let Some(mut audio) = io.audio_f32() {
+            let live = plans.latest();
+            let mut work = live.work.borrow_mut();
+            work.render(&live.plan, &live.cells, io, rt.play_head());
+        } else if let Some(mut audio) = io.audio_f32() {
             audio.fill(0.0);
         } else if let Some(mut audio) = io.audio_f64() {
             audio.fill(0.0);

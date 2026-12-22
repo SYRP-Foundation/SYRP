@@ -16,9 +16,10 @@ Plugin wrappers, `ParamTree`, `ProcessorGraph` and hosted plugins drive processo
 | `src/state.rs`; `tests/state.rs` | `save_state`, `load_state`, `with_state` (B7) |
 | `src/notify.rs`; `tests/notify.rs` | `ProcessorNotifier`, `ProcessorListener`, `DetailsChange` (B8) |
 | `src/graph/model.rs`; `tests/graph_model.rs` | `ProcessorGraph`: nodes and connections (WP-2.3-04 B1) |
-| `src/graph/io.rs`; `tests/graph_io.rs` | `IoNode`, the graph's layout, `GraphProcessor` (WP-2.3-04 B2; renders silence so far) |
+| `src/graph/io.rs`; `tests/graph_io.rs` | `IoNode`, the graph's layout, `GraphProcessor` (WP-2.3-04 B2) |
 | `src/graph/plan.rs`; `tests/graph_plan.rs`, `tests/golden/graph/` | `RenderPlan`: order, slots, delays (WP-2.3-04 B3, B4) |
 | `src/graph/compile.rs`; `tests/graph_compile.rs` | The compile worker, `CompileTicket`, plan handover (WP-2.3-04 B3) |
+| `src/graph/render.rs`, `work.rs`, `delay.rs`; `tests/graph_render.rs` | Rendering, sleep, delay lines (WP-2.3-04 B4, B5, B6) |
 | `src/error.rs`, `errors/processor.toml` | `ProcessorError`, `SYRP-PROCESSOR-0001` onwards; `GraphError` from 0100 |
 
 ## Ledger rows
@@ -75,6 +76,11 @@ All are juce_audio_processors_headless classes.
   holds may be locked only for moments off the audio thread, and the audio thread only ever tries.
 - Processors and plans are dropped on the message thread: removed cells wait in `Garbage` until no
   plan holds them, and old plans come back through the `Collector`. `dispatch_changes` empties both.
+- Rendering writes only to the plan's own `Work` and the host's block. It reads neither
+  `Shared::model` nor `Shared::compiler`. The host's outputs are written last, because they may
+  be the memory of its inputs.
+- A delay line belongs to a connection and a length. The next plan goes on with it if it has the
+  same one, so an edit does not interrupt the paths it leaves alone.
 - Nothing here names `syrp-ui`; `NodeHandle` and `EditorHost` stay in `syrp-plugin-api`.
 
 ## Thread affinity
@@ -94,8 +100,9 @@ experimental
 cargo syrp test --crate syrp-processors
 cargo syrp wp check WP-2.3-02
 ```
-`tests/process.rs`, `tests/bypass.rs` and `tests/smoothing.rs` install `syrp_rt::GuardedAllocator`: an allocation in a `process` call
-aborts the test binary.
+`tests/process.rs`, `tests/bypass.rs`, `tests/smoothing.rs`, `tests/graph_compile.rs` and
+`tests/graph_render.rs` install `syrp_rt::GuardedAllocator`: an allocation in a `process` call aborts
+the test binary.
 
 ## Open questions (Syrp's choice where JUCE's documentation is silent)
 - `enable_all_buses` brings a bus back with the set it last had, else the main bus's, else
@@ -116,6 +123,17 @@ aborts the test binary.
 - A graph's I/O nodes have the channels of the layout set on the graph. Its `GraphProcessor` accepts
   any layout with at most as many channels each way, by totals
   (`b2_layouts_with_at_most_the_graphs_channels_are_accepted_syrp_choice`).
+- A graph node sleeps once its audio input has been exactly 0 for its latency and tail and its
+  last output was exactly 0; any other input sample wakes it
+  (`b5_nodes_sleep_once_input_latency_and_tail_are_over_syrp_choice`). Nodes without audio input
+  or with MIDI input never sleep
+  (`b5_nodes_that_may_sound_by_themselves_never_sleep_syrp_choice`).
+- A graph node whose runtime is in use on another thread is silent for that block
+  (`b5_a_node_in_use_elsewhere_is_silent_for_the_block_syrp_choice`).
+- MIDI buffers in a graph hold 1024 events and 16 KiB per block; more events are dropped.
+- UMP does not pass through a graph (known gap); nodes and I/O nodes carry `MidiBuffer`s only.
+- If a graph's latency grows after its own runtime was prepared, bypassing the whole graph delays
+  by the prepared latency only, until the host prepares it again (known gap).
 - `dispatch_changes` is on a `ProcessorNotifier`, not on the runtime, which may be on the audio
   thread at the time. There is one notifier at a time.
 - Splitting a long block needs at most `param_change_capacity()` changes, 1024 events and

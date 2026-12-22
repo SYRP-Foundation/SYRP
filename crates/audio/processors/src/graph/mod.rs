@@ -4,12 +4,14 @@
 mod cell;
 mod compile;
 mod connection;
+mod delay;
 mod error;
 mod io;
 mod model;
 mod node;
 mod plan;
 mod render;
+mod work;
 
 pub use compile::CompileTicket;
 pub use connection::{Connection, NodeChannel, NodeId};
