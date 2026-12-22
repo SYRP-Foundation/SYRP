@@ -2,7 +2,8 @@
 //! `CoreAudioFormat` metadata, from files AudioToolbox writes (B3).
 #![cfg(target_os = "macos")]
 
-mod common;
+#[path = "common/mod.rs"]
+pub mod common;
 
 use std::io::Cursor;
 

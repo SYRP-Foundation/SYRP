@@ -2,7 +2,8 @@
 //! `CoreAudioFormat` against files AudioToolbox and `syrp-format-wav` write (B2, B3, B5).
 #![cfg(target_os = "macos")]
 
-mod common;
+#[path = "common/mod.rs"]
+pub mod common;
 
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
 
