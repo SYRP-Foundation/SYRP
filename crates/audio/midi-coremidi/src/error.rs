@@ -14,7 +14,7 @@ const OBJECT_NOT_FOUND: i32 = -10842;
 /// Errors from the CoreMIDI backend, catalogued in `errors/device.toml`.
 ///
 /// Failures reported by CoreMIDI carry its `OSStatus`. The contract's trait methods return the
-/// nearest [`DeviceError`] instead.
+/// nearest [`DeviceError`] instead; `CoreMidiDeviceType::take_error` has the original.
 /// ```
 /// use syrp_error::Diagnostic;
 /// use syrp_midi_coremidi::CoreMidiError;

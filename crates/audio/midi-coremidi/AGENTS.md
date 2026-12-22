@@ -1,35 +1,54 @@
 # syrp-midi-coremidi
 
 ## Purpose
-The CoreMIDI backend (master plan §6, `juce_audio_devices`) for macOS and iOS. This increment is
-its OS-neutral core, built and tested on every OS: `UmpDecoder` and `encode_message` (MIDI 1.0
-messages to and from the UMP words of CoreMIDI event lists), `HostClock` and `CoreMidiError`.
+The CoreMIDI backend (master plan §6, `juce_audio_devices`): `CoreMidiDeviceType` implements
+`syrp-device-api`'s `MidiDeviceType`, `MidiInput` and `MidiOutput` on macOS and iOS. Behaviour
+follows JUCE's documentation for MidiInput, MidiOutput and MidiDeviceInfo, and Apple's CoreMIDI
+documentation. Linux and Windows build only the OS-neutral core: `UmpDecoder`,
+`encode_message`, `HostClock` and `CoreMidiError`.
 
 ## Ledger rows
 juce_audio_devices/MidiInput, juce_audio_devices/MidiOutput
 
 ## Invariants
-- `src/event_list.rs` is the memory layout of `MIDIEventList`: packets of at most 64 words in
-  lists of at most 4 KiB. It holds the crate's `unsafe` code.
-- A message's timestamp is seconds on the host clock; a SysEx has the time of its last packet,
-  so timestamps never run backwards.
-- Bad input never stops the decoder: it drops the packet, goes on, and returns the first error.
-- An incoming SysEx is at most 16 MiB (Syrp's choice).
+- `src/apple.rs` holds every CoreMIDI call. `event_list.rs` (the `MIDIEventList` layout) and
+  `registry.rs` (what changed between two endpoint lists) are plain Rust with unit tests.
+- One CoreMIDI client per process, never disposed of (Apple's advice), made on its own thread,
+  which then runs a run loop so notifications do not depend on the application's threads.
+- Every setup notification leads to a new listing and a comparison; its content is ignored.
+  `Client::scan` orders the listings. The notification thread only ever tries that lock.
+- `DeviceId` is the endpoint's unique id in decimal. Once an endpoint disappears its `gone`
+  flag stays set, so ports open on it stay `Disconnected` even if the id comes back.
+- A message's timestamp is seconds on the host clock; a SysEx has the time of its last packet.
+- Bad input never stops an input: the packet is dropped and `take_error` reports it.
+- Sending puts packets of at most 64 words into lists of at most 4 KiB, at time 0 ("now").
 
 ## Thread affinity
-Any thread, but not the audio thread: `UmpDecoder` allocates one `MidiMessage` per message,
-since the contract's type owns its bytes. `encode_message` and `HostClock` do not allocate.
+Any thread, but not the audio thread. `MidiInputCallback::message` runs on CoreMIDI's
+high-priority receive thread, which allocates one `MidiMessage` per message (the contract's
+type owns its bytes). `stop` and drop do not wait for a delivery already running.
 
 ## Stability
 experimental
 
+## Dependencies
+- `objc2-core-midi` 0.3.2, `objc2-core-foundation` 0.3.2 (Zlib OR Apache-2.0 OR MIT) and
+  `block2` 0.6.2 (MIT), Apple targets only; no build script. `block2` is direct because
+  CoreMIDI's callbacks are blocks. Chosen over `coremidi` 0.9.2 (MIT) because they also expose
+  the UMP endpoint classes that B4 needs.
+
 ## How to test
 ```sh
 cargo syrp test --crate syrp-midi-coremidi
+cargo clippy -p syrp-midi-coremidi --all-targets --target aarch64-apple-darwin
 ```
+The second type-checks the Apple code from any OS. `tests/macos.rs` runs only on macOS, against
+the real MIDI server, and skips with a message if there is none.
 
 ## Known gaps
-- The device type and ports (B2), virtual ports (B3), and UMP endpoints with the loopback and
-  device-lab tests (B4, B5) are later increments of WP-2.2-12.
-- `DeviceError` has no "the OS refused" variant, so such failures become `NotOpen`. The contract
-  also has no group number: decoding merges all 16 groups and encoding uses group 0.
+- Virtual ports (B3), and UMP endpoints with the loopback and device-lab tests (B4, B5), are
+  later increments of WP-2.2-12.
+- `DeviceError` has no "the OS refused" variant, so such failures become `NotOpen`;
+  `take_error` has the `OSStatus`. The contract also has no group number: inputs merge all 16
+  groups and outputs send on group 0.
+- iOS is compile-checked only.

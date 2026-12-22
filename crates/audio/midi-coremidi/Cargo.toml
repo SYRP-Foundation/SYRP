@@ -18,8 +18,20 @@ syrp-device-api = { version = "0.0.1", path = "../../contracts/device-api" }
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
 syrp-midi = { version = "0.0.1", path = "../../contracts/midi" }
 
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+block2 = { version = "0.6.2", default-features = false, features = ["alloc"] }
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFRunLoop", "CFString"] }
+objc2-core-midi = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "MIDIServices",
+  "block2",
+  "objc2",
+  "objc2-core-foundation",
+] }
+
 [dev-dependencies]
 proptest = { version = "1.5", default-features = false, features = ["std"] }
+syrp-loop-api = { version = "0.0.1", path = "../../contracts/loop-api" }
 
 [lints]
 workspace = true
