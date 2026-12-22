@@ -35,6 +35,7 @@ struct Inner {
     options: FontOptions,
     collection: FontCollection,
     found: OnceLock<Option<FontMatch>>,
+    metrics: OnceLock<TypefaceMetrics>,
 }
 
 impl Font {
@@ -61,6 +62,7 @@ impl Font {
             options,
             collection: collection.clone(),
             found: OnceLock::new(),
+            metrics: OnceLock::new(),
         }))
     }
 
@@ -110,7 +112,8 @@ impl Font {
         self.found().map_or(&[], FontMatch::variations)
     }
 
-    /// The typeface's metrics, of the kind the options ask for.
+    /// The typeface's metrics, of the kind the options ask for, with the
+    /// [`variations`](Self::variations) applied.
     /// ```
     /// # fn f(font: &syrp_text::Font) {
     /// let line_gap = font.metrics().line_gap() * font.height();
@@ -118,8 +121,8 @@ impl Font {
     /// ```
     pub fn metrics(&self) -> TypefaceMetrics {
         let kind = self.options().metrics_kind();
-        self.typeface()
-            .map_or(NO_TYPEFACE, |face| face.metrics(kind))
+        let metrics = |found: &FontMatch| found.typeface().metrics_at(kind, found.variations());
+        *(self.0.metrics).get_or_init(|| self.found().map_or(NO_TYPEFACE, metrics))
     }
 
     /// The height in pixels, from the top of the ascent to the bottom of the descent.
@@ -282,6 +285,7 @@ impl Font {
             options,
             collection: self.0.collection.clone(),
             found: self.0.found.clone(),
+            metrics: self.0.metrics.clone(),
         }))
     }
 
@@ -289,15 +293,29 @@ impl Font {
     pub(crate) fn fallback_style(&self) -> &str {
         match self.options().typeface() {
             Some(face) => face.style(),
+            // As for the font's own typeface.
+            None if !self.options().variations().is_empty() => "Regular",
             None => self.options().style(),
         }
+    }
+
+    /// A fallback face with this font's own settings on top of those that make up the style.
+    pub(crate) fn varied(&self, found: FontMatch) -> FontMatch {
+        let requested = self.options().variations();
+        if requested.is_empty() {
+            return found;
+        }
+        // The last setting of an axis counts.
+        let settings = [found.variations(), requested].concat();
+        let settings = found.typeface().supported(&settings);
+        FontMatch::new(found.typeface().clone(), settings)
     }
 
     fn style_has(&self, word: &str) -> bool {
         self.options().style().to_lowercase().contains(word)
     }
 
-    fn found(&self) -> Option<&FontMatch> {
+    pub(crate) fn found(&self) -> Option<&FontMatch> {
         let find = || {
             let Inner {
                 options,

@@ -8,7 +8,7 @@ use icu_properties::props::{DefaultIgnorableCodePoint, EmojiPresentation, Script
 use icu_properties::{CodePointMapData, CodePointSetData, PropertyNamesShort};
 use icu_segmenter::GraphemeClusterSegmenter;
 
-use crate::{Font, FontTag, Typeface};
+use crate::{Font, FontMatch, FontTag, Typeface};
 
 /// Asks for the text form of the character before it.
 const TEXT_SELECTOR: char = '\u{FE0E}';
@@ -20,8 +20,8 @@ const EMOJI_SELECTOR: char = '\u{FE0F}';
 /// ```no_run
 /// use syrp_text::{FallbackResolver, Font, FontOptions};
 /// let font = Font::new(FontOptions::new().with_fallbacks(["Noto Sans JP"]));
-/// for (range, face) in FallbackResolver::resolve(&font, "Tempo テンポ", Some("ja")) {
-///     println!("bytes {range:?} use {}", face.family());
+/// for (range, found) in FallbackResolver::resolve(&font, "Tempo テンポ", Some("ja")) {
+///     println!("bytes {range:?} use {}", found.typeface().family());
 /// }
 /// ```
 #[derive(Clone, Copy, Debug, Default)]
@@ -48,6 +48,10 @@ impl FallbackResolver {
     /// before them, or after them at the start. Neighbouring clusters with the same typeface
     /// are one run.
     ///
+    /// Each typeface comes with the settings to draw it with, when it is variable: those that
+    /// give the font's style, and those of
+    /// [`FontOptions::with_variation`](crate::FontOptions::with_variation) for the axes it has.
+    ///
     /// With fallback turned off in the font's options, everything is one run of the font's own
     /// typeface. `locale` is a language tag such as `ja` or `zh-TW`, and tells apart languages
     /// that share a script.
@@ -64,25 +68,25 @@ impl FallbackResolver {
         font: &Font,
         text: &str,
         locale: Option<&str>,
-    ) -> impl Iterator<Item = (Range<usize>, Typeface)> + use<> {
+    ) -> impl Iterator<Item = (Range<usize>, FontMatch)> + use<> {
         runs(font, text, locale).into_iter()
     }
 }
 
-fn runs(font: &Font, text: &str, locale: Option<&str>) -> Vec<(Range<usize>, Typeface)> {
+fn runs(font: &Font, text: &str, locale: Option<&str>) -> Vec<(Range<usize>, FontMatch)> {
     if text.is_empty() {
         return Vec::new();
     }
-    let Some(primary) = font.typeface() else {
+    let Some(primary) = font.found() else {
         return Vec::new();
     };
     // The usual case needs no segmentation.
-    if !font.options().fallback_enabled() || covers(primary, text) {
+    if !font.options().fallback_enabled() || covers(primary.typeface(), text) {
         return vec![(0..text.len(), primary.clone())];
     }
 
     let mut candidates = Candidates::new(font, locale);
-    let mut runs: Vec<(Range<usize>, Typeface)> = Vec::new();
+    let mut runs: Vec<(Range<usize>, FontMatch)> = Vec::new();
     let mut script = first_script(text);
     let mut start = 0;
     for end in GraphemeClusterSegmenter::new().segment_str(text).skip(1) {
@@ -92,7 +96,7 @@ fn runs(font: &Font, text: &str, locale: Option<&str>) -> Vec<(Range<usize>, Typ
         let current = runs.last().map(|(_, face)| face.clone());
         let face = match current {
             Some(face) if invisible => face,
-            _ if covers(primary, cluster) => primary.clone(),
+            _ if covers(primary.typeface(), cluster) => primary.clone(),
             _ => (candidates.find(cluster, script).unwrap_or(primary)).clone(),
         };
         match runs.last_mut() {
@@ -108,9 +112,9 @@ fn runs(font: &Font, text: &str, locale: Option<&str>) -> Vec<(Range<usize>, Typ
 struct Candidates<'a> {
     font: &'a Font,
     locale: Option<&'a str>,
-    preferred: Option<Vec<Typeface>>,
-    scripts: HashMap<Script, Vec<Typeface>>,
-    emoji: Option<Option<Typeface>>,
+    preferred: Option<Vec<FontMatch>>,
+    scripts: HashMap<Script, Vec<FontMatch>>,
+    emoji: Option<Option<FontMatch>>,
 }
 
 impl<'a> Candidates<'a> {
@@ -124,18 +128,21 @@ impl<'a> Candidates<'a> {
         }
     }
 
-    fn find(&mut self, cluster: &str, script: Option<Script>) -> Option<&Typeface> {
+    fn find(&mut self, cluster: &str, script: Option<Script>) -> Option<&FontMatch> {
         let (font, locale) = (self.font, self.locale);
         let (fonts, style) = (font.collection(), font.fallback_style());
         let preferred = self.preferred.get_or_insert_with(|| {
             let names = font.options().fallbacks().iter();
             let found = names.filter_map(|name| fonts.find(name, style));
-            found.map(|found| found.typeface().clone()).collect()
+            found.map(|found| font.varied(found)).collect()
         });
         let script = script.unwrap_or(Script::Common);
-        let scripted = (self.scripts.entry(script))
-            .or_insert_with(|| fonts.script_faces(script_tag(script), locale, style));
-        let emoji = self.emoji.get_or_insert_with(|| fonts.emoji_face(style));
+        let scripted = self.scripts.entry(script).or_insert_with(|| {
+            let found = fonts.script_faces(script_tag(script), locale, style);
+            found.into_iter().map(|found| font.varied(found)).collect()
+        });
+        let emoji = (self.emoji)
+            .get_or_insert_with(|| fonts.emoji_face(style).map(|found| font.varied(found)));
 
         let (before, after) = if is_emoji(cluster) {
             (emoji.as_ref(), None)
@@ -144,7 +151,7 @@ impl<'a> Candidates<'a> {
         };
         (preferred.iter().chain(before).chain(scripted.iter()))
             .chain(after)
-            .find(|face| covers(face, cluster))
+            .find(|found| covers(found.typeface(), cluster))
     }
 }
 

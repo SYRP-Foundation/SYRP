@@ -2,7 +2,9 @@
 //! [`TypefaceMetrics`] and the rules that choose them from a font's tables.
 
 use skrifa::FontRef;
+use skrifa::instance::NormalizedCoord;
 use skrifa::raw::tables::os2::SelectionFlags;
+use skrifa::raw::types::Tag;
 use skrifa::raw::{ReadError, TableProvider};
 
 /// Which of a font's several ascent and descent values to use.
@@ -152,23 +154,41 @@ pub(crate) struct MetricsTable {
 }
 
 impl MetricsTable {
-    pub(crate) fn read(font: &FontRef<'_>, units_per_em: u16) -> Result<Self, ReadError> {
+    /// The metrics at a place in the font's design space; no coordinates mean the default one.
+    pub(crate) fn read(
+        font: &FontRef<'_>,
+        units_per_em: u16,
+        coords: &[NormalizedCoord],
+    ) -> Result<Self, ReadError> {
+        let mvar = font.mvar().ok().filter(|_| !coords.is_empty());
+        let delta = |tag: &[u8; 4]| {
+            let delta = (mvar.as_ref()).and_then(|t| t.metric_delta(Tag::new(tag), coords));
+            delta.map_or(0, |delta| delta.to_i32())
+        };
+        // OpenType defines these three for the OS/2 typo values. `hhea` has no variations of its
+        // own, and describes the same line.
+        let line = Vertical {
+            ascent: delta(b"hasc"),
+            descent: delta(b"hdsc"),
+            line_gap: delta(b"hlgp"),
+        };
         let hhea = font.hhea()?;
         let hhea = Vertical {
-            ascent: hhea.ascender().to_i16().into(),
-            descent: hhea.descender().to_i16().into(),
-            line_gap: hhea.line_gap().to_i16().into(),
+            ascent: i32::from(hhea.ascender().to_i16()) + line.ascent,
+            descent: i32::from(hhea.descender().to_i16()) + line.descent,
+            line_gap: i32::from(hhea.line_gap().to_i16()) + line.line_gap,
         };
         // A font without a readable OS/2 table still has its hhea values.
         let os2 = font.os2().ok();
         let typo = os2.as_ref().map(|os2| Vertical {
-            ascent: os2.s_typo_ascender().into(),
-            descent: os2.s_typo_descender().into(),
-            line_gap: os2.s_typo_line_gap().into(),
+            ascent: i32::from(os2.s_typo_ascender()) + line.ascent,
+            descent: i32::from(os2.s_typo_descender()) + line.descent,
+            line_gap: i32::from(os2.s_typo_line_gap()) + line.line_gap,
         });
         // Windows GDI's external leading: the part of the hhea line that the win box leaves.
         let win = os2.as_ref().map(|os2| {
-            let (ascent, descent) = (os2.us_win_ascent().into(), os2.us_win_descent().into());
+            let ascent = i32::from(os2.us_win_ascent()) + delta(b"hcla");
+            let descent = i32::from(os2.us_win_descent()) + delta(b"hcld");
             let line = hhea.ascent - hhea.descent + hhea.line_gap;
             Vertical {
                 ascent,
