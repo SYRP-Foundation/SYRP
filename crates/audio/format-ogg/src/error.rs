@@ -60,6 +60,10 @@ pub enum OggError {
 }
 
 impl OggError {
+    pub(crate) const fn header(reason: &'static str) -> Self {
+        Self::BadHeader { reason }
+    }
+
     pub(crate) const fn unsupported(reason: &'static str) -> Self {
         Self::Unsupported { reason }
     }

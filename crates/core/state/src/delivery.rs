@@ -99,6 +99,7 @@ impl Store {
         {
             let mut inner = rc.borrow_mut();
             inner.capture(); // a `*_with_undo` call takes its own records first
+            inner.mute = None; // what listeners do from here on is their own change
             if inner.delivering {
                 return;
             }
