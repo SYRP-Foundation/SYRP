@@ -1,0 +1,22 @@
+[package]
+name = "syrp-plugin-list"
+description = "Plugin descriptions, the known-plugin list and the plugin-format trait: the data side of plugin scanning."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "AGPL-3.0-only OR BUSL-1.1"
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[package.metadata.syrp]
+layer = "L3"
+wp = "WP-2.3-05"
+
+[dependencies]
+syrp-error = { version = "0.0.1", path = "../../foundation/error" }
+syrp-plugin-api = { version = "0.0.1", path = "../../contracts/plugin-api" }
+syrp-sys = { version = "0.0.1", path = "../../core/sys" }
+
+[lints]
+workspace = true
