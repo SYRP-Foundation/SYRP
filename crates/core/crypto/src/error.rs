@@ -32,6 +32,11 @@ pub enum CryptoError {
     InvalidCiphertext,
     /// A buffer could not grow to hold its padding (`SYRP-CRYPTO-0004`).
     OutOfMemory,
+    /// Text is not an [`RsaKey`](crate::RsaKey) (`SYRP-CRYPTO-0005`).
+    InvalidKeyText,
+    /// An [`RsaKey`](crate::RsaKey) that is not valid was used, or it was applied to a negative
+    /// value (`SYRP-CRYPTO-0006`).
+    InvalidRsaOperation,
 }
 
 impl From<IoError> for CryptoError {
@@ -52,6 +57,12 @@ impl fmt::Display for CryptoError {
                 f.write_str("the data is not Blowfish output for this key: bad length or padding")
             }
             Self::OutOfMemory => f.write_str("out of memory for the encrypted buffer"),
+            Self::InvalidKeyText => f.write_str(
+                "the text is not an RSA key: expected two hexadecimal numbers joined by a comma",
+            ),
+            Self::InvalidRsaOperation => {
+                f.write_str("RSA needs a valid key and a value that is not negative")
+            }
         }
     }
 }
@@ -72,6 +83,8 @@ impl Diagnostic for CryptoError {
             Self::InvalidKeyLength { .. } => "SYRP-CRYPTO-0002",
             Self::InvalidCiphertext => "SYRP-CRYPTO-0003",
             Self::OutOfMemory => "SYRP-CRYPTO-0004",
+            Self::InvalidKeyText => "SYRP-CRYPTO-0005",
+            Self::InvalidRsaOperation => "SYRP-CRYPTO-0006",
         })
     }
 }

@@ -4,10 +4,11 @@
 //!
 //! - [`Md5`], [`Sha256`] and [`Whirlpool`]: message digests of bytes, text and streams.
 //! - [`BlowFish`]: the Blowfish block cipher, on single blocks and padded buffers.
+//! - [`Primes`] and [`RsaKey`]: prime numbers, and raw RSA for key files.
 //! - [`CryptoError`]: the error type, with `SYRP-CRYPTO-*` codes.
 //!
 //! These exist to read and write data that JUCE applications already use. MD5 and Blowfish are
-//! obsolete: use them for compatibility, not to protect new data. Nothing here is real-time
+//! obsolete and the RSA is unpadded: use them for compatibility, not to protect new data. Nothing here is real-time
 //! safe or promises constant-time execution.
 //!
 //! ```
@@ -19,7 +20,12 @@
 mod blowfish;
 mod error;
 mod hash;
+mod primes;
+mod random_bits;
+mod rsa;
 
 pub use blowfish::BlowFish;
 pub use error::CryptoError;
 pub use hash::{Md5, Sha256, Whirlpool};
+pub use primes::Primes;
+pub use rsa::RsaKey;

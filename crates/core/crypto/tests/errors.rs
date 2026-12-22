@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
 //! B6: every error has a code in the catalogue.
 
-use syrp_crypto::{BlowFish, CryptoError};
+use syrp_crypto::{BlowFish, CryptoError, RsaKey};
 use syrp_error::Diagnostic;
 use syrp_io::{IoError, IoErrorKind};
 
@@ -17,6 +17,8 @@ fn b6_every_error_code_is_catalogued() {
         BlowFish::new(&[]).unwrap_err(),
         CryptoError::InvalidCiphertext,
         CryptoError::OutOfMemory,
+        RsaKey::from_string("").unwrap_err(),
+        RsaKey::default().apply_to_value(&mut 1.into()).unwrap_err(),
     ];
     let emitted: Vec<&str> = errors.iter().map(|e| e.code().as_str()).collect();
     assert_eq!(codes, emitted);
