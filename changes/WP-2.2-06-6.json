@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-06", "kind": "added", "summary": "syrp-devices: AudioDeviceManager saves the chosen devices and settings with create_state_xml and restores them in initialise."}

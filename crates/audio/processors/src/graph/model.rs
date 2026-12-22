@@ -17,8 +17,9 @@ use syrp_thread::{JobStatus, ThreadPool, ThreadPoolOptions};
 use super::cell::{NodeCell, NodeRuntime};
 use super::compile::{CompileTicket, Compiler, Garbage, Job, Snapshot};
 use super::io::default_layout;
+use super::listen::Listeners;
 use super::plan::RenderPlan;
-use super::{Connection, GraphError, GraphNode, GraphProcessor, IoNode, NodeId};
+use super::{Connection, GraphError, GraphEvent, GraphNode, GraphProcessor, IoNode, NodeId};
 use crate::{DetailsChange, ProcessorListener, ProcessorNotifier, ProcessorRuntime};
 
 /// A node, with its runtime unless it is an I/O node.
@@ -26,6 +27,8 @@ use crate::{DetailsChange, ProcessorListener, ProcessorNotifier, ProcessorRuntim
 struct Entry {
     info: GraphNode,
     cell: Option<Arc<NodeCell>>,
+    /// Differs from that of every other node the graph has or had, also of one with the same id.
+    serial: u64,
 }
 
 /// The nodes and connections.
@@ -39,11 +42,14 @@ pub(super) struct Model {
     /// Goes up with every edit that calls for a new plan.
     revision: u64,
     /// The last plan that was compiled.
-    pub(super) plan: Option<Arc<RenderPlan>>,
+    plan: Option<Arc<RenderPlan>>,
+    /// What to tell the listeners, if there are any.
+    pub(super) events: Vec<GraphEvent>,
+    pub(super) has_listeners: bool,
 }
 
 impl Model {
-    fn unused_id(&self) -> NodeId {
+    pub(super) fn unused_id(&self) -> NodeId {
         let last = self.used.last().map_or(0, |id| id.get());
         // After the highest id there is, it takes a search for a gap.
         let mut candidates = last.checked_add(1).into_iter().chain(1..=u64::MAX);
@@ -52,9 +58,65 @@ impl Model {
     }
 
     fn insert(&mut self, info: GraphNode, cell: Option<Arc<NodeCell>>) {
-        self.used.insert(info.id());
-        self.nodes.insert(info.id(), Entry { info, cell });
+        let id = info.id();
         self.touch();
+        let serial = self.revision;
+        self.used.insert(id);
+        self.nodes.insert(id, Entry { info, cell, serial });
+        self.note(GraphEvent::NodeAdded(id));
+    }
+
+    /// The caller drops the runtime where that is safe.
+    fn remove(&mut self, id: NodeId) -> Option<Entry> {
+        self.retain_connections(|_, c| !c.touches(id));
+        let removed = self.nodes.remove(&id)?;
+        self.touch();
+        self.note(GraphEvent::NodeRemoved(id));
+        Some(removed)
+    }
+
+    fn connect(&mut self, c: Connection) -> Result<(), GraphError> {
+        self.check(c)?;
+        self.connections.insert(c);
+        self.touch();
+        self.note(GraphEvent::Connected(c));
+        Ok(())
+    }
+
+    fn retain_connections(&mut self, keep: impl Fn(&Model, Connection) -> bool) -> usize {
+        let connections = std::mem::take(&mut self.connections);
+        let (kept, gone): (_, BTreeSet<_>) = connections.into_iter().partition(|c| keep(self, *c));
+        self.connections = kept;
+        for c in &gone {
+            self.touch();
+            self.note(GraphEvent::Disconnected(*c));
+        }
+        gone.len()
+    }
+
+    fn disconnect(&mut self, c: Connection) -> bool {
+        let removed = self.connections.remove(&c);
+        if removed {
+            self.touch();
+            self.note(GraphEvent::Disconnected(c));
+        }
+        removed
+    }
+
+    fn note(&mut self, event: GraphEvent) {
+        if self.has_listeners {
+            self.events.push(event);
+        }
+    }
+
+    pub(super) fn set_plan(&mut self, plan: Arc<RenderPlan>) {
+        let latency = |plan: &RenderPlan| plan.latency_samples();
+        let (old, new) = (self.plan.as_deref().map_or(0, latency), latency(&plan));
+        self.plan = Some(plan);
+        self.note(GraphEvent::PlanCompiled);
+        if old != new {
+            self.note(GraphEvent::LatencyChanged(new));
+        }
     }
 
     fn touch(&mut self) {
@@ -133,7 +195,6 @@ impl Model {
 }
 
 /// What a graph shares with its processor.
-#[derive(Debug)]
 pub(super) struct Shared {
     /// Locked before `model` where both are needed.
     compiler: Mutex<Compiler>,
@@ -211,14 +272,18 @@ pub struct ProcessorGraph {
     /// dropped first and waits for its worker: otherwise that could be the last to hold the
     /// nodes, and would drop them on its own thread.
     pool: Option<ThreadPool>,
-    shared: Arc<Shared>,
+    pub(super) shared: Arc<Shared>,
+    pub(super) listeners: Listeners,
     /// Not `Send`, which keeps the graph on the message thread.
     watched: BTreeMap<NodeId, Watched>,
 }
 
 /// A processor node's notifier, and what it said last.
 struct Watched {
-    notifier: ProcessorNotifier,
+    /// The [`Entry::serial`] of the node.
+    serial: u64,
+    /// `None` if the runtime came with one made elsewhere.
+    notifier: Option<ProcessorNotifier>,
     news: Rc<Cell<Option<DetailsChange>>>,
 }
 
@@ -249,6 +314,8 @@ impl ProcessorGraph {
             used: BTreeSet::new(),
             revision: 1,
             plan: None,
+            events: Vec::new(),
+            has_listeners: false,
         };
         Self {
             shared: Arc::new(Shared {
@@ -258,6 +325,7 @@ impl ProcessorGraph {
                 has_processor: AtomicBool::new(false),
                 compiled: AtomicU64::new(0),
             }),
+            listeners: Listeners::default(),
             pool: None,
             watched: BTreeMap::new(),
         }
@@ -397,15 +465,44 @@ impl ProcessorGraph {
         id
     }
 
-    fn insert(&mut self, mt: &MessageThread<'_>, id: NodeId, runtime: Box<dyn NodeRuntime>) {
-        if let Some(notifier) = runtime.notifier(mt) {
-            let news = Rc::new(Cell::new(None));
-            notifier.add_listener(mt, Watch(Rc::clone(&news)));
-            self.watched.insert(id, Watched { notifier, news });
-        }
+    pub(super) fn insert(
+        &mut self,
+        mt: &MessageThread<'_>,
+        id: NodeId,
+        runtime: Box<dyn NodeRuntime>,
+    ) {
         let info = GraphNode::new_processor(id, runtime.facts());
         let cell = Arc::new(NodeCell::new(runtime));
         self.shared.model().insert(info, Some(cell));
+        self.watch_new_nodes(mt);
+    }
+
+    /// Takes the notifiers of nodes that have come since the last call, and drops those of
+    /// nodes that are gone.
+    pub(super) fn watch_new_nodes(&mut self, mt: &MessageThread<'_>) {
+        let model = self.shared.model();
+        let serial = |id: &NodeId| Some(model.nodes.get(id)?.serial);
+        self.watched
+            .retain(|id, watched| serial(id) == Some(watched.serial));
+        let new = model.nodes.iter();
+        let new = new.filter(|(id, _)| !self.watched.contains_key(id));
+        let new: Vec<_> = new
+            .filter_map(|(id, node)| Some((*id, node.serial, node.cell.clone()?)))
+            .collect();
+        drop(model);
+        for (id, serial, cell) in new {
+            let news = Rc::new(Cell::new(None));
+            let notifier = cell.lock().notifier(mt);
+            if let Some(notifier) = &notifier {
+                notifier.add_listener(mt, Watch(Rc::clone(&news)));
+            }
+            let watched = Watched {
+                serial,
+                notifier,
+                news,
+            };
+            self.watched.insert(id, watched);
+        }
     }
 
     /// Adds a node for one of the graph's own inputs or outputs.
@@ -438,11 +535,9 @@ impl ProcessorGraph {
     #[doc(alias = "removeNode")]
     pub fn remove(&mut self, _: &MessageThread<'_>, id: NodeId) -> bool {
         let mut model = self.shared.model();
-        let Some(removed) = model.nodes.remove(&id) else {
+        let Some(removed) = model.remove(id) else {
             return false;
         };
-        model.connections.retain(|c| !c.touches(id));
-        model.touch();
         drop(model);
         self.watched.remove(&id);
         // A plan may still hold it.
@@ -568,11 +663,7 @@ impl ProcessorGraph {
     /// ```
     #[doc(alias = "addConnection")]
     pub fn connect(&mut self, _: &MessageThread<'_>, c: Connection) -> Result<(), GraphError> {
-        let mut model = self.shared.model();
-        model.check(c)?;
-        model.connections.insert(c);
-        model.touch();
-        Ok(())
+        self.shared.model().connect(c)
     }
 
     /// What [`connect`](Self::connect) would answer, without connecting anything.
@@ -605,12 +696,7 @@ impl ProcessorGraph {
     /// ```
     #[doc(alias = "removeConnection")]
     pub fn disconnect(&mut self, _: &MessageThread<'_>, c: Connection) -> bool {
-        let mut model = self.shared.model();
-        let removed = model.connections.remove(&c);
-        if removed {
-            model.touch();
-        }
-        removed
+        self.shared.model().disconnect(c)
     }
 
     /// Removes every connection to and from a node, and returns how many there were.
@@ -621,7 +707,8 @@ impl ProcessorGraph {
     /// # }
     /// ```
     pub fn disconnect_node(&mut self, _: &MessageThread<'_>, id: NodeId) -> usize {
-        self.retain_connections(|_, c| !c.touches(id))
+        let mut model = self.shared.model();
+        model.retain_connections(|_, c| !c.touches(id))
     }
 
     /// Removes the connections whose channels a layout change took away, and returns how many
@@ -633,20 +720,8 @@ impl ProcessorGraph {
     /// # });
     /// ```
     pub fn remove_illegal_connections(&mut self, _: &MessageThread<'_>) -> usize {
-        self.retain_connections(|model, c| model.check_ends(c).is_ok())
-    }
-
-    fn retain_connections(&mut self, keep: impl Fn(&Model, Connection) -> bool) -> usize {
         let mut model = self.shared.model();
-        let mut connections = std::mem::take(&mut model.connections);
-        let before = connections.len();
-        connections.retain(|c| keep(&model, *c));
-        let removed = before - connections.len();
-        model.connections = connections;
-        if removed > 0 {
-            model.touch();
-        }
-        removed
+        model.retain_connections(|model, c| model.check_ends(c).is_ok())
     }
 
     /// Whether something has changed since the last plan, so that it takes another compile to
@@ -753,7 +828,8 @@ impl ProcessorGraph {
     ///
     /// It has each node's [`notifier`](Self::notifier) tell its listeners what changed. A node
     /// whose latency or tail has changed makes the graph [need a compile](Self::needs_compile).
-    /// Plans and nodes that the audio thread no longer uses are dropped.
+    /// Plans and nodes that the audio thread no longer uses are dropped. The graph's own
+    /// [listeners](Self::add_listener) hear what has happened to it.
     /// ```
     /// # fn f(graph: &mut syrp_processors::ProcessorGraph, mt: &syrp_loop_api::MessageThread<'_>) {
     /// graph.dispatch_changes(mt);
@@ -761,8 +837,11 @@ impl ProcessorGraph {
     /// # }
     /// ```
     pub fn dispatch_changes(&mut self, mt: &MessageThread<'_>) {
+        self.watch_new_nodes(mt);
         for (id, watched) in &self.watched {
-            watched.notifier.dispatch_changes(mt);
+            if let Some(notifier) = &watched.notifier {
+                notifier.dispatch_changes(mt);
+            }
             let Some(news) = watched.news.take() else {
                 continue;
             };
@@ -781,6 +860,8 @@ impl ProcessorGraph {
             }
         }
         self.collect_garbage();
+        let events = std::mem::take(&mut self.shared.model().events);
+        self.listeners.call(mt, &events);
     }
 
     fn collect_garbage(&self) {
@@ -801,7 +882,7 @@ impl ProcessorGraph {
     /// ```
     #[must_use]
     pub fn notifier(&self, id: NodeId) -> Option<&ProcessorNotifier> {
-        Some(&self.watched.get(&id)?.notifier)
+        self.watched.get(&id)?.notifier.as_ref()
     }
 
     /// Every connection, in their sort order.

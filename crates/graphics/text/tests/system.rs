@@ -28,7 +28,8 @@ fn covers(text: &str, locale: &str) {
         return;
     };
     let font = Font::new(FontOptions::new());
-    for (range, face) in FallbackResolver::resolve(&font, text, Some(locale)) {
+    for (range, found) in FallbackResolver::resolve(&font, text, Some(locale)) {
+        let face = found.typeface();
         let (part, name) = (&text[range], face.family());
         assert!(
             face.has_glyphs_for(part),

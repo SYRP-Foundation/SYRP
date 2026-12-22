@@ -10,7 +10,7 @@
 //! - [`device`]: [`Device`], which finds other devices and answers them.
 //! - [`message`]: [`Message`], the MIDI-CI messages, with their parser and writer.
 //! - [`profile`]: the states of profiles, and the trait that decides about them.
-//! - [`property`]: the headers of property exchange.
+//! - [`property`]: property exchange: headers, results and the trait that answers requests.
 //! - [`encoding`]: the 7-bit encodings that message fields and property bodies use.
 //!
 //! ```

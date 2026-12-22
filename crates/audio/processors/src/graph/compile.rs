@@ -1,19 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
 //! Compiling: preparing nodes, building the plan and handing it to the audio thread.
 
+use std::cell::RefCell;
 use std::fmt;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-use syrp_audio_api::ProcessConfig;
+use syrp_audio_api::{Precision, ProcessConfig};
 use syrp_rt::{Collector, HandoffReader, RtHandoff};
 use syrp_thread::WaitableEvent;
 
 use super::cell::NodeCell;
 use super::model::Shared;
 use super::plan::{PlanNode, RenderPlan};
+use super::work::{KeptLines, Work};
 use super::{Connection, GraphError, NodeId};
+use crate::ProcessorError;
 
 /// How many plans the audio thread can replace between two collections. When they pile up it
 /// keeps the plan it has until the message thread collects.
@@ -31,14 +34,17 @@ pub(super) struct Snapshot {
 pub(super) struct LivePlan {
     pub(super) plan: Arc<RenderPlan>,
     /// In the plan's order; `None` for I/O nodes.
-    #[expect(dead_code, reason = "rendering comes with the next increment")]
     pub(super) cells: Vec<Option<Arc<NodeCell>>>,
+    /// The thread that renders the plan has it to itself.
+    pub(super) work: RefCell<Work>,
 }
 
 /// The side of the graph that compiles, locked for as long as a compile takes.
 pub(super) struct Compiler {
     /// What the graph's processor is prepared for.
     config: Option<ProcessConfig>,
+    /// The last plan's delay lines, for the next plan to go on with.
+    lines: KeptLines,
     writer: Option<RtHandoff<LivePlan>>,
 }
 
@@ -46,6 +52,7 @@ impl Compiler {
     pub(super) fn new() -> Self {
         Self {
             config: None,
+            lines: KeptLines::new(Precision::Single),
             writer: None,
         }
     }
@@ -56,13 +63,18 @@ impl Compiler {
             return Ok(());
         }
         let live = self.build(shared, snapshot)?;
-        if let Some(writer) = &self.writer {
+        if let (Some(writer), Some(live)) = (&self.writer, live) {
             writer.publish(Box::new(live));
         }
         Ok(())
     }
 
-    fn build(&self, shared: &Shared, snapshot: Snapshot) -> Result<LivePlan, GraphError> {
+    /// The plan is live only if there is something to prepare it for.
+    fn build(
+        &mut self,
+        shared: &Shared,
+        snapshot: Snapshot,
+    ) -> Result<Option<LivePlan>, GraphError> {
         let (mut nodes, mut cells) = (Vec::new(), Vec::new());
         for (mut node, cell) in snapshot.nodes {
             if let (Some(config), Some(cell)) = (&self.config, &cell)
@@ -81,11 +93,15 @@ impl Compiler {
         let plan = Arc::new(RenderPlan::new(&nodes, &snapshot.connections));
         let index = |id: NodeId| nodes.binary_search_by_key(&id, |n| n.id).ok();
         let in_order = plan.nodes.iter();
-        let live = LivePlan {
-            cells: in_order.map(|n| cells[index(n.node.id)?].clone()).collect(),
-            plan: Arc::clone(&plan),
+        let live = match &self.config {
+            Some(config) => Some(LivePlan {
+                cells: in_order.map(|n| cells[index(n.node.id)?].clone()).collect(),
+                work: RefCell::new(Work::new(&plan, config, &mut self.lines)?),
+                plan: Arc::clone(&plan),
+            }),
+            None => None,
         };
-        shared.model().plan = Some(plan);
+        shared.model().set_plan(plan);
         shared.compiled.store(snapshot.revision, Ordering::Relaxed);
         Ok(live)
     }
@@ -107,12 +123,15 @@ impl Shared {
         let mut compiler = self.compiler();
         compiler.writer = None;
         compiler.config = Some(*config);
+        compiler.lines = KeptLines::new(config.precision());
         let snapshot = self.model().snapshot();
         for (_, cell) in &snapshot.nodes {
             cell.iter().for_each(|cell| cell.needs_prepare());
         }
         let live = compiler.build(self, snapshot);
         let live = live.inspect_err(|_| compiler.config = None)?;
+        // It is there: `build` had a configuration.
+        let live = live.ok_or(GraphError::Processor(ProcessorError::NotPrepared))?;
         let defer = self.garbage().collector.handle(REPLACED_PLANS);
         let (writer, reader) = RtHandoff::new(Box::new(live), defer);
         compiler.writer = Some(writer);
@@ -123,6 +142,7 @@ impl Shared {
     pub(super) fn unprepare(&self) {
         let mut compiler = self.compiler();
         (compiler.config, compiler.writer) = (None, None);
+        compiler.lines = KeptLines::new(Precision::Single);
     }
 }
 

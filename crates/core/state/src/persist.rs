@@ -108,6 +108,7 @@ pub fn to_xml(store: &Store, node: &NodeRef) -> Result<XmlElement, StateError> {
 // parsing separate so even a malformed last entry cannot leave partial nodes in the store.
 pub(crate) struct Entry {
     pub(crate) ty: Identifier,
+    /// In the order they count as added in, without duplicates.
     pub(crate) props: Vec<(Identifier, Var)>,
     pub(crate) children: usize,
     /// Index of the parent's entry; ignored for entry zero, the root.
@@ -117,12 +118,17 @@ pub(crate) struct Entry {
 pub(crate) fn install(store: &Store, entries: Vec<Entry>) -> NodeRef {
     let mut inner = store.rc().borrow_mut();
     let mut keys: Vec<NodeKey> = Vec::with_capacity(entries.len());
-    for mut entry in entries {
-        entry.props.sort_unstable_by_key(|p| p.0);
+    for entry in entries {
+        let next_added = entry.props.len() as u64;
+        let mut numbered: Vec<_> = entry.props.into_iter().zip(0u64..).collect();
+        numbered.sort_unstable_by_key(|((id, _), _)| *id);
+        let (props, added) = numbered.into_iter().unzip();
         let parent = keys.get(entry.parent).copied();
         let key = inner.nodes.insert(Node {
             node_type: entry.ty,
-            props: entry.props,
+            props,
+            added,
+            next_added,
             children: Vec::with_capacity(entry.children),
             parent,
             refs: 1, // Root handle or the incoming parent link.

@@ -5,12 +5,12 @@ use std::any::Any;
 use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use syrp_audio_api::{BusLayout, ProcessConfig};
+use syrp_audio_api::{AudioBlockMut, BusLayout, PlayHeadInfo, ProcessConfig};
 use syrp_loop_api::MessageThread;
-use syrp_plugin_api::{ParamHandles, Processor, Tail};
+use syrp_plugin_api::{ParamChanges, ParamHandles, Processor, Tail};
 use syrp_thread::{SpinLock, SpinLockGuard};
 
-use crate::{BypassSwitch, ProcessorError, ProcessorNotifier, ProcessorRuntime};
+use crate::{BypassSwitch, EventIo, ProcessorError, ProcessorNotifier, ProcessorRuntime};
 
 /// A `ProcessorRuntime<P>` with `P` erased, so that nodes with and without state of their own
 /// can share a graph.
@@ -22,6 +22,29 @@ pub(super) trait NodeRuntime: Any + Send {
     fn notifier(&self, mt: &MessageThread<'_>) -> Option<ProcessorNotifier>;
 
     fn prepare(&mut self, config: &ProcessConfig) -> Result<(), ProcessorError>;
+
+    fn process_f32(
+        &mut self,
+        audio: AudioBlockMut<'_, f32>,
+        inputs: usize,
+        events: EventIo<'_>,
+        play_head: Option<PlayHeadInfo>,
+    ) -> Result<(), ProcessorError>;
+
+    fn process_f64(
+        &mut self,
+        audio: AudioBlockMut<'_, f64>,
+        inputs: usize,
+        events: EventIo<'_>,
+        play_head: Option<PlayHeadInfo>,
+    ) -> Result<(), ProcessorError>;
+
+    /// Clears the processor's memory of what it has heard.
+    fn reset(&mut self);
+
+    /// For how many frames after its input the processor may still sound, latency included;
+    /// `None` if there is no end to it.
+    fn rings_for(&self) -> Option<u64>;
 }
 
 /// A runtime's properties, copied so that reading them needs no lock.
@@ -55,6 +78,39 @@ impl<P: Processor + ?Sized> NodeRuntime for ProcessorRuntime<P> {
     fn prepare(&mut self, config: &ProcessConfig) -> Result<(), ProcessorError> {
         ProcessorRuntime::prepare(self, config)
     }
+
+    fn process_f32(
+        &mut self,
+        audio: AudioBlockMut<'_, f32>,
+        inputs: usize,
+        events: EventIo<'_>,
+        play_head: Option<PlayHeadInfo>,
+    ) -> Result<(), ProcessorError> {
+        ProcessorRuntime::process_f32(self, audio, inputs, events, &ParamChanges::new(), play_head)
+    }
+
+    fn process_f64(
+        &mut self,
+        audio: AudioBlockMut<'_, f64>,
+        inputs: usize,
+        events: EventIo<'_>,
+        play_head: Option<PlayHeadInfo>,
+    ) -> Result<(), ProcessorError> {
+        ProcessorRuntime::process_f64(self, audio, inputs, events, &ParamChanges::new(), play_head)
+    }
+
+    fn reset(&mut self) {
+        self.processor_mut().reset();
+    }
+
+    fn rings_for(&self) -> Option<u64> {
+        let tail = match self.tail() {
+            Tail::None => 0,
+            Tail::Samples(samples) => samples,
+            _ => return None,
+        };
+        Some(tail.saturating_add(self.latency_samples().into()))
+    }
 }
 
 /// Holds a node's runtime. The rendering thread only ever tries the lock, and leaves the node
@@ -76,6 +132,11 @@ impl NodeCell {
     /// Waits for the runtime. Never on the rendering thread.
     pub(super) fn lock(&self) -> SpinLockGuard<'_, Box<dyn NodeRuntime>> {
         self.runtime.lock()
+    }
+
+    /// The runtime, unless somebody else has it. For the rendering thread.
+    pub(super) fn try_lock(&self) -> Option<SpinLockGuard<'_, Box<dyn NodeRuntime>>> {
+        self.runtime.try_lock()
     }
 
     /// Has the next compile prepare the runtime.

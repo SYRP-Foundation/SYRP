@@ -46,6 +46,8 @@ pub enum GraphError {
     },
     /// The graph was dropped before a compile was done (`SYRP-PROCESSOR-0108`).
     CompileCancelled,
+    /// A new plan does not fit in memory, so the last one stays in use (`SYRP-PROCESSOR-0109`).
+    OutOfMemory,
     /// A processor could not be made into a node; the code is the inner error's.
     Processor(ProcessorError),
 }
@@ -66,6 +68,7 @@ impl fmt::Display for GraphError {
                 write!(f, "node {node} could not be prepared: {error}")
             }
             GraphError::CompileCancelled => f.write_str("the graph was dropped while compiling"),
+            GraphError::OutOfMemory => f.write_str("not enough memory to render the graph"),
             GraphError::Processor(inner) => inner.fmt(f),
         }
     }
@@ -85,6 +88,7 @@ impl Diagnostic for GraphError {
             GraphError::ProcessorExists => "SYRP-PROCESSOR-0106",
             GraphError::PrepareFailed { .. } => "SYRP-PROCESSOR-0107",
             GraphError::CompileCancelled => "SYRP-PROCESSOR-0108",
+            GraphError::OutOfMemory => "SYRP-PROCESSOR-0109",
             GraphError::Processor(inner) => return inner.code(),
         })
     }
@@ -100,6 +104,7 @@ impl From<GraphError> for PluginError {
                 ProcessorError::OutOfMemory => PluginError::AllocationFailed,
                 _ => PluginError::PrepareFailed,
             },
+            GraphError::OutOfMemory => PluginError::AllocationFailed,
             _ => PluginError::PrepareFailed,
         }
     }

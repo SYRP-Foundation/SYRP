@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-06", "kind": "added", "summary": "syrp-devices: AudioSourcePlayer plays an AudioSource on a device, with a handle to swap the source and change the gain."}

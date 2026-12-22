@@ -3,7 +3,7 @@
 
 use super::DiscoveredDevice;
 use crate::profile::ProfileAtAddress;
-use crate::{Acknowledgement, ChannelAddress, Muid};
+use crate::{Acknowledgement, ChannelAddress, Muid, PropertyCapabilities};
 
 /// Takes the messages a [`Device`](super::Device) sends. Closures taking the same arguments
 /// are outputs too.
@@ -84,6 +84,9 @@ pub trait DeviceListener: Send + Sync {
     /// profile's specification says how to tell which.
     #[doc(alias = "profileSpecificDataReceived")]
     fn profile_data_received(&self, _muid: Muid, _at: ProfileAtAddress, _data: &[u8]) {}
+    /// A device told its property exchange limits.
+    #[doc(alias = "propertyExchangeCapabilitiesReceived")]
+    fn property_capabilities_received(&self, _muid: Muid, _limits: PropertyCapabilities) {}
     /// A device refused or could not read a message.
     #[doc(alias = "messageNotAcknowledged")]
     fn nak_received(&self, _muid: Muid, _nak: &Acknowledgement) {}

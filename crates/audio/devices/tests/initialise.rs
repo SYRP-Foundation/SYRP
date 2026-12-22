@@ -14,7 +14,9 @@ fn b1_initialise_opens_the_default_device_with_the_channels_needed() {
     let backend = Backend::new("Full", &[("Built-in", 1, 2), ("USB", 8, 6)]);
     let mut manager = with_manager(&lp, &[&empty, &backend]);
     lp.with_token(|mt| {
-        manager.initialise(mt, 2, 1, true, None, None).unwrap();
+        manager
+            .initialise(mt, 2, 1, None, true, None, None)
+            .unwrap();
         assert_eq!(open_device(&manager, mt).as_deref(), Some("Built-in"));
         assert_eq!(manager.current_device_type(mt).unwrap().name(), "Full");
         let setup = manager.audio_device_setup(mt);
@@ -38,7 +40,7 @@ fn b1_initialise_without_devices_is_an_error() {
     for backends in [&[][..], &[&empty]] {
         let mut manager = with_manager(&lp, backends);
         lp.with_token(|mt| {
-            let result = manager.initialise(mt, 2, 2, true, None, None);
+            let result = manager.initialise(mt, 2, 2, None, true, None, None);
             assert_eq!(result, Err(DevicesError::NoDevice));
             assert!(manager.current_device(mt).is_none());
         });
@@ -63,7 +65,7 @@ fn b1_initialise_prefers_a_device_whose_name_matches() {
                     .unwrap();
             }
             manager
-                .initialise(mt, 0, 2, true, Some(pattern), None)
+                .initialise(mt, 0, 2, None, true, Some(pattern), None)
                 .unwrap();
             let expected = if pattern == "USB" { "Other" } else { expected };
             assert_eq!(
@@ -85,25 +87,25 @@ fn b1_initialise_with_a_preferred_setup() {
         // The name is ignored next to a setup, and a setup without a device means the default.
         let setup = DeviceSetup::default().with_buffer_size(64);
         manager
-            .initialise(mt, 0, 2, false, Some("USB"), Some(&setup))
+            .initialise(mt, 0, 2, None, false, Some("USB"), Some(&setup))
             .unwrap();
         assert_eq!(open_device(&manager, mt).as_deref(), Some("Built-in"));
         assert_eq!(manager.audio_device_setup(mt).buffer_size(), 64);
 
         let setup = DeviceSetup::new(id("USB")).with_sample_rate(96_000.0);
         manager
-            .initialise(mt, 0, 2, false, None, Some(&setup))
+            .initialise(mt, 0, 2, None, false, None, Some(&setup))
             .unwrap();
         assert_eq!(open_device(&manager, mt).as_deref(), Some("USB"));
         assert_eq!(manager.audio_device_setup(mt).sample_rate(), 96_000.0);
 
         let bad = DeviceSetup::new(id("Gone"));
         manager
-            .initialise(mt, 0, 2, true, None, Some(&bad))
+            .initialise(mt, 0, 2, None, true, None, Some(&bad))
             .unwrap();
         assert_eq!(open_device(&manager, mt).as_deref(), Some("USB")); // the current type's
 
-        let result = manager.initialise(mt, 0, 2, false, None, Some(&bad));
+        let result = manager.initialise(mt, 0, 2, None, false, None, Some(&bad));
         assert_eq!(result, Err(DevicesError::Device(DeviceError::NotFound)));
         assert!(manager.current_device(mt).is_none());
     });
