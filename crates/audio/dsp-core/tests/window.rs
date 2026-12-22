@@ -113,6 +113,18 @@ fn b4_normalise_gives_a_dc_response_of_one() {
 }
 
 #[test]
+fn b4_normalised_entries_are_rounded_once() {
+    for method in METHODS {
+        for n in [3, 64, 1023] {
+            let wide = WindowingFunction::<f64>::new(n, method, true, 5.0).unwrap();
+            let narrow = WindowingFunction::<f32>::new(n, method, true, 5.0).unwrap();
+            let expected: Vec<f32> = wide.table().iter().map(|&v| v as f32).collect();
+            assert_close(narrow.table(), &expected, Tolerance::exact());
+        }
+    }
+}
+
+#[test]
 fn b4_kaiser_with_zero_beta_is_rectangular() {
     let k = WindowingFunction::<f32>::new(16, WindowingMethod::Kaiser, false, 0.0).unwrap();
     assert_close(k.table(), &[1.0_f32; 16], Tolerance::exact());

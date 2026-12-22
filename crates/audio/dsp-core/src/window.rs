@@ -177,21 +177,24 @@ impl<T: DspFloat> WindowingFunction<T> {
     ) {
         let n = samples.len();
         let beta = beta.to_f64();
-        let mut sum = 0.0;
-        for (i, s) in samples.iter_mut().enumerate() {
-            let v = if n == 1 {
+        let value = |i| {
+            if n == 1 {
                 1.0
             } else {
                 method.value(i, n, beta)
-            };
-            sum += v;
-            *s = T::from_f64(v);
+            }
+        };
+        // The sum is taken in `f64` before anything is stored, so that each entry is rounded
+        // to `T` once, after scaling.
+        let mut scale = 1.0;
+        if normalise {
+            let sum: f64 = (0..n).map(value).sum();
+            if sum > 0.0 {
+                scale = 1.0 / sum;
+            }
         }
-        if normalise && sum > 0.0 {
-            let scale = 1.0 / sum;
-            samples
-                .iter_mut()
-                .for_each(|s| *s = T::from_f64(s.to_f64() * scale));
+        for (i, s) in samples.iter_mut().enumerate() {
+            *s = T::from_f64(value(i) * scale);
         }
     }
 
