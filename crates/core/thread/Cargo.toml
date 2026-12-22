@@ -1,6 +1,6 @@
 [package]
 name = "syrp-thread"
-description = "Threading layer for Syrp: named threads with exit signalling, priorities, realtime scheduling, WaitableEvent, SpinLock and ThreadPool."
+description = "Threading layer for Syrp: named threads with exit signalling, priorities, realtime scheduling, WaitableEvent, SpinLock, ThreadPool and HighResolutionTimer."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -22,7 +22,7 @@ libc = { version = "0.2.186", default-features = false }
 
 [target.'cfg(windows)'.dependencies.windows-sys]
 version = "0.61.2"
-features = ["Win32_Foundation", "Win32_System_Threading"]
+features = ["Win32_Foundation", "Win32_Media", "Win32_Security", "Win32_System_Threading"]
 
 # Only for `RUSTFLAGS="--cfg loom"` model-checking builds (see AGENTS.md).
 [target.'cfg(loom)'.dependencies]

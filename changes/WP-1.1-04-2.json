@@ -1,0 +1,1 @@
+{"wp":"WP-1.1-04","kind":"added","summary":"syrp-io adds File::special_location for the standard folders and executables, the working directory calls, and TemporaryFile."}
