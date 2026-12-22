@@ -69,6 +69,10 @@ pub enum StateErrorKind {
     NoSettingsFolder,
     /// `SYRP-STATE-0027`: application settings were asked for before their options were set.
     NoStorageParameters,
+    /// `SYRP-STATE-0028`: the data holds JUCE's invalid `ValueTree`, which has no node.
+    NoJuceTree,
+    /// `SYRP-STATE-0029`: JUCE's layout cannot represent a name or value.
+    UnsupportedJuceValue,
 }
 
 impl StateErrorKind {
@@ -108,6 +112,8 @@ impl StateErrorKind {
             Self::MissingLibrarySubFolder => "SYRP-STATE-0025",
             Self::NoSettingsFolder => "SYRP-STATE-0026",
             Self::NoStorageParameters => "SYRP-STATE-0027",
+            Self::NoJuceTree => "SYRP-STATE-0028",
+            Self::UnsupportedJuceValue => "SYRP-STATE-0029",
         })
     }
 
@@ -142,6 +148,8 @@ impl StateErrorKind {
             Self::MissingLibrarySubFolder => "the settings file options have no library sub-folder",
             Self::NoSettingsFolder => "the platform gives no folder for settings",
             Self::NoStorageParameters => "the application settings have no storage parameters",
+            Self::NoJuceTree => "the data holds an invalid JUCE ValueTree, so there is no node",
+            Self::UnsupportedJuceValue => "JUCE's layout cannot represent this name or value",
         }
     }
 }

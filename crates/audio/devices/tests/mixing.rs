@@ -37,7 +37,7 @@ fn open(lp: &ManualLoop) -> (AudioDeviceManager, Backend) {
     let setup = DeviceSetup::new(id("A")).with_buffer_size(FRAMES as u32);
     lp.with_token(|mt| {
         manager
-            .initialise(mt, 1, 2, false, None, Some(&setup))
+            .initialise(mt, 1, 2, None, false, None, Some(&setup))
             .unwrap()
     });
     (manager, backend)
@@ -92,7 +92,7 @@ fn b2_callbacks_are_told_when_audio_starts_and_stops() {
         assert_eq!(take(&early_log), none);
         let setup = DeviceSetup::new(id("A")).with_buffer_size(32);
         manager
-            .initialise(mt, 1, 2, false, None, Some(&setup))
+            .initialise(mt, 1, 2, None, false, None, Some(&setup))
             .unwrap();
         assert_eq!(take(&early_log), ["start 32"]);
         let late = manager.add_audio_callback(mt, late);

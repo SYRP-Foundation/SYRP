@@ -7,7 +7,10 @@ use syrp_maths::Random;
 use syrp_midi_ci::encoding::{
     escape_non_ascii, pack_u14, pack_u28, text_from_7bit, text_to_7bit, unpack_u14, unpack_u28,
 };
-use syrp_midi_ci::{ChannelAddress, ChannelInGroup, Encoding, Header, MidiCiError, Muid};
+use syrp_midi_ci::property::PropertyExchangeError;
+use syrp_midi_ci::{
+    Acknowledgement, ChannelAddress, ChannelInGroup, Encoding, Header, MidiCiError, Muid,
+};
 
 #[test]
 fn b1_generated_muids_are_never_reserved_and_differ() {
@@ -179,10 +182,26 @@ fn b1_every_error_code_is_catalogued() {
         MidiCiError::FeatureDisabled,
         MidiCiError::UnknownProfile,
         MidiCiError::InvalidHeader,
+        MidiCiError::TooManyRequests,
     ];
-    let emitted: Vec<_> = errors.iter().map(|e| e.code().as_str()).collect();
+    let results = [
+        PropertyExchangeError::TooManyRequests, // like the last one above
+        PropertyExchangeError::TooLarge,        // like `MidiCiError::TooLarge`
+        PropertyExchangeError::Timeout,
+        PropertyExchangeError::Refused(Acknowledgement::default()),
+        PropertyExchangeError::Terminated,
+        PropertyExchangeError::Damaged,
+        PropertyExchangeError::DeviceLost,
+    ];
+    let emitted = errors.iter().map(|e| e.code().as_str());
+    let emitted: Vec<_> = emitted
+        .chain(results[2..].iter().map(|e| e.code().as_str()))
+        .collect();
     assert_eq!(codes, emitted);
+    assert_eq!(results[0].code(), MidiCiError::TooManyRequests.code());
+    assert_eq!(results[1].code(), MidiCiError::TooLarge.code());
     assert!(errors.iter().all(|e| !e.to_string().is_empty()));
+    assert!(results.iter().all(|e| !e.to_string().is_empty()));
 }
 
 proptest! {

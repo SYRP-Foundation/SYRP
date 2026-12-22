@@ -13,6 +13,8 @@ impl Inner {
         let copy = Node {
             node_type: node.node_type,
             props: node.props.clone(),
+            added: node.added.clone(),
+            next_added: node.next_added,
             children: Vec::new(),
             parent: None,
             refs: 0,

@@ -17,7 +17,8 @@ changing the type and `initialise` (B1); (3) callback mixing, meters, CPU use an
 | `src/mixer.rs` | `Mixer` (message thread) and `Engine` (the one callback the device gets) (B2) |
 | `src/midi.rs` | `Midi` state, `Forwarder` (the callback of each open input) and the manager's MIDI methods (B3) |
 | `src/monitor.rs` | `Monitor` (CPU use, overruns, levels), `LevelMeter` and the test sound (B2) |
-| `src/error.rs` | `DevicesError` (`SYRP-DEVICE-0600`..`0602`; `0600`..`0649` are reserved here) |
+| `src/saved.rs` | `SavedState`, its XML format, and `create_state_xml` (B5) |
+| `src/error.rs` | `DevicesError` (`SYRP-DEVICE-0600`..`0603`; `0600`..`0649` are reserved here) |
 
 ## Ledger rows
 juce_audio_devices/AudioDeviceManager, juce_audio_devices/MidiMessageCollector,
@@ -49,6 +50,11 @@ JUCE's documentation is silent on all of these.
 - Without a current type, `initialise` uses the first type that has a device. Name patterns ignore
   case.
 - `select_default_on_failure` also covers a preferred setup; JUCE documents it for saved state.
+- Saved state: element and attribute names are Syrp's own, listed in `src/saved.rs`
+  (`b5_the_xml_has_this_form_syrp_choice`). It is not compatible with the XML JUCE writes. A saved
+  device is found by id, or else by name if exactly one device of its type has it
+  (`b5_a_device_whose_id_changed_is_found_by_name_syrp_choice`). A saved device that is missing
+  stays the user's choice, is saved again, and is opened when it appears.
 - Only a device the user chose is reopened after a replug, and not if the app closed it meanwhile.
 - CPU use is smoothed with a time constant of 0.3 s. A level is the peak over all channels, rises
   at once and falls with the same time constant.
@@ -84,5 +90,5 @@ cargo syrp wp check WP-2.2-06
 ## Known gaps
 - One device serves input and output, because the contract's `AudioDevice` does. JUCE can name a
   separate input device.
-- Later increments of this WP: saved state, the player and the transport.
+- Later increments of this WP: the player and the transport.
 - `AudioWorkgroup` access is Wave 2.3's.

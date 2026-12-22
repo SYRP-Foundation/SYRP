@@ -4,17 +4,21 @@
 mod cell;
 mod compile;
 mod connection;
+mod delay;
 mod error;
 mod io;
+mod listen;
 mod model;
 mod node;
 mod plan;
 mod render;
+mod work;
 
 pub use compile::CompileTicket;
 pub use connection::{Connection, NodeChannel, NodeId};
 pub use error::GraphError;
 pub use io::{IoKind, IoNode};
+pub use listen::{GraphEvent, GraphListener, GraphListenerId};
 pub use model::ProcessorGraph;
 pub use node::GraphNode;
 pub use plan::RenderPlan;

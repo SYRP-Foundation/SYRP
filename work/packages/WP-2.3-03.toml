@@ -1,0 +1,11 @@
+id = "WP-2.3-03"
+title = "syrp-processors: ParamTree, the parameter tree mirrored into the state store, with attachments and undo"
+crate = "crates/audio/processors"
+depends_on = ["WP-2.3-02", "WP-2.3-04", "WP-1.2-03", "WP-1.2-04"]
+ledger_rows = ["juce_audio_processors/AudioProcessorValueTreeState", "juce_audio_processors/ParameterAttachment"]
+spec = "work/specs/WP-2.3-03.md"
+risk = ["public-api", "rt-safety"]
+acceptance = "cargo syrp wp check WP-2.3-03 --json"
+platforms = ["linux", "macos", "windows"]
+role = "implementer"
+budget = { agent_hours = 32, max_review_rounds = 3, max_restarts = 2 }

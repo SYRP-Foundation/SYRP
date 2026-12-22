@@ -2240,6 +2240,7 @@ dependencies = [
  "syrp-loop-api",
  "syrp-midi",
  "syrp-rt",
+ "syrp-var",
 ]
 
 [[package]]
@@ -2611,8 +2612,11 @@ dependencies = [
 name = "syrp-process"
 version = "0.0.1"
 dependencies = [
+ "libc",
  "syrp-error",
+ "syrp-io",
  "syrp-thread",
+ "windows-sys",
 ]
 
 [[package]]
@@ -2655,11 +2659,13 @@ dependencies = [
 name = "syrp-render-cpu"
 version = "0.0.1"
 dependencies = [
+ "png",
  "proptest",
  "serde_json",
  "syrp-error",
  "syrp-geom",
  "syrp-gfx-api",
+ "syrp-render-cpu",
  "vello_cpu",
 ]
 
@@ -2697,11 +2703,13 @@ version = "0.0.1"
 dependencies = [
  "proptest",
  "slotmap",
+ "syrp-crypto",
  "syrp-error",
  "syrp-events",
  "syrp-io",
  "syrp-loop-api",
  "syrp-rt",
+ "syrp-state",
  "syrp-var",
 ]
 

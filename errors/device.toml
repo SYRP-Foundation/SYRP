@@ -109,6 +109,13 @@ severity = "error"
 cause = "A backend was added to the device manager under a name that another registered backend has. Types are chosen and saved by name, so the names must differ."
 fix = "Add each backend once."
 
+[[error]]
+code = "SYRP-DEVICE-0603"
+title = "Malformed audio device settings"
+severity = "error"
+cause = "The saved state given to AudioDeviceManager::initialise is not XML that create_state_xml wrote, or it was edited or damaged since."
+fix = "Pass the element that create_state_xml returned, or pass select_default_on_failure to start with the default device when the saved state is damaged."
+
 # 0800-0899: Windows MIDI (syrp-midi-windows).
 
 [[error]]

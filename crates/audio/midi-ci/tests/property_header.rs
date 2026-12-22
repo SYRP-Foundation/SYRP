@@ -72,6 +72,41 @@ fn b6_bad_headers_are_coded_errors() {
     assert_eq!(result, Err(MidiCiError::UnsupportedEncoding));
 }
 
+#[test]
+fn b6_extended_properties_never_repeat_a_field() {
+    let keys = [
+        "status",
+        "message",
+        "mutualEncoding",
+        "mediaType",
+        "cacheTime",
+        "x",
+    ];
+    let extended = Extended::from_iter(keys.map(|key| (key.to_owned(), 7.into())));
+    let reply = PropertyReplyHeader {
+        extended,
+        ..Default::default()
+    };
+    assert_eq!(reply.to_json(), r#"{"status":200,"x":7}"#);
+
+    let mut request = PropertyRequestHeader::new("A");
+    let keys = [
+        "resource",
+        "resId",
+        "setPartial",
+        "offset",
+        "limit",
+        "status",
+    ];
+    request.extended = Extended::from_iter(keys.map(|key| (key.to_owned(), 7.into())));
+    assert_eq!(request.to_json(), r#"{"resource":"A","status":7}"#);
+
+    let mut start = PropertySubscriptionHeader::new(SubscriptionCommand::Start);
+    let keys = ["command", "subscribeId", "resource", "resId", "offset"];
+    start.extended = Extended::from_iter(keys.map(|key| (key.to_owned(), 7.into())));
+    assert_eq!(start.to_json(), r#"{"command":"start","offset":7}"#);
+}
+
 fn text() -> impl Strategy<Value = String> {
     prop::collection::vec(any::<char>(), 0..12).prop_map(String::from_iter)
 }
