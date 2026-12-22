@@ -10,12 +10,15 @@ Association) for zones and messages, and JUCE's public documentation for class b
 | `src/value.rs`, `src/note.rs`; `tests/value_note.rs` | `MpeValue`, `MpeNote`, `MpeKeyState` (B1) |
 | `src/zone.rs`; `tests/zone.rs` | `MpeZone`, `MpeZoneLayout` and its listener (B2) |
 | `src/instrument/`; `tests/instrument.rs`, `tests/instrument_expression.rs`, `tests/instrument_pedals.rs` | `MpeInstrument`, its listener, tracking modes, pedals and lookups (B3) |
+| `src/messages.rs`; `tests/messages.rs` | `MpeMessages`, builders for zone messages (B4) |
+| `src/channels.rs`; `tests/channels.rs` | `MpeChannelAssigner`, `MpeChannelRemapper` (B5) |
 | `src/error.rs`, `errors/mpe.toml` | `MpeError`, `SYRP-MPE-0001` onwards |
 
 ## Ledger rows
 juce_audio_basics/MPEValue, juce_audio_basics/MPENote, juce_audio_basics/MPEZone,
-juce_audio_basics/MPEZoneLayout, juce_audio_basics/MPEInstrument (done here); MPEMessages,
-MPEChannelAssigner and MPEChannelRemapper follow in WP-2.1-06.
+juce_audio_basics/MPEZoneLayout, juce_audio_basics/MPEInstrument,
+juce_audio_basics/MPEMessages, juce_audio_basics/MPEChannelAssigner,
+juce_audio_basics/MPEChannelRemapper
 
 ## Invariants
 - Channels are 1 to 16 in every API, as in `syrp-midi`. Out-of-range integers and NaN are
@@ -37,12 +40,17 @@ MPEChannelAssigner and MPEChannelRemapper follow in WP-2.1-06.
   when the channel changes zone or role (`set_zone_layout` resets all of them).
 - Pedals and controllers 120 and 123 count on a master channel only; in legacy mode on their
   own channel (Syrp's choice), where RPNs are ignored.
+- `MpeMessages::set_zone_layout` always reproduces the layout exactly in an `MpeZoneLayout`
+  (proptest); `MpeMessages` never changes local state.
+- Channel choice: a free channel with the same last note, then round robin, then the closest
+  different note. The remapper moves a source only off a channel another source holds.
 
 ## Thread affinity
 Values and notes: any thread. `MpeZoneLayout` and `MpeInstrument` belong to one thread at a
 time (`&mut self`). All of both except constructors, `add_listener` and `remove_listener` is
 allocation-free, and the tests prove the event paths under `syrp_rt::no_alloc`. Listeners run
-on the thread that made the change.
+on the thread that made the change. The assigner and `remap_channel` are allocation-free too;
+`MpeMessages` and `remap_midi_channel_if_needed` allocate.
 
 ## Stability
 experimental
@@ -54,6 +62,6 @@ cargo syrp wp check WP-2.1-06
 ```
 
 ## Known gaps
-Messages, channel assignment and remapping are the last increment of WP-2.1-06.
-The MPE synthesiser is out of scope (compat, over `VoicePool`). No behaviour has
-been compared with JUCE by a parity scenario yet.
+WP-2.1-06 is complete (B1 to B6). The MPE synthesiser is out of scope (compat, over
+`VoicePool`). Pitch-bend ranges are whole semitones. No behaviour has been compared with JUCE
+by a parity scenario yet.

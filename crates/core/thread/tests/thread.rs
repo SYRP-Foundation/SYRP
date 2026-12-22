@@ -300,9 +300,32 @@ fn b6_every_code_is_catalogued() {
     for n in 1..=7 {
         assert!(catalogue.contains(&format!("code = \"SYRP-THREAD-{n:04}\"")));
     }
-    // Codes are dense and each entry is complete: no gaps, no extras, no missing fields.
-    assert_eq!(catalogue.matches("code = \"SYRP-THREAD-").count(), 7);
+    // This crate's block (0001-0099) is dense: no gaps, no extras. Other crates add their own
+    // blocks to the same file (syrp-audio-workgroup uses 0100-0149), so every entry is only
+    // checked to be complete.
+    assert_eq!(catalogue.matches("code = \"SYRP-THREAD-00").count(), 7);
+    let entries = catalogue.matches("code = \"SYRP-THREAD-").count();
     for field in ["title = ", "severity = ", "cause = ", "fix = "] {
-        assert_eq!(catalogue.matches(field).count(), 7, "{field}");
+        assert_eq!(catalogue.matches(field).count(), entries, "{field}");
     }
+}
+
+#[test]
+fn promote_current_thread_checks_options_and_never_panics() {
+    use syrp_thread::{RealtimeOptions, promote_current_thread};
+    let ms = Duration::from_millis;
+    std::thread::spawn(move || {
+        let bad = RealtimeOptions::new()
+            .with_processing_period(ms(1))
+            .with_expected_work_time(ms(2));
+        let e = promote_current_thread(&bad).unwrap_err();
+        assert_eq!(e.code().as_str(), "SYRP-THREAD-0006");
+        // Granted or refused depends on privileges; a refusal is SYRP-THREAD-0003.
+        match promote_current_thread(&RealtimeOptions::new()) {
+            Ok(guard) => drop(guard),
+            Err(e) => assert_eq!(e.code().as_str(), "SYRP-THREAD-0003"),
+        }
+    })
+    .join()
+    .unwrap();
 }
