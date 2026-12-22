@@ -5,27 +5,20 @@ mod common;
 
 use std::sync::Arc;
 
-use common::{SAMPLE_RATES, assert_filter_profile, audio_band, dtft, run, spec};
+use common::{
+    SAMPLE_RATES, assert_filter_profile, assert_lanes_match, audio_band, dtft, noise, run, spec,
+};
 use proptest::prelude::*;
 use syrp_audio_api::{AudioBlock, AudioBlockMut};
-use syrp_dsp_core::{
-    Complex, DspFloat, DspProcessor, DspSample, ProcessContext, ProcessorDuplicator,
-};
+use syrp_dsp_core::{Complex, DspProcessor, ProcessContext, ProcessorDuplicator};
 use syrp_dsp_filters::{
     BUTTERWORTH_Q, CoefficientsPublisher, CoefficientsSource, IirCoefficients, IirFilter,
 };
 use syrp_rt::no_alloc;
 use syrp_simd::{F32x4, F32x8, F64x2, F64x4};
-use syrp_testkit::NoiseRng;
 
 #[global_allocator]
 static ALLOC: syrp_rt::GuardedAllocator = syrp_rt::GuardedAllocator;
-
-fn noise(seed: u64, len: usize) -> Vec<f32> {
-    let mut v = vec![0.0; len];
-    NoiseRng::new(seed).fill_noise(&mut v, 1.0);
-    v
-}
 
 fn low_pass(hz: f64) -> IirCoefficients<f32> {
     IirCoefficients::make_low_pass(48_000.0, hz, BUTTERWORTH_Q).unwrap()
@@ -63,7 +56,7 @@ fn b1_publisher_swaps_coefficients_at_the_next_block() {
         IirFilter::new(publisher.source()),
     ];
     let mut expected = IirFilter::<f32>::new(low_pass(200.0));
-    let input = noise(1, 1_024);
+    let input = noise::<f32>(1, 1_024);
     let mut reference = input.clone();
     run(&mut expected, &mut reference[..512], 1, 64);
     drop(expected.set_coefficients(low_pass(5_000.0)));
@@ -92,7 +85,7 @@ fn b1_the_audio_thread_never_frees_or_locks_when_swapping() {
     let mut publisher = CoefficientsPublisher::new(low_pass(100.0));
     let mut filter = IirFilter::<F32x8>::new(publisher.source());
     let worker = std::thread::spawn(move || {
-        let mut data = noise(2, 8 * 64);
+        let mut data = noise::<f32>(2, 8 * 64);
         for _ in 0..2_000 {
             no_alloc(|| run(&mut filter, &mut data, 8, 64));
         }
@@ -151,7 +144,7 @@ fn b1_snap_to_zero_clears_decayed_state_only() {
 
 #[test]
 fn b1_bypass_passes_audio_and_keeps_the_state_running() {
-    let input = noise(3, 256);
+    let input = noise::<f32>(3, 256);
     let (mut a, mut b) = (
         IirFilter::<f32>::new(low_pass(500.0)),
         IirFilter::new(low_pass(500.0)),
@@ -172,27 +165,6 @@ fn b1_bypass_passes_audio_and_keeps_the_state_running() {
     assert_eq!(again, wet, "reset clears the state");
 }
 
-/// Every lane count gives the scalar filter's samples, bit for bit.
-fn lanes_match<S: DspSample<Element: DspFloat>>(
-    c: IirCoefficients<S::Element>,
-    seed: u64,
-    block: usize,
-) {
-    let channels = S::LANES;
-    let frames = 300;
-    let input: Vec<S::Element> = noise(seed, channels * frames)
-        .iter()
-        .map(|&x| S::Element::from_f64(x.into()))
-        .collect();
-    let mut packed = input.clone();
-    run::<S>(&mut IirFilter::new(c), &mut packed, channels, block);
-    let mut scalar = input;
-    for channel in scalar.chunks_mut(frames) {
-        run::<S::Element>(&mut IirFilter::new(c), channel, 1, block);
-    }
-    assert!(packed == scalar, "{c:?}");
-}
-
 proptest! {
     #[test]
     fn b7_iir_lane_packs_equal_scalar(
@@ -200,19 +172,19 @@ proptest! {
         seed in any::<u64>(), block in 1..200_usize,
     ) {
         let c = IirCoefficients::make_peak_filter(48_000.0, f, q, gain).unwrap();
-        lanes_match::<F32x4>(c, seed, block);
-        lanes_match::<F32x8>(c, seed, block);
+        assert_lanes_match::<F32x4, _, _>(|| IirFilter::new(c), || IirFilter::new(c), seed, block);
+        assert_lanes_match::<F32x8, _, _>(|| IirFilter::new(c), || IirFilter::new(c), seed, block);
         let c = IirCoefficients::make_high_pass(48_000.0, f, q).unwrap();
-        lanes_match::<F64x2>(c, seed, block);
-        lanes_match::<F64x4>(c, seed, block);
+        assert_lanes_match::<F64x2, _, _>(|| IirFilter::new(c), || IirFilter::new(c), seed, block);
+        assert_lanes_match::<F64x4, _, _>(|| IirFilter::new(c), || IirFilter::new(c), seed, block);
         let c = IirCoefficients::new(&[0.3, 0.1, 0.4, 0.2], &[1.0, 0.1, -0.2, 0.3]).unwrap();
-        lanes_match::<F32x8>(c, seed, block);
+        assert_lanes_match::<F32x8, _, _>(|| IirFilter::new(c), || IirFilter::new(c), seed, block);
     }
 }
 
 #[test]
 fn b7_duplicated_filters_and_partial_packs_equal_scalar() {
-    let input = noise(9, 11 * 200);
+    let input = noise::<f32>(9, 11 * 200);
     let mut expected = input.clone();
     for channel in expected.chunks_mut(200) {
         run::<f32>(&mut IirFilter::new(low_pass(700.0)), channel, 1, 64);
@@ -232,7 +204,7 @@ fn b7_duplicated_filters_and_partial_packs_equal_scalar() {
 fn b7_iir_audio_calls_are_allocation_free() {
     let next = CoefficientsSource::from(low_pass(50.0));
     let mut filter = IirFilter::<F32x4>::new(low_pass(900.0));
-    let mut data = noise(4, 4 * 128);
+    let mut data = noise::<f32>(4, 4 * 128);
     let old = no_alloc(|| {
         run(&mut filter, &mut data, 4, 128);
         let old = filter.set_coefficients(next);

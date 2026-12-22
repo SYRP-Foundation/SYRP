@@ -27,6 +27,9 @@ use crate::lanes::{process_in_lanes, snap_to_zero};
 /// While bypassed the filter outputs its input and keeps its state running, so leaving bypass
 /// does not click.
 ///
+/// A block with more than `S::LANES` channels is a mistake: debug builds panic, and release
+/// builds pass the extra channels through unfiltered.
+///
 /// ```
 /// use syrp_dsp_core::{DspSpec, DspProcessor, ProcessContext, ProcessorDuplicator};
 /// use syrp_audio_api::{AudioBlockMut, ProcessConfig};
