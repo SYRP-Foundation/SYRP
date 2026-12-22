@@ -4,8 +4,11 @@
 use std::fmt;
 use std::sync::{Arc, OnceLock};
 
+use syrp_gfx_api::FontHandle;
+
 use crate::{
-    DefaultFamily, FontCollection, FontMatch, FontOptions, FontVariation, Typeface, TypefaceMetrics,
+    DefaultFamily, FontCollection, FontMatch, FontOptions, FontRegistry, FontVariation, Typeface,
+    TypefaceMetrics,
 };
 
 /// The metrics of a font that found no typeface at all, so that layout still has a line height.
@@ -237,6 +240,7 @@ impl Font {
     }
 
     /// Whether the style asked for is bold: its name has the word `bold` in it.
+    /// `Semi Bold` and `Extra Bold` count too, and [`with_bold`](Self::with_bold) loses such a weight.
     /// ```
     /// use syrp_text::{Font, FontOptions};
     /// assert!(Font::new(FontOptions::new().with_style("Semi Bold")).is_bold());
@@ -254,6 +258,24 @@ impl Font {
         self.style_has("italic") || self.style_has("oblique")
     }
 
+    /// The handle to draw this font's glyphs with. It stands for the typeface and its
+    /// variations, not the size, so equal fonts get equal handles, and so do fonts that
+    /// differ only in size or spacing.
+    ///
+    /// A font without a typeface gets [`FontRegistry::NO_FONT`].
+    /// ```
+    /// use syrp_text::{Font, FontCollection, FontOptions, FontRegistry};
+    /// let fonts = FontCollection::from_fonts::<Vec<u8>>([]).unwrap();
+    /// let font = Font::new_in(FontOptions::new(), &fonts);
+    /// assert_eq!(font.handle(&FontRegistry::new()), FontRegistry::NO_FONT);
+    /// ```
+    pub fn handle(&self, registry: &FontRegistry) -> FontHandle {
+        match self.found() {
+            Some(found) => registry.register(found.typeface(), found.variations()),
+            None => FontRegistry::NO_FONT,
+        }
+    }
+
     /// The same font at another size, which keeps a typeface already found.
     fn resized(&self, options: FontOptions) -> Self {
         Font(Arc::new(Inner {
@@ -261,6 +283,14 @@ impl Font {
             collection: self.0.collection.clone(),
             found: self.0.found.clone(),
         }))
+    }
+
+    /// The style to look for in fallback families, to go with this font's own typeface.
+    pub(crate) fn fallback_style(&self) -> &str {
+        match self.options().typeface() {
+            Some(face) => face.style(),
+            None => self.options().style(),
+        }
     }
 
     fn style_has(&self, word: &str) -> bool {

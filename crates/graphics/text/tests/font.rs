@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! B3: font options and fonts.
+//! B3: font options, fonts and the handles that display lists draw with.
 
 mod common;
 
 use std::collections::HashSet;
 
 use common::{Os2Values, TestFont};
+use syrp_gfx_api::FontHandle;
 use syrp_text::{
-    Font, FontCollection, FontOptions, FontTag, FontVariation, Typeface, TypefaceMetricsKind,
+    Font, FontCollection, FontOptions, FontRegistry, FontTag, FontVariation, Typeface,
+    TypefaceMetricsKind,
 };
 
 /// `Sans` has an ascent of 0.9 em and a descent of 0.3 em, so its height is 1.2 em. By its win
@@ -234,12 +236,65 @@ fn b3_fonts_compare_and_hash_by_their_options() {
 }
 
 #[test]
+fn b3_equal_fonts_get_equal_handles() {
+    let (collection, registry) = (fonts(), FontRegistry::new());
+    let font = |options: FontOptions| Font::new_in(options, &collection);
+    let sans = FontOptions::new().with_name("Sans");
+    let handle = font(sans.clone()).handle(&registry);
+    assert_eq!(handle, font(sans.clone()).handle(&registry));
+    // Size and spacing are not part of a handle.
+    assert_eq!(
+        handle,
+        font(sans.clone().with_height(90.0).with_kerning(1.0)).handle(&registry)
+    );
+    let bold = font(sans.with_style("Bold"));
+    assert_ne!(handle, bold.handle(&registry));
+
+    let found = registry.clone().resolve(bold.handle(&registry)).unwrap();
+    assert_eq!(Some(found.typeface()), bold.typeface());
+    assert!(found.variations().is_empty());
+    assert!(FontRegistry::new().resolve(handle).is_none());
+}
+
+#[test]
+fn b3_handles_tell_variations_apart() {
+    let (collection, registry) = (fonts(), FontRegistry::new());
+    let handle = |weight: f32| {
+        let options = FontOptions::new()
+            .with_name("Flex")
+            .with_variation(axis(b"wght", weight));
+        Font::new_in(options, &collection).handle(&registry)
+    };
+    assert_ne!(handle(500.0), handle(600.0));
+    assert_eq!(handle(900.0), handle(2000.0));
+    let plain = Font::new_in(FontOptions::new().with_name("Flex"), &collection);
+    assert_eq!(handle(400.0), plain.handle(&registry));
+    let found = registry.resolve(handle(500.0)).unwrap();
+    assert_eq!(found.variations(), [axis(b"wght", 500.0)]);
+}
+
+#[test]
+fn b3_handles_count_up_from_one_syrp_choice() {
+    let (collection, registry) = (fonts(), FontRegistry::new());
+    let handles = ["Plain", "Flex", "Plain", "Sans"].map(|name| {
+        Font::new_in(FontOptions::new().with_name(name), &collection)
+            .handle(&registry)
+            .raw()
+    });
+    assert_eq!(handles, [1, 2, 1, 3]);
+    for unknown in [0, 4, u64::MAX] {
+        assert!(registry.resolve(FontHandle::from_raw(unknown)).is_none());
+    }
+}
+
+#[test]
 fn b3_a_font_without_any_typeface_still_has_a_size_syrp_choice() {
     let none = FontCollection::from_fonts::<Vec<u8>>([]).unwrap();
     let font = Font::new_in(FontOptions::new().with_height(10.0), &none);
     assert!(font.typeface().is_none() && font.variations().is_empty());
     assert_eq!(font.height(), 10.0);
     near(font.ascent(), 8.0);
+    assert_eq!(font.handle(&FontRegistry::new()), FontRegistry::NO_FONT);
 }
 
 #[test]

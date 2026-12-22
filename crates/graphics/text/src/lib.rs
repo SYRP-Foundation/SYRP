@@ -7,7 +7,10 @@
 //!   [`TypefaceMetricsKind`];
 //! - [`FontCollection`]: the installed font families, or only the fonts an application brings,
 //!   searched by family and style;
-//! - [`Font`]: a typeface at a size, described by [`FontOptions`].
+//! - [`Font`]: a typeface at a size, described by [`FontOptions`], and [`FontRegistry`], which
+//!   gives fonts the handles that display lists draw with;
+//! - [`FallbackResolver`]: which typeface draws which part of a text, when one font does not
+//!   have every character.
 //!
 //! Tables and outlines are read with `skrifa`, so every renderer that asks a [`Typeface`] for
 //! an outline gets the same path.
@@ -21,19 +24,23 @@
 
 mod collection;
 mod error;
+mod fallback;
 mod font;
 mod metrics;
 #[cfg(test)]
 mod metrics_tests;
 mod options;
+mod registry;
 mod style;
 mod typeface;
 mod variation;
 
 pub use collection::{DefaultFamily, FontCollection, FontMatch};
 pub use error::TextError;
+pub use fallback::FallbackResolver;
 pub use font::Font;
 pub use metrics::{TypefaceMetrics, TypefaceMetricsKind};
 pub use options::FontOptions;
+pub use registry::FontRegistry;
 pub use typeface::{GlyphId, Typeface};
 pub use variation::{FontTag, FontVariation, VariationAxis};

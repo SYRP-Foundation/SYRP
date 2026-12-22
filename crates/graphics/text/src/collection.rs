@@ -8,8 +8,8 @@ use std::thread::JoinHandle;
 use std::{fmt, io};
 
 use fontique::{
-    Blob, Collection, CollectionOptions, FamilyInfo, FontInfo, GenericFamily, SourceCache,
-    SourceKind,
+    Blob, Collection, CollectionOptions, FallbackKey, FamilyInfo, FontInfo, GenericFamily,
+    Language, Script, SourceCache, SourceKind,
 };
 
 use crate::style::StyleRequest;
@@ -32,14 +32,17 @@ pub enum DefaultFamily {
     Monospaced,
     /// The family of the system's own menus and dialogs.
     SystemUi,
+    /// The family for emoji, which fallback looks in.
+    Emoji,
 }
 
 impl DefaultFamily {
-    const ALL: [Self; 4] = [
+    const ALL: [Self; 5] = [
         Self::SansSerif,
         Self::Serif,
         Self::Monospaced,
         Self::SystemUi,
+        Self::Emoji,
     ];
 
     /// A name that can be used wherever a family name is asked for, and means this default. It
@@ -59,6 +62,7 @@ impl DefaultFamily {
             Self::Serif => "serif",
             Self::Monospaced => "monospace",
             Self::SystemUi => "system-ui",
+            Self::Emoji => "emoji",
         }
     }
 
@@ -72,6 +76,7 @@ impl DefaultFamily {
             Self::Serif => GenericFamily::Serif,
             Self::Monospaced => GenericFamily::Monospace,
             Self::SystemUi => GenericFamily::SystemUi,
+            Self::Emoji => GenericFamily::Emoji,
         }
     }
 
@@ -154,6 +159,8 @@ struct State {
     /// Fonts given as data, in the order they were given.
     registered: Vec<Blob<u8>>,
     defaults: HashMap<DefaultFamily, String>,
+    /// Fallback families the application chose, by script and lower-case locale.
+    fallbacks: HashMap<(FontTag, Option<String>), Vec<String>>,
     /// Every face handed out, so that one face is always the same `Typeface`. `None` marks a
     /// file that could not be loaded.
     faces: HashMap<FaceKey, Option<Typeface>>,
@@ -217,6 +224,7 @@ impl FontCollection {
             system,
             registered: Vec::new(),
             defaults: HashMap::new(),
+            fallbacks: HashMap::new(),
             faces: HashMap::new(),
             fonts: None,
         })))
@@ -371,6 +379,67 @@ impl FontCollection {
         }
     }
 
+    /// Sets the families that [`FallbackResolver`](crate::FallbackResolver) tries for a script
+    /// before the system's own choice, in order. An empty list goes back to the system's
+    /// choice alone.
+    ///
+    /// `script` is an ISO 15924 code such as `Grek` or `Hani`. With a `locale` such as `ja` or
+    /// `zh-TW` the list is for text in that locale only. Text uses the list for its exact
+    /// locale, else the one for its language, else the one without a locale.
+    ///
+    /// # Errors
+    /// [`TextError::NoSuchFamily`] for the first family the collection does not have. Nothing
+    /// is then changed.
+    ///
+    /// ```no_run
+    /// use syrp_text::{FontCollection, FontTag};
+    /// # fn main() -> Result<(), syrp_text::TextError> {
+    /// let han = FontTag::new(b"Hani");
+    /// FontCollection::system().set_script_fallback(han, Some("ja"), &["Noto Sans JP"])?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn set_script_fallback(
+        &self,
+        script: FontTag,
+        locale: Option<&str>,
+        families: &[&str],
+    ) -> Result<(), TextError> {
+        let mut state = self.lock();
+        for name in families {
+            if state.family(name).is_none() {
+                return Err(TextError::NoSuchFamily {
+                    family: (*name).to_owned(),
+                });
+            }
+        }
+        let key = (script, locale.map(str::to_lowercase));
+        let families = families.iter().map(|name| (*name).to_owned()).collect();
+        state.fallbacks.insert(key, families);
+        Ok(())
+    }
+
+    /// The faces to try for a script and locale, best first: the application's families, then
+    /// the system's.
+    pub(crate) fn script_faces(
+        &self,
+        script: FontTag,
+        locale: Option<&str>,
+        style: &str,
+    ) -> Vec<Typeface> {
+        let mut state = self.lock();
+        let families = state.script_families(script, locale);
+        let faces = families.iter().filter_map(|f| state.pick(f, style));
+        faces.map(|found| found.typeface).collect()
+    }
+
+    /// The face for emoji, or `None` when neither the application nor the system names one.
+    pub(crate) fn emoji_face(&self, style: &str) -> Option<Typeface> {
+        let mut state = self.lock();
+        let family = state.named_default(DefaultFamily::Emoji)?;
+        state.pick(&family, style).map(|found| found.typeface)
+    }
+
     /// The face of `family` that fits `style` best, or `None` when there is no such family.
     /// `family` may be a [`DefaultFamily::placeholder`].
     ///
@@ -473,7 +542,28 @@ impl State {
         }
     }
 
-    fn default_family(&mut self, kind: DefaultFamily) -> Option<FamilyInfo> {
+    fn script_families(&mut self, script: FontTag, locale: Option<&str>) -> Vec<FamilyInfo> {
+        let exact = locale.map(str::to_lowercase);
+        let language = (exact.as_deref())
+            .and_then(|locale| locale.split(['-', '_']).next())
+            .map(str::to_owned);
+        let chosen = [exact, language, None]
+            .into_iter()
+            .find_map(|locale| self.fallbacks.get(&(script, locale)))
+            .cloned()
+            .unwrap_or_default();
+        let mut families: Vec<_> = chosen.iter().filter_map(|name| self.family(name)).collect();
+
+        let language = locale.and_then(|locale| Language::parse(locale).ok());
+        let key = FallbackKey::new(Script::from_bytes(script.to_bytes()), language.as_ref());
+        let collection = &mut self.fonts().collection;
+        let system: Vec<_> = collection.fallback_families(key).collect();
+        families.extend(system.into_iter().filter_map(|id| collection.family(id)));
+        families
+    }
+
+    /// The default the application or the system names for `kind`, with no other to stand in.
+    fn named_default(&mut self, kind: DefaultFamily) -> Option<FamilyInfo> {
         let chosen = self.defaults.get(&kind).cloned();
         let preferred = kind.preferred().iter().map(|name| (*name).to_owned());
         for name in chosen.into_iter().chain(preferred) {
@@ -483,7 +573,11 @@ impl State {
         }
         let collection = &mut self.fonts().collection;
         let generic: Vec<_> = collection.generic_families(kind.generic()).collect();
-        if let Some(family) = generic.into_iter().find_map(|id| collection.family(id)) {
+        generic.into_iter().find_map(|id| collection.family(id))
+    }
+
+    fn default_family(&mut self, kind: DefaultFamily) -> Option<FamilyInfo> {
+        if let Some(family) = self.named_default(kind) {
             return Some(family);
         }
         if kind != DefaultFamily::SansSerif {

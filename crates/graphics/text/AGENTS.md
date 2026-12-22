@@ -3,7 +3,8 @@
 ## Purpose
 Fonts and text (master plan §4.7, §5.7). WP-3.1-04 covers fonts: JUCE's `Typeface`,
 `TypefaceMetrics`, `FontVariableSetting` (`FontVariation`), `FontOptions`, `Font`, the static
-lookups of `Font` (`FontCollection`), and in a later increment font handles and fallback. Shaping is WP-3.1-05, layout is WP-3.1-06.
+lookups of `Font` (`FontCollection`), and fallback (`FallbackResolver`). Shaping is WP-3.1-05,
+layout is WP-3.1-06.
 
 ## Ledger rows
 juce_graphics/Typeface, juce_graphics/TypefaceMetrics, juce_graphics/Font,
@@ -27,6 +28,7 @@ juce_graphics/FontOptions, juce_graphics/FontVariableSetting
 - `Font` finds its typeface once. `resized` may share a found typeface because size never affects
   the lookup; anything else must make a new `Font`.
 - A typeface comes before name and style; variations set by hand replace the style.
+- `FontRegistry` handles are typeface plus normalised variations (`Typeface::supported`), never size.
 - Test fonts are built in `tests/common` with `write-fonts`. Commit no font files.
 
 ## Metric rules
@@ -40,6 +42,19 @@ The first source in the row whose ascent and descent are not both 0 is used.
 
 Microsoft's OpenType recommendations document the GDI (win, external leading) and Macintosh
 (`hhea`) sources. JUCE's documentation names no tables for either kind.
+
+## Fallback order
+`FallbackResolver` gives each grapheme cluster to the first face that has all its visible characters:
+
+1. the font's own typeface;
+2. the families of `FontOptions::with_fallbacks`, in order;
+3. families for the cluster's script and the locale: `FontCollection::set_script_fallback`, then
+   fontique's answer from the system. The `DefaultFamily::Emoji` family comes before these for a
+   cluster shown as emoji (`U+FE0F`, or emoji by default and no `U+FE0E`), else after them;
+4. the font's own typeface, for its missing-glyph box.
+
+With fallback disabled everything stays on the font's own typeface, as JUCE documents. Test fonts
+have no system answer, so tests reach step 3 through `set_script_fallback`.
 
 ## Thread affinity
 Everything is `Send + Sync` and any-thread. A `FontCollection`'s first lookup lists the installed
@@ -63,6 +78,9 @@ cargo syrp wp check WP-3.1-04
   DirectWrite on Windows, CoreText on Apple systems, and on Linux the system's `libfontconfig`
   (MIT-style licence) with `dlopen`, through its `fontconfig-dlopen` feature. Without that
   library the installed-font list is empty. It memory-maps font files.
+- `icu_segmenter` 2.4 (Unicode-3.0, Unicode): grapheme clusters, without its line-break models.
+- `icu_properties` 2.4 (Unicode-3.0, Unicode): scripts, emoji and invisible characters. Not in the
+  spec's list: fontique looks system fallback up by script, but does not say a character's script.
 - `write-fonts` 0.55 (MIT OR Apache-2.0): tests only.
 
 ## Open questions (Syrp's choices; the public documentation is silent)
@@ -77,8 +95,11 @@ Pinned by `*_syrp_choice` tests:
   registered family, else the first by name, and the other defaults are the sans-serif one;
 - defaults JUCE's documentation leaves out: height 14, style `Regular`, no kerning; sizes that
   are negative or not finite are 0;
-- a font whose collection is empty measures as 0.8 em up and 0.2 em down;
-- `has_glyphs_for` ignores joiners and variation selectors.
+- a font whose collection is empty measures as 0.8 em up and 0.2 em down, and its handle is 0;
+- registry handles count up from 1 in registration order;
+- `has_glyphs_for` ignores joiners and variation selectors;
+- characters shared between scripts take the script of the text before them, else after them;
+- line breaks and other invisible characters stay in the run before them.
 
 ## Known gaps
 - Advances and metrics ignore variations (`HVAR`, `MVAR`): `glyph_advance` and `metrics` answer
@@ -87,6 +108,10 @@ Pinned by `*_syrp_choice` tests:
   hinting (never), WOFF and `.dfont` files.
 - `Font` has no ascent and descent overrides, no `setHeightWithoutChangingWidth`, no string form
   and no Direct2D hinting switch. Font features are WP-3.1-06.
+- Fallback faces come without variations, so a variable fallback family draws its default
+  instance even for bold text. The system names one family per script: characters that it lacks
+  are not searched for in every other installed font. Han text without a locale uses the
+  system's default for Han, even next to kana.
 - No synthetic bold or slant: a family without the style gives its nearest face.
 - A font file cut short by another program while it is mapped can crash the process, as for
   every program that maps font files.

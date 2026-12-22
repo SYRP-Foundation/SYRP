@@ -1,0 +1,1 @@
+{"wp": "WP-3.1-04", "kind": "added", "summary": "syrp-text: FontRegistry gives fonts their drawing handles, and FallbackResolver splits text into runs by the typeface that has its characters."}
