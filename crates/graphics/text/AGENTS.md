@@ -6,12 +6,13 @@ Fonts and text (master plan §4.7, §5.7). WP-3.1-04 covers fonts: JUCE's `Typef
 lookups of `Font` (`FontCollection`), and fallback (`FallbackResolver`). WP-3.1-05 adds
 `FontFeatureSetting` (`FontFeature`), shaping (`shape`), text in both directions broken into
 lines (`ShapedParagraph`, `break_lines`), justification (`Line::glyph_offsets`) and measurement
-(`Font::string_width`, `Font::glyph_positions`). Layout is WP-3.1-06.
+(`Font::string_width`, `Font::glyph_positions`). WP-3.1-06 adds `AttributedString`; its layout
+follows.
 
 ## Ledger rows
 juce_graphics/Typeface, juce_graphics/TypefaceMetrics, juce_graphics/Font,
 juce_graphics/FontOptions, juce_graphics/FontVariableSetting, juce_graphics/FontFeatureSetting,
-juce_graphics/ShapedText, juce_graphics/JustifiedText
+juce_graphics/ShapedText, juce_graphics/JustifiedText, juce_graphics/AttributedString
 
 ## Invariants
 - A `Typeface` is an immutable shared handle. Equality is identity, never content.
@@ -85,6 +86,11 @@ have no system answer, so tests reach step 3 through `set_script_fallback`.
 - `Font::string_width` is the width of the whole text as one line, equal to the sum of its shaped
   advances. Any other way to measure text must give the same number.
 
+## Layout rules
+- The runs of an `AttributedString` cover its text, differ from their neighbours and end between
+  grapheme clusters. Every change of the text goes through `align_runs`, every change of a look
+  through `change`: they keep this true.
+
 ## Thread affinity
 Everything is `Send + Sync` and any-thread. A `FontCollection`'s first lookup lists the installed
 fonts while holding its lock: use `preload` to keep that off the message thread. Nothing is RT-safe: loading does file I/O, and
@@ -144,7 +150,10 @@ Pinned by `*_syrp_choice` tests:
 - a line break at the end of a text leaves an empty line, and an empty text has one;
 - a justified line is stretched whichever line of its paragraph it is: the caller decides about the
   last one. A line without spaces between words, or too wide, starts at its paragraph's edge;
-- every paragraph separator starts a new paragraph for `Direction::Auto`.
+- every paragraph separator starts a new paragraph for `Direction::Auto`;
+- a range for a font or colour grows to whole grapheme clusters, and what is appended to a cluster
+  takes on its look;
+- `AttributedString::set_text` lets the last font and colour go on to the end of a longer text.
 
 ## Known gaps
 - No vertical text, no optical size chosen from the font's size, and no `trak` tracking (Apple's

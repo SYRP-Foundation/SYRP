@@ -51,3 +51,12 @@ title = "Text could not be shaped"
 severity = "warning"
 cause = "The shaper gave up on the part of the text in the message. Either the font's substitution rules make the text grow without end, which a damaged or hostile font does, or the text is longer than 4 GiB. `shape` draws such a part with one plain glyph per character."
 fix = "Check the font with a font validator and replace it. Split very long texts into paragraphs and shape each on its own."
+
+# 0100-0149: attributed strings, layout and glyph arrangements (WP-3.1-06).
+
+[[error]]
+code = "SYRP-TEXT-0100"
+title = "Range is not inside the text"
+severity = "error"
+cause = "A font or colour was to be set for a range that ends before it starts, or after the end of the text. Ranges count bytes, not characters."
+fix = "Take ranges from the same text, for example with str::find or str::char_indices, and take them again after the text changes. Use `..` for the whole text."
