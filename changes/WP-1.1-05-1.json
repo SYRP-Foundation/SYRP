@@ -1,0 +1,1 @@
+{"wp": "WP-1.1-05", "kind": "added", "summary": "syrp-io: GzipCompressorOutputStream and GzipDecompressorInputStream (zlib, gzip and raw deflate)."}
