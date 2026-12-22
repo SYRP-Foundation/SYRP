@@ -2652,6 +2652,8 @@ dependencies = [
  "serde_json",
  "syrp-error",
  "syrp-maths",
+ "syrp-midi",
+ "syrp-midi-utils",
 ]
 
 [[package]]

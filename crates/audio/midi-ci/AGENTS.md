@@ -13,9 +13,10 @@ gives the roles of the types. The crate works on whole SysEx payloads and owns n
 | `src/message/mod.rs`, `src/message/codec.rs`; `tests/message.rs` | `Message` and its field types; `parse` and `write` (B1) |
 | `src/device/`; `tests/device.rs`, `tests/common/` | `Device`, `DeviceOptions`, `DeviceListener`, `Output`: discovery (B3) and NAK answers (B4) |
 | `src/profile.rs`, `src/device/profiles.rs`; `tests/profile.rs` | `ProfileHost`, `ProfileStates`, `ProfileDelegate` and the profile calls of `Device` (B5) |
-| `src/property/header.rs`; `tests/property_header.rs` | The JSON headers of property exchange (start of B6) |
+| `src/property/header.rs`; `tests/property_header.rs` | The JSON headers of property exchange (B6) |
 | `src/property/`, `src/device/properties.rs`; `tests/property.rs`, `tests/property_request.rs` | Chunks, requests, `PropertyDelegate` and the answers to requests (B6) |
 | `src/subscription.rs`, `src/device/subscriptions.rs`; `tests/subscription.rs` | Subscriptions, for the subscriber and for the owner of a resource (B7) |
+| `tests/loopback.rs` | Everything together, over plain payloads and over UMP, and with random damage (B8) |
 | `src/error.rs`, `errors/midici.toml` | `MidiCiError`, `SYRP-MIDICI-0001` onwards |
 
 ## Ledger rows
@@ -144,4 +145,4 @@ On a slow connection, such as a MIDI cable, a large `set` can time out before it
 
 Process inquiry is only messages: a device refuses it with a NAK.
 
-In progress: the loopback tests (B8) come in the last increment of WP-2.3-01. No behaviour has been compared with JUCE by a parity scenario.
+No behaviour has been compared with JUCE by a parity scenario.
