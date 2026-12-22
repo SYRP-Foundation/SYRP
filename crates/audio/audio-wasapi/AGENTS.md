@@ -20,8 +20,19 @@ juce_audio_devices/AudioIODeviceType, juce_audio_devices/AudioIODevice
   Contract failures keep the contract's own codes through `WasapiErrorKind::Contract`.
 - Rates and sizes are read once, when a device is created (`src/caps.rs`).
 
+- COM objects never leave the thread that made them (`src/com.rs`). Every `unsafe` block has a
+  `// SAFETY:` comment.
+
 ## Thread affinity
-Any thread but the audio thread. Queries block the caller for a few milliseconds.
+Any thread but the audio thread. Queries block the caller while they run.
+COM is initialised (multithreaded apartment) on one kind of thread only: `syrp-wasapi-query`,
+a short-lived thread `ComBackend::run` starts for each group of queries. A caller's thread and
+its apartment are never touched.
+
+## Dependencies
+`windows` 0.62.2 (MIT OR Apache-2.0, Windows only; `syrp-io` uses the same version). The
+`wasapi` crate was not used: it wraps the same interfaces, and calling them directly keeps the
+`HRESULT`s and the thread rules in our hands.
 
 ## Stability
 experimental
@@ -42,7 +53,7 @@ Syrp's choices, each pinned by a `..._syrp_choice` test:
   every multiple of 32 frames between the shortest and the longest.
 
 ## Known gaps
-- Increment 1 has the errors, the seam and the rate and size logic only. The device type, its
-  Windows implementation and streams follow (WP-2.2-08).
+- Streams follow (WP-2.2-08): until then `open` refuses every setup with `SYRP-DEVICE-0002`, and
+  the change notifier is stored but never told anything.
 - Contract gap: `DeviceError` has no variant for a device in use, a refused format or a stopped
   audio service. Trait methods return the nearest variant; inherent methods the `WasapiError`.
