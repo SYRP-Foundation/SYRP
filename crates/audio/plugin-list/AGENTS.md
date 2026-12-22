@@ -15,7 +15,8 @@ juce_audio_processors_headless/AudioPluginFormat, juce_audio_processors_headless
 | JUCE | Syrp |
 |---|---|
 | PluginDescription | `PluginDescription` (private fields, `with_` builders) |
-| KnownPluginList, AudioPluginFormat, AudioPluginFormatManager | later increments |
+| KnownPluginList | `KnownPluginList` (internal `Mutex`, `Send + Sync`), `SortMethod`, `PluginTree` |
+| AudioPluginFormat, AudioPluginFormatManager | later increment |
 
 ## Invariants
 - Fields are private (ADR 0003 D3); read with getters, set with `with_` builders.
@@ -35,6 +36,15 @@ juce_audio_processors_headless/AudioPluginFormat, juce_audio_processors_headless
 - `from_descriptor` sets `descriptive_name` to the plain name; a longer description from the contract,
   if it gains one, belongs there.
 
+- `KnownPluginList`: `add_type` replaces a duplicate in place; change callbacks (`on_change`) run once
+  per changing call, on the calling thread, after the lock is released (a callback may use the list).
+  Sorting compares case-insensitively; default order is by name; most-recently-used is by
+  `last_info_update_time`, newest first; ties keep their order, backwards reverses the comparison.
+- `create_tree` does not reorder the list; its indices point into `types()`. Plugins with no folder
+  or an empty key go to a folder `Unknown` (category, manufacturer, format) or the root (path).
+- Saved list: `KNOWNPLUGINS` with `PLUGIN` and `BLACKLISTED file=` children, golden `known_list.xml`.
+  A bad root or child leaves the list unchanged.
+
 ## Open questions
 - Whether a JUCE-compatible XML reader is worth adding: the parity scenario
   `parity/scenarios/processors/plugin-list/` asks JUCE for its XML so the ledger can show the gap.
@@ -51,5 +61,5 @@ cargo syrp test --crate syrp-plugin-list
 ```
 
 ## Known gaps
-Increments 1-2 (B1, B2). `KnownPluginList` (B3, B4) and the format trait, manager and `FakeFormat`
+Increments 1-3 (B1-B4). The format trait, manager and `FakeFormat`
 (B5, B6) follow.
