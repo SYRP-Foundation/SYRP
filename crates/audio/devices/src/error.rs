@@ -31,6 +31,13 @@ pub enum DevicesError {
         /// The name both types have.
         name: String,
     },
+    /// The saved state given to `initialise` is not one that `create_state_xml` wrote
+    /// (`SYRP-DEVICE-0603`).
+    #[non_exhaustive]
+    InvalidState {
+        /// What is wrong with it.
+        reason: &'static str,
+    },
     /// The backend refused; the code is the backend error's own.
     Device(DeviceError),
 }
@@ -54,6 +61,9 @@ impl fmt::Display for DevicesError {
                     "an audio device type called {name:?} is already registered"
                 )
             }
+            Self::InvalidState { reason } => {
+                write!(f, "the saved audio device settings are malformed: {reason}")
+            }
             Self::Device(error) => error.fmt(f),
         }
     }
@@ -67,6 +77,7 @@ impl Diagnostic for DevicesError {
             Self::UnknownDeviceType { .. } => ErrorCode::new("SYRP-DEVICE-0600"),
             Self::NoDevice => ErrorCode::new("SYRP-DEVICE-0601"),
             Self::DuplicateDeviceType { .. } => ErrorCode::new("SYRP-DEVICE-0602"),
+            Self::InvalidState { .. } => ErrorCode::new("SYRP-DEVICE-0603"),
             Self::Device(error) => error.code(),
         }
     }

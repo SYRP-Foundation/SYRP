@@ -30,7 +30,7 @@
 //!             out.fill(0.0);
 //!         }),
 //!     );
-//!     manager.initialise(mt, 0, 2, true, None, None)?;
+//!     manager.initialise(mt, 0, 2, None, true, None, None)?;
 //!     assert!(manager.current_device(mt).is_some_and(|device| device.is_running()));
 //!     Ok::<(), syrp_devices::DevicesError>(())
 //! })?;
@@ -43,6 +43,7 @@ mod manager;
 mod midi;
 mod mixer;
 mod monitor;
+mod saved;
 mod setup;
 mod wildcard;
 
