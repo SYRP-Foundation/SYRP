@@ -261,3 +261,27 @@ fn b3_malformed_tags_have_coded_errors() {
     assert!(bad(tag(3, 0, &frame(3, "tit2", 0, b"\0x"))).contains("0207"));
     assert!(bad(tag(2, 0x40, &[])).contains("SYRP-FORMAT-0208"));
 }
+
+#[test]
+fn b3_v24_group_and_length_bytes_are_stripped() {
+    // Grouping flag (0x40) puts one byte first, the data length indicator (0x01) four after it.
+    let mut data = vec![7, 0, 0, 0, 2];
+    data.extend(text(0, b"G"));
+    assert_eq!(
+        items(tag(4, 0, &frame(4, "TIT2", 0x41, &data))),
+        [t(Tag::Title, "G")]
+    );
+    assert_eq!(
+        items(tag(
+            4,
+            0,
+            &frame(
+                4,
+                "TIT2",
+                0x40,
+                &[[9u8].as_slice(), &text(0, b"H")].concat()
+            )
+        )),
+        [t(Tag::Title, "H")]
+    );
+}

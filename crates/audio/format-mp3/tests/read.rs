@@ -242,3 +242,15 @@ fn b2_f64_reads_match_f32() {
         }
     }
 }
+
+#[test]
+fn b2_encoder_delay_is_not_trimmed_syrp_choice() {
+    // An Info frame with a LAME extension (delay 576, padding 1000) that declares 5 frames.
+    let mut info = xing_frame(V1_STEREO, b"Info", 5);
+    let at = 4 + V1_STEREO.side_info;
+    info[at + 4..at + 8].copy_from_slice(&0xFu32.to_be_bytes());
+    info[at + 120..at + 129].copy_from_slice(b"LAME3.100");
+    info[at + 141..at + 144].copy_from_slice(&[0x24, 0x03, 0xE8]);
+    let r = open([info, silent_frames(V1_STEREO, 5)].concat()).unwrap();
+    assert_eq!(r.length(), 5 * 1152, "delay and padding are not subtracted");
+}

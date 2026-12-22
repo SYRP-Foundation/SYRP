@@ -4,14 +4,16 @@
 MP3 files behind the `syrp-format-api` contract: `Mp3AudioFormat` (JUCE's `MP3AudioFormat`),
 read-only. Layer III decoding wraps `symphonia-bundle-mp3` (MPL-2.0, unmodified); the frame
 header parse, frame scan, Xing/Info/VBRI frame counts and random access are this crate's own.
-Metadata (`id3.rs`) is parsed here too; fuzz tests and scenarios (B4-B5) come in the last increment.
+Metadata (`id3.rs`) is parsed here too.
 
 Modules: `lib.rs` (format, `can_read`), `header.rs` (frame header, ID3v2 length), `scan.rs`
 (resynchronising frame scan, Xing/Info/VBRI), `reader.rs` (decode, exact seek), `id3.rs` (ID3v2/v1/APE), `error.rs`
 (`Mp3Error`, `SYRP-FORMAT-0200`..`0208`).
 
 ## Ledger rows
-juce_audio_formats/MP3AudioFormat (scenarios in a later increment).
+juce_audio_formats/MP3AudioFormat. Scenario: `parity/scenarios/formats/mp3/read.json` (inputs are the corpus plus three variants
+`tests/scenarios.rs` builds; samples at `lossy-decode`, rate, channels, length and metadata `exact`;
+`SYRP_BLESS=1 cargo test -p syrp-format-mp3 --test scenarios` regenerates the inputs).
 
 ## Invariants
 - Samples are `f32` in [-1, 1] straight from the decoder (spec: 32-bit float); `f64` reads widen.
@@ -56,6 +58,7 @@ experimental
 ```sh
 cargo syrp test --crate syrp-format-mp3
 ```
+`tests/fuzz.rs` flips and truncates streams under a counting allocator (peak <= 32 x input + 1 MiB).
 `tests/corpus/` holds three ffmpeg/libmp3lame files (see its README); other streams are built
 from the public frame layout in `tests/common/mod.rs`.
 
@@ -64,4 +67,4 @@ from the public frame layout in `tests/common/mod.rs`.
   unmodified. If a fix is needed, carry a fork and say so in the PR.
 
 ## Known gaps
-Byte-flip and truncation fuzzing (B4), parity scenarios (B5).
+None for WP-2.2-02. Gapless trimming is an open question (above) for the harness to settle.

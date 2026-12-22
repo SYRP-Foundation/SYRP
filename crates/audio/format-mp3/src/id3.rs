@@ -193,8 +193,14 @@ pub(crate) fn parse_v2(tag: &[u8], meta: &mut Metadata) -> Result<(), FormatErro
             if fflags[1] & 0x02 != 0 || flags & 0x80 != 0 {
                 data = deunsync(&data);
             }
-            if fflags[1] & 0x01 != 0 && !opaque {
-                data.drain(..data.len().min(4));
+            if !opaque {
+                // Extra bytes follow the flag order: group identity, then data length.
+                if fflags[1] & 0x40 != 0 {
+                    data.drain(..data.len().min(1));
+                }
+                if fflags[1] & 0x01 != 0 {
+                    data.drain(..data.len().min(4));
+                }
             }
         } else if version == 3 && fflags[1] & 0x20 != 0 && !opaque && !data.is_empty() {
             data.remove(0);
