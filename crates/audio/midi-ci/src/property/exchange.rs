@@ -5,7 +5,7 @@ use std::fmt;
 
 use syrp_error::{Diagnostic, ErrorCode};
 
-use super::{PropertyReplyHeader, PropertyRequestHeader, status};
+use super::{PropertyReplyHeader, PropertyRequestHeader, PropertySubscriptionHeader, status};
 use crate::{Acknowledgement, Muid, RequestId};
 
 /// The answer to a property request.
@@ -202,6 +202,59 @@ pub trait PropertyDelegate: Send {
     ) -> PropertyReplyHeader {
         PropertyReplyHeader::with_status(status::NOT_FOUND)
     }
+
+    /// Another device wants to hear of the changes of a resource. Returns whether it may. By
+    /// default it may not.
+    /// ```
+    /// use syrp_midi_ci::Muid;
+    /// use syrp_midi_ci::property::{PropertyDelegate, PropertySubscriptionHeader};
+    /// struct Mode;
+    /// impl PropertyDelegate for Mode {
+    ///     fn subscription_requested(&mut self, _: Muid, h: &PropertySubscriptionHeader) -> bool {
+    ///         h.resource == "CurrentMode"
+    ///     }
+    /// }
+    /// ```
+    #[doc(alias = "subscriptionStartRequested")]
+    fn subscription_requested(
+        &mut self,
+        _from: Muid,
+        _header: &PropertySubscriptionHeader,
+    ) -> bool {
+        false
+    }
+
+    /// A subscription has started. From now on,
+    /// [`Device::update_subscribers`](crate::Device::update_subscribers) reaches it.
+    /// ```
+    /// use syrp_midi_ci::Muid;
+    /// use syrp_midi_ci::property::{PropertyDelegate, PropertySubscriptionHeader};
+    /// struct Log;
+    /// impl PropertyDelegate for Log {
+    ///     fn subscription_started(&mut self, _: Muid, id: &str, h: &PropertySubscriptionHeader) {
+    ///         println!("{id} hears {}", h.resource);
+    ///     }
+    /// }
+    /// ```
+    #[doc(alias = "subscriptionDidStart")]
+    fn subscription_started(
+        &mut self,
+        _from: Muid,
+        _subscribe_id: &str,
+        _header: &PropertySubscriptionHeader,
+    ) {
+    }
+
+    /// A subscription has ended: the other device ended it, is gone or does not answer.
+    /// ```
+    /// use syrp_midi_ci::{Muid, property::PropertyDelegate};
+    /// struct Log;
+    /// impl PropertyDelegate for Log {
+    ///     fn subscription_ended(&mut self, _: Muid, id: &str) { println!("{id} ended"); }
+    /// }
+    /// ```
+    #[doc(alias = "subscriptionWillEnd")]
+    fn subscription_ended(&mut self, _from: Muid, _subscribe_id: &str) {}
 }
 
 /// What a device without a delegate answers.

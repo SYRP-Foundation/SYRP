@@ -11,6 +11,7 @@
 //! - [`message`]: [`Message`], the MIDI-CI messages, with their parser and writer.
 //! - [`profile`]: the states of profiles, and the trait that decides about them.
 //! - [`property`]: property exchange: headers, results and the trait that answers requests.
+//! - [`subscription`]: hearing of the changes of a resource.
 //! - [`encoding`]: the 7-bit encodings that message fields and property bodies use.
 //!
 //! ```
@@ -29,6 +30,7 @@ mod error;
 pub mod message;
 pub mod profile;
 pub mod property;
+pub mod subscription;
 
 pub use device::{Device, DeviceListener, DeviceOptions, DiscoveredDevice, Output};
 pub use encoding::Encoding;
