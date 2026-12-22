@@ -5,91 +5,15 @@ mod common;
 
 use std::time::Duration;
 
+use common::property::{NOW, Store, chunk, nak_sent, pair, pair_with, tell, with_properties};
 use common::{Station, options, pump};
 use syrp_midi_ci::property::{
     PropertyDelegate, PropertyReply, PropertyReplyHeader, PropertyRequestHeader, status,
 };
 use syrp_midi_ci::{
-    Acknowledgement, ChannelInGroup, DeviceFeatures, DeviceOptions, Encoding, Header, Message,
-    Muid, Parsed, PropertyCapabilities, PropertyChunk, RequestId,
+    Acknowledgement, ChannelInGroup, Encoding, Header, Message, Muid, Parsed, PropertyCapabilities,
+    PropertyChunk, RequestId,
 };
-
-const NOW: Duration = Duration::ZERO;
-
-/// One resource, "Data", which can be read and written, in any encoding.
-struct Store(Vec<u8>);
-
-impl PropertyDelegate for Store {
-    fn get(&mut self, _: Muid, header: &PropertyRequestHeader) -> PropertyReply {
-        if header.resource != "Data" {
-            return PropertyReply::with_status(status::NOT_FOUND);
-        }
-        let mutual_encoding = header.mutual_encoding;
-        let header = PropertyReplyHeader {
-            mutual_encoding,
-            ..Default::default()
-        };
-        PropertyReply {
-            header,
-            body: self.0.clone(),
-        }
-    }
-    fn set(&mut self, _: Muid, _: &PropertyRequestHeader, body: &[u8]) -> PropertyReplyHeader {
-        self.0 = body.to_vec();
-        PropertyReplyHeader::with_status(status::ACCEPTED)
-    }
-}
-
-fn with_properties(model: u8) -> DeviceOptions {
-    DeviceOptions {
-        features: DeviceFeatures::PROPERTIES,
-        max_sysex_size: 512,
-        ..options(model)
-    }
-}
-
-/// Two devices that know each other. The second one has a `Store`.
-fn pair_with(second: DeviceOptions) -> (Station, Station) {
-    let mut a = Station::new(with_properties(1), 1);
-    let mut b = Station::new(second, 2);
-    b.device
-        .set_property_delegate(Box::new(Store(b"[1]".to_vec())));
-    a.device.send_discovery(NOW);
-    pump(NOW, &mut [&mut a, &mut b]);
-    (a, b)
-}
-
-fn pair() -> (Station, Station) {
-    pair_with(with_properties(2))
-}
-
-/// Hands `message` to `to` as if it came from `from`.
-fn tell(now: Duration, from: &Station, to: &mut Station, message: &Message) {
-    let header = Header::new(ChannelInGroup::WHOLE_BLOCK, from.muid(), to.muid());
-    let mut bytes = Vec::new();
-    message.write(&header, &mut bytes).unwrap();
-    to.device.process_message(now, 0, &bytes).unwrap();
-}
-
-fn chunk(id: RequestId, total: u16, this: u16, body: &[u8]) -> PropertyChunk {
-    let header: &[u8] = if this == 1 { br#"{"status":200}"# } else { b"" };
-    PropertyChunk {
-        total_chunks: total,
-        this_chunk: this,
-        body: body.to_vec(),
-        ..PropertyChunk::single(id, header)
-    }
-}
-
-/// The status of the only message `station` sent, which must be a NAK about a property.
-fn nak_sent(station: &Station) -> (u8, u8, u8) {
-    let sent = station.messages();
-    let [Message::Nak(nak)] = &sent.iter().map(|p| p.message.clone()).collect::<Vec<_>>()[..]
-    else {
-        panic!("{sent:?}")
-    };
-    (nak.original_sub_id, nak.status, nak.status_data)
-}
 
 #[test]
 fn b6_requests_beyond_the_limit_are_refused() {

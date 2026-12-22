@@ -2,6 +2,8 @@
 //! Devices on one shared connection, with scripted time.
 #![allow(dead_code, reason = "each test file uses only a part")]
 
+pub mod property;
+
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 

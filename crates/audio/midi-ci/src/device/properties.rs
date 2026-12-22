@@ -6,8 +6,9 @@ use std::time::Duration;
 
 use super::{Device, Sender, nak};
 use crate::property::{
-    Assembly, Broken, NoProperties, PropertyDelegate, PropertyReply, PropertyReplyHeader,
-    PropertyRequestHeader, split, status,
+    Assembly, Broken, NoProperties, PropertyDelegate, PropertyExchangeError as Error,
+    PropertyExchangeResult, PropertyReply, PropertyReplyHeader, PropertyRequestHeader, RequestKey,
+    split, status,
 };
 use crate::{
     Acknowledgement, ChannelInGroup, DeviceFeatures, Message, MidiCiError, Muid,
@@ -23,8 +24,20 @@ const MAX_INCOMING: usize = 128;
 /// What a [`Device`] keeps for property exchange.
 pub(super) struct Properties {
     delegate: Box<dyn PropertyDelegate>,
+    /// Requests of this device that have no reply yet.
+    outgoing: BTreeMap<(Muid, RequestId), Outgoing>,
     /// Requests of other devices that are not complete yet.
     incoming: BTreeMap<(Muid, RequestId), Incoming>,
+    /// How many requests this device has sent.
+    serial: u64,
+}
+
+struct Outgoing {
+    kind: Kind,
+    serial: u64,
+    reply: Assembly,
+    deadline: Duration,
+    done: Box<dyn FnOnce(PropertyExchangeResult) + Send>,
 }
 
 struct Incoming {
@@ -41,6 +54,13 @@ enum Kind {
 }
 
 impl Kind {
+    fn request(self, chunk: PropertyChunk) -> Message {
+        match self {
+            Kind::Get => Message::PropertyGet(chunk),
+            Kind::Set => Message::PropertySet(chunk),
+        }
+    }
+
     fn reply(self, chunk: PropertyChunk) -> Message {
         match self {
             Kind::Get => Message::PropertyGetReply(chunk),
@@ -62,7 +82,9 @@ impl Properties {
     pub(super) fn new() -> Self {
         Properties {
             delegate: Box::new(NoProperties),
+            outgoing: BTreeMap::new(),
             incoming: BTreeMap::new(),
+            serial: 0,
         }
     }
 }
@@ -99,7 +121,7 @@ impl Device {
 
     /// Asks a device how many requests it handles at once, and tells it the same.
     /// [`DeviceListener::property_capabilities_received`](crate::DeviceListener::property_capabilities_received)
-    /// hears the answer.
+    /// hears the answer. The first request to a device does this by itself.
     ///
     /// [`MidiCiError::UnknownDevice`] when no such device was found.
     /// ```
@@ -111,11 +133,91 @@ impl Device {
     /// ```
     #[doc(alias = "sendPropertyCapabilitiesInquiry")]
     pub fn send_property_capabilities_inquiry(&mut self, muid: Muid) -> Result<(), MidiCiError> {
-        let known = self.known.get(&muid);
+        let known = self.known.get_mut(&muid);
         let known = known.ok_or(MidiCiError::UnknownDevice)?;
+        known.properties_asked = true;
         let group = known.device.group;
         let message = Message::PropertyCapabilities(self.own_property_capabilities());
         self.send(group, ChannelInGroup::WHOLE_BLOCK, muid, &message)
+    }
+
+    /// Asks a device for a resource. `done` gets the result, during a later call of this
+    /// device's methods, unless the request is aborted.
+    ///
+    /// - [`MidiCiError::UnknownDevice`] when no such device was found.
+    /// - [`MidiCiError::TooManyRequests`] when the device already works on as many requests of
+    ///   this one as it can. That number is 1 until it has told its limits.
+    /// - [`MidiCiError::MessageTooLarge`] when the device cannot take a header this large.
+    /// ```
+    /// use std::time::Duration;
+    /// use syrp_midi_ci::property::PropertyRequestHeader;
+    /// use syrp_midi_ci::{Device, DeviceOptions, MidiCiError, Muid};
+    /// let mut device = Device::new(DeviceOptions::default(), |_: u8, _: &[u8]| {})?;
+    /// let header = PropertyRequestHeader::new("DeviceInfo");
+    /// let result = device.get_property(Duration::ZERO, Muid::new(1)?, &header, |result| {
+    ///     println!("{result:?}");
+    /// });
+    /// assert_eq!(result, Err(MidiCiError::UnknownDevice));
+    /// # Ok::<(), MidiCiError>(())
+    /// ```
+    #[doc(alias = "sendPropertyGetInquiry")]
+    pub fn get_property(
+        &mut self,
+        now: Duration,
+        muid: Muid,
+        header: &PropertyRequestHeader,
+        done: impl FnOnce(PropertyExchangeResult) + Send + 'static,
+    ) -> Result<RequestKey, MidiCiError> {
+        self.tick(now);
+        self.request(muid, Kind::Get, &header.to_json(), &[], Box::new(done))
+    }
+
+    /// Asks a device to change a resource. The header's `mutual_encoding` says how to encode
+    /// `body`. See [`get_property`](Self::get_property) for `done` and the errors.
+    /// [`MidiCiError::InvalidEncoding`] also tells of a body with bytes above `0x7F` that is
+    /// to be sent as it is.
+    /// ```
+    /// use std::time::Duration;
+    /// use syrp_midi_ci::property::PropertyRequestHeader;
+    /// use syrp_midi_ci::{Device, DeviceOptions, MidiCiError, Muid};
+    /// let mut device = Device::new(DeviceOptions::default(), |_: u8, _: &[u8]| {})?;
+    /// let header = PropertyRequestHeader::new("CurrentMode");
+    /// let muid = Muid::new(1)?;
+    /// let result = device.set_property(Duration::ZERO, muid, &header, br#""multi""#, |_| {});
+    /// assert_eq!(result, Err(MidiCiError::UnknownDevice));
+    /// # Ok::<(), MidiCiError>(())
+    /// ```
+    #[doc(alias = "sendPropertySetInquiry")]
+    pub fn set_property(
+        &mut self,
+        now: Duration,
+        muid: Muid,
+        header: &PropertyRequestHeader,
+        body: &[u8],
+        done: impl FnOnce(PropertyExchangeResult) + Send + 'static,
+    ) -> Result<RequestKey, MidiCiError> {
+        self.tick(now);
+        let body = header.mutual_encoding.encode(body)?;
+        self.request(muid, Kind::Set, &header.to_json(), &body, Box::new(done))
+    }
+
+    /// Ends a request and tells the other device. Its `done` is never called. Returns whether
+    /// the request was still waiting.
+    /// ```
+    /// use syrp_midi_ci::{Device, property::RequestKey};
+    /// fn give_up(device: &mut Device, key: RequestKey) {
+    ///     if !device.abort_property_request(key) { println!("already done"); }
+    /// }
+    /// ```
+    #[doc(alias = "abortPropertyRequest")]
+    pub fn abort_property_request(&mut self, key: RequestKey) -> bool {
+        let place = (key.muid, key.id);
+        match self.properties.outgoing.get(&place) {
+            Some(outgoing) if outgoing.serial == key.serial => {}
+            _ => return false,
+        }
+        self.end_outgoing(place, nak::TERMINATED, 1);
+        true
     }
 
     /// How many requests of other devices have started to arrive and are not complete.
@@ -139,6 +241,58 @@ impl Device {
         }
     }
 
+    fn request(
+        &mut self,
+        muid: Muid,
+        kind: Kind,
+        header: &str,
+        body: &[u8],
+        done: Box<dyn FnOnce(PropertyExchangeResult) + Send>,
+    ) -> Result<RequestKey, MidiCiError> {
+        let known = self.known.get(&muid).ok_or(MidiCiError::UnknownDevice)?;
+        let (group, asked) = (known.device.group, known.properties_asked);
+        // A device that claims to handle no request at all still gets one at a time.
+        let most = known.properties.map_or(1, |p| p.simultaneous_requests);
+        let running = (self.properties.outgoing.keys())
+            .filter(|place| place.0 == muid)
+            .count();
+        if running >= usize::from(most.max(1)) {
+            return Err(MidiCiError::TooManyRequests);
+        }
+        let serial = self.properties.serial;
+        // Going round all ids keeps a late reply away from a new request.
+        let id = (serial..serial + 128)
+            .filter_map(|n| RequestId::new((n % 128) as u8).ok())
+            .find(|&id| !self.properties.outgoing.contains_key(&(muid, id)))
+            .ok_or(MidiCiError::TooManyRequests)?;
+        let chunks = split(id, header.as_bytes(), body, self.send_limit(muid))?;
+        if !asked {
+            self.send_property_capabilities_inquiry(muid)?;
+        }
+        for chunk in chunks {
+            let message = kind.request(chunk);
+            self.send(group, ChannelInGroup::WHOLE_BLOCK, muid, &message)?;
+        }
+        self.properties.serial += 1;
+        let outgoing = Outgoing {
+            kind,
+            serial,
+            reply: Assembly::default(),
+            deadline: self.now + TIMEOUT,
+            done,
+        };
+        self.properties.outgoing.insert((muid, id), outgoing);
+        Ok(RequestKey { muid, id, serial })
+    }
+
+    /// Takes a request out and tells the other device why with a NAK.
+    fn end_outgoing(&mut self, place: (Muid, RequestId), status: u8, data: u8) -> Option<Outgoing> {
+        let outgoing = self.properties.outgoing.remove(&place)?;
+        let nak = (outgoing.kind).nak(place.1, status, data, outgoing.reply.received);
+        self.send_property_nak(place.0, nak);
+        Some(outgoing)
+    }
+
     fn send_property_nak(&mut self, muid: Muid, nak: Acknowledgement) {
         let group = self.device(muid).map_or(self.options.group, |d| d.group);
         let message = Message::Nak(nak);
@@ -146,17 +300,35 @@ impl Device {
         debug_assert_eq!(sent, Ok(()), "a NAK without text always fits");
     }
 
-    /// Forgets the requests whose next chunk takes too long.
+    /// Ends the requests that take too long.
     pub(super) fn tick_properties(&mut self) {
         let now = self.now;
-        self.properties.incoming.retain(|_, i| i.deadline > now);
+        let late = |deadline: Duration| deadline <= now;
+        let places: Vec<_> = (self.properties.outgoing.iter())
+            .filter(|(_, outgoing)| late(outgoing.deadline))
+            .map(|(&place, _)| place)
+            .collect();
+        for place in places {
+            if let Some(outgoing) = self.end_outgoing(place, nak::TIMEOUT, 0) {
+                (outgoing.done)(Err(Error::Timeout));
+            }
+        }
+        self.properties.incoming.retain(|_, i| !late(i.deadline));
     }
 
-    /// Forgets the requests of a device whose MUID is no longer valid, or with `None` of
-    /// every device, because this one's is not.
+    /// Ends every request to or from a device whose MUID is no longer valid, or with `None`
+    /// from every device, because this one's is not.
     pub(super) fn lose_properties(&mut self, muid: Option<Muid>) {
         let lost = |place: &(Muid, RequestId)| muid.is_none_or(|muid| place.0 == muid);
         self.properties.incoming.retain(|place, _| !lost(place));
+        let places: Vec<_> = (self.properties.outgoing.keys().copied())
+            .filter(lost)
+            .collect();
+        for place in places {
+            if let Some(outgoing) = self.properties.outgoing.remove(&place) {
+                (outgoing.done)(Err(Error::DeviceLost));
+            }
+        }
     }
 
     /// Handles a property exchange message to this device alone. Returns any other message.
@@ -178,15 +350,18 @@ impl Device {
             }
             Message::PropertyGet(chunk) if supported => self.requested(from, Kind::Get, &chunk),
             Message::PropertySet(chunk) if supported => self.requested(from, Kind::Set, &chunk),
+            Message::PropertyGetReply(chunk) => self.replied(muid, Kind::Get, &chunk),
+            Message::PropertySetReply(chunk) => self.replied(muid, Kind::Set, &chunk),
             // Older devices send these instead of an ACK or a NAK (M2-103-UM §12).
             Message::PropertyNotify(chunk) => {
                 let header = PropertyReplyHeader::parse(&chunk.header);
-                if let Ok(144 | 408) = header.map(|header| header.status) {
-                    self.properties.incoming.remove(&(muid, chunk.request_id));
+                match header.map(|header| header.status) {
+                    Ok(100) => self.wait_longer((muid, chunk.request_id), TIMEOUT),
+                    Ok(144) => self.ended((muid, chunk.request_id), Error::Terminated),
+                    Ok(408) => self.ended((muid, chunk.request_id), Error::Timeout),
+                    _ => {}
                 }
             }
-            // Nothing waits for these yet.
-            Message::PropertyGetReply(_) | Message::PropertySetReply(_) => {}
             other => return Some(other),
         }
         None
@@ -199,18 +374,85 @@ impl Device {
         }
     }
 
-    /// The device that sent a request gives it up with a NAK.
-    pub(super) fn property_refused(&mut self, muid: Muid, about: &Acknowledgement) {
-        let gave_up = matches!(
-            (about.status, about.status_data),
-            (nak::TERMINATED, 1) | (nak::TIMEOUT, _)
-        );
-        if let (true, 0x34..=0x39, Ok(id)) = (
-            gave_up,
-            about.original_sub_id,
-            RequestId::new(about.details[0]),
-        ) {
-            self.properties.incoming.remove(&(muid, id));
+    /// A NAK or ACK about a property request.
+    pub(super) fn property_acknowledged(&mut self, from: &Sender<'_>, message: &Message) {
+        let muid = from.header.source;
+        let (Message::Ack(about) | Message::Nak(about)) = message else {
+            return;
+        };
+        // One of version 1 does not say what it is about. The request then times out.
+        if !matches!(about.original_sub_id, 0x34..=0x39) {
+            return;
+        }
+        let Ok(id) = RequestId::new(about.details[0]) else {
+            return;
+        };
+        let place = (muid, id);
+        match (message, about.status) {
+            (Message::Ack(_), 0x10) => {
+                let time = 100 * u64::from(about.status_data);
+                self.wait_longer(place, Duration::from_millis(time));
+            }
+            (Message::Ack(_), _) => {}
+            // The device that sent the request ends it.
+            (_, nak::TERMINATED) if about.status_data == 1 => {
+                self.properties.incoming.remove(&place);
+            }
+            (_, nak::TERMINATED) => self.ended(place, Error::Terminated),
+            (_, nak::TIMEOUT) => self.ended(place, Error::Timeout),
+            _ => self.ended(place, Error::Refused(about.clone())),
+        }
+    }
+
+    fn wait_longer(&mut self, place: (Muid, RequestId), time: Duration) {
+        if let Some(outgoing) = self.properties.outgoing.get_mut(&place) {
+            outgoing.deadline += time;
+        }
+    }
+
+    /// The other device ended a request: its own, if one is arriving, or else this device's.
+    fn ended(&mut self, place: (Muid, RequestId), error: Error) {
+        if self.properties.incoming.remove(&place).is_some() {
+            return;
+        }
+        if let Some(outgoing) = self.properties.outgoing.remove(&place) {
+            (outgoing.done)(Err(error));
+        }
+    }
+
+    /// Handles a chunk of a reply. One that nobody waits for is ignored.
+    fn replied(&mut self, muid: Muid, kind: Kind, chunk: &PropertyChunk) {
+        let place = (muid, chunk.request_id);
+        let most = self.options.max_property_size;
+        let outgoing = self.properties.outgoing.get_mut(&place);
+        let Some(outgoing) = outgoing.filter(|outgoing| outgoing.kind == kind) else {
+            return;
+        };
+        let (ended, result) = match outgoing.reply.add(chunk, most) {
+            Ok(false) => {
+                outgoing.deadline = self.now + TIMEOUT;
+                return;
+            }
+            Ok(true) => {
+                let outgoing = self.properties.outgoing.remove(&place);
+                let result = outgoing.as_ref().map(|o| finish(&o.reply, most));
+                (outgoing, result.unwrap_or(Err(Error::Damaged)))
+            }
+            Err(Broken::Unusable) => {
+                let outgoing = self.properties.outgoing.remove(&place);
+                (outgoing, Err(Error::Damaged))
+            }
+            Err(Broken::OutOfOrder) => {
+                let outgoing = self.end_outgoing(place, nak::OUT_OF_ORDER, 0);
+                (outgoing, Err(Error::Damaged))
+            }
+            Err(Broken::TooLarge) => {
+                let outgoing = self.end_outgoing(place, nak::TERMINATED, 1);
+                (outgoing, Err(Error::TooLarge))
+            }
+        };
+        if let Some(outgoing) = ended {
+            (outgoing.done)(result);
         }
     }
 
@@ -330,5 +572,18 @@ fn status_of(error: MidiCiError) -> u16 {
         MidiCiError::TooLarge => status::TOO_LARGE,
         MidiCiError::InvalidEncoding => status::BAD_DATA,
         _ => status::BAD_REQUEST,
+    }
+}
+
+/// Reads a complete reply.
+fn finish(reply: &Assembly, max_body: usize) -> PropertyExchangeResult {
+    let header = PropertyReplyHeader::parse(&reply.header).map_err(|_| Error::Damaged)?;
+    if header.status == status::TOO_MANY_REQUESTS {
+        return Err(Error::TooManyRequests);
+    }
+    match header.mutual_encoding.decode(&reply.body, max_body) {
+        Ok(body) => Ok(PropertyReply { header, body }),
+        Err(MidiCiError::TooLarge) => Err(Error::TooLarge),
+        Err(_) => Err(Error::Damaged),
     }
 }
