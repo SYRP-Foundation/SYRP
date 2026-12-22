@@ -2,18 +2,18 @@
 //! Syrp's Windows MIDI backends (master plan §6), implementing the MIDI traits of
 //! `syrp-device-api`.
 //!
-//! So far this is the port logic for WinMM (short-message packing, the SysEx buffer cycle,
-//! timestamps, naming and hot-plug): plain Rust behind a private driver trait, so it builds
-//! and is tested on every OS. The WinMM driver itself comes next; until then the only public
-//! item is [`WindowsMidiError`].
+//! `WinMmDeviceType` (Windows only) drives MIDI 1.0 ports through WinMM. The port logic
+//! (short-message packing, the SysEx buffer cycle, timestamps, naming and hot-plug) is plain
+//! Rust behind a private driver trait, so it builds and is tested on every OS; on Linux and
+//! macOS the only public item is [`WindowsMidiError`].
 //!
 //! ```
 //! use syrp_error::Diagnostic;
 //! use syrp_midi_windows::WindowsMidiError;
 //! assert_eq!(WindowsMidiError::NotSendable.code().as_str(), "SYRP-DEVICE-0804");
 //! ```
-// Only the tests drive the core until the WinMM driver lands (WP-2.2-13, B2).
-#![allow(dead_code)]
+// Off Windows only the tests drive the core.
+#![cfg_attr(not(windows), allow(dead_code))]
 
 mod backend;
 mod codec;
@@ -21,6 +21,8 @@ mod driver;
 mod error;
 mod input;
 mod ports;
+#[cfg(windows)]
+mod winmm;
 
 #[cfg(test)]
 mod mock;
@@ -28,3 +30,5 @@ mod mock;
 mod tests;
 
 pub use error::WindowsMidiError;
+#[cfg(windows)]
+pub use winmm::WinMmDeviceType;

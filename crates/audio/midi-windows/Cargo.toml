@@ -1,6 +1,6 @@
 [package]
 name = "syrp-midi-windows"
-description = "Syrp's Windows MIDI backends. So far: the OS-neutral port, naming and hot-plug logic for WinMM."
+description = "Syrp's Windows MIDI backends: WinMM ports with persistent ids, pooled SysEx buffers and hot-plug notifications."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -17,6 +17,19 @@ wp = "WP-2.2-13"
 syrp-device-api = { version = "0.0.1", path = "../../contracts/device-api" }
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
 syrp-midi = { version = "0.0.1", path = "../../contracts/midi" }
+
+[target.'cfg(windows)'.dependencies.windows-sys]
+version = "0.61.2"
+features = [
+  "Win32_Devices_DeviceAndDriverInstallation",
+  "Win32_Foundation",
+  "Win32_Media",
+  "Win32_Media_Audio",
+  "Win32_Media_Multimedia",
+  "Win32_Security",
+  "Win32_System_Performance",
+  "Win32_System_Threading",
+]
 
 [dev-dependencies]
 proptest = { version = "1.5", default-features = false, features = ["std"] }

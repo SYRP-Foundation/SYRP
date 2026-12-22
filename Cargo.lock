@@ -2052,6 +2052,7 @@ dependencies = [
  "syrp-error",
  "syrp-loop-api",
  "syrp-midi",
+ "windows-sys",
 ]
 
 [[package]]
