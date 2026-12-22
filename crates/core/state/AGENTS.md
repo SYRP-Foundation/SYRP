@@ -11,7 +11,7 @@ semantics; the JUCE-shaped `ValueTree` lives in `syrp-compat-state` (WP-1.9-01),
 
 ## Ledger rows
 juce_data_structures/UndoManager, juce_data_structures/UndoableAction (WP-1.2-04),
-juce_data_structures/ValueTreeSynchroniser (WP-1.2-07).
+juce_data_structures/ValueTreeSynchroniser (WP-1.2-07), juce_core/PropertySet (WP-1.2-06).
 `syrp-compat-state` owns the `juce_data_structures/ValueTree` rows.
 
 ## Invariants
@@ -86,7 +86,16 @@ juce_data_structures/ValueTreeSynchroniser (WP-1.2-07).
   only the applied change itself is kept from the synchronisers of the same root (or, through
   `Synchroniser::apply_change`, from that one). A full sync is one `replace_contents` step.
 
+- `PropertySet` (`property_set.rs`) stores strings only, in insertion order, behind one `RwLock`.
+  Every change goes through `change`, which runs the callback after the lock is released. No
+  method holds the locks of two sets at once, and no `Arc` or closure is dropped under a lock.
+  Lookups ask each set of a fallback chain once, so a cycle ends. A write that changes nothing
+  (the same text, an empty key) runs no callback (Syrp's choice).
+- The XML layout of a property set is Syrp's, pinned by `b1_xml_layout_is_pinned`. The reader
+  accepts only what `create_xml` writes; JUCE's files are WP-1.2-08.
+
 ## Thread affinity
+`PropertySet` is `Send + Sync` and needs no token.
 `Store`, `NodeRef` and `Properties` are `!Send` and `!Sync` (they hold `Rc<RefCell<_>>`).
 Every mutation takes `&MessageThread`; reads do not need the token. `NodeKey` is `Copy + Send`
 but only meaningful to its store. Nothing here is for the audio thread.
@@ -113,12 +122,14 @@ Instructions per operation from `cargo bench -p syrp-state` (Callgrind, release,
 | `set_property` (`f64`), listener on node and parent | 902 | 922 | 942 |
 
 ## Known gaps
+WP-1.2-06 has B1 (`PropertySet`); the settings files (B2-B6) follow. How JUCE treats equal and
+empty keys is not documented, so those are Syrp's choices and not parity-checked.
 WP-1.2-07 (B1-B5) is complete. Messages are read with the default `ReadLimits`, so a larger
 subtree cannot be synchronised. Two sides that change the same tree at once can diverge; nothing
 detects it until a path does not fit. The message format is Syrp's own: the JUCE documentation does not describe `ValueTreeSynchroniser`'s bytes, so Syrp
 cannot exchange messages with a JUCE program. Finding a node's path costs a scan of the
 children at each level.
-WP-1.2-13 (B1-B6) is complete. The next free state code is 0023. Reading an object with n
+WP-1.2-13 (B1-B6) is complete. The next free state code is 0024. Reading an object with n
 properties takes O(n^2) time, because `DynamicObject` looks names up linearly (syrp-var).
 WP-1.2-03 (B1-B8) and WP-1.2-04 (B1-B6) are complete. The CLI catalogue entry for the new
 `errors/state.toml` domain needs a change request (the CLI crate is not owned here).

@@ -28,6 +28,9 @@
 //! A [`sync::Synchroniser`] turns the changes under a node into byte messages for a copy of the
 //! subtree elsewhere, such as in another process.
 //!
+//! Application settings are separate from the store: a [`PropertySet`] is a thread-safe set of
+//! named strings.
+//!
 //! ```
 //! use syrp_state::Store;
 //! use syrp_var::{Identifier, Var};
@@ -57,6 +60,7 @@ mod error;
 mod log;
 mod node;
 pub mod persist;
+mod property_set;
 mod store;
 pub mod sync;
 mod undo;
@@ -66,6 +70,7 @@ pub use delivery::Subscription;
 pub use error::{StateError, StateErrorKind, StreamError};
 pub use log::{Change, LogCursor, LogRecord};
 pub use node::{NodeKey, NodeRef, Properties};
+pub use property_set::{PropertySet, PropertyText};
 pub use store::Store;
 pub use syrp_error::Diagnostic;
 pub use undo::UndoManager;
