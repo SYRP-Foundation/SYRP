@@ -1,0 +1,667 @@
+pub mod syrp_midi_ci
+pub mod syrp_midi_ci::device
+pub struct syrp_midi_ci::device::Device
+impl syrp_midi_ci::device::Device
+pub fn syrp_midi_ci::device::Device::abort_property_request(&mut self, syrp_midi_ci::property::RequestKey) -> bool
+pub fn syrp_midi_ci::device::Device::get_property(&mut self, core::time::Duration, syrp_midi_ci::Muid, &syrp_midi_ci::property::PropertyRequestHeader, impl core::ops::function::FnOnce(syrp_midi_ci::property::PropertyExchangeResult) + core::marker::Send + 'static) -> core::result::Result<syrp_midi_ci::property::RequestKey, syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::device::Device::incoming_property_requests(&self) -> usize
+pub fn syrp_midi_ci::device::Device::property_capabilities(&self, syrp_midi_ci::Muid) -> core::option::Option<syrp_midi_ci::message::PropertyCapabilities>
+pub fn syrp_midi_ci::device::Device::send_property_capabilities_inquiry(&mut self, syrp_midi_ci::Muid) -> core::result::Result<(), syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::device::Device::set_property(&mut self, core::time::Duration, syrp_midi_ci::Muid, &syrp_midi_ci::property::PropertyRequestHeader, &[u8], impl core::ops::function::FnOnce(syrp_midi_ci::property::PropertyExchangeResult) + core::marker::Send + 'static) -> core::result::Result<syrp_midi_ci::property::RequestKey, syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::device::Device::set_property_delegate(&mut self, alloc::boxed::Box<dyn syrp_midi_ci::property::PropertyDelegate>)
+impl syrp_midi_ci::device::Device
+pub fn syrp_midi_ci::device::Device::add_listener(&mut self, alloc::rcs::arc::Arc<dyn syrp_midi_ci::DeviceListener>)
+pub fn syrp_midi_ci::device::Device::device(&self, syrp_midi_ci::Muid) -> core::option::Option<&syrp_midi_ci::device::DiscoveredDevice>
+pub fn syrp_midi_ci::device::Device::devices(&self) -> impl core::iter::traits::iterator::Iterator<Item = &syrp_midi_ci::device::DiscoveredDevice>
+pub fn syrp_midi_ci::device::Device::muid(&self) -> syrp_midi_ci::Muid
+pub fn syrp_midi_ci::device::Device::new(syrp_midi_ci::DeviceOptions, impl syrp_midi_ci::Output + 'static) -> core::result::Result<Self, syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::device::Device::options(&self) -> &syrp_midi_ci::DeviceOptions
+pub fn syrp_midi_ci::device::Device::process_message(&mut self, core::time::Duration, u8, &[u8]) -> core::result::Result<(), syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::device::Device::remove_listener(&mut self, &alloc::rcs::arc::Arc<dyn syrp_midi_ci::DeviceListener>) -> bool
+pub fn syrp_midi_ci::device::Device::send_discovery(&mut self, core::time::Duration)
+pub fn syrp_midi_ci::device::Device::send_endpoint_inquiry(&mut self, syrp_midi_ci::Muid, u8) -> core::result::Result<(), syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::device::Device::tick(&mut self, core::time::Duration)
+pub fn syrp_midi_ci::device::Device::with_random(syrp_midi_ci::DeviceOptions, impl syrp_midi_ci::Output + 'static, syrp_maths::random::Random) -> core::result::Result<Self, syrp_midi_ci::MidiCiError>
+impl syrp_midi_ci::device::Device
+pub fn syrp_midi_ci::device::Device::add_profile(&mut self, syrp_midi_ci::profile::ProfileAtAddress, u16) -> core::result::Result<(), syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::device::Device::profile_host(&self) -> &syrp_midi_ci::profile::ProfileHost
+pub fn syrp_midi_ci::device::Device::remove_profile(&mut self, syrp_midi_ci::profile::ProfileAtAddress) -> bool
+pub fn syrp_midi_ci::device::Device::set_profile_delegate(&mut self, alloc::boxed::Box<dyn syrp_midi_ci::profile::ProfileDelegate>)
+pub fn syrp_midi_ci::device::Device::set_profile_enablement(&mut self, syrp_midi_ci::profile::ProfileAtAddress, u16) -> core::result::Result<(), syrp_midi_ci::MidiCiError>
+impl syrp_midi_ci::device::Device
+pub fn syrp_midi_ci::device::Device::begin_subscription(&mut self, core::time::Duration, syrp_midi_ci::Muid, &syrp_midi_ci::property::PropertySubscriptionHeader) -> core::result::Result<syrp_midi_ci::subscription::SubscriptionKey, syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::device::Device::end_subscription(&mut self, core::time::Duration, syrp_midi_ci::subscription::SubscriptionKey) -> bool
+pub fn syrp_midi_ci::device::Device::subscriptions(&self) -> impl core::iter::traits::iterator::Iterator<Item = (syrp_midi_ci::subscription::SubscriptionKey, &syrp_midi_ci::property::PropertySubscriptionHeader)>
+impl syrp_midi_ci::device::Device
+pub fn syrp_midi_ci::device::Device::end_subscriber(&mut self, core::time::Duration, syrp_midi_ci::Muid, &str) -> bool
+pub fn syrp_midi_ci::device::Device::subscribers(&self) -> impl core::iter::traits::iterator::Iterator<Item = &syrp_midi_ci::subscription::Subscriber>
+pub fn syrp_midi_ci::device::Device::update_subscribers(&mut self, core::time::Duration, &syrp_midi_ci::property::PropertySubscriptionHeader, &[u8]) -> core::result::Result<usize, syrp_midi_ci::MidiCiError>
+impl syrp_midi_ci::device::Device
+pub fn syrp_midi_ci::device::Device::remote_profiles(&self, syrp_midi_ci::Muid) -> core::option::Option<&syrp_midi_ci::profile::ProfileStates>
+pub fn syrp_midi_ci::device::Device::request_profile_off(&mut self, syrp_midi_ci::Muid, syrp_midi_ci::profile::ProfileAtAddress) -> core::result::Result<(), syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::device::Device::request_profile_on(&mut self, syrp_midi_ci::Muid, syrp_midi_ci::profile::ProfileAtAddress, u16) -> core::result::Result<(), syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::device::Device::send_profile_details_inquiry(&mut self, syrp_midi_ci::Muid, syrp_midi_ci::profile::ProfileAtAddress, u8) -> core::result::Result<(), syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::device::Device::send_profile_inquiry(&mut self, syrp_midi_ci::Muid, syrp_midi_ci::ChannelAddress) -> core::result::Result<(), syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::device::Device::send_profile_specific_data(&mut self, syrp_midi_ci::Muid, syrp_midi_ci::profile::ProfileAtAddress, &[u8]) -> core::result::Result<(), syrp_midi_ci::MidiCiError>
+impl core::fmt::Debug for syrp_midi_ci::device::Device
+pub fn syrp_midi_ci::device::Device::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::ops::drop::Drop for syrp_midi_ci::device::Device
+pub fn syrp_midi_ci::device::Device::drop(&mut self)
+pub struct syrp_midi_ci::device::DeviceOptions
+pub syrp_midi_ci::device::DeviceOptions::features: syrp_midi_ci::DeviceFeatures
+pub syrp_midi_ci::device::DeviceOptions::function_block: u8
+pub syrp_midi_ci::device::DeviceOptions::group: u8
+pub syrp_midi_ci::device::DeviceOptions::identity: syrp_midi_ci::DeviceIdentity
+pub syrp_midi_ci::device::DeviceOptions::max_property_requests: u8
+pub syrp_midi_ci::device::DeviceOptions::max_property_size: usize
+pub syrp_midi_ci::device::DeviceOptions::max_send_size: u32
+pub syrp_midi_ci::device::DeviceOptions::max_sysex_size: u32
+pub syrp_midi_ci::device::DeviceOptions::product_instance_id: alloc::string::String
+impl core::default::Default for syrp_midi_ci::DeviceOptions
+pub fn syrp_midi_ci::DeviceOptions::default() -> Self
+#[non_exhaustive] pub struct syrp_midi_ci::device::DiscoveredDevice
+pub syrp_midi_ci::device::DiscoveredDevice::function_block: core::option::Option<u8>
+pub syrp_midi_ci::device::DiscoveredDevice::group: u8
+pub syrp_midi_ci::device::DiscoveredDevice::info: syrp_midi_ci::DeviceInfo
+pub syrp_midi_ci::device::DiscoveredDevice::muid: syrp_midi_ci::Muid
+pub syrp_midi_ci::device::DiscoveredDevice::version: u8
+pub trait syrp_midi_ci::device::DeviceListener: core::marker::Send + core::marker::Sync
+pub fn syrp_midi_ci::device::DeviceListener::device_added(&self, &syrp_midi_ci::device::DiscoveredDevice)
+pub fn syrp_midi_ci::device::DeviceListener::device_changed(&self, &syrp_midi_ci::device::DiscoveredDevice)
+pub fn syrp_midi_ci::device::DeviceListener::device_removed(&self, syrp_midi_ci::Muid)
+pub fn syrp_midi_ci::device::DeviceListener::endpoint_received(&self, syrp_midi_ci::Muid, u8, &[u8])
+pub fn syrp_midi_ci::device::DeviceListener::muid_changed(&self, syrp_midi_ci::Muid)
+pub fn syrp_midi_ci::device::DeviceListener::nak_received(&self, syrp_midi_ci::Muid, &syrp_midi_ci::message::Acknowledgement)
+pub fn syrp_midi_ci::device::DeviceListener::profile_data_received(&self, syrp_midi_ci::Muid, syrp_midi_ci::profile::ProfileAtAddress, &[u8])
+pub fn syrp_midi_ci::device::DeviceListener::profile_details_received(&self, syrp_midi_ci::Muid, syrp_midi_ci::profile::ProfileAtAddress, u8, &[u8])
+pub fn syrp_midi_ci::device::DeviceListener::profile_enablement_changed(&self, syrp_midi_ci::Muid, syrp_midi_ci::profile::ProfileAtAddress, u16)
+pub fn syrp_midi_ci::device::DeviceListener::profile_presence_changed(&self, syrp_midi_ci::Muid, syrp_midi_ci::profile::ProfileAtAddress, bool)
+pub fn syrp_midi_ci::device::DeviceListener::profiles_received(&self, syrp_midi_ci::Muid, syrp_midi_ci::ChannelAddress)
+pub fn syrp_midi_ci::device::DeviceListener::property_capabilities_received(&self, syrp_midi_ci::Muid, syrp_midi_ci::message::PropertyCapabilities)
+pub fn syrp_midi_ci::device::DeviceListener::subscription_changed(&self, syrp_midi_ci::subscription::SubscriptionKey, core::option::Option<&str>)
+pub fn syrp_midi_ci::device::DeviceListener::subscription_data_received(&self, syrp_midi_ci::subscription::SubscriptionKey, &syrp_midi_ci::property::PropertySubscriptionHeader, &[u8])
+pub trait syrp_midi_ci::device::Output: core::marker::Send
+pub fn syrp_midi_ci::device::Output::send(&mut self, u8, &[u8])
+impl<F: core::ops::function::FnMut(u8, &[u8]) + core::marker::Send> syrp_midi_ci::Output for F
+pub fn F::send(&mut self, u8, &[u8])
+pub mod syrp_midi_ci::encoding
+#[non_exhaustive] pub enum syrp_midi_ci::encoding::Encoding
+pub syrp_midi_ci::encoding::Encoding::Ascii
+pub syrp_midi_ci::encoding::Encoding::Mcoded7
+pub syrp_midi_ci::encoding::Encoding::ZlibMcoded7
+impl syrp_midi_ci::encoding::Encoding
+pub fn syrp_midi_ci::encoding::Encoding::decode(self, &[u8], usize) -> core::result::Result<alloc::vec::Vec<u8>, syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::encoding::Encoding::encode(self, &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::encoding::Encoding::name(self) -> &'static str
+impl core::fmt::Display for syrp_midi_ci::encoding::Encoding
+pub fn syrp_midi_ci::encoding::Encoding::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::str::traits::FromStr for syrp_midi_ci::encoding::Encoding
+pub type syrp_midi_ci::encoding::Encoding::Err = syrp_midi_ci::MidiCiError
+pub fn syrp_midi_ci::encoding::Encoding::from_str(&str) -> core::result::Result<Self, syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::encoding::escape_non_ascii(&str) -> alloc::string::String
+pub fn syrp_midi_ci::encoding::pack_u14(u16) -> core::result::Result<[u8; 2], syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::encoding::pack_u28(u32) -> core::result::Result<[u8; 4], syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::encoding::text_from_7bit(&[u8]) -> alloc::string::String
+pub fn syrp_midi_ci::encoding::text_to_7bit(&str) -> alloc::vec::Vec<u8>
+pub fn syrp_midi_ci::encoding::unpack_u14([u8; 2]) -> core::result::Result<u16, syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::encoding::unpack_u28([u8; 4]) -> core::result::Result<u32, syrp_midi_ci::MidiCiError>
+pub mod syrp_midi_ci::message
+#[non_exhaustive] pub enum syrp_midi_ci::message::Message
+pub syrp_midi_ci::message::Message::Ack(syrp_midi_ci::message::Acknowledgement)
+pub syrp_midi_ci::message::Message::Discovery
+pub syrp_midi_ci::message::Message::Discovery::info: syrp_midi_ci::DeviceInfo
+pub syrp_midi_ci::message::Message::Discovery::output_path_id: u8
+pub syrp_midi_ci::message::Message::DiscoveryReply
+pub syrp_midi_ci::message::Message::DiscoveryReply::function_block: u8
+pub syrp_midi_ci::message::Message::DiscoveryReply::info: syrp_midi_ci::DeviceInfo
+pub syrp_midi_ci::message::Message::DiscoveryReply::output_path_id: u8
+pub syrp_midi_ci::message::Message::EndpointInquiry
+pub syrp_midi_ci::message::Message::EndpointInquiry::status: u8
+pub syrp_midi_ci::message::Message::EndpointReply
+pub syrp_midi_ci::message::Message::EndpointReply::data: alloc::vec::Vec<u8>
+pub syrp_midi_ci::message::Message::EndpointReply::status: u8
+pub syrp_midi_ci::message::Message::Generic
+pub syrp_midi_ci::message::Message::Generic::body: alloc::vec::Vec<u8>
+pub syrp_midi_ci::message::Message::Generic::sub_id: u8
+pub syrp_midi_ci::message::Message::InvalidateMuid
+pub syrp_midi_ci::message::Message::InvalidateMuid::target: syrp_midi_ci::Muid
+pub syrp_midi_ci::message::Message::MessageReportEnd
+pub syrp_midi_ci::message::Message::MessageReportInquiry
+pub syrp_midi_ci::message::Message::MessageReportInquiry::control: u8
+pub syrp_midi_ci::message::Message::MessageReportInquiry::report: syrp_midi_ci::message::MessageReport
+pub syrp_midi_ci::message::Message::MessageReportReply
+pub syrp_midi_ci::message::Message::MessageReportReply::report: syrp_midi_ci::message::MessageReport
+pub syrp_midi_ci::message::Message::Nak(syrp_midi_ci::message::Acknowledgement)
+pub syrp_midi_ci::message::Message::ProcessInquiry
+pub syrp_midi_ci::message::Message::ProcessInquiryReply
+pub syrp_midi_ci::message::Message::ProcessInquiryReply::features: u8
+pub syrp_midi_ci::message::Message::ProfileAdded
+pub syrp_midi_ci::message::Message::ProfileAdded::profile: syrp_midi_ci::Profile
+pub syrp_midi_ci::message::Message::ProfileDetailsInquiry
+pub syrp_midi_ci::message::Message::ProfileDetailsInquiry::profile: syrp_midi_ci::Profile
+pub syrp_midi_ci::message::Message::ProfileDetailsInquiry::target: u8
+pub syrp_midi_ci::message::Message::ProfileDetailsReply
+pub syrp_midi_ci::message::Message::ProfileDetailsReply::data: alloc::vec::Vec<u8>
+pub syrp_midi_ci::message::Message::ProfileDetailsReply::profile: syrp_midi_ci::Profile
+pub syrp_midi_ci::message::Message::ProfileDetailsReply::target: u8
+pub syrp_midi_ci::message::Message::ProfileDisabled
+pub syrp_midi_ci::message::Message::ProfileDisabled::channels: u16
+pub syrp_midi_ci::message::Message::ProfileDisabled::profile: syrp_midi_ci::Profile
+pub syrp_midi_ci::message::Message::ProfileEnabled
+pub syrp_midi_ci::message::Message::ProfileEnabled::channels: u16
+pub syrp_midi_ci::message::Message::ProfileEnabled::profile: syrp_midi_ci::Profile
+pub syrp_midi_ci::message::Message::ProfileInquiry
+pub syrp_midi_ci::message::Message::ProfileInquiryReply
+pub syrp_midi_ci::message::Message::ProfileInquiryReply::disabled: alloc::vec::Vec<syrp_midi_ci::Profile>
+pub syrp_midi_ci::message::Message::ProfileInquiryReply::enabled: alloc::vec::Vec<syrp_midi_ci::Profile>
+pub syrp_midi_ci::message::Message::ProfileOff
+pub syrp_midi_ci::message::Message::ProfileOff::profile: syrp_midi_ci::Profile
+pub syrp_midi_ci::message::Message::ProfileOn
+pub syrp_midi_ci::message::Message::ProfileOn::channels: u16
+pub syrp_midi_ci::message::Message::ProfileOn::profile: syrp_midi_ci::Profile
+pub syrp_midi_ci::message::Message::ProfileRemoved
+pub syrp_midi_ci::message::Message::ProfileRemoved::profile: syrp_midi_ci::Profile
+pub syrp_midi_ci::message::Message::ProfileSpecificData
+pub syrp_midi_ci::message::Message::ProfileSpecificData::data: alloc::vec::Vec<u8>
+pub syrp_midi_ci::message::Message::ProfileSpecificData::profile: syrp_midi_ci::Profile
+pub syrp_midi_ci::message::Message::PropertyCapabilities(syrp_midi_ci::message::PropertyCapabilities)
+pub syrp_midi_ci::message::Message::PropertyCapabilitiesReply(syrp_midi_ci::message::PropertyCapabilities)
+pub syrp_midi_ci::message::Message::PropertyGet(syrp_midi_ci::message::PropertyChunk)
+pub syrp_midi_ci::message::Message::PropertyGetReply(syrp_midi_ci::message::PropertyChunk)
+pub syrp_midi_ci::message::Message::PropertyNotify(syrp_midi_ci::message::PropertyChunk)
+pub syrp_midi_ci::message::Message::PropertySet(syrp_midi_ci::message::PropertyChunk)
+pub syrp_midi_ci::message::Message::PropertySetReply(syrp_midi_ci::message::PropertyChunk)
+pub syrp_midi_ci::message::Message::PropertySubscribe(syrp_midi_ci::message::PropertyChunk)
+pub syrp_midi_ci::message::Message::PropertySubscribeReply(syrp_midi_ci::message::PropertyChunk)
+impl syrp_midi_ci::message::Message
+pub fn syrp_midi_ci::message::Message::parse(&[u8]) -> core::result::Result<syrp_midi_ci::message::Parsed, syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::message::Message::sub_id(&self) -> u8
+pub fn syrp_midi_ci::message::Message::write(&self, &syrp_midi_ci::Header, &mut alloc::vec::Vec<u8>) -> core::result::Result<(), syrp_midi_ci::MidiCiError>
+pub struct syrp_midi_ci::message::Acknowledgement
+pub syrp_midi_ci::message::Acknowledgement::details: [u8; 5]
+pub syrp_midi_ci::message::Acknowledgement::original_sub_id: u8
+pub syrp_midi_ci::message::Acknowledgement::status: u8
+pub syrp_midi_ci::message::Acknowledgement::status_data: u8
+pub syrp_midi_ci::message::Acknowledgement::text: alloc::vec::Vec<u8>
+impl syrp_midi_ci::message::Acknowledgement
+pub fn syrp_midi_ci::message::Acknowledgement::new(u8, u8, u8) -> Self
+pub struct syrp_midi_ci::message::ChannelAddress
+impl syrp_midi_ci::ChannelAddress
+pub const syrp_midi_ci::ChannelAddress::BLOCK: Self
+pub const fn syrp_midi_ci::ChannelAddress::channel(self) -> syrp_midi_ci::ChannelInGroup
+pub const fn syrp_midi_ci::ChannelAddress::group(self) -> u8
+pub fn syrp_midi_ci::ChannelAddress::new(u8, syrp_midi_ci::ChannelInGroup) -> core::result::Result<Self, syrp_midi_ci::MidiCiError>
+pub struct syrp_midi_ci::message::ChannelInGroup(_)
+impl syrp_midi_ci::ChannelInGroup
+pub const syrp_midi_ci::ChannelInGroup::WHOLE_BLOCK: Self
+pub const syrp_midi_ci::ChannelInGroup::WHOLE_GROUP: Self
+pub fn syrp_midi_ci::ChannelInGroup::channel(u8) -> core::result::Result<Self, syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::ChannelInGroup::channel_number(self) -> core::option::Option<u8>
+pub const fn syrp_midi_ci::ChannelInGroup::device_id(self) -> u8
+pub fn syrp_midi_ci::ChannelInGroup::from_device_id(u8) -> core::result::Result<Self, syrp_midi_ci::MidiCiError>
+pub struct syrp_midi_ci::message::DeviceFeatures(_)
+impl syrp_midi_ci::DeviceFeatures
+pub const syrp_midi_ci::DeviceFeatures::PROCESS_INQUIRY: Self
+pub const syrp_midi_ci::DeviceFeatures::PROFILES: Self
+pub const syrp_midi_ci::DeviceFeatures::PROPERTIES: Self
+pub const fn syrp_midi_ci::DeviceFeatures::bits(self) -> u8
+pub const fn syrp_midi_ci::DeviceFeatures::contains(self, Self) -> bool
+pub fn syrp_midi_ci::DeviceFeatures::from_bits(u8) -> core::result::Result<Self, syrp_midi_ci::MidiCiError>
+impl core::ops::bit::BitOr for syrp_midi_ci::DeviceFeatures
+pub type syrp_midi_ci::DeviceFeatures::Output = syrp_midi_ci::DeviceFeatures
+pub fn syrp_midi_ci::DeviceFeatures::bitor(self, Self) -> Self
+pub struct syrp_midi_ci::message::DeviceIdentity
+pub syrp_midi_ci::message::DeviceIdentity::family: [u8; 2]
+pub syrp_midi_ci::message::DeviceIdentity::manufacturer: [u8; 3]
+pub syrp_midi_ci::message::DeviceIdentity::model: [u8; 2]
+pub syrp_midi_ci::message::DeviceIdentity::revision: [u8; 4]
+pub struct syrp_midi_ci::message::DeviceInfo
+pub syrp_midi_ci::message::DeviceInfo::features: syrp_midi_ci::DeviceFeatures
+pub syrp_midi_ci::message::DeviceInfo::identity: syrp_midi_ci::DeviceIdentity
+pub syrp_midi_ci::message::DeviceInfo::max_sysex_size: u32
+pub struct syrp_midi_ci::message::Header
+pub syrp_midi_ci::message::Header::address: syrp_midi_ci::ChannelInGroup
+pub syrp_midi_ci::message::Header::destination: syrp_midi_ci::Muid
+pub syrp_midi_ci::message::Header::source: syrp_midi_ci::Muid
+pub syrp_midi_ci::message::Header::version: u8
+impl syrp_midi_ci::Header
+pub const syrp_midi_ci::Header::VERSION: u8
+pub const fn syrp_midi_ci::Header::new(syrp_midi_ci::ChannelInGroup, syrp_midi_ci::Muid, syrp_midi_ci::Muid) -> Self
+pub struct syrp_midi_ci::message::MessageReport
+pub syrp_midi_ci::message::MessageReport::channel: u8
+pub syrp_midi_ci::message::MessageReport::note: u8
+pub syrp_midi_ci::message::MessageReport::system: u8
+pub struct syrp_midi_ci::message::Muid(_)
+impl syrp_midi_ci::Muid
+pub const syrp_midi_ci::Muid::BROADCAST: syrp_midi_ci::Muid
+pub fn syrp_midi_ci::Muid::generate(&mut syrp_maths::random::Random) -> Self
+pub const fn syrp_midi_ci::Muid::get(self) -> u32
+pub fn syrp_midi_ci::Muid::new(u32) -> core::result::Result<Self, syrp_midi_ci::MidiCiError>
+impl core::fmt::Debug for syrp_midi_ci::Muid
+pub fn syrp_midi_ci::Muid::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct syrp_midi_ci::message::Parsed
+pub syrp_midi_ci::message::Parsed::header: syrp_midi_ci::Header
+pub syrp_midi_ci::message::Parsed::message: syrp_midi_ci::message::Message
+pub struct syrp_midi_ci::message::Profile(pub [u8; 5])
+pub struct syrp_midi_ci::message::PropertyCapabilities
+pub syrp_midi_ci::message::PropertyCapabilities::major: u8
+pub syrp_midi_ci::message::PropertyCapabilities::minor: u8
+pub syrp_midi_ci::message::PropertyCapabilities::simultaneous_requests: u8
+pub struct syrp_midi_ci::message::PropertyChunk
+pub syrp_midi_ci::message::PropertyChunk::body: alloc::vec::Vec<u8>
+pub syrp_midi_ci::message::PropertyChunk::header: alloc::vec::Vec<u8>
+pub syrp_midi_ci::message::PropertyChunk::request_id: syrp_midi_ci::RequestId
+pub syrp_midi_ci::message::PropertyChunk::this_chunk: u16
+pub syrp_midi_ci::message::PropertyChunk::total_chunks: u16
+impl syrp_midi_ci::message::PropertyChunk
+pub fn syrp_midi_ci::message::PropertyChunk::single(syrp_midi_ci::RequestId, &[u8]) -> Self
+pub struct syrp_midi_ci::message::RequestId(_)
+impl syrp_midi_ci::RequestId
+pub const fn syrp_midi_ci::RequestId::get(self) -> u8
+pub fn syrp_midi_ci::RequestId::new(u8) -> core::result::Result<Self, syrp_midi_ci::MidiCiError>
+pub mod syrp_midi_ci::profile
+pub struct syrp_midi_ci::profile::ChannelProfileStates(_)
+impl syrp_midi_ci::profile::ChannelProfileStates
+pub fn syrp_midi_ci::profile::ChannelProfileStates::active(&self) -> impl core::iter::traits::iterator::Iterator<Item = syrp_midi_ci::Profile> + '_
+pub fn syrp_midi_ci::profile::ChannelProfileStates::get(&self, syrp_midi_ci::Profile) -> syrp_midi_ci::profile::SupportedAndActive
+pub fn syrp_midi_ci::profile::ChannelProfileStates::inactive(&self) -> impl core::iter::traits::iterator::Iterator<Item = syrp_midi_ci::Profile> + '_
+pub fn syrp_midi_ci::profile::ChannelProfileStates::iter(&self) -> impl core::iter::traits::iterator::Iterator<Item = (syrp_midi_ci::Profile, syrp_midi_ci::profile::SupportedAndActive)> + '_
+pub struct syrp_midi_ci::profile::EnablementRequest
+pub syrp_midi_ci::profile::EnablementRequest::at: syrp_midi_ci::profile::ProfileAtAddress
+pub syrp_midi_ci::profile::EnablementRequest::channels: u16
+pub syrp_midi_ci::profile::EnablementRequest::from: syrp_midi_ci::Muid
+pub syrp_midi_ci::profile::EnablementRequest::state: syrp_midi_ci::profile::SupportedAndActive
+pub struct syrp_midi_ci::profile::ProfileAtAddress
+pub syrp_midi_ci::profile::ProfileAtAddress::address: syrp_midi_ci::ChannelAddress
+pub syrp_midi_ci::profile::ProfileAtAddress::profile: syrp_midi_ci::Profile
+pub struct syrp_midi_ci::profile::ProfileHost
+impl syrp_midi_ci::profile::ProfileHost
+pub fn syrp_midi_ci::profile::ProfileHost::state(&self, syrp_midi_ci::profile::ProfileAtAddress) -> syrp_midi_ci::profile::SupportedAndActive
+pub fn syrp_midi_ci::profile::ProfileHost::states(&self) -> &syrp_midi_ci::profile::ProfileStates
+pub struct syrp_midi_ci::profile::ProfileStates
+impl syrp_midi_ci::profile::ProfileStates
+pub fn syrp_midi_ci::profile::ProfileStates::at(&self, syrp_midi_ci::ChannelAddress) -> &syrp_midi_ci::profile::ChannelProfileStates
+pub fn syrp_midi_ci::profile::ProfileStates::iter(&self) -> impl core::iter::traits::iterator::Iterator<Item = (syrp_midi_ci::ChannelAddress, &syrp_midi_ci::profile::ChannelProfileStates)>
+pub struct syrp_midi_ci::profile::SupportedAndActive
+pub syrp_midi_ci::profile::SupportedAndActive::active: u16
+pub syrp_midi_ci::profile::SupportedAndActive::supported: u16
+impl syrp_midi_ci::profile::SupportedAndActive
+pub const fn syrp_midi_ci::profile::SupportedAndActive::is_active(self) -> bool
+pub const fn syrp_midi_ci::profile::SupportedAndActive::is_supported(self) -> bool
+pub trait syrp_midi_ci::profile::ProfileDelegate: core::marker::Send
+pub fn syrp_midi_ci::profile::ProfileDelegate::details(&mut self, syrp_midi_ci::profile::ProfileAtAddress, u8) -> core::option::Option<alloc::vec::Vec<u8>>
+pub fn syrp_midi_ci::profile::ProfileDelegate::enablement_requested(&mut self, &syrp_midi_ci::profile::EnablementRequest) -> u16
+pub mod syrp_midi_ci::property
+pub mod syrp_midi_ci::property::status
+pub const syrp_midi_ci::property::status::ACCEPTED: u16
+pub const syrp_midi_ci::property::status::BAD_DATA: u16
+pub const syrp_midi_ci::property::status::BAD_REQUEST: u16
+pub const syrp_midi_ci::property::status::FLOW_CONTROL_NOT_SUPPORTED: u16
+pub const syrp_midi_ci::property::status::FLOW_CONTROL_REQUIRED: u16
+pub const syrp_midi_ci::property::status::FORBIDDEN: u16
+pub const syrp_midi_ci::property::status::INTERNAL_ERROR: u16
+pub const syrp_midi_ci::property::status::INVALID_VERSION: u16
+pub const syrp_midi_ci::property::status::NOT_ALLOWED: u16
+pub const syrp_midi_ci::property::status::NOT_FOUND: u16
+pub const syrp_midi_ci::property::status::OK: u16
+pub const syrp_midi_ci::property::status::TOO_LARGE: u16
+pub const syrp_midi_ci::property::status::TOO_MANY_REQUESTS: u16
+pub const syrp_midi_ci::property::status::UNAVAILABLE: u16
+pub const syrp_midi_ci::property::status::UNSUPPORTED_ENCODING: u16
+#[non_exhaustive] pub enum syrp_midi_ci::property::PropertyExchangeError
+pub syrp_midi_ci::property::PropertyExchangeError::Damaged
+pub syrp_midi_ci::property::PropertyExchangeError::DeviceLost
+pub syrp_midi_ci::property::PropertyExchangeError::Refused(syrp_midi_ci::message::Acknowledgement)
+pub syrp_midi_ci::property::PropertyExchangeError::Terminated
+pub syrp_midi_ci::property::PropertyExchangeError::Timeout
+pub syrp_midi_ci::property::PropertyExchangeError::TooLarge
+pub syrp_midi_ci::property::PropertyExchangeError::TooManyRequests
+impl core::error::Error for syrp_midi_ci::property::PropertyExchangeError
+impl core::fmt::Display for syrp_midi_ci::property::PropertyExchangeError
+pub fn syrp_midi_ci::property::PropertyExchangeError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_midi_ci::property::PropertyExchangeError
+pub fn syrp_midi_ci::property::PropertyExchangeError::code(&self) -> syrp_error::ErrorCode
+#[non_exhaustive] pub enum syrp_midi_ci::property::SubscriptionCommand
+pub syrp_midi_ci::property::SubscriptionCommand::End
+pub syrp_midi_ci::property::SubscriptionCommand::Full
+pub syrp_midi_ci::property::SubscriptionCommand::Notify
+pub syrp_midi_ci::property::SubscriptionCommand::Partial
+pub syrp_midi_ci::property::SubscriptionCommand::Start
+impl syrp_midi_ci::property::SubscriptionCommand
+pub const fn syrp_midi_ci::property::SubscriptionCommand::name(self) -> &'static str
+pub struct syrp_midi_ci::property::Pagination
+pub syrp_midi_ci::property::Pagination::limit: u32
+pub syrp_midi_ci::property::Pagination::offset: u32
+pub struct syrp_midi_ci::property::PropertyReply
+pub syrp_midi_ci::property::PropertyReply::body: alloc::vec::Vec<u8>
+pub syrp_midi_ci::property::PropertyReply::header: syrp_midi_ci::property::PropertyReplyHeader
+impl syrp_midi_ci::property::PropertyReply
+pub fn syrp_midi_ci::property::PropertyReply::with_status(u16) -> Self
+pub struct syrp_midi_ci::property::PropertyReplyHeader
+pub syrp_midi_ci::property::PropertyReplyHeader::cache_time: u32
+pub syrp_midi_ci::property::PropertyReplyHeader::extended: syrp_midi_ci::property::Extended
+pub syrp_midi_ci::property::PropertyReplyHeader::media_type: alloc::string::String
+pub syrp_midi_ci::property::PropertyReplyHeader::message: alloc::string::String
+pub syrp_midi_ci::property::PropertyReplyHeader::mutual_encoding: syrp_midi_ci::encoding::Encoding
+pub syrp_midi_ci::property::PropertyReplyHeader::status: u16
+impl syrp_midi_ci::property::PropertyReplyHeader
+pub fn syrp_midi_ci::property::PropertyReplyHeader::is_success(&self) -> bool
+pub fn syrp_midi_ci::property::PropertyReplyHeader::parse(&[u8]) -> core::result::Result<Self, syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::property::PropertyReplyHeader::to_json(&self) -> alloc::string::String
+pub fn syrp_midi_ci::property::PropertyReplyHeader::with_status(u16) -> Self
+impl core::default::Default for syrp_midi_ci::property::PropertyReplyHeader
+pub fn syrp_midi_ci::property::PropertyReplyHeader::default() -> Self
+pub struct syrp_midi_ci::property::PropertyRequestHeader
+pub syrp_midi_ci::property::PropertyRequestHeader::extended: syrp_midi_ci::property::Extended
+pub syrp_midi_ci::property::PropertyRequestHeader::media_type: alloc::string::String
+pub syrp_midi_ci::property::PropertyRequestHeader::mutual_encoding: syrp_midi_ci::encoding::Encoding
+pub syrp_midi_ci::property::PropertyRequestHeader::pagination: core::option::Option<syrp_midi_ci::property::Pagination>
+pub syrp_midi_ci::property::PropertyRequestHeader::res_id: alloc::string::String
+pub syrp_midi_ci::property::PropertyRequestHeader::resource: alloc::string::String
+pub syrp_midi_ci::property::PropertyRequestHeader::set_partial: bool
+impl syrp_midi_ci::property::PropertyRequestHeader
+pub fn syrp_midi_ci::property::PropertyRequestHeader::new(impl core::convert::Into<alloc::string::String>) -> Self
+pub fn syrp_midi_ci::property::PropertyRequestHeader::parse(&[u8]) -> core::result::Result<Self, syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::property::PropertyRequestHeader::to_json(&self) -> alloc::string::String
+pub struct syrp_midi_ci::property::PropertySubscriptionHeader
+pub syrp_midi_ci::property::PropertySubscriptionHeader::command: syrp_midi_ci::property::SubscriptionCommand
+pub syrp_midi_ci::property::PropertySubscriptionHeader::extended: syrp_midi_ci::property::Extended
+pub syrp_midi_ci::property::PropertySubscriptionHeader::media_type: alloc::string::String
+pub syrp_midi_ci::property::PropertySubscriptionHeader::mutual_encoding: syrp_midi_ci::encoding::Encoding
+pub syrp_midi_ci::property::PropertySubscriptionHeader::res_id: alloc::string::String
+pub syrp_midi_ci::property::PropertySubscriptionHeader::resource: alloc::string::String
+pub syrp_midi_ci::property::PropertySubscriptionHeader::subscribe_id: alloc::string::String
+impl syrp_midi_ci::property::PropertySubscriptionHeader
+pub fn syrp_midi_ci::property::PropertySubscriptionHeader::new(syrp_midi_ci::property::SubscriptionCommand) -> Self
+pub fn syrp_midi_ci::property::PropertySubscriptionHeader::parse(&[u8]) -> core::result::Result<Self, syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::property::PropertySubscriptionHeader::to_json(&self) -> alloc::string::String
+pub struct syrp_midi_ci::property::RequestKey
+impl syrp_midi_ci::property::RequestKey
+pub const fn syrp_midi_ci::property::RequestKey::id(self) -> syrp_midi_ci::RequestId
+pub const fn syrp_midi_ci::property::RequestKey::muid(self) -> syrp_midi_ci::Muid
+pub trait syrp_midi_ci::property::PropertyDelegate: core::marker::Send
+pub fn syrp_midi_ci::property::PropertyDelegate::get(&mut self, syrp_midi_ci::Muid, &syrp_midi_ci::property::PropertyRequestHeader) -> syrp_midi_ci::property::PropertyReply
+pub fn syrp_midi_ci::property::PropertyDelegate::set(&mut self, syrp_midi_ci::Muid, &syrp_midi_ci::property::PropertyRequestHeader, &[u8]) -> syrp_midi_ci::property::PropertyReplyHeader
+pub fn syrp_midi_ci::property::PropertyDelegate::subscription_ended(&mut self, syrp_midi_ci::Muid, &str)
+pub fn syrp_midi_ci::property::PropertyDelegate::subscription_requested(&mut self, syrp_midi_ci::Muid, &syrp_midi_ci::property::PropertySubscriptionHeader) -> bool
+pub fn syrp_midi_ci::property::PropertyDelegate::subscription_started(&mut self, syrp_midi_ci::Muid, &str, &syrp_midi_ci::property::PropertySubscriptionHeader)
+pub type syrp_midi_ci::property::Extended = serde_json::map::Map<alloc::string::String, serde_json::value::Value>
+pub type syrp_midi_ci::property::PropertyExchangeResult = core::result::Result<syrp_midi_ci::property::PropertyReply, syrp_midi_ci::property::PropertyExchangeError>
+pub mod syrp_midi_ci::subscription
+#[non_exhaustive] pub struct syrp_midi_ci::subscription::Subscriber
+pub syrp_midi_ci::subscription::Subscriber::muid: syrp_midi_ci::Muid
+pub syrp_midi_ci::subscription::Subscriber::res_id: alloc::string::String
+pub syrp_midi_ci::subscription::Subscriber::resource: alloc::string::String
+pub syrp_midi_ci::subscription::Subscriber::subscribe_id: alloc::string::String
+pub struct syrp_midi_ci::subscription::SubscriptionKey
+impl syrp_midi_ci::subscription::SubscriptionKey
+pub const fn syrp_midi_ci::subscription::SubscriptionKey::muid(self) -> syrp_midi_ci::Muid
+#[non_exhaustive] pub enum syrp_midi_ci::Encoding
+pub syrp_midi_ci::Encoding::Ascii
+pub syrp_midi_ci::Encoding::Mcoded7
+pub syrp_midi_ci::Encoding::ZlibMcoded7
+impl syrp_midi_ci::encoding::Encoding
+pub fn syrp_midi_ci::encoding::Encoding::decode(self, &[u8], usize) -> core::result::Result<alloc::vec::Vec<u8>, syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::encoding::Encoding::encode(self, &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::encoding::Encoding::name(self) -> &'static str
+impl core::fmt::Display for syrp_midi_ci::encoding::Encoding
+pub fn syrp_midi_ci::encoding::Encoding::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::str::traits::FromStr for syrp_midi_ci::encoding::Encoding
+pub type syrp_midi_ci::encoding::Encoding::Err = syrp_midi_ci::MidiCiError
+pub fn syrp_midi_ci::encoding::Encoding::from_str(&str) -> core::result::Result<Self, syrp_midi_ci::MidiCiError>
+#[non_exhaustive] pub enum syrp_midi_ci::Message
+pub syrp_midi_ci::Message::Ack(syrp_midi_ci::message::Acknowledgement)
+pub syrp_midi_ci::Message::Discovery
+pub syrp_midi_ci::Message::Discovery::info: syrp_midi_ci::DeviceInfo
+pub syrp_midi_ci::Message::Discovery::output_path_id: u8
+pub syrp_midi_ci::Message::DiscoveryReply
+pub syrp_midi_ci::Message::DiscoveryReply::function_block: u8
+pub syrp_midi_ci::Message::DiscoveryReply::info: syrp_midi_ci::DeviceInfo
+pub syrp_midi_ci::Message::DiscoveryReply::output_path_id: u8
+pub syrp_midi_ci::Message::EndpointInquiry
+pub syrp_midi_ci::Message::EndpointInquiry::status: u8
+pub syrp_midi_ci::Message::EndpointReply
+pub syrp_midi_ci::Message::EndpointReply::data: alloc::vec::Vec<u8>
+pub syrp_midi_ci::Message::EndpointReply::status: u8
+pub syrp_midi_ci::Message::Generic
+pub syrp_midi_ci::Message::Generic::body: alloc::vec::Vec<u8>
+pub syrp_midi_ci::Message::Generic::sub_id: u8
+pub syrp_midi_ci::Message::InvalidateMuid
+pub syrp_midi_ci::Message::InvalidateMuid::target: syrp_midi_ci::Muid
+pub syrp_midi_ci::Message::MessageReportEnd
+pub syrp_midi_ci::Message::MessageReportInquiry
+pub syrp_midi_ci::Message::MessageReportInquiry::control: u8
+pub syrp_midi_ci::Message::MessageReportInquiry::report: syrp_midi_ci::message::MessageReport
+pub syrp_midi_ci::Message::MessageReportReply
+pub syrp_midi_ci::Message::MessageReportReply::report: syrp_midi_ci::message::MessageReport
+pub syrp_midi_ci::Message::Nak(syrp_midi_ci::message::Acknowledgement)
+pub syrp_midi_ci::Message::ProcessInquiry
+pub syrp_midi_ci::Message::ProcessInquiryReply
+pub syrp_midi_ci::Message::ProcessInquiryReply::features: u8
+pub syrp_midi_ci::Message::ProfileAdded
+pub syrp_midi_ci::Message::ProfileAdded::profile: syrp_midi_ci::Profile
+pub syrp_midi_ci::Message::ProfileDetailsInquiry
+pub syrp_midi_ci::Message::ProfileDetailsInquiry::profile: syrp_midi_ci::Profile
+pub syrp_midi_ci::Message::ProfileDetailsInquiry::target: u8
+pub syrp_midi_ci::Message::ProfileDetailsReply
+pub syrp_midi_ci::Message::ProfileDetailsReply::data: alloc::vec::Vec<u8>
+pub syrp_midi_ci::Message::ProfileDetailsReply::profile: syrp_midi_ci::Profile
+pub syrp_midi_ci::Message::ProfileDetailsReply::target: u8
+pub syrp_midi_ci::Message::ProfileDisabled
+pub syrp_midi_ci::Message::ProfileDisabled::channels: u16
+pub syrp_midi_ci::Message::ProfileDisabled::profile: syrp_midi_ci::Profile
+pub syrp_midi_ci::Message::ProfileEnabled
+pub syrp_midi_ci::Message::ProfileEnabled::channels: u16
+pub syrp_midi_ci::Message::ProfileEnabled::profile: syrp_midi_ci::Profile
+pub syrp_midi_ci::Message::ProfileInquiry
+pub syrp_midi_ci::Message::ProfileInquiryReply
+pub syrp_midi_ci::Message::ProfileInquiryReply::disabled: alloc::vec::Vec<syrp_midi_ci::Profile>
+pub syrp_midi_ci::Message::ProfileInquiryReply::enabled: alloc::vec::Vec<syrp_midi_ci::Profile>
+pub syrp_midi_ci::Message::ProfileOff
+pub syrp_midi_ci::Message::ProfileOff::profile: syrp_midi_ci::Profile
+pub syrp_midi_ci::Message::ProfileOn
+pub syrp_midi_ci::Message::ProfileOn::channels: u16
+pub syrp_midi_ci::Message::ProfileOn::profile: syrp_midi_ci::Profile
+pub syrp_midi_ci::Message::ProfileRemoved
+pub syrp_midi_ci::Message::ProfileRemoved::profile: syrp_midi_ci::Profile
+pub syrp_midi_ci::Message::ProfileSpecificData
+pub syrp_midi_ci::Message::ProfileSpecificData::data: alloc::vec::Vec<u8>
+pub syrp_midi_ci::Message::ProfileSpecificData::profile: syrp_midi_ci::Profile
+pub syrp_midi_ci::Message::PropertyCapabilities(syrp_midi_ci::message::PropertyCapabilities)
+pub syrp_midi_ci::Message::PropertyCapabilitiesReply(syrp_midi_ci::message::PropertyCapabilities)
+pub syrp_midi_ci::Message::PropertyGet(syrp_midi_ci::message::PropertyChunk)
+pub syrp_midi_ci::Message::PropertyGetReply(syrp_midi_ci::message::PropertyChunk)
+pub syrp_midi_ci::Message::PropertyNotify(syrp_midi_ci::message::PropertyChunk)
+pub syrp_midi_ci::Message::PropertySet(syrp_midi_ci::message::PropertyChunk)
+pub syrp_midi_ci::Message::PropertySetReply(syrp_midi_ci::message::PropertyChunk)
+pub syrp_midi_ci::Message::PropertySubscribe(syrp_midi_ci::message::PropertyChunk)
+pub syrp_midi_ci::Message::PropertySubscribeReply(syrp_midi_ci::message::PropertyChunk)
+impl syrp_midi_ci::message::Message
+pub fn syrp_midi_ci::message::Message::parse(&[u8]) -> core::result::Result<syrp_midi_ci::message::Parsed, syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::message::Message::sub_id(&self) -> u8
+pub fn syrp_midi_ci::message::Message::write(&self, &syrp_midi_ci::Header, &mut alloc::vec::Vec<u8>) -> core::result::Result<(), syrp_midi_ci::MidiCiError>
+#[non_exhaustive] pub enum syrp_midi_ci::MidiCiError
+pub syrp_midi_ci::MidiCiError::FeatureDisabled
+pub syrp_midi_ci::MidiCiError::InvalidEncoding
+pub syrp_midi_ci::MidiCiError::InvalidHeader
+pub syrp_midi_ci::MidiCiError::Malformed
+pub syrp_midi_ci::MidiCiError::MessageTooLarge
+pub syrp_midi_ci::MidiCiError::NotMidiCi
+pub syrp_midi_ci::MidiCiError::TooLarge
+pub syrp_midi_ci::MidiCiError::TooManyRequests
+pub syrp_midi_ci::MidiCiError::UnknownDevice
+pub syrp_midi_ci::MidiCiError::UnknownProfile
+pub syrp_midi_ci::MidiCiError::UnsupportedEncoding
+pub syrp_midi_ci::MidiCiError::UnsupportedVersion
+pub syrp_midi_ci::MidiCiError::ValueOutOfRange
+impl core::error::Error for syrp_midi_ci::MidiCiError
+impl core::fmt::Display for syrp_midi_ci::MidiCiError
+pub fn syrp_midi_ci::MidiCiError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_midi_ci::MidiCiError
+pub fn syrp_midi_ci::MidiCiError::code(&self) -> syrp_error::ErrorCode
+pub struct syrp_midi_ci::Acknowledgement
+pub syrp_midi_ci::Acknowledgement::details: [u8; 5]
+pub syrp_midi_ci::Acknowledgement::original_sub_id: u8
+pub syrp_midi_ci::Acknowledgement::status: u8
+pub syrp_midi_ci::Acknowledgement::status_data: u8
+pub syrp_midi_ci::Acknowledgement::text: alloc::vec::Vec<u8>
+impl syrp_midi_ci::message::Acknowledgement
+pub fn syrp_midi_ci::message::Acknowledgement::new(u8, u8, u8) -> Self
+pub struct syrp_midi_ci::ChannelAddress
+impl syrp_midi_ci::ChannelAddress
+pub const syrp_midi_ci::ChannelAddress::BLOCK: Self
+pub const fn syrp_midi_ci::ChannelAddress::channel(self) -> syrp_midi_ci::ChannelInGroup
+pub const fn syrp_midi_ci::ChannelAddress::group(self) -> u8
+pub fn syrp_midi_ci::ChannelAddress::new(u8, syrp_midi_ci::ChannelInGroup) -> core::result::Result<Self, syrp_midi_ci::MidiCiError>
+pub struct syrp_midi_ci::ChannelInGroup(_)
+impl syrp_midi_ci::ChannelInGroup
+pub const syrp_midi_ci::ChannelInGroup::WHOLE_BLOCK: Self
+pub const syrp_midi_ci::ChannelInGroup::WHOLE_GROUP: Self
+pub fn syrp_midi_ci::ChannelInGroup::channel(u8) -> core::result::Result<Self, syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::ChannelInGroup::channel_number(self) -> core::option::Option<u8>
+pub const fn syrp_midi_ci::ChannelInGroup::device_id(self) -> u8
+pub fn syrp_midi_ci::ChannelInGroup::from_device_id(u8) -> core::result::Result<Self, syrp_midi_ci::MidiCiError>
+pub struct syrp_midi_ci::Device
+impl syrp_midi_ci::device::Device
+pub fn syrp_midi_ci::device::Device::abort_property_request(&mut self, syrp_midi_ci::property::RequestKey) -> bool
+pub fn syrp_midi_ci::device::Device::get_property(&mut self, core::time::Duration, syrp_midi_ci::Muid, &syrp_midi_ci::property::PropertyRequestHeader, impl core::ops::function::FnOnce(syrp_midi_ci::property::PropertyExchangeResult) + core::marker::Send + 'static) -> core::result::Result<syrp_midi_ci::property::RequestKey, syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::device::Device::incoming_property_requests(&self) -> usize
+pub fn syrp_midi_ci::device::Device::property_capabilities(&self, syrp_midi_ci::Muid) -> core::option::Option<syrp_midi_ci::message::PropertyCapabilities>
+pub fn syrp_midi_ci::device::Device::send_property_capabilities_inquiry(&mut self, syrp_midi_ci::Muid) -> core::result::Result<(), syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::device::Device::set_property(&mut self, core::time::Duration, syrp_midi_ci::Muid, &syrp_midi_ci::property::PropertyRequestHeader, &[u8], impl core::ops::function::FnOnce(syrp_midi_ci::property::PropertyExchangeResult) + core::marker::Send + 'static) -> core::result::Result<syrp_midi_ci::property::RequestKey, syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::device::Device::set_property_delegate(&mut self, alloc::boxed::Box<dyn syrp_midi_ci::property::PropertyDelegate>)
+impl syrp_midi_ci::device::Device
+pub fn syrp_midi_ci::device::Device::add_listener(&mut self, alloc::rcs::arc::Arc<dyn syrp_midi_ci::DeviceListener>)
+pub fn syrp_midi_ci::device::Device::device(&self, syrp_midi_ci::Muid) -> core::option::Option<&syrp_midi_ci::device::DiscoveredDevice>
+pub fn syrp_midi_ci::device::Device::devices(&self) -> impl core::iter::traits::iterator::Iterator<Item = &syrp_midi_ci::device::DiscoveredDevice>
+pub fn syrp_midi_ci::device::Device::muid(&self) -> syrp_midi_ci::Muid
+pub fn syrp_midi_ci::device::Device::new(syrp_midi_ci::DeviceOptions, impl syrp_midi_ci::Output + 'static) -> core::result::Result<Self, syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::device::Device::options(&self) -> &syrp_midi_ci::DeviceOptions
+pub fn syrp_midi_ci::device::Device::process_message(&mut self, core::time::Duration, u8, &[u8]) -> core::result::Result<(), syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::device::Device::remove_listener(&mut self, &alloc::rcs::arc::Arc<dyn syrp_midi_ci::DeviceListener>) -> bool
+pub fn syrp_midi_ci::device::Device::send_discovery(&mut self, core::time::Duration)
+pub fn syrp_midi_ci::device::Device::send_endpoint_inquiry(&mut self, syrp_midi_ci::Muid, u8) -> core::result::Result<(), syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::device::Device::tick(&mut self, core::time::Duration)
+pub fn syrp_midi_ci::device::Device::with_random(syrp_midi_ci::DeviceOptions, impl syrp_midi_ci::Output + 'static, syrp_maths::random::Random) -> core::result::Result<Self, syrp_midi_ci::MidiCiError>
+impl syrp_midi_ci::device::Device
+pub fn syrp_midi_ci::device::Device::add_profile(&mut self, syrp_midi_ci::profile::ProfileAtAddress, u16) -> core::result::Result<(), syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::device::Device::profile_host(&self) -> &syrp_midi_ci::profile::ProfileHost
+pub fn syrp_midi_ci::device::Device::remove_profile(&mut self, syrp_midi_ci::profile::ProfileAtAddress) -> bool
+pub fn syrp_midi_ci::device::Device::set_profile_delegate(&mut self, alloc::boxed::Box<dyn syrp_midi_ci::profile::ProfileDelegate>)
+pub fn syrp_midi_ci::device::Device::set_profile_enablement(&mut self, syrp_midi_ci::profile::ProfileAtAddress, u16) -> core::result::Result<(), syrp_midi_ci::MidiCiError>
+impl syrp_midi_ci::device::Device
+pub fn syrp_midi_ci::device::Device::begin_subscription(&mut self, core::time::Duration, syrp_midi_ci::Muid, &syrp_midi_ci::property::PropertySubscriptionHeader) -> core::result::Result<syrp_midi_ci::subscription::SubscriptionKey, syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::device::Device::end_subscription(&mut self, core::time::Duration, syrp_midi_ci::subscription::SubscriptionKey) -> bool
+pub fn syrp_midi_ci::device::Device::subscriptions(&self) -> impl core::iter::traits::iterator::Iterator<Item = (syrp_midi_ci::subscription::SubscriptionKey, &syrp_midi_ci::property::PropertySubscriptionHeader)>
+impl syrp_midi_ci::device::Device
+pub fn syrp_midi_ci::device::Device::end_subscriber(&mut self, core::time::Duration, syrp_midi_ci::Muid, &str) -> bool
+pub fn syrp_midi_ci::device::Device::subscribers(&self) -> impl core::iter::traits::iterator::Iterator<Item = &syrp_midi_ci::subscription::Subscriber>
+pub fn syrp_midi_ci::device::Device::update_subscribers(&mut self, core::time::Duration, &syrp_midi_ci::property::PropertySubscriptionHeader, &[u8]) -> core::result::Result<usize, syrp_midi_ci::MidiCiError>
+impl syrp_midi_ci::device::Device
+pub fn syrp_midi_ci::device::Device::remote_profiles(&self, syrp_midi_ci::Muid) -> core::option::Option<&syrp_midi_ci::profile::ProfileStates>
+pub fn syrp_midi_ci::device::Device::request_profile_off(&mut self, syrp_midi_ci::Muid, syrp_midi_ci::profile::ProfileAtAddress) -> core::result::Result<(), syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::device::Device::request_profile_on(&mut self, syrp_midi_ci::Muid, syrp_midi_ci::profile::ProfileAtAddress, u16) -> core::result::Result<(), syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::device::Device::send_profile_details_inquiry(&mut self, syrp_midi_ci::Muid, syrp_midi_ci::profile::ProfileAtAddress, u8) -> core::result::Result<(), syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::device::Device::send_profile_inquiry(&mut self, syrp_midi_ci::Muid, syrp_midi_ci::ChannelAddress) -> core::result::Result<(), syrp_midi_ci::MidiCiError>
+pub fn syrp_midi_ci::device::Device::send_profile_specific_data(&mut self, syrp_midi_ci::Muid, syrp_midi_ci::profile::ProfileAtAddress, &[u8]) -> core::result::Result<(), syrp_midi_ci::MidiCiError>
+impl core::fmt::Debug for syrp_midi_ci::device::Device
+pub fn syrp_midi_ci::device::Device::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::ops::drop::Drop for syrp_midi_ci::device::Device
+pub fn syrp_midi_ci::device::Device::drop(&mut self)
+pub struct syrp_midi_ci::DeviceFeatures(_)
+impl syrp_midi_ci::DeviceFeatures
+pub const syrp_midi_ci::DeviceFeatures::PROCESS_INQUIRY: Self
+pub const syrp_midi_ci::DeviceFeatures::PROFILES: Self
+pub const syrp_midi_ci::DeviceFeatures::PROPERTIES: Self
+pub const fn syrp_midi_ci::DeviceFeatures::bits(self) -> u8
+pub const fn syrp_midi_ci::DeviceFeatures::contains(self, Self) -> bool
+pub fn syrp_midi_ci::DeviceFeatures::from_bits(u8) -> core::result::Result<Self, syrp_midi_ci::MidiCiError>
+impl core::ops::bit::BitOr for syrp_midi_ci::DeviceFeatures
+pub type syrp_midi_ci::DeviceFeatures::Output = syrp_midi_ci::DeviceFeatures
+pub fn syrp_midi_ci::DeviceFeatures::bitor(self, Self) -> Self
+pub struct syrp_midi_ci::DeviceIdentity
+pub syrp_midi_ci::DeviceIdentity::family: [u8; 2]
+pub syrp_midi_ci::DeviceIdentity::manufacturer: [u8; 3]
+pub syrp_midi_ci::DeviceIdentity::model: [u8; 2]
+pub syrp_midi_ci::DeviceIdentity::revision: [u8; 4]
+pub struct syrp_midi_ci::DeviceInfo
+pub syrp_midi_ci::DeviceInfo::features: syrp_midi_ci::DeviceFeatures
+pub syrp_midi_ci::DeviceInfo::identity: syrp_midi_ci::DeviceIdentity
+pub syrp_midi_ci::DeviceInfo::max_sysex_size: u32
+pub struct syrp_midi_ci::DeviceOptions
+pub syrp_midi_ci::DeviceOptions::features: syrp_midi_ci::DeviceFeatures
+pub syrp_midi_ci::DeviceOptions::function_block: u8
+pub syrp_midi_ci::DeviceOptions::group: u8
+pub syrp_midi_ci::DeviceOptions::identity: syrp_midi_ci::DeviceIdentity
+pub syrp_midi_ci::DeviceOptions::max_property_requests: u8
+pub syrp_midi_ci::DeviceOptions::max_property_size: usize
+pub syrp_midi_ci::DeviceOptions::max_send_size: u32
+pub syrp_midi_ci::DeviceOptions::max_sysex_size: u32
+pub syrp_midi_ci::DeviceOptions::product_instance_id: alloc::string::String
+impl core::default::Default for syrp_midi_ci::DeviceOptions
+pub fn syrp_midi_ci::DeviceOptions::default() -> Self
+#[non_exhaustive] pub struct syrp_midi_ci::DiscoveredDevice
+pub syrp_midi_ci::DiscoveredDevice::function_block: core::option::Option<u8>
+pub syrp_midi_ci::DiscoveredDevice::group: u8
+pub syrp_midi_ci::DiscoveredDevice::info: syrp_midi_ci::DeviceInfo
+pub syrp_midi_ci::DiscoveredDevice::muid: syrp_midi_ci::Muid
+pub syrp_midi_ci::DiscoveredDevice::version: u8
+pub struct syrp_midi_ci::Header
+pub syrp_midi_ci::Header::address: syrp_midi_ci::ChannelInGroup
+pub syrp_midi_ci::Header::destination: syrp_midi_ci::Muid
+pub syrp_midi_ci::Header::source: syrp_midi_ci::Muid
+pub syrp_midi_ci::Header::version: u8
+impl syrp_midi_ci::Header
+pub const syrp_midi_ci::Header::VERSION: u8
+pub const fn syrp_midi_ci::Header::new(syrp_midi_ci::ChannelInGroup, syrp_midi_ci::Muid, syrp_midi_ci::Muid) -> Self
+pub struct syrp_midi_ci::MessageReport
+pub syrp_midi_ci::MessageReport::channel: u8
+pub syrp_midi_ci::MessageReport::note: u8
+pub syrp_midi_ci::MessageReport::system: u8
+pub struct syrp_midi_ci::Muid(_)
+impl syrp_midi_ci::Muid
+pub const syrp_midi_ci::Muid::BROADCAST: syrp_midi_ci::Muid
+pub fn syrp_midi_ci::Muid::generate(&mut syrp_maths::random::Random) -> Self
+pub const fn syrp_midi_ci::Muid::get(self) -> u32
+pub fn syrp_midi_ci::Muid::new(u32) -> core::result::Result<Self, syrp_midi_ci::MidiCiError>
+impl core::fmt::Debug for syrp_midi_ci::Muid
+pub fn syrp_midi_ci::Muid::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct syrp_midi_ci::Parsed
+pub syrp_midi_ci::Parsed::header: syrp_midi_ci::Header
+pub syrp_midi_ci::Parsed::message: syrp_midi_ci::message::Message
+pub struct syrp_midi_ci::Profile(pub [u8; 5])
+pub struct syrp_midi_ci::PropertyCapabilities
+pub syrp_midi_ci::PropertyCapabilities::major: u8
+pub syrp_midi_ci::PropertyCapabilities::minor: u8
+pub syrp_midi_ci::PropertyCapabilities::simultaneous_requests: u8
+pub struct syrp_midi_ci::PropertyChunk
+pub syrp_midi_ci::PropertyChunk::body: alloc::vec::Vec<u8>
+pub syrp_midi_ci::PropertyChunk::header: alloc::vec::Vec<u8>
+pub syrp_midi_ci::PropertyChunk::request_id: syrp_midi_ci::RequestId
+pub syrp_midi_ci::PropertyChunk::this_chunk: u16
+pub syrp_midi_ci::PropertyChunk::total_chunks: u16
+impl syrp_midi_ci::message::PropertyChunk
+pub fn syrp_midi_ci::message::PropertyChunk::single(syrp_midi_ci::RequestId, &[u8]) -> Self
+pub struct syrp_midi_ci::RequestId(_)
+impl syrp_midi_ci::RequestId
+pub const fn syrp_midi_ci::RequestId::get(self) -> u8
+pub fn syrp_midi_ci::RequestId::new(u8) -> core::result::Result<Self, syrp_midi_ci::MidiCiError>
+pub trait syrp_midi_ci::DeviceListener: core::marker::Send + core::marker::Sync
+pub fn syrp_midi_ci::DeviceListener::device_added(&self, &syrp_midi_ci::device::DiscoveredDevice)
+pub fn syrp_midi_ci::DeviceListener::device_changed(&self, &syrp_midi_ci::device::DiscoveredDevice)
+pub fn syrp_midi_ci::DeviceListener::device_removed(&self, syrp_midi_ci::Muid)
+pub fn syrp_midi_ci::DeviceListener::endpoint_received(&self, syrp_midi_ci::Muid, u8, &[u8])
+pub fn syrp_midi_ci::DeviceListener::muid_changed(&self, syrp_midi_ci::Muid)
+pub fn syrp_midi_ci::DeviceListener::nak_received(&self, syrp_midi_ci::Muid, &syrp_midi_ci::message::Acknowledgement)
+pub fn syrp_midi_ci::DeviceListener::profile_data_received(&self, syrp_midi_ci::Muid, syrp_midi_ci::profile::ProfileAtAddress, &[u8])
+pub fn syrp_midi_ci::DeviceListener::profile_details_received(&self, syrp_midi_ci::Muid, syrp_midi_ci::profile::ProfileAtAddress, u8, &[u8])
+pub fn syrp_midi_ci::DeviceListener::profile_enablement_changed(&self, syrp_midi_ci::Muid, syrp_midi_ci::profile::ProfileAtAddress, u16)
+pub fn syrp_midi_ci::DeviceListener::profile_presence_changed(&self, syrp_midi_ci::Muid, syrp_midi_ci::profile::ProfileAtAddress, bool)
+pub fn syrp_midi_ci::DeviceListener::profiles_received(&self, syrp_midi_ci::Muid, syrp_midi_ci::ChannelAddress)
+pub fn syrp_midi_ci::DeviceListener::property_capabilities_received(&self, syrp_midi_ci::Muid, syrp_midi_ci::message::PropertyCapabilities)
+pub fn syrp_midi_ci::DeviceListener::subscription_changed(&self, syrp_midi_ci::subscription::SubscriptionKey, core::option::Option<&str>)
+pub fn syrp_midi_ci::DeviceListener::subscription_data_received(&self, syrp_midi_ci::subscription::SubscriptionKey, &syrp_midi_ci::property::PropertySubscriptionHeader, &[u8])
+pub trait syrp_midi_ci::Output: core::marker::Send
+pub fn syrp_midi_ci::Output::send(&mut self, u8, &[u8])
+impl<F: core::ops::function::FnMut(u8, &[u8]) + core::marker::Send> syrp_midi_ci::Output for F
+pub fn F::send(&mut self, u8, &[u8])
