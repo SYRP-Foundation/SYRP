@@ -44,7 +44,14 @@ struct Start {
     /// `Ok` once the stream runs; otherwise the unstarted callback comes back.
     started: SyncSender<Result<(), (WasapiError, Callback)>>,
     /// Gets the callback after its last block.
-    finished: SyncSender<Callback>,
+    finished: SyncSender<Finished>,
+}
+
+/// A callback after its last block.
+struct Finished {
+    callback: Callback,
+    /// Its `stopped` was called already, because the stream was lost.
+    told: bool,
 }
 
 #[derive(Default)]
@@ -59,7 +66,7 @@ struct Status {
 pub(crate) struct Session {
     // Dropped before `thread`: the audio thread ends when its command line closes.
     commands: Sender<Start>,
-    finished: Option<Receiver<Callback>>,
+    finished: Option<Receiver<Finished>>,
     status: Arc<Status>,
     xruns: Arc<AtomicU64>,
     opened: Opened,
@@ -177,8 +184,10 @@ impl Session {
     pub(crate) fn stop(&mut self) -> Option<Callback> {
         let finished = self.finished.take()?;
         self.status.stop.store(true, Ordering::Release);
-        let mut callback = finished.recv().ok()?;
-        callback.stopped();
+        let Finished { mut callback, told } = finished.recv().ok()?;
+        if !told {
+            callback.stopped();
+        }
         Some(callback)
     }
 }
@@ -192,6 +201,28 @@ impl Drop for Session {
 /// Ends a callback that never ran.
 fn discard(mut callback: Callback) {
     callback.stopped();
+}
+
+/// Calls `stopped` on a callback whose stream was lost, without waiting for the device's owner
+/// to call `stop`. A thread of its own does it, because `stopped` must stay off this one.
+fn tell_stopped(callback: Callback, finished: SyncSender<Finished>) {
+    let (hand_over, handed) = sync_channel::<(Callback, SyncSender<Finished>)>(1);
+    let helper = std::thread::Builder::new()
+        .name("syrp-wasapi-stopped".into())
+        .spawn(move || {
+            if let Ok((mut callback, finished)) = handed.recv() {
+                callback.stopped();
+                let told = true;
+                let _ = finished.send(Finished { callback, told });
+            }
+        });
+    if helper.is_ok() {
+        let _ = hand_over.send((callback, finished));
+    } else {
+        // `stop` calls it instead.
+        let told = false;
+        let _ = finished.send(Finished { callback, told });
+    }
 }
 
 /// Runs one callback after another until the session closes its command line.
@@ -224,7 +255,13 @@ fn serve<S: Stream>(mut engine: Engine<S>, inbox: &Receiver<Start>, status: &Sta
         }
         let _ = engine.stop();
         drop(running);
-        let _ = start.finished.send(start.callback);
+        if status.lost.load(Ordering::Acquire) {
+            tell_stopped(start.callback, start.finished);
+        } else {
+            let told = false;
+            let callback = start.callback;
+            let _ = start.finished.send(Finished { callback, told });
+        }
     }
 }
 

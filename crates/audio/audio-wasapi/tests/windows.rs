@@ -10,8 +10,10 @@ use std::time::{Duration, Instant};
 use syrp_audio_api::{AudioBlock, AudioBlockMut};
 use syrp_audio_wasapi::{WasapiDeviceType, WasapiErrorKind, WasapiMode};
 use syrp_device_api::{
-    AudioDevice, AudioDeviceSetup, AudioDeviceType, ChannelMask, DeviceError, DeviceId, DeviceRtCtx,
+    AudioDevice, AudioDeviceSetup, AudioDeviceType, ChannelMask, DeviceChangeNotifier, DeviceError,
+    DeviceId, DeviceRtCtx,
 };
+use syrp_loop_api::{ManualLoop, MessageLoop};
 
 const MODES: [WasapiMode; 3] = [
     WasapiMode::Shared,
@@ -74,6 +76,19 @@ fn b6_windows_an_unknown_id_is_not_found() {
         let expected = WasapiErrorKind::Contract(DeviceError::NotFound);
         assert_eq!(e.kind(), expected, "{id:?}: {e}");
     }
+}
+
+#[test]
+fn b6_windows_change_notifications_register_and_unregister() {
+    let main_loop = ManualLoop::new();
+    let ty = WasapiDeviceType::new(WasapiMode::Shared);
+    for _ in 0..3 {
+        let print = DeviceChangeNotifier::new(main_loop.task_sender(), |_, c| println!("{c:?}"));
+        ty.try_set_change_notifier(Some(print))
+            .expect("registering for notifications");
+    }
+    ty.set_change_notifier(None);
+    main_loop.run_until_idle().unwrap();
 }
 
 /// Opens `device` at its first rate and size and runs it for 50 blocks. `None` if it cannot

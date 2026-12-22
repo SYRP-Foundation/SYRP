@@ -23,8 +23,10 @@ use windows::Win32::System::Com::{
 };
 use windows::core::{HSTRING, Interface, PWSTR};
 
+use crate::com_watch::Registration;
 use crate::endpoint::{Backend, DevicePeriods, Endpoint, EnginePeriods, Flow};
 use crate::format::{Encoding, WireFormat};
+use crate::watch::Listener;
 use crate::{WasapiError, WasapiErrorKind};
 
 /// Names the failed call in an error made from a `windows` one.
@@ -58,7 +60,7 @@ impl Drop for Apartment {
     }
 }
 
-fn enumerator() -> Result<IMMDeviceEnumerator, WasapiError> {
+pub(crate) fn enumerator() -> Result<IMMDeviceEnumerator, WasapiError> {
     // SAFETY: the class id is the documented one for the requested interface, there is no
     // outer object, and callers are on an attached thread, so COM is initialised.
     unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) }
@@ -182,6 +184,8 @@ impl Backend for ComBackend {
 
     type Attachment = Apartment;
 
+    type Registration = Registration;
+
     fn attach(&self) -> Result<Apartment, WasapiError> {
         Apartment::join()
     }
@@ -232,6 +236,10 @@ impl Backend for ComBackend {
         let client: IAudioClient = unsafe { device.Activate(CLSCTX_ALL, None) }
             .map_err(failed("IMMDevice::Activate(IAudioClient)"))?;
         Ok(ComEndpoint { device, client })
+    }
+
+    fn watch(&self, listener: Listener) -> Result<Registration, WasapiError> {
+        Registration::new(listener)
     }
 }
 

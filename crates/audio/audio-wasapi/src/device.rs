@@ -12,6 +12,7 @@ use crate::caps::{Capabilities, Offer};
 use crate::endpoint::{Backend, Endpoint, Flow, Streaming};
 use crate::format::WireFormat;
 use crate::session::{Plan, Session};
+use crate::watch::Watcher;
 use crate::{WasapiError, WasapiErrorKind, WasapiMode};
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -22,7 +23,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 pub(crate) struct DeviceType<B> {
     backend: Arc<B>,
     mode: WasapiMode,
-    notifier: Mutex<Option<DeviceChangeNotifier>>,
+    watcher: Mutex<Option<Watcher>>,
 }
 
 impl<B: Backend> DeviceType<B> {
@@ -30,7 +31,7 @@ impl<B: Backend> DeviceType<B> {
         DeviceType {
             backend: Arc::new(backend),
             mode,
-            notifier: Mutex::new(None),
+            watcher: Mutex::new(None),
         }
     }
 
@@ -91,6 +92,21 @@ impl<B: Backend> DeviceType<B> {
         Ok(self.device(info, Some(in_side), Some(out_side), offer))
     }
 
+    pub(crate) fn try_set_change_notifier(
+        &self,
+        notifier: Option<DeviceChangeNotifier>,
+    ) -> Result<(), WasapiError> {
+        // The old watcher ends first, and outside the lock, because ending one waits for it.
+        let old = lock(&self.watcher).take();
+        drop(old);
+        if let Some(notifier) = notifier {
+            let watcher = Watcher::start(Arc::clone(&self.backend), notifier)?;
+            let raced = lock(&self.watcher).replace(watcher);
+            drop(raced);
+        }
+        Ok(())
+    }
+
     fn read(&self, id: &DeviceId) -> Result<(DeviceInfo, Capabilities), WasapiError> {
         let mode = self.mode;
         self.backend.run(|b| {
@@ -137,7 +153,8 @@ impl<B: Backend<Endpoint: Streaming>> AudioDeviceType for DeviceType<B> {
     }
 
     fn set_change_notifier(&self, notifier: Option<DeviceChangeNotifier>) {
-        *lock(&self.notifier) = notifier;
+        // The trait cannot report a failure; without a watcher the notifier hears nothing.
+        let _ = self.try_set_change_notifier(notifier);
     }
 }
 

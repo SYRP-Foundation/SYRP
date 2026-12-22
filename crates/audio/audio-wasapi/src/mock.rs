@@ -12,6 +12,7 @@ use crate::endpoint::{
     Backend, DevicePeriods, Endpoint, EnginePeriods, Flow, Packet, Sharing, Stream, Streaming,
 };
 use crate::format::{Encoding, WireFormat};
+use crate::watch::Listener;
 use crate::{WasapiError, WasapiErrorKind};
 
 /// One scripted endpoint: 48 kHz stereo float mix format, 10 ms and 3 ms periods.
@@ -124,6 +125,14 @@ impl Drop for Attached {
     }
 }
 
+pub(crate) struct MockRegistration(Arc<Mutex<Option<Listener>>>);
+
+impl Drop for MockRegistration {
+    fn drop(&mut self) {
+        *self.0.lock().unwrap() = None;
+    }
+}
+
 /// Scripted endpoints. Checks that the device logic makes its calls on attached threads.
 #[derive(Default)]
 pub(crate) struct MockBackend {
@@ -133,6 +142,8 @@ pub(crate) struct MockBackend {
     pub(crate) broken: Option<u32>,
     /// Set to unplug every endpoint.
     pub(crate) unplugged: Arc<AtomicBool>,
+    /// Where to send endpoint events while someone watches.
+    pub(crate) listener: Arc<Mutex<Option<Listener>>>,
 }
 
 impl MockBackend {
@@ -150,6 +161,8 @@ impl Backend for MockBackend {
 
     type Attachment = Attached;
 
+    type Registration = MockRegistration;
+
     fn attach(&self) -> Result<Attached, WasapiError> {
         ATTACHED.set(true);
         Ok(Attached)
@@ -157,7 +170,8 @@ impl Backend for MockBackend {
 
     fn list(&self, flow: Flow) -> Result<Vec<DeviceInfo>, WasapiError> {
         self.check()?;
-        let matching = self.endpoints.iter().filter(|e| e.flow == flow);
+        let here = !self.unplugged.load(Ordering::Relaxed);
+        let matching = self.endpoints.iter().filter(|e| here && e.flow == flow);
         matching.map(Endpoint::info).collect()
     }
 
@@ -172,6 +186,12 @@ impl Backend for MockBackend {
         let found = self.endpoints.iter().find(|e| here && e.id == id.as_str());
         let kind = WasapiErrorKind::Contract(DeviceError::NotFound);
         found.cloned().ok_or(WasapiError::new(kind, "mock"))
+    }
+
+    fn watch(&self, listener: Listener) -> Result<MockRegistration, WasapiError> {
+        self.check()?;
+        *self.listener.lock().unwrap() = Some(listener);
+        Ok(MockRegistration(Arc::clone(&self.listener)))
     }
 }
 

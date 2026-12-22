@@ -122,6 +122,30 @@ impl WasapiDeviceType {
         let inner = self.inner.try_create_duplex(input, output)?;
         Ok(WasapiDevice { inner })
     }
+
+    /// Installs (or with `None` removes) the notifier told about endpoints that become active
+    /// or stop being active, and about a new console default render endpoint.
+    /// [`AudioDeviceType::set_change_notifier`] ignores the error this returns.
+    ///
+    /// # Errors
+    /// The Windows call that failed. No notifier is installed then.
+    /// ```
+    /// use syrp_audio_wasapi::{WasapiDeviceType, WasapiMode};
+    /// use syrp_device_api::DeviceChangeNotifier;
+    /// use syrp_loop_api::{ManualLoop, MessageLoop};
+    /// let main_loop = ManualLoop::new();
+    /// let print = DeviceChangeNotifier::new(main_loop.task_sender(), |_, c| println!("{c:?}"));
+    /// let ty = WasapiDeviceType::new(WasapiMode::Shared);
+    /// if let Err(e) = ty.try_set_change_notifier(Some(print)) {
+    ///     println!("changes will go unnoticed: {e}");
+    /// }
+    /// ```
+    pub fn try_set_change_notifier(
+        &self,
+        notifier: Option<DeviceChangeNotifier>,
+    ) -> Result<(), WasapiError> {
+        self.inner.try_set_change_notifier(notifier)
+    }
 }
 
 impl fmt::Debug for WasapiDeviceType {

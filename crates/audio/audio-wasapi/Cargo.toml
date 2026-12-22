@@ -20,7 +20,13 @@ syrp-error = { version = "0.0.1", path = "../../foundation/error" }
 syrp-thread = { version = "0.0.1", path = "../../core/thread" }
 
 [dev-dependencies]
+syrp-loop-api = { version = "0.0.1", path = "../../contracts/loop-api" }
 syrp-rt = { version = "0.0.1", path = "../../foundation/rt" }
+
+# The code `windows::core::implement` generates names this crate.
+[target.'cfg(windows)'.dependencies.windows-core]
+version = "0.62.2"
+default-features = false
 
 [target.'cfg(windows)'.dependencies.windows]
 version = "0.62.2"

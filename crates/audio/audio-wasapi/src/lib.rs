@@ -27,6 +27,8 @@ mod caps;
 mod com;
 #[cfg(windows)]
 mod com_stream;
+#[cfg(windows)]
+mod com_watch;
 mod convert;
 mod device;
 #[cfg(test)]
@@ -49,6 +51,9 @@ mod session;
 mod session_tests;
 #[cfg(test)]
 mod tests;
+mod watch;
+#[cfg(test)]
+mod watch_tests;
 
 /// Aborts the tests if the processing loop allocates inside `syrp_rt::no_alloc`.
 #[cfg(test)]

@@ -5,6 +5,7 @@
 use syrp_device_api::{DeviceId, DeviceInfo};
 
 use crate::format::WireFormat;
+use crate::watch::Listener;
 use crate::{WasapiError, WasapiErrorKind};
 
 /// Which way audio flows through an endpoint.
@@ -40,6 +41,9 @@ pub(crate) trait Backend: Send + Sync + 'static {
     /// Keeps a thread ready for endpoint calls until dropped.
     type Attachment;
 
+    /// Keeps endpoint events coming until dropped, on the thread that made it.
+    type Registration;
+
     /// Readies the current thread. Only for threads this crate started.
     fn attach(&self) -> Result<Self::Attachment, WasapiError>;
 
@@ -70,6 +74,9 @@ pub(crate) trait Backend: Send + Sync + 'static {
 
     /// Opens a handle to the active endpoint `id`.
     fn endpoint(&self, id: &DeviceId) -> Result<Self::Endpoint, WasapiError>;
+
+    /// Tells `listener` about endpoint changes from now on.
+    fn watch(&self, listener: Listener) -> Result<Self::Registration, WasapiError>;
 }
 
 /// How a stream shares its endpoint, with its period in frames.

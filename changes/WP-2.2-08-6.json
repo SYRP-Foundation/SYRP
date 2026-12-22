@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-08", "kind": "added", "summary": "syrp-audio-wasapi increment 6: hot-plug and default-device notifications, an immediate stopped call when a running device is lost, and device-lab tests."}
