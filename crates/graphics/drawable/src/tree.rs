@@ -35,7 +35,7 @@ pub enum DrawableKind {
 }
 
 #[derive(Clone, Debug)]
-enum Node {
+pub(crate) enum Node {
     Composite(DrawableComposite),
     Path(Box<DrawablePath>),
     Rectangle(DrawableRectangle),
@@ -79,6 +79,10 @@ impl Drawable {
             clip: None,
             node,
         }
+    }
+
+    pub(crate) fn node(&self) -> &Node {
+        &self.node
     }
 
     /// Which kind this is.

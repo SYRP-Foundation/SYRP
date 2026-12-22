@@ -11,6 +11,8 @@ a UI component.
 | `tree` | `Drawable` (drawing, bounds, colours, images) and `DrawableComposite` |
 | `shape` | `ShapeStyle`, `DrawablePath`, `DrawableRectangle` |
 | `image` | `DrawableImage`, and `onto`, the rectangle-to-parallelogram transform |
+| `hit` | `hit_test`, `find_by_name` |
+| `fit` | `draw_within`, `set_transform_to_fit`, `outline_as_path` |
 | `extent` | the bounding box that measuring uses |
 | `error` | `DrawableError` (`errors/drawable.toml`) |
 
@@ -43,6 +45,10 @@ experimental
 - A path counts towards the bounds where its fill is invisible; an invisible stroke does not.
 - `replace_colour` compares alpha too, keeps the fill's opacity, and leaves gradients, tiled
   images and overlays alone.
+- A hit needs visible paint; an image is hit anywhere in its box; opacity makes no difference.
+- `draw_within` and `set_transform_to_fit` fit what is drawn, not the content area.
+- `outline_as_path` turns subpaths so that they add up, and ignores clip paths. There are no
+  boolean path operations, so shapes that cross themselves can lose a part.
 - An image's opacity fades its overlay as well.
 - Without a content area a composite's bounding box has no effect.
 - A tiled fill that cannot be placed is an error from `draw`; everything else is still drawn.
@@ -51,4 +57,4 @@ experimental
 - `DrawableText` waits for WP-3.1-06's `TextLayout`; `DrawableButton` for `syrp-ui`.
 - No listeners: a `Drawable` is a value, so its owner knows when it changes.
 - Blend modes and luminance masks: `Graphics` layers only have an opacity so far.
-- Hit testing, fitting into an area and SVG import are the next increments of WP-3.1-09.
+- SVG import is the next increment of WP-3.1-09.
