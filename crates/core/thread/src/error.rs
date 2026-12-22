@@ -21,8 +21,9 @@ use syrp_error::{Diagnostic, ErrorCode};
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ThreadError {
-    /// SYRP-THREAD-0001: [`ThreadHandle::stop`](crate::ThreadHandle::stop) signalled the
-    /// thread and it did not return within the timeout. The thread was left running, detached.
+    /// SYRP-THREAD-0001: [`ThreadHandle::stop`](crate::ThreadHandle::stop) (or
+    /// [`TimeSliceThread::stop`](crate::TimeSliceThread::stop)) signalled the thread and it did
+    /// not return within the timeout. The thread was left running, detached.
     #[non_exhaustive]
     StopTimedOut {
         /// How long `stop` waited.
