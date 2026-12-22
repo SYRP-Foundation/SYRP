@@ -1,0 +1,22 @@
+[package]
+name = "syrp-format-platform"
+description = "Audio files decoded by the operating system for Syrp: AudioToolbox on macOS and iOS, Media Foundation on Windows, behind the AudioFormat contract."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "AGPL-3.0-only OR BUSL-1.1"
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[package.metadata.syrp]
+layer = "L3"
+wp = "WP-2.2-04"
+
+[dependencies]
+syrp-audio-api = { version = "0.0.1", path = "../../contracts/audio-api" }
+syrp-error = { version = "0.0.1", path = "../../foundation/error" }
+syrp-format-api = { version = "0.0.1", path = "../../contracts/format-api" }
+
+[lints]
+workspace = true

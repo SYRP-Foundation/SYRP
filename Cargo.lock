@@ -1793,6 +1793,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "syrp-format-platform"
+version = "0.0.1"
+dependencies = [
+ "syrp-audio-api",
+ "syrp-error",
+ "syrp-format-api",
+]
+
+[[package]]
 name = "syrp-format-wav"
 version = "0.0.1"
 dependencies = [
