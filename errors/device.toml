@@ -49,6 +49,57 @@ severity = "error"
 cause = "A CoreAudio HAL call returned an error status. The message names the operation and shows the OSStatus, as a four-character code when it is one."
 fix = "Look the status up in Apple's Core Audio documentation. '!obj' and '!dev' mean the device has gone: list the devices again. For other codes, check the device in Audio MIDI Setup and whether another app holds it exclusively."
 
+# WP-2.2-08 (syrp-audio-wasapi): 0200 to 0299.
+
+[[error]]
+code = "SYRP-DEVICE-0200"
+title = "WASAPI call failed"
+severity = "error"
+cause = "A Windows audio or COM call failed with an HRESULT that has no code of its own here. The message names the call and the HRESULT."
+fix = "Look the HRESULT up in Microsoft's documentation of the named call. Listing the devices again and reopening clears most transient failures."
+
+[[error]]
+code = "SYRP-DEVICE-0201"
+title = "WASAPI endpoint in use"
+severity = "error"
+cause = "Another stream holds the endpoint in exclusive mode, or an exclusive stream was requested while the endpoint was in use and may not be pre-empted."
+fix = "Close the app that uses the device, or open it with a shared mode."
+
+[[error]]
+code = "SYRP-DEVICE-0202"
+title = "WASAPI exclusive mode not allowed"
+severity = "error"
+cause = "The user has turned off exclusive control for this endpoint in the Windows sound settings."
+fix = "Allow applications to take exclusive control in the device's advanced sound settings, or use WasapiMode::Shared or WasapiMode::SharedLowLatency."
+
+[[error]]
+code = "SYRP-DEVICE-0203"
+title = "WASAPI format not supported"
+severity = "error"
+cause = "The endpoint or the audio engine refused every sample format this backend can convert, or the engine mixes in a format it cannot."
+fix = "Choose a rate from available_sample_rates. In exclusive mode, try a shared mode."
+
+[[error]]
+code = "SYRP-DEVICE-0204"
+title = "WASAPI endpoint invalidated"
+severity = "error"
+cause = "The endpoint was unplugged, disabled or reconfigured, for example by a format change in the Windows sound settings."
+fix = "Drop the device, list the devices again and create it anew."
+
+[[error]]
+code = "SYRP-DEVICE-0205"
+title = "Windows audio service not running"
+severity = "error"
+cause = "The Windows Audio service (Audiosrv) is stopped, which is common on servers and CI machines."
+fix = "Start the Windows Audio service, then list the devices again."
+
+[[error]]
+code = "SYRP-DEVICE-0206"
+title = "WASAPI backend thread failed"
+severity = "error"
+cause = "The system could not start one of the backend's own threads, usually because the process ran out of memory or threads."
+fix = "Free resources, then try again."
+
 [[error]]
 code = "SYRP-DEVICE-0900"
 title = "ALSA sequencer unavailable"
