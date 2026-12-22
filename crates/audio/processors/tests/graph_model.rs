@@ -80,11 +80,11 @@ fn b1_nodes_report_their_processor() {
         assert_eq!(lead.layout().output_channels(), 3);
 
         // The parameters are the processor's own, not a copy.
-        let params = lead.params();
+        let params = lead.params().unwrap();
         let gain = params.index_of("gain").unwrap();
         params.set(gain, 0.75);
-        assert_eq!(graph.node(b).unwrap().params().get(gain), 0.75);
-        assert_eq!(graph.node(a).unwrap().params().get(gain), 0.5);
+        assert_eq!(graph.node(b).unwrap().params().unwrap().get(gain), 0.75);
+        assert_eq!(graph.node(a).unwrap().params().unwrap().get(gain), 0.5);
     });
 }
 

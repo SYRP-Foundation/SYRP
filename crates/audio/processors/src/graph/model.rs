@@ -5,25 +5,29 @@ use std::any::Any;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::marker::PhantomData;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use syrp_audio_api::BusLayout;
 use syrp_loop_api::MessageThread;
 use syrp_plugin_api::Processor;
 
 use super::cell::{NodeCell, NodeRuntime};
-use super::{Connection, GraphError, GraphNode, NodeId};
+use super::io::default_layout;
+use super::{Connection, GraphError, GraphNode, GraphProcessor, IoNode, NodeId};
 use crate::ProcessorRuntime;
 
-/// A node with its runtime.
+/// A node, with its runtime unless it is an I/O node.
 #[derive(Debug)]
 struct Entry {
     info: GraphNode,
-    cell: Arc<NodeCell>,
+    cell: Option<Arc<NodeCell>>,
 }
 
 /// The nodes and connections.
 #[derive(Debug)]
 pub(super) struct Model {
+    pub(super) layout: BusLayout,
     nodes: BTreeMap<NodeId, Entry>,
     connections: BTreeSet<Connection>,
     /// Every id a node has or had.
@@ -39,7 +43,7 @@ impl Model {
         NodeId::new(free.unwrap_or_default())
     }
 
-    fn insert(&mut self, info: GraphNode, cell: Arc<NodeCell>) {
+    fn insert(&mut self, info: GraphNode, cell: Option<Arc<NodeCell>>) {
         self.used.insert(info.id());
         self.nodes.insert(info.id(), Entry { info, cell });
     }
@@ -48,10 +52,10 @@ impl Model {
     fn check_ends(&self, c: Connection) -> Result<(), GraphError> {
         let node = |id| self.nodes.get(&id).ok_or(GraphError::NodeNotFound(id));
         let (from, to) = (node(c.from().node())?, node(c.to().node())?);
-        if !from.info.has_output(c.from()) {
+        if !from.info.ports().has_output(c.from()) {
             return Err(GraphError::ChannelNotFound(c.from()));
         }
-        if !to.info.has_input(c.to()) {
+        if !to.info.ports().has_input(c.to()) {
             return Err(GraphError::ChannelNotFound(c.to()));
         }
         if c.from().is_midi() != c.to().is_midi() {
@@ -96,10 +100,11 @@ impl Model {
     }
 }
 
-/// What a graph will share with the processor that renders it.
+/// What a graph shares with its processor.
 #[derive(Debug)]
 pub(super) struct Shared {
     model: Mutex<Model>,
+    has_processor: AtomicBool,
 }
 
 impl Shared {
@@ -108,35 +113,45 @@ impl Shared {
         // No edit leaves the model half done when something in it panics.
         self.model.lock().unwrap_or_else(PoisonError::into_inner)
     }
+
+    pub(super) fn release_processor(&self) {
+        self.has_processor.store(false, Ordering::Release);
+    }
 }
 
 /// Processors joined by audio and MIDI connections, which together act as one processor.
 ///
-/// The graph is edited on the message thread. It cannot be rendered yet.
+/// The graph is edited on the message thread. The sound comes from its [`GraphProcessor`],
+/// made by [`create_processor`](Self::create_processor), which a host moves to the audio
+/// thread.
 ///
 /// A connection joins one output channel to one input channel, or the MIDI output of a node to
 /// the MIDI input of another. Outputs may feed several inputs, and what arrives at one input is
 /// added together. Connections never form a cycle.
+///
+/// Dropping the graph leaves its processor as it is; it only cannot be edited any more.
 /// ```
 /// # syrp_loop_api::ManualLoop::new().with_token(|mt| {
 /// use syrp_audio_api::ProcessConfig;
 /// use syrp_plugin_api::*;
-/// use syrp_processors::{Connection, ProcessorGraph};
+/// use syrp_processors::{Connection, IoNode, ProcessorGraph};
 ///
-/// struct Effect;
-/// impl Processor for Effect {
+/// struct Reverb;
+/// impl Processor for Reverb {
 ///     fn prepare(&mut self, _: &ProcessConfig, _: &mut PrepareCtx<'_>) -> Result<(), PluginError> { Ok(()) }
 ///     fn process(&mut self, _: &mut ProcessIo<'_>, _: &Params, _: &mut RtCtx<'_>) {}
 /// }
 ///
 /// let mut graph = ProcessorGraph::new(mt);
-/// let chorus = graph.add(mt, Box::new(Effect)).unwrap();
-/// let reverb = graph.add(mt, Box::new(Effect)).unwrap();
+/// let input = graph.add_io(mt, IoNode::audio_input());
+/// let reverb = graph.add(mt, Box::new(Reverb)).unwrap();
+/// let output = graph.add_io(mt, IoNode::audio_output());
 /// for channel in 0..2 {
-///     graph.connect(mt, Connection::audio(chorus, channel, reverb, channel)).unwrap();
+///     graph.connect(mt, Connection::audio(input, channel, reverb, channel)).unwrap();
+///     graph.connect(mt, Connection::audio(reverb, channel, output, channel)).unwrap();
 /// }
-/// // Back into the chorus would be a cycle.
-/// assert!(graph.connect(mt, Connection::audio(reverb, 0, chorus, 0)).is_err());
+/// // Back into the reverb would be a cycle.
+/// assert!(graph.connect(mt, Connection::audio(reverb, 0, reverb, 1)).is_err());
 /// # });
 /// ```
 #[doc(alias = "AudioProcessorGraph")]
@@ -147,7 +162,8 @@ pub struct ProcessorGraph {
 }
 
 impl ProcessorGraph {
-    /// An empty graph.
+    /// An empty graph with a stereo input and a stereo output bus. It has no nodes yet, not
+    /// even for its own inputs and outputs: add those with [`add_io`](Self::add_io).
     /// ```
     /// # syrp_loop_api::ManualLoop::new().with_token(|mt| {
     /// let graph = syrp_processors::ProcessorGraph::new(mt);
@@ -157,6 +173,7 @@ impl ProcessorGraph {
     #[must_use]
     pub fn new(_: &MessageThread<'_>) -> Self {
         let model = Model {
+            layout: default_layout(),
             nodes: BTreeMap::new(),
             connections: BTreeSet::new(),
             used: BTreeSet::new(),
@@ -164,9 +181,69 @@ impl ProcessorGraph {
         Self {
             shared: Arc::new(Shared {
                 model: Mutex::new(model),
+                has_processor: AtomicBool::new(false),
             }),
             _not_send: PhantomData,
         }
+    }
+
+    /// Makes the processor that renders this graph.
+    ///
+    /// There is one at a time: fails with [`GraphError::ProcessorExists`] until the last one
+    /// has been dropped.
+    /// ```
+    /// # syrp_loop_api::ManualLoop::new().with_token(|mt| {
+    /// let mut graph = syrp_processors::ProcessorGraph::new(mt);
+    /// let processor = graph.create_processor(mt).unwrap();
+    /// assert!(graph.create_processor(mt).is_err());
+    /// drop(processor);
+    /// assert!(graph.create_processor(mt).is_ok());
+    /// # });
+    /// ```
+    pub fn create_processor(
+        &mut self,
+        _: &MessageThread<'_>,
+    ) -> Result<GraphProcessor, GraphError> {
+        // `Acquire` pairs with the `Release` in `release_processor`.
+        if self.shared.has_processor.swap(true, Ordering::Acquire) {
+            return Err(GraphError::ProcessorExists);
+        }
+        Ok(GraphProcessor::new(Arc::clone(&self.shared)))
+    }
+
+    /// The graph's own buses.
+    /// ```
+    /// # syrp_loop_api::ManualLoop::new().with_token(|mt| {
+    /// assert_eq!(syrp_processors::ProcessorGraph::new(mt).layout().input_channels(), 2);
+    /// # });
+    /// ```
+    #[must_use]
+    pub fn layout(&self) -> BusLayout {
+        self.shared.model().layout.clone()
+    }
+
+    /// Changes the graph's own buses, and with them the channels of its audio I/O nodes.
+    ///
+    /// Connections to channels that are gone stay in place without effect, and work again if the
+    /// channels come back. [`remove_illegal_connections`](Self::remove_illegal_connections)
+    /// drops them.
+    /// ```
+    /// # syrp_loop_api::ManualLoop::new().with_token(|mt| {
+    /// use syrp_audio_api::{BusLayout, ChannelSet};
+    /// use syrp_processors::{IoNode, ProcessorGraph};
+    /// let mut graph = ProcessorGraph::new(mt);
+    /// let output = graph.add_io(mt, IoNode::audio_output());
+    /// graph.set_layout(mt, BusLayout::new().with_output("Out", ChannelSet::surround_5_1()));
+    /// assert_eq!(graph.node(output).unwrap().layout().input_channels(), 6);
+    /// # });
+    /// ```
+    #[doc(alias = "setPlayConfigDetails")]
+    pub fn set_layout(&mut self, _: &MessageThread<'_>, layout: BusLayout) {
+        let mut model = self.shared.model();
+        for node in model.nodes.values_mut() {
+            node.info.follow_layout(&layout);
+        }
+        model.layout = layout;
     }
 
     /// Adds a processor as a node and returns the node's id.
@@ -220,7 +297,7 @@ impl ProcessorGraph {
     /// Adds a runtime made elsewhere, with its name, layout and parameter values. This is the
     /// way to add a processor with [state of its own](ProcessorRuntime::with_state).
     ///
-    /// The runtime need not be prepared: that is up to the graph.
+    /// The graph prepares the runtime itself when needed, whether or not it is prepared now.
     /// ```
     /// # syrp_loop_api::ManualLoop::new().with_token(|mt| {
     /// # use syrp_plugin_api::*; use syrp_audio_api::ProcessConfig; struct P; impl Processor for P { fn prepare(&mut self, _: &ProcessConfig, _: &mut PrepareCtx<'_>) -> Result<(), PluginError> { Ok(()) } fn process(&mut self, _: &mut ProcessIo<'_>, _: &Params, _: &mut RtCtx<'_>) {} }
@@ -245,7 +322,24 @@ impl ProcessorGraph {
     fn insert(&mut self, id: NodeId, runtime: Box<dyn NodeRuntime>) {
         let info = GraphNode::new_processor(id, runtime.facts());
         let cell = Arc::new(NodeCell::new(runtime));
-        self.shared.model().insert(info, cell);
+        self.shared.model().insert(info, Some(cell));
+    }
+
+    /// Adds a node for one of the graph's own inputs or outputs.
+    /// ```
+    /// # syrp_loop_api::ManualLoop::new().with_token(|mt| {
+    /// use syrp_processors::{IoNode, ProcessorGraph};
+    /// let mut graph = ProcessorGraph::new(mt);
+    /// let keys = graph.add_io(mt, IoNode::midi_input());
+    /// assert_eq!(graph.node(keys).unwrap().io(), Some(IoNode::midi_input()));
+    /// # });
+    /// ```
+    pub fn add_io(&mut self, _: &MessageThread<'_>, io: IoNode) -> NodeId {
+        let mut model = self.shared.model();
+        let id = model.unused_id();
+        let info = GraphNode::new_io(id, io, &model.layout);
+        model.insert(info, None);
+        id
     }
 
     /// Removes a node and its connections, and returns whether it was there.
@@ -291,6 +385,30 @@ impl ProcessorGraph {
         model.nodes.values().map(|node| node.info.clone()).collect()
     }
 
+    /// Turns a node's bypass on or off, from the next block on.
+    ///
+    /// Fails with [`GraphError::NodeNotFound`] if there is no such node or it is an I/O node.
+    /// ```
+    /// # fn f(graph: &mut syrp_processors::ProcessorGraph, mt: &syrp_loop_api::MessageThread<'_>, id: syrp_processors::NodeId) {
+    /// graph.set_node_bypassed(mt, id, true).unwrap();
+    /// assert!(graph.node(id).unwrap().is_bypassed());
+    /// # }
+    /// ```
+    #[doc(alias = "setBypassed")]
+    pub fn set_node_bypassed(
+        &mut self,
+        _: &MessageThread<'_>,
+        id: NodeId,
+        bypassed: bool,
+    ) -> Result<(), GraphError> {
+        let model = self.shared.model();
+        let bypass = model.nodes.get(&id).and_then(|node| node.info.bypass());
+        bypass
+            .ok_or(GraphError::NodeNotFound(id))?
+            .set_bypassed(bypassed);
+        Ok(())
+    }
+
     /// Lends a node's runtime to `f`, for everything the graph has no method for: changing its
     /// layout or name, saving its state, or reaching the processor itself.
     ///
@@ -298,7 +416,9 @@ impl ProcessorGraph {
     /// [`add`](Self::add). Returns `None`, without calling `f`, if there is no such node or its
     /// type is another one.
     ///
-    /// As always, a layout can only be changed after [`release`](ProcessorRuntime::release).
+    /// The node does not take part in blocks that are rendered while `f` runs, so be quick. As
+    /// always, a layout can only be changed after [`release`](ProcessorRuntime::release); the
+    /// graph prepares the runtime again.
     /// ```
     /// # syrp_loop_api::ManualLoop::new().with_token(|mt| {
     /// # use syrp_plugin_api::*; use syrp_audio_api::ProcessConfig; struct P; impl Processor for P { fn prepare(&mut self, _: &ProcessConfig, _: &mut PrepareCtx<'_>) -> Result<(), PluginError> { Ok(()) } fn process(&mut self, _: &mut ProcessIo<'_>, _: &Params, _: &mut RtCtx<'_>) {} }
@@ -314,7 +434,7 @@ impl ProcessorGraph {
         id: NodeId,
         f: impl FnOnce(&mut ProcessorRuntime<P>) -> R,
     ) -> Option<R> {
-        let cell = self.shared.model().nodes.get(&id)?.cell.clone();
+        let cell = self.shared.model().nodes.get(&id)?.cell.clone()?;
         let mut runtime = cell.lock();
         let erased: &mut dyn Any = &mut **runtime;
         let result = f(erased.downcast_mut()?);
@@ -333,11 +453,14 @@ impl ProcessorGraph {
     /// [`AudioToMidi`](GraphError::AudioToMidi),
     /// [`DuplicateConnection`](GraphError::DuplicateConnection) or [`Cycle`](GraphError::Cycle).
     /// ```
-    /// # fn f(graph: &mut syrp_processors::ProcessorGraph, mt: &syrp_loop_api::MessageThread<'_>, keys: syrp_processors::NodeId, synth: syrp_processors::NodeId) {
-    /// use syrp_processors::Connection;
-    /// graph.connect(mt, Connection::midi(keys, synth)).unwrap();
-    /// assert!(graph.connect(mt, Connection::midi(synth, keys)).is_err());
-    /// # }
+    /// # syrp_loop_api::ManualLoop::new().with_token(|mt| {
+    /// use syrp_processors::{Connection, IoNode, ProcessorGraph};
+    /// let mut graph = ProcessorGraph::new(mt);
+    /// let (input, output) = (IoNode::midi_input(), IoNode::midi_output());
+    /// let (input, output) = (graph.add_io(mt, input), graph.add_io(mt, output));
+    /// graph.connect(mt, Connection::midi(input, output)).unwrap();
+    /// assert!(graph.connect(mt, Connection::midi(output, input)).is_err());
+    /// # });
     /// ```
     #[doc(alias = "addConnection")]
     pub fn connect(&mut self, _: &MessageThread<'_>, c: Connection) -> Result<(), GraphError> {
@@ -388,10 +511,29 @@ impl ProcessorGraph {
     /// # }
     /// ```
     pub fn disconnect_node(&mut self, _: &MessageThread<'_>, id: NodeId) -> usize {
+        self.retain_connections(|_, c| !c.touches(id))
+    }
+
+    /// Removes the connections whose channels a layout change took away, and returns how many
+    /// there were.
+    /// ```
+    /// # syrp_loop_api::ManualLoop::new().with_token(|mt| {
+    /// let mut graph = syrp_processors::ProcessorGraph::new(mt);
+    /// assert_eq!(graph.remove_illegal_connections(mt), 0);
+    /// # });
+    /// ```
+    pub fn remove_illegal_connections(&mut self, _: &MessageThread<'_>) -> usize {
+        self.retain_connections(|model, c| model.check_ends(c).is_ok())
+    }
+
+    fn retain_connections(&mut self, keep: impl Fn(&Model, Connection) -> bool) -> usize {
         let mut model = self.shared.model();
-        let before = model.connections.len();
-        model.connections.retain(|c| !c.touches(id));
-        before - model.connections.len()
+        let mut connections = std::mem::take(&mut model.connections);
+        let before = connections.len();
+        connections.retain(|c| keep(&model, *c));
+        let removed = before - connections.len();
+        model.connections = connections;
+        removed
     }
 
     /// Every connection, in their sort order.
