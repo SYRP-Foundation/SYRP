@@ -22,6 +22,7 @@ syrp-events = { version = "0.0.1", path = "../../core/events" }
 syrp-loop-api = { version = "0.0.1", path = "../../contracts/loop-api" }
 syrp-midi = { version = "0.0.1", path = "../../contracts/midi" }
 syrp-rt = { version = "0.0.1", path = "../../foundation/rt" }
+syrp-var = { version = "0.0.1", path = "../../core/var" }
 
 [lints]
 workspace = true

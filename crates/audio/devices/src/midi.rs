@@ -131,6 +131,21 @@ impl Midi {
         let _ = self.open_output();
     }
 
+    /// The enabled inputs and the selected output, whether present or not.
+    pub(crate) fn wanted(&self) -> (Vec<DeviceId>, Option<DeviceId>) {
+        (self.enabled.clone(), self.default_output.clone())
+    }
+
+    /// Replaces the enabled inputs and the selected output. Those that stay are not reopened.
+    pub(crate) fn restore(&mut self, inputs: Vec<DeviceId>, output: Option<DeviceId>) {
+        self.close_input(|open| !inputs.contains(&open.id));
+        self.enabled = inputs;
+        self.output
+            .take_if(|open| Some(&open.id) != output.as_ref());
+        self.default_output = output;
+        self.open_wanted();
+    }
+
     fn close_input(&mut self, gone: impl Fn(&Open<dyn MidiInput>) -> bool) {
         for mut open in self.inputs.extract_if(.., |open| gone(open)) {
             open.port.stop();

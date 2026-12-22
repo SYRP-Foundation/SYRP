@@ -12,9 +12,11 @@ use syrp_device_api::{
 };
 use syrp_events::{Broadcaster, ChangeBroadcaster, Subscription};
 use syrp_loop_api::{MessageThread, TaskSender};
+use syrp_var::XmlElement;
 
 use crate::midi::Midi;
 use crate::mixer::{CallbackId, Mixer};
+use crate::saved::{Choice, SavedState};
 use crate::{DeviceSetup, DevicesError, LevelMeter, wildcard};
 
 /// Opens an audio device, keeps the app's callbacks running on it, and follows it through
@@ -44,7 +46,7 @@ use crate::{DeviceSetup, DevicesError, LevelMeter, wildcard};
 /// lp.with_token(|mt| {
 ///     let mut manager = AudioDeviceManager::new(mt, lp.task_sender());
 ///     manager.add_device_type(mt, Box::new(backend))?;
-///     manager.initialise(mt, 0, 2, true, None, None)?;
+///     manager.initialise(mt, 0, 2, None, true, None, None)?;
 ///     let setup = manager.audio_device_setup(mt);
 ///     assert_eq!(setup.device().map(|id| id.as_str()), Some("fake:Interface"));
 ///     Ok::<(), syrp_devices::DevicesError>(())
@@ -94,13 +96,6 @@ impl Shared {
     }
 }
 
-/// A device setup together with the type it belongs to.
-#[derive(Clone)]
-struct Choice {
-    ty: usize,
-    setup: DeviceSetup,
-}
-
 pub(crate) struct State {
     types: Vec<Box<dyn AudioDeviceType>>,
     /// Index into `types`.
@@ -111,9 +106,9 @@ pub(crate) struct State {
     needed: (u32, u32),
     /// What was opened last, for restarting.
     last: Option<Choice>,
-    /// What the user chose last.
-    chosen: Option<Choice>,
-    /// The chosen device was open and got unplugged, so it is reopened when it comes back.
+    /// What the user chose last, in this run or an earlier one.
+    pub(crate) chosen: Option<Choice>,
+    /// The chosen device should be open but is not there, so it is opened when it comes back.
     chosen_is_missing: bool,
     mixer: Arc<Mixer>,
     pub(crate) midi: Midi,
@@ -128,7 +123,21 @@ impl State {
 
     fn is_chosen(&self, ty: usize, id: &DeviceId) -> bool {
         let chosen = self.chosen.as_ref();
-        chosen.is_some_and(|c| c.ty == ty && c.setup.device() == Some(id))
+        chosen.is_some_and(|c| c.ty == self.types[ty].name() && c.setup.device() == Some(id))
+    }
+
+    fn type_named(&self, name: &str) -> Option<usize> {
+        self.types.iter().position(|ty| ty.name() == name)
+    }
+
+    /// What is open, as a choice of the type `ty`.
+    fn as_choice(&self, ty: usize) -> Choice {
+        let device = self.device.as_deref();
+        Choice {
+            ty: self.types[ty].name().to_owned(),
+            device_name: device.map_or("", |d| d.info().name()).to_owned(),
+            setup: device.map(DeviceSetup::of).unwrap_or_default(),
+        }
     }
 
     /// Opens and starts the device that `setup` names, in place of the current one. Nothing
@@ -170,10 +179,9 @@ impl State {
             self.chosen_is_missing |= self.is_chosen(ty, id);
             return Err(error.into());
         }
-        // What the device says it runs with, which may differ from what was asked.
-        let setup = DeviceSetup::of(&*device);
-        self.last = Some(Choice { ty, setup });
         self.device = Some(device);
+        // What the device says it runs with, which may differ from what was asked.
+        self.last = Some(self.as_choice(ty));
         Ok(())
     }
 
@@ -228,6 +236,42 @@ impl State {
         self.current_type
             .filter(has)
             .or_else(|| all.into_iter().find(has))
+    }
+
+    fn open_default(&mut self, preferred: Option<&str>) -> Result<(), DevicesError> {
+        let (ty, id) = self
+            .default_device(preferred)
+            .ok_or(DevicesError::NoDevice)?;
+        self.open(ty, &DeviceSetup::new(id))
+    }
+
+    /// Makes `choice` the user's choice and opens it. If it is missing, it is opened when it
+    /// appears.
+    fn restore(&mut self, mut choice: Choice) -> Result<(), DevicesError> {
+        let ty = self.type_named(&choice.ty);
+        if let (Some(ty), Some(id)) = (ty, choice.setup.device()) {
+            let devices = self.types[ty].devices();
+            let mut same_name = devices.iter().filter(|d| d.name() == choice.device_name);
+            if let (false, Some(device), None) = (
+                devices.iter().any(|d| d.id() == id),
+                same_name.next(),
+                same_name.next(),
+            ) {
+                choice.setup = choice.setup.with_device(Some(device.id().clone()));
+            }
+        }
+        let Choice {
+            ty: name, setup, ..
+        } = choice.clone();
+        (self.chosen, self.chosen_is_missing) = (Some(choice), true);
+        let ty = ty.ok_or(DevicesError::UnknownDeviceType { name })?;
+        if self.current_type != Some(ty) {
+            self.close();
+            self.current_type = Some(ty);
+        }
+        self.open(ty, &setup)?;
+        self.chosen_is_missing = false;
+        Ok(())
     }
 
     fn open_preferred(&mut self, setup: &DeviceSetup) -> Result<(), DevicesError> {
@@ -337,7 +381,7 @@ impl AudioDeviceManager {
         device_type: Box<dyn AudioDeviceType>,
     ) -> Result<(), DevicesError> {
         self.shared.edit(|state| {
-            if state.types.iter().any(|t| t.name() == device_type.name()) {
+            if state.type_named(device_type.name()).is_some() {
                 let name = device_type.name().to_owned();
                 return Err(DevicesError::DuplicateDeviceType { name });
             }
@@ -419,7 +463,7 @@ impl AudioDeviceManager {
         treat_as_chosen: bool,
     ) -> Result<(), DevicesError> {
         self.shared.edit(|state| {
-            let ty = state.types.iter().position(|t| t.name() == name);
+            let ty = state.type_named(name);
             let ty = ty.ok_or_else(|| DevicesError::UnknownDeviceType { name: name.into() })?;
             if state.current_type == Some(ty) {
                 return Ok(());
@@ -444,21 +488,28 @@ impl AudioDeviceManager {
     }
 
     /// Opens a device, with at most `inputs` input and `outputs` output channels, and starts the
-    /// registered callbacks on it. Forgets what the user chose before.
+    /// registered callbacks on it. Forgets which audio device the user chose before.
     ///
-    /// - With `preferred_setup`, opens that. A setup without a device means the default device.
+    /// - With a `saved_state` from [`create_state_xml`](Self::create_state_xml), opens the
+    ///   device and settings in it, if any, and replaces the enabled MIDI inputs and the default
+    ///   MIDI output with those in it. They count as chosen by the user. What is missing is
+    ///   opened when it appears; a missing MIDI port is no error. Without a saved state, the
+    ///   MIDI ports stay as they are.
+    /// - Otherwise, with `preferred_setup`, opens that. A setup without a device means the default device.
     /// - Otherwise, with `preferred_device`, opens the first device whose name matches this
     ///   pattern (`*` is any run of characters, `?` any one, and case does not matter).
     /// - If neither is given, or no name matches, opens the default device of the current type,
     ///   or of the first type that has a device.
     ///
-    /// With `select_default_on_failure`, the default device is opened when `preferred_setup`
-    /// cannot be. That counts as success: compare
+    /// With `select_default_on_failure`, the next in this list is opened when the saved device
+    /// or `preferred_setup` cannot be, or when the saved state is malformed. That counts as success: compare
     /// [`audio_device_setup`](Self::audio_device_setup) to find out.
     ///
     /// # Errors
-    /// [`DevicesError::NoDevice`] if there is nothing to open, or the backend's error. No device
-    /// is open then.
+    /// [`DevicesError::NoDevice`] if there is nothing to open,
+    /// [`DevicesError::UnknownDeviceType`] if the saved device's type is not registered,
+    /// [`DevicesError::InvalidState`] if `saved_state` is malformed, or the backend's error. No
+    /// device is open then.
     /// ```
     /// use syrp_device_api::fake::{FakeAudioDeviceType, FakeAudioSpec};
     /// # use syrp_devices::AudioDeviceManager;
@@ -470,7 +521,7 @@ impl AudioDeviceManager {
     /// backend.add_device(FakeAudioSpec::new("Built-in", 0, 2));
     /// backend.add_device(FakeAudioSpec::new("USB Interface", 8, 8));
     /// manager.add_device_type(mt, Box::new(backend))?;
-    /// manager.initialise(mt, 2, 2, true, Some("usb*"), None)?;
+    /// manager.initialise(mt, 2, 2, None, true, Some("usb*"), None)?;
     /// assert_eq!(manager.current_device(mt).unwrap().info().name(), "USB Interface");
     /// # Ok::<(), syrp_devices::DevicesError>(()) }).unwrap();
     /// ```
@@ -479,6 +530,7 @@ impl AudioDeviceManager {
         _mt: &MessageThread<'_>,
         inputs: u32,
         outputs: u32,
+        saved_state: Option<&XmlElement>,
         select_default_on_failure: bool,
         preferred_device: Option<&str>,
         preferred_setup: Option<&DeviceSetup>,
@@ -486,16 +538,23 @@ impl AudioDeviceManager {
         self.shared.edit(|state| {
             state.needed = (inputs, outputs);
             (state.chosen, state.chosen_is_missing) = (None, false);
-            let default = |state: &mut State, name| {
-                let (ty, id) = state.default_device(name).ok_or(DevicesError::NoDevice)?;
-                state.open(ty, &DeviceSetup::new(id))
+            let saved = match saved_state.map(SavedState::from_xml) {
+                Some(Ok(saved)) => {
+                    state.midi.restore(saved.midi_inputs, saved.midi_output);
+                    state.changes.send(());
+                    saved.audio.map(|choice| state.restore(choice))
+                }
+                Some(Err(error)) => Some(Err(error)),
+                None => None,
             };
-            let mut result = match preferred_setup {
-                Some(setup) => state.open_preferred(setup),
-                None => default(state, preferred_device),
+            let mut result = match (saved, preferred_setup) {
+                (Some(Err(error)), _) if !select_default_on_failure => Err(error),
+                (Some(Ok(())), _) => Ok(()),
+                (_, Some(setup)) => state.open_preferred(setup),
+                (_, None) => state.open_default(preferred_device),
             };
             if result.is_err() && preferred_setup.is_some() && select_default_on_failure {
-                result = default(state, None);
+                result = state.open_default(None);
             }
             if result.is_err() {
                 state.close();
@@ -549,7 +608,7 @@ impl AudioDeviceManager {
     /// # let backend = FakeAudioDeviceType::new();
     /// # backend.add_device(FakeAudioSpec::new("Built-in", 0, 2));
     /// # manager.add_device_type(mt, Box::new(backend))?;
-    /// manager.initialise(mt, 0, 2, true, None, None)?;
+    /// manager.initialise(mt, 0, 2, None, true, None, None)?;
     /// let setup = manager.audio_device_setup(mt).with_buffer_size(64);
     /// manager.set_audio_device_setup(mt, &setup, true)?;
     /// assert_eq!(manager.audio_device_setup(mt).buffer_size(), 64);
@@ -569,12 +628,7 @@ impl AudioDeviceManager {
             let ty = ty.or(first).ok_or(DevicesError::NoDevice)?;
             state.open(ty, setup)?;
             if treat_as_chosen {
-                let setup = state
-                    .device
-                    .as_deref()
-                    .map(DeviceSetup::of)
-                    .unwrap_or_default();
-                state.chosen = Some(Choice { ty, setup });
+                state.chosen = Some(state.as_choice(ty));
                 state.chosen_is_missing = false;
             }
             Ok(())
@@ -641,7 +695,8 @@ impl AudioDeviceManager {
                 return Ok(());
             }
             let last = state.last.clone().ok_or(DevicesError::NoDevice)?;
-            state.open(last.ty, &last.setup)
+            let ty = state.type_named(&last.ty).ok_or(DevicesError::NoDevice)?;
+            state.open(ty, &last.setup)
         })
     }
 
