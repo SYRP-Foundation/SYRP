@@ -246,7 +246,7 @@ fn b1_a_panicking_callback_is_not_called_again() {
     assert_eq!(calls.load(Ordering::Relaxed), 1);
 }
 
-fn any_message() -> impl Strategy<Value = MidiMessage> {
+pub(super) fn any_message() -> impl Strategy<Value = MidiMessage> {
     prop_oneof![
         (0x80..0xF0_u8, 0..128_u8, 0..128_u8).prop_map(|(s, a, b)| {
             let len = if (0xC0..0xE0).contains(&s) { 2 } else { 3 };

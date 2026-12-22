@@ -12,6 +12,7 @@ MIDI Services follows. Written from Microsoft's public documentation.
 | `src/input.rs` | Input sink, buffer cycle, `MidiInput` |
 | `src/ports.rs`, `src/backend.rs` | Ids and names; `MidiDeviceType`, outputs, hot-plug (B2) |
 | `src/winmm.rs` | Windows only: the FFI and `WinMmDeviceType` |
+| `src/ump.rs`, `src/endpoints.rs` | For Windows MIDI Services: UMP conversion, endpoint groups as ports (B1, B3) |
 | `src/error.rs` | `WindowsMidiError`, `SYRP-DEVICE-0800` to `0899` in `errors/device.toml` |
 
 ## Ledger rows
@@ -49,13 +50,16 @@ import libraries only, no build script). Raw bindings are enough for WinMM's C A
 Syrp's choices, where the documentation is silent:
 - Repeated names are numbered `Keys`, `Keys (2)` in id order.
 - Ports sharing an interface path get `|2` in WinMM's order; ports without one use their name.
+- A Windows MIDI Services port is one group of an endpoint in one direction, as Microsoft's
+  porting guide advises, named `Synth (Group 1, Keys)`. MIDI 2.0 channel voice packets are not
+  delivered to MIDI 1.0 inputs (translation is WP-2.1-09).
 - Hot-plug: any device-interface change triggers rescans after 100 ms, then 500 ms, 2 s and 5 s more.
 - A SysEx has the timestamp of its first buffer. It is dropped if the driver ran out of
   buffers during it (data may be missing) or it passes 16 MiB.
 - A SysEx send waits for the driver, up to about three times the DIN cable time plus 1 s.
 
 ## Known gaps
-- Windows MIDI Services (B3), UMP and virtual endpoints (B4) and their tests (B5): the next
+- The Windows MIDI Services driver (B3), UMP and virtual endpoints (B4) and their tests (B5): the next
   increments of WP-2.2-13.
 - `DeviceError` has no variant for a driver error or a port in use elsewhere, so trait methods
   return the nearest one; `WinMmDeviceType::last_error` has the Windows code.

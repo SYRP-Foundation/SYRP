@@ -18,9 +18,14 @@
 mod backend;
 mod codec;
 mod driver;
+#[allow(dead_code)] // as for `ump`
+mod endpoints;
 mod error;
 mod input;
 mod ports;
+// Nothing uses these two until the Windows MIDI Services driver lands (WP-2.2-13, B3).
+#[allow(dead_code)]
+mod ump;
 #[cfg(windows)]
 mod winmm;
 
