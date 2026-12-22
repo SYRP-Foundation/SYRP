@@ -1,4 +1,4 @@
-# Error catalogue: threading layer (syrp-thread). Codes are permanent: never reuse or renumber one.
+# Error catalogue: threading layer (syrp-thread, and 0100 to 0149 for syrp-audio-workgroup). Codes are permanent: never reuse or renumber one.
 
 [[error]]
 code = "SYRP-THREAD-0001"
@@ -48,3 +48,24 @@ title = "Thread pool job did not finish in time"
 severity = "error"
 cause = "ThreadPool::remove_job or remove_all_jobs waited for a running job and it did not return within the timeout. Jobs cannot be killed: the job keeps running, will not run again, and leaves the pool when it returns."
 fix = "Pass interrupt = true and make the job check JobContext::should_exit and return soon after it turns true, or pass a longer timeout."
+
+[[error]]
+code = "SYRP-THREAD-0100"
+title = "Thread already in a workgroup"
+severity = "error"
+cause = "AudioWorkgroup::join ran on a thread that already belongs to a workgroup, the same one or another. The OS allows one at a time. The existing membership is unchanged."
+fix = "Drop the thread's current WorkgroupToken before joining again."
+
+[[error]]
+code = "SYRP-THREAD-0101"
+title = "Workgroup cancelled"
+severity = "error"
+cause = "The workgroup's owner cancelled it, usually because the device or the host that created it went away. A cancelled workgroup takes no new threads."
+fix = "Fetch the current workgroup from the device or the host and join that one."
+
+[[error]]
+code = "SYRP-THREAD-0102"
+title = "Workgroup join failed"
+severity = "error"
+cause = "The OS refused to add the thread to the workgroup for a reason other than an existing membership or a cancelled workgroup. The message carries the error number."
+fix = "Run the thread without the workgroup, and check that it already has real-time scheduling when it joins."

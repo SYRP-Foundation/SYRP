@@ -1,0 +1,1 @@
+{"wp": "WP-2.3-11", "kind": "added", "summary": "syrp-audio-workgroup: AudioWorkgroup and WorkgroupToken join threads to OS audio workgroups on macOS and iOS and do nothing elsewhere (increment 1: B1, B2)."}

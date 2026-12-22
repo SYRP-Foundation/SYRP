@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
+//! The crate's error type. Its codes, `SYRP-THREAD-0100` to `0149`, are in `errors/thread.toml`.
+
+use std::borrow::Cow;
+use std::fmt;
+
+use syrp_error::{Diagnostic, ErrorCode};
+
+/// Everything that can fail in this crate. Each variant has a stable code.
+///
+/// ```
+/// use syrp_audio_workgroup::{Diagnostic, WorkgroupError};
+/// assert_eq!(WorkgroupError::Cancelled.code().as_str(), "SYRP-THREAD-0101");
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum WorkgroupError {
+    /// SYRP-THREAD-0100: the calling thread already belongs to a workgroup, this one or
+    /// another. Its existing membership is unchanged.
+    AlreadyJoined,
+    /// SYRP-THREAD-0101: the workgroup was cancelled by its owner and takes no new threads.
+    Cancelled,
+    /// SYRP-THREAD-0102: the OS refused the join for another reason.
+    #[non_exhaustive]
+    JoinFailed {
+        /// The error number the OS returned.
+        os_error: i32,
+    },
+}
+
+impl Diagnostic for WorkgroupError {
+    fn code(&self) -> ErrorCode {
+        ErrorCode::new(match self {
+            Self::AlreadyJoined => "SYRP-THREAD-0100",
+            Self::Cancelled => "SYRP-THREAD-0101",
+            Self::JoinFailed { .. } => "SYRP-THREAD-0102",
+        })
+    }
+
+    fn hint(&self) -> Option<Cow<'static, str>> {
+        Some(match self {
+            Self::AlreadyJoined => "drop the thread's current token before joining".into(),
+            Self::Cancelled => "fetch the current workgroup from the device or host".into(),
+            Self::JoinFailed { .. } => {
+                "run without the workgroup; the thread's scheduling is unaffected".into()
+            }
+        })
+    }
+}
+
+impl fmt::Display for WorkgroupError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: ", self.code())?;
+        match self {
+            Self::AlreadyJoined => f.write_str("the thread already belongs to a workgroup"),
+            Self::Cancelled => f.write_str("the workgroup was cancelled"),
+            Self::JoinFailed { os_error } => {
+                write!(f, "the OS refused the workgroup join (OS error {os_error})")
+            }
+        }
+    }
+}
+
+impl std::error::Error for WorkgroupError {}

@@ -1632,6 +1632,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "syrp-audio-workgroup"
+version = "0.0.1"
+dependencies = [
+ "libc",
+ "syrp-error",
+ "syrp-thread",
+]
+
+[[package]]
 name = "syrp-cli"
 version = "0.0.1"
 dependencies = [
