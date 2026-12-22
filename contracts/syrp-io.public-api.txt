@@ -1,10 +1,40 @@
 pub mod syrp_io
+#[non_exhaustive] pub enum syrp_io::FollowSymlinks
+pub syrp_io::FollowSymlinks::No
+pub syrp_io::FollowSymlinks::Yes
+#[non_exhaustive] pub enum syrp_io::GzipFormat
+pub syrp_io::GzipFormat::Deflate
+pub syrp_io::GzipFormat::Gzip
+pub syrp_io::GzipFormat::Zlib
 #[non_exhaustive] pub enum syrp_io::IoErrorKind
 pub syrp_io::IoErrorKind::BufferFull
 pub syrp_io::IoErrorKind::EndOfStream
 pub syrp_io::IoErrorKind::InvalidData
 pub syrp_io::IoErrorKind::Io
 pub syrp_io::IoErrorKind::OutOfMemory
+pub syrp_io::IoErrorKind::Unsupported
+pub enum syrp_io::MapMode
+pub syrp_io::MapMode::ReadOnly
+pub syrp_io::MapMode::ReadWrite
+#[non_exhaustive] pub enum syrp_io::OverwriteFiles
+pub syrp_io::OverwriteFiles::No
+pub syrp_io::OverwriteFiles::Yes
+#[non_exhaustive] pub enum syrp_io::SpecialLocation
+pub syrp_io::SpecialLocation::CommonApplicationData
+pub syrp_io::SpecialLocation::CommonDocuments
+pub syrp_io::SpecialLocation::CurrentApplication
+pub syrp_io::SpecialLocation::CurrentExecutable
+pub syrp_io::SpecialLocation::GlobalApplications
+pub syrp_io::SpecialLocation::HostApplication
+pub syrp_io::SpecialLocation::InvokedExecutable
+pub syrp_io::SpecialLocation::TempDirectory
+pub syrp_io::SpecialLocation::UserApplicationData
+pub syrp_io::SpecialLocation::UserDesktop
+pub syrp_io::SpecialLocation::UserDocuments
+pub syrp_io::SpecialLocation::UserHome
+pub syrp_io::SpecialLocation::UserMovies
+pub syrp_io::SpecialLocation::UserMusic
+pub syrp_io::SpecialLocation::UserPictures
 pub struct syrp_io::BufferedInputStream<S: syrp_io::InputStream>
 impl<S: syrp_io::InputStream> syrp_io::BufferedInputStream<S>
 pub fn syrp_io::BufferedInputStream<S>::buffer_size(&self) -> usize
@@ -37,6 +67,240 @@ pub fn syrp_io::BufferedInputStream<S>::read_u8(&mut self) -> core::result::Resu
 pub fn syrp_io::BufferedInputStream<S>::set_position(&mut self, u64) -> core::result::Result<(), syrp_io::IoError>
 pub fn syrp_io::BufferedInputStream<S>::skip_next_bytes(&mut self, u64) -> core::result::Result<u64, syrp_io::IoError>
 pub fn syrp_io::BufferedInputStream<S>::total_length(&mut self) -> core::option::Option<u64>
+pub struct syrp_io::DirectoryEntry
+impl syrp_io::DirectoryEntry
+pub fn syrp_io::DirectoryEntry::creation_time(&self) -> core::option::Option<syrp_sys::time::Time>
+pub fn syrp_io::DirectoryEntry::file(&self) -> &syrp_io::File
+pub fn syrp_io::DirectoryEntry::is_directory(&self) -> bool
+pub fn syrp_io::DirectoryEntry::is_hidden(&self) -> bool
+pub fn syrp_io::DirectoryEntry::is_read_only(&self) -> bool
+pub fn syrp_io::DirectoryEntry::modification_time(&self) -> core::option::Option<syrp_sys::time::Time>
+pub fn syrp_io::DirectoryEntry::size(&self) -> u64
+pub struct syrp_io::File(_)
+impl syrp_io::File
+pub fn syrp_io::File::append_data(&self, &[u8]) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::File::append_text(&self, &str) -> core::result::Result<(), syrp_io::IoError>
+pub const fn syrp_io::File::are_file_names_case_sensitive() -> bool
+pub fn syrp_io::File::bytes_free_on_volume(&self) -> core::result::Result<u64, syrp_io::IoError>
+pub fn syrp_io::File::child_file(&self, impl core::convert::AsRef<std::path::Path>) -> Self
+pub fn syrp_io::File::copy_directory_to(&self, &Self) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::File::copy_file_to(&self, &Self) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::File::create(&self) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::File::create_directory(&self) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::File::create_legal_file_name(&str) -> alloc::string::String
+pub fn syrp_io::File::create_legal_path_name(&str) -> alloc::string::String
+pub fn syrp_io::File::creation_time(&self) -> core::result::Result<syrp_sys::time::Time, syrp_io::IoError>
+pub fn syrp_io::File::delete_file(&self) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::File::delete_recursively(&self, bool) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::File::exists(&self) -> core::result::Result<bool, syrp_io::IoError>
+pub fn syrp_io::File::exists_as_file(&self) -> core::result::Result<bool, syrp_io::IoError>
+pub fn syrp_io::File::file_extension(&self) -> std::ffi::os_str::OsString
+pub fn syrp_io::File::file_name(&self) -> &std::ffi::os_str::OsStr
+pub fn syrp_io::File::file_name_without_extension(&self) -> &std::ffi::os_str::OsStr
+pub fn syrp_io::File::from_cwd_relative(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<Self, syrp_io::IoError>
+pub fn syrp_io::File::full_path_name(&self) -> &std::path::Path
+pub fn syrp_io::File::has_identical_content_to(&self, &Self) -> core::result::Result<bool, syrp_io::IoError>
+pub fn syrp_io::File::has_write_access(&self) -> core::result::Result<bool, syrp_io::IoError>
+pub fn syrp_io::File::is_a_child_of(&self, &Self) -> bool
+pub fn syrp_io::File::is_directory(&self) -> core::result::Result<bool, syrp_io::IoError>
+pub fn syrp_io::File::is_symbolic_link(&self) -> core::result::Result<bool, syrp_io::IoError>
+pub fn syrp_io::File::last_access_time(&self) -> core::result::Result<syrp_sys::time::Time, syrp_io::IoError>
+pub fn syrp_io::File::last_modification_time(&self) -> core::result::Result<syrp_sys::time::Time, syrp_io::IoError>
+pub fn syrp_io::File::linked_target(&self) -> core::result::Result<Self, syrp_io::IoError>
+pub fn syrp_io::File::load_file_as_data(&self) -> core::result::Result<alloc::vec::Vec<u8>, syrp_io::IoError>
+pub fn syrp_io::File::load_file_as_string(&self) -> core::result::Result<alloc::string::String, syrp_io::IoError>
+pub fn syrp_io::File::move_file_to(&self, &Self) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::File::move_to_trash(&self) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::File::new(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<Self, syrp_io::IoError>
+pub fn syrp_io::File::nonexistent_child_file(&self, &str, &str, bool) -> core::result::Result<Self, syrp_io::IoError>
+pub fn syrp_io::File::parent_directory(&self) -> Self
+pub fn syrp_io::File::read_lines(&self) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, syrp_io::IoError>
+pub fn syrp_io::File::relative_path_from(&self, &Self) -> std::path::PathBuf
+pub fn syrp_io::File::replace_with_data(&self, &[u8]) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::File::replace_with_file(&self, &Self) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::File::replace_with_text(&self, &str) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::File::set_last_modification_time(&self, syrp_sys::time::Time) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::File::sibling_file(&self, impl core::convert::AsRef<std::path::Path>) -> Self
+pub fn syrp_io::File::size(&self) -> core::result::Result<u64, syrp_io::IoError>
+pub fn syrp_io::File::volume_total_size(&self) -> core::result::Result<u64, syrp_io::IoError>
+pub fn syrp_io::File::with_file_extension(&self, &str) -> Self
+impl syrp_io::File
+pub fn syrp_io::File::current_working_directory() -> core::result::Result<Self, syrp_io::IoError>
+pub fn syrp_io::File::set_as_current_working_directory(&self) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::File::special_location(syrp_io::SpecialLocation) -> core::result::Result<Self, syrp_io::IoError>
+impl syrp_io::File
+pub fn syrp_io::File::find_child_files(&self, syrp_io::FileKinds, bool, &str) -> core::result::Result<alloc::vec::Vec<Self>, syrp_io::IoError>
+pub fn syrp_io::File::number_of_child_files(&self, syrp_io::FileKinds, &str) -> core::result::Result<usize, syrp_io::IoError>
+impl core::cmp::Eq for syrp_io::File
+impl core::cmp::Ord for syrp_io::File
+pub fn syrp_io::File::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for syrp_io::File
+pub fn syrp_io::File::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for syrp_io::File
+pub fn syrp_io::File::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::convert::AsRef<std::path::Path> for syrp_io::File
+pub fn syrp_io::File::as_ref(&self) -> &std::path::Path
+impl core::convert::From<syrp_io::File> for std::path::PathBuf
+pub fn std::path::PathBuf::from(syrp_io::File) -> Self
+impl core::hash::Hash for syrp_io::File
+pub fn syrp_io::File::hash<H: core::hash::Hasher>(&self, &mut H)
+impl core::iter::traits::collect::FromIterator<syrp_io::File> for syrp_io::FileSearchPath
+pub fn syrp_io::FileSearchPath::from_iter<I: core::iter::traits::collect::IntoIterator<Item = syrp_io::File>>(I) -> Self
+pub struct syrp_io::FileInputSource(_)
+impl syrp_io::FileInputSource
+pub fn syrp_io::FileInputSource::new(syrp_io::File) -> Self
+impl syrp_io::InputSource for syrp_io::FileInputSource
+pub fn syrp_io::FileInputSource::create_input_stream(&self) -> core::result::Result<alloc::boxed::Box<(dyn syrp_io::InputStream + core::marker::Send)>, syrp_io::IoError>
+pub fn syrp_io::FileInputSource::create_input_stream_for(&self, &str) -> core::result::Result<alloc::boxed::Box<(dyn syrp_io::InputStream + core::marker::Send)>, syrp_io::IoError>
+pub fn syrp_io::FileInputSource::hash_code(&self) -> u64
+pub struct syrp_io::FileInputStream(_, _)
+impl syrp_io::FileInputStream
+pub fn syrp_io::FileInputStream::new(&syrp_io::File) -> core::result::Result<Self, syrp_io::IoError>
+impl alloc::io::read::Read for syrp_io::FileInputStream
+pub fn syrp_io::FileInputStream::read(&mut self, &mut [u8]) -> core::io::error::Result<usize>
+impl syrp_io::InputStream for syrp_io::FileInputStream
+pub fn syrp_io::FileInputStream::is_exhausted(&mut self) -> bool
+pub fn syrp_io::FileInputStream::position(&self) -> u64
+pub fn syrp_io::FileInputStream::read_bool(&mut self) -> core::result::Result<bool, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_compressed_int(&mut self) -> core::result::Result<i32, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_entire_stream_as_string(&mut self) -> core::result::Result<alloc::string::String, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_f32_be(&mut self) -> core::result::Result<f32, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_f32_le(&mut self) -> core::result::Result<f32, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_f64_be(&mut self) -> core::result::Result<f64, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_f64_le(&mut self) -> core::result::Result<f64, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_i16_be(&mut self) -> core::result::Result<i16, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_i16_le(&mut self) -> core::result::Result<i16, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_i32_be(&mut self) -> core::result::Result<i32, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_i32_le(&mut self) -> core::result::Result<i32, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_i64_be(&mut self) -> core::result::Result<i64, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_i64_le(&mut self) -> core::result::Result<i64, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_into_memory_block(&mut self, &mut syrp_io::MemoryBlock, core::option::Option<u64>) -> core::result::Result<u64, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_next_line(&mut self) -> core::result::Result<alloc::string::String, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_string(&mut self) -> core::result::Result<alloc::string::String, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_u8(&mut self) -> core::result::Result<u8, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::set_position(&mut self, u64) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileInputStream::skip_next_bytes(&mut self, u64) -> core::result::Result<u64, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::total_length(&mut self) -> core::option::Option<u64>
+pub struct syrp_io::FileKinds
+pub syrp_io::FileKinds::directories: bool
+pub syrp_io::FileKinds::files: bool
+pub syrp_io::FileKinds::hidden: bool
+impl syrp_io::FileKinds
+pub const syrp_io::FileKinds::ALL: Self
+pub const syrp_io::FileKinds::DIRECTORIES: Self
+pub const syrp_io::FileKinds::FILES: Self
+pub struct syrp_io::FileOutputStream(_, _)
+impl syrp_io::FileOutputStream
+pub fn syrp_io::FileOutputStream::new(&syrp_io::File) -> core::result::Result<Self, syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::truncate(&mut self) -> core::result::Result<(), syrp_io::IoError>
+impl core::io::write::Write for syrp_io::FileOutputStream
+pub fn syrp_io::FileOutputStream::flush(&mut self) -> core::io::error::Result<()>
+pub fn syrp_io::FileOutputStream::write(&mut self, &[u8]) -> core::io::error::Result<usize>
+impl syrp_io::OutputStream for syrp_io::FileOutputStream
+pub fn syrp_io::FileOutputStream::new_line(&self) -> &str
+pub fn syrp_io::FileOutputStream::position(&self) -> u64
+pub fn syrp_io::FileOutputStream::set_new_line(&mut self, &str)
+pub fn syrp_io::FileOutputStream::set_position(&mut self, u64) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_bool(&mut self, bool) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_compressed_int(&mut self, i32) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_f32_be(&mut self, f32) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_f32_le(&mut self, f32) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_f64_be(&mut self, f64) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_f64_le(&mut self, f64) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_from_input_stream(&mut self, &mut dyn syrp_io::InputStream, core::option::Option<u64>) -> core::result::Result<u64, syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_i16_be(&mut self, i16) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_i16_le(&mut self, i16) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_i32_be(&mut self, i32) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_i32_le(&mut self, i32) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_i64_be(&mut self, i64) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_i64_le(&mut self, i64) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_new_line(&mut self) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_repeated_byte(&mut self, u8, u64) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_string(&mut self, &str) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_text(&mut self, &str, bool, bool, core::option::Option<&str>) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_u8(&mut self, u8) -> core::result::Result<(), syrp_io::IoError>
+pub struct syrp_io::FileSearchPath
+impl syrp_io::FileSearchPath
+pub fn syrp_io::FileSearchPath::add(&mut self, syrp_io::File)
+pub fn syrp_io::FileSearchPath::add_if_not_already_there(&mut self, syrp_io::File) -> bool
+pub fn syrp_io::FileSearchPath::directories(&self) -> &[syrp_io::File]
+pub fn syrp_io::FileSearchPath::find_child_files(&self, syrp_io::FileKinds, bool, &str) -> core::result::Result<alloc::vec::Vec<syrp_io::File>, syrp_io::IoError>
+pub fn syrp_io::FileSearchPath::insert(&mut self, usize, syrp_io::File)
+pub fn syrp_io::FileSearchPath::is_file_in_path(&self, &syrp_io::File, bool) -> bool
+pub const fn syrp_io::FileSearchPath::new() -> Self
+pub fn syrp_io::FileSearchPath::remove(&mut self, usize) -> core::option::Option<syrp_io::File>
+pub fn syrp_io::FileSearchPath::remove_nonexistent_paths(&mut self) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileSearchPath::remove_redundant_paths(&mut self)
+impl core::fmt::Display for syrp_io::FileSearchPath
+pub fn syrp_io::FileSearchPath::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::iter::traits::collect::FromIterator<syrp_io::File> for syrp_io::FileSearchPath
+pub fn syrp_io::FileSearchPath::from_iter<I: core::iter::traits::collect::IntoIterator<Item = syrp_io::File>>(I) -> Self
+impl core::str::traits::FromStr for syrp_io::FileSearchPath
+pub type syrp_io::FileSearchPath::Err = syrp_io::IoError
+pub fn syrp_io::FileSearchPath::from_str(&str) -> core::result::Result<Self, syrp_io::IoError>
+pub struct syrp_io::GzipCompressorOutputStream<W: syrp_io::OutputStream>
+impl<W: syrp_io::OutputStream> syrp_io::GzipCompressorOutputStream<W>
+pub fn syrp_io::GzipCompressorOutputStream<W>::finish(self) -> core::result::Result<W, syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::new(W) -> Self
+pub fn syrp_io::GzipCompressorOutputStream<W>::with_options(W, core::option::Option<u32>, syrp_io::GzipFormat) -> Self
+impl<W: syrp_io::OutputStream> core::io::write::Write for syrp_io::GzipCompressorOutputStream<W>
+pub fn syrp_io::GzipCompressorOutputStream<W>::flush(&mut self) -> core::io::error::Result<()>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write(&mut self, &[u8]) -> core::io::error::Result<usize>
+impl<W: syrp_io::OutputStream> syrp_io::OutputStream for syrp_io::GzipCompressorOutputStream<W>
+pub fn syrp_io::GzipCompressorOutputStream<W>::new_line(&self) -> &str
+pub fn syrp_io::GzipCompressorOutputStream<W>::position(&self) -> u64
+pub fn syrp_io::GzipCompressorOutputStream<W>::set_new_line(&mut self, &str)
+pub fn syrp_io::GzipCompressorOutputStream<W>::set_position(&mut self, u64) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_bool(&mut self, bool) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_compressed_int(&mut self, i32) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_f32_be(&mut self, f32) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_f32_le(&mut self, f32) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_f64_be(&mut self, f64) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_f64_le(&mut self, f64) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_from_input_stream(&mut self, &mut dyn syrp_io::InputStream, core::option::Option<u64>) -> core::result::Result<u64, syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_i16_be(&mut self, i16) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_i16_le(&mut self, i16) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_i32_be(&mut self, i32) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_i32_le(&mut self, i32) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_i64_be(&mut self, i64) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_i64_le(&mut self, i64) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_new_line(&mut self) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_repeated_byte(&mut self, u8, u64) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_string(&mut self, &str) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_text(&mut self, &str, bool, bool, core::option::Option<&str>) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_u8(&mut self, u8) -> core::result::Result<(), syrp_io::IoError>
+pub struct syrp_io::GzipDecompressorInputStream<R: syrp_io::InputStream>
+impl<R: syrp_io::InputStream> syrp_io::GzipDecompressorInputStream<R>
+pub fn syrp_io::GzipDecompressorInputStream<R>::auto_detect(R) -> core::result::Result<Self, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::format(&self) -> syrp_io::GzipFormat
+pub fn syrp_io::GzipDecompressorInputStream<R>::into_inner(self) -> R
+pub fn syrp_io::GzipDecompressorInputStream<R>::new(R, syrp_io::GzipFormat) -> Self
+pub fn syrp_io::GzipDecompressorInputStream<R>::with_uncompressed_length(self, u64) -> Self
+impl<R: syrp_io::InputStream> alloc::io::read::Read for syrp_io::GzipDecompressorInputStream<R>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read(&mut self, &mut [u8]) -> core::io::error::Result<usize>
+impl<R: syrp_io::InputStream> syrp_io::InputStream for syrp_io::GzipDecompressorInputStream<R>
+pub fn syrp_io::GzipDecompressorInputStream<R>::is_exhausted(&mut self) -> bool
+pub fn syrp_io::GzipDecompressorInputStream<R>::position(&self) -> u64
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_bool(&mut self) -> core::result::Result<bool, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_compressed_int(&mut self) -> core::result::Result<i32, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_entire_stream_as_string(&mut self) -> core::result::Result<alloc::string::String, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_f32_be(&mut self) -> core::result::Result<f32, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_f32_le(&mut self) -> core::result::Result<f32, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_f64_be(&mut self) -> core::result::Result<f64, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_f64_le(&mut self) -> core::result::Result<f64, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_i16_be(&mut self) -> core::result::Result<i16, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_i16_le(&mut self) -> core::result::Result<i16, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_i32_be(&mut self) -> core::result::Result<i32, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_i32_le(&mut self) -> core::result::Result<i32, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_i64_be(&mut self) -> core::result::Result<i64, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_i64_le(&mut self) -> core::result::Result<i64, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_into_memory_block(&mut self, &mut syrp_io::MemoryBlock, core::option::Option<u64>) -> core::result::Result<u64, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_next_line(&mut self) -> core::result::Result<alloc::string::String, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_string(&mut self) -> core::result::Result<alloc::string::String, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_u8(&mut self) -> core::result::Result<u8, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::set_position(&mut self, u64) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::skip_next_bytes(&mut self, u64) -> core::result::Result<u64, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::total_length(&mut self) -> core::option::Option<u64>
 pub struct syrp_io::IoError
 impl syrp_io::IoError
 pub const fn syrp_io::IoError::bytes_copied(&self) -> core::option::Option<u64>
@@ -113,6 +377,12 @@ pub fn syrp_io::MemoryInputStream<'_>::read_u8(&mut self) -> core::result::Resul
 pub fn syrp_io::MemoryInputStream<'_>::set_position(&mut self, u64) -> core::result::Result<(), syrp_io::IoError>
 pub fn syrp_io::MemoryInputStream<'_>::skip_next_bytes(&mut self, u64) -> core::result::Result<u64, syrp_io::IoError>
 pub fn syrp_io::MemoryInputStream<'_>::total_length(&mut self) -> core::option::Option<u64>
+pub struct syrp_io::MemoryMappedFile
+impl syrp_io::MemoryMappedFile
+pub fn syrp_io::MemoryMappedFile::data(&self) -> &[u8]
+pub fn syrp_io::MemoryMappedFile::data_mut(&mut self) -> core::option::Option<&mut [u8]>
+pub unsafe fn syrp_io::MemoryMappedFile::open(&syrp_io::File, syrp_io::MapMode, core::option::Option<core::ops::range::Range<u64>>, bool) -> core::result::Result<Self, syrp_io::IoError>
+pub fn syrp_io::MemoryMappedFile::range(&self) -> core::ops::range::Range<u64>
 pub struct syrp_io::MemoryOutputStream<'a>
 impl syrp_io::MemoryOutputStream<'static>
 pub fn syrp_io::MemoryOutputStream<'static>::new() -> Self
@@ -154,6 +424,15 @@ pub fn syrp_io::MemoryOutputStream<'_>::write_repeated_byte(&mut self, u8, u64) 
 pub fn syrp_io::MemoryOutputStream<'_>::write_string(&mut self, &str) -> core::result::Result<(), syrp_io::IoError>
 pub fn syrp_io::MemoryOutputStream<'_>::write_text(&mut self, &str, bool, bool, core::option::Option<&str>) -> core::result::Result<(), syrp_io::IoError>
 pub fn syrp_io::MemoryOutputStream<'_>::write_u8(&mut self, u8) -> core::result::Result<(), syrp_io::IoError>
+pub struct syrp_io::RangedDirectoryIterator
+impl syrp_io::RangedDirectoryIterator
+pub fn syrp_io::RangedDirectoryIterator::estimated_progress(&self) -> f32
+pub fn syrp_io::RangedDirectoryIterator::new(&syrp_io::File, bool, &str, syrp_io::FileKinds) -> core::result::Result<Self, syrp_io::IoError>
+pub fn syrp_io::RangedDirectoryIterator::with_followed_links(self, bool) -> Self
+impl core::iter::traits::iterator::Iterator for syrp_io::RangedDirectoryIterator
+pub type syrp_io::RangedDirectoryIterator::Item = core::result::Result<syrp_io::DirectoryEntry, syrp_io::IoError>
+pub fn syrp_io::RangedDirectoryIterator::next(&mut self) -> core::option::Option<Self::Item>
+impl core::iter::traits::marker::FusedIterator for syrp_io::RangedDirectoryIterator
 pub struct syrp_io::StdInputStream<R: alloc::io::read::Read + core::io::seek::Seek>
 impl<R: alloc::io::read::Read + core::io::seek::Seek> syrp_io::StdInputStream<R>
 pub fn syrp_io::StdInputStream<R>::get_ref(&self) -> &R
@@ -246,11 +525,74 @@ pub fn syrp_io::SubregionStream<S>::read_u8(&mut self) -> core::result::Result<u
 pub fn syrp_io::SubregionStream<S>::set_position(&mut self, u64) -> core::result::Result<(), syrp_io::IoError>
 pub fn syrp_io::SubregionStream<S>::skip_next_bytes(&mut self, u64) -> core::result::Result<u64, syrp_io::IoError>
 pub fn syrp_io::SubregionStream<S>::total_length(&mut self) -> core::option::Option<u64>
+pub struct syrp_io::TemporaryFile
+impl syrp_io::TemporaryFile
+pub fn syrp_io::TemporaryFile::delete_temporary_file(&self) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::TemporaryFile::file(&self) -> &syrp_io::File
+pub fn syrp_io::TemporaryFile::for_target(&syrp_io::File, syrp_io::TemporaryFileOptions) -> core::result::Result<Self, syrp_io::IoError>
+pub fn syrp_io::TemporaryFile::new(&str, syrp_io::TemporaryFileOptions) -> core::result::Result<Self, syrp_io::IoError>
+pub fn syrp_io::TemporaryFile::overwrite_target_file_with_temporary(&self) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::TemporaryFile::target_file(&self) -> core::option::Option<&syrp_io::File>
+pub fn syrp_io::TemporaryFile::with_files(syrp_io::File, syrp_io::File) -> Self
+impl core::ops::drop::Drop for syrp_io::TemporaryFile
+pub fn syrp_io::TemporaryFile::drop(&mut self)
+pub struct syrp_io::TemporaryFileOptions
+pub syrp_io::TemporaryFileOptions::hidden: bool
+pub syrp_io::TemporaryFileOptions::numbers_in_brackets: bool
+pub struct syrp_io::WildcardFileFilter
+impl syrp_io::WildcardFileFilter
+pub fn syrp_io::WildcardFileFilter::new(&str, &str, impl core::convert::Into<alloc::string::String>) -> Self
+impl syrp_io::FileFilter for syrp_io::WildcardFileFilter
+pub fn syrp_io::WildcardFileFilter::description(&self) -> &str
+pub fn syrp_io::WildcardFileFilter::is_directory_suitable(&self, &syrp_io::File) -> bool
+pub fn syrp_io::WildcardFileFilter::is_file_suitable(&self, &syrp_io::File) -> bool
+pub struct syrp_io::ZipBuilder
+impl syrp_io::ZipBuilder
+pub fn syrp_io::ZipBuilder::add_entry(&mut self, alloc::boxed::Box<(dyn syrp_io::InputStream + core::marker::Send)>, u32, &str, syrp_sys::time::Time) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::ZipBuilder::add_file(&mut self, &syrp_io::File, u32, &str) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::ZipBuilder::is_empty(&self) -> bool
+pub fn syrp_io::ZipBuilder::len(&self) -> usize
+pub fn syrp_io::ZipBuilder::new() -> Self
+pub fn syrp_io::ZipBuilder::write_to_stream(self, &mut dyn syrp_io::OutputStream, core::option::Option<&mut dyn core::ops::function::FnMut(f64)>) -> core::result::Result<(), syrp_io::IoError>
+pub struct syrp_io::ZipEntry
+impl syrp_io::ZipEntry
+pub fn syrp_io::ZipEntry::external_attributes(&self) -> u32
+pub fn syrp_io::ZipEntry::file_name(&self) -> &str
+pub fn syrp_io::ZipEntry::is_directory(&self) -> bool
+pub fn syrp_io::ZipEntry::is_symlink(&self) -> bool
+pub fn syrp_io::ZipEntry::modification_time(&self) -> syrp_sys::time::Time
+pub fn syrp_io::ZipEntry::uncompressed_size(&self) -> u64
+pub struct syrp_io::ZipFile
+impl syrp_io::ZipFile
+pub fn syrp_io::ZipFile::create_stream_for_entry(&self, usize) -> core::result::Result<alloc::boxed::Box<(dyn syrp_io::InputStream + '_)>, syrp_io::IoError>
+pub fn syrp_io::ZipFile::entry(&self, usize) -> core::option::Option<&syrp_io::ZipEntry>
+pub fn syrp_io::ZipFile::entry_by_name(&self, &str, bool) -> core::option::Option<&syrp_io::ZipEntry>
+pub fn syrp_io::ZipFile::from_file(&syrp_io::File) -> core::result::Result<Self, syrp_io::IoError>
+pub fn syrp_io::ZipFile::from_source(alloc::boxed::Box<(dyn syrp_io::InputSource + core::marker::Send + core::marker::Sync)>) -> core::result::Result<Self, syrp_io::IoError>
+pub fn syrp_io::ZipFile::from_stream(alloc::boxed::Box<(dyn syrp_io::InputStream + core::marker::Send)>) -> core::result::Result<Self, syrp_io::IoError>
+pub fn syrp_io::ZipFile::index_of_file_name(&self, &str, bool) -> core::option::Option<usize>
+pub fn syrp_io::ZipFile::num_entries(&self) -> usize
+pub fn syrp_io::ZipFile::sort_entries_by_filename(&mut self)
+impl syrp_io::ZipFile
+pub fn syrp_io::ZipFile::uncompress_entry(&self, usize, &syrp_io::File, syrp_io::OverwriteFiles, syrp_io::FollowSymlinks) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::ZipFile::uncompress_to(&self, &syrp_io::File, syrp_io::OverwriteFiles, syrp_io::FollowSymlinks) -> core::result::Result<(), syrp_io::IoError>
 pub const syrp_io::DEFAULT_NEW_LINE: &str
+pub trait syrp_io::FileFilter
+pub fn syrp_io::FileFilter::description(&self) -> &str
+pub fn syrp_io::FileFilter::is_directory_suitable(&self, &syrp_io::File) -> bool
+pub fn syrp_io::FileFilter::is_file_suitable(&self, &syrp_io::File) -> bool
+impl syrp_io::FileFilter for syrp_io::WildcardFileFilter
+pub fn syrp_io::WildcardFileFilter::description(&self) -> &str
+pub fn syrp_io::WildcardFileFilter::is_directory_suitable(&self, &syrp_io::File) -> bool
+pub fn syrp_io::WildcardFileFilter::is_file_suitable(&self, &syrp_io::File) -> bool
 pub trait syrp_io::InputSource
 pub fn syrp_io::InputSource::create_input_stream(&self) -> core::result::Result<alloc::boxed::Box<(dyn syrp_io::InputStream + core::marker::Send)>, syrp_io::IoError>
 pub fn syrp_io::InputSource::create_input_stream_for(&self, &str) -> core::result::Result<alloc::boxed::Box<(dyn syrp_io::InputStream + core::marker::Send)>, syrp_io::IoError>
 pub fn syrp_io::InputSource::hash_code(&self) -> u64
+impl syrp_io::InputSource for syrp_io::FileInputSource
+pub fn syrp_io::FileInputSource::create_input_stream(&self) -> core::result::Result<alloc::boxed::Box<(dyn syrp_io::InputStream + core::marker::Send)>, syrp_io::IoError>
+pub fn syrp_io::FileInputSource::create_input_stream_for(&self, &str) -> core::result::Result<alloc::boxed::Box<(dyn syrp_io::InputStream + core::marker::Send)>, syrp_io::IoError>
+pub fn syrp_io::FileInputSource::hash_code(&self) -> u64
 pub trait syrp_io::InputStream: alloc::io::read::Read
 pub fn syrp_io::InputStream::is_exhausted(&mut self) -> bool
 pub fn syrp_io::InputStream::position(&self) -> u64
@@ -274,6 +616,29 @@ pub fn syrp_io::InputStream::read_u8(&mut self) -> core::result::Result<u8, syrp
 pub fn syrp_io::InputStream::set_position(&mut self, u64) -> core::result::Result<(), syrp_io::IoError>
 pub fn syrp_io::InputStream::skip_next_bytes(&mut self, u64) -> core::result::Result<u64, syrp_io::IoError>
 pub fn syrp_io::InputStream::total_length(&mut self) -> core::option::Option<u64>
+impl syrp_io::InputStream for syrp_io::FileInputStream
+pub fn syrp_io::FileInputStream::is_exhausted(&mut self) -> bool
+pub fn syrp_io::FileInputStream::position(&self) -> u64
+pub fn syrp_io::FileInputStream::read_bool(&mut self) -> core::result::Result<bool, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_compressed_int(&mut self) -> core::result::Result<i32, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_entire_stream_as_string(&mut self) -> core::result::Result<alloc::string::String, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_f32_be(&mut self) -> core::result::Result<f32, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_f32_le(&mut self) -> core::result::Result<f32, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_f64_be(&mut self) -> core::result::Result<f64, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_f64_le(&mut self) -> core::result::Result<f64, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_i16_be(&mut self) -> core::result::Result<i16, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_i16_le(&mut self) -> core::result::Result<i16, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_i32_be(&mut self) -> core::result::Result<i32, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_i32_le(&mut self) -> core::result::Result<i32, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_i64_be(&mut self) -> core::result::Result<i64, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_i64_le(&mut self) -> core::result::Result<i64, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_into_memory_block(&mut self, &mut syrp_io::MemoryBlock, core::option::Option<u64>) -> core::result::Result<u64, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_next_line(&mut self) -> core::result::Result<alloc::string::String, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_string(&mut self) -> core::result::Result<alloc::string::String, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::read_u8(&mut self) -> core::result::Result<u8, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::set_position(&mut self, u64) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileInputStream::skip_next_bytes(&mut self, u64) -> core::result::Result<u64, syrp_io::IoError>
+pub fn syrp_io::FileInputStream::total_length(&mut self) -> core::option::Option<u64>
 impl syrp_io::InputStream for syrp_io::MemoryInputStream<'_>
 pub fn syrp_io::MemoryInputStream<'_>::is_exhausted(&mut self) -> bool
 pub fn syrp_io::MemoryInputStream<'_>::position(&self) -> u64
@@ -320,6 +685,29 @@ pub fn syrp_io::StdInputStream<R>::read_u8(&mut self) -> core::result::Result<u8
 pub fn syrp_io::StdInputStream<R>::set_position(&mut self, u64) -> core::result::Result<(), syrp_io::IoError>
 pub fn syrp_io::StdInputStream<R>::skip_next_bytes(&mut self, u64) -> core::result::Result<u64, syrp_io::IoError>
 pub fn syrp_io::StdInputStream<R>::total_length(&mut self) -> core::option::Option<u64>
+impl<R: syrp_io::InputStream> syrp_io::InputStream for syrp_io::GzipDecompressorInputStream<R>
+pub fn syrp_io::GzipDecompressorInputStream<R>::is_exhausted(&mut self) -> bool
+pub fn syrp_io::GzipDecompressorInputStream<R>::position(&self) -> u64
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_bool(&mut self) -> core::result::Result<bool, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_compressed_int(&mut self) -> core::result::Result<i32, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_entire_stream_as_string(&mut self) -> core::result::Result<alloc::string::String, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_f32_be(&mut self) -> core::result::Result<f32, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_f32_le(&mut self) -> core::result::Result<f32, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_f64_be(&mut self) -> core::result::Result<f64, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_f64_le(&mut self) -> core::result::Result<f64, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_i16_be(&mut self) -> core::result::Result<i16, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_i16_le(&mut self) -> core::result::Result<i16, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_i32_be(&mut self) -> core::result::Result<i32, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_i32_le(&mut self) -> core::result::Result<i32, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_i64_be(&mut self) -> core::result::Result<i64, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_i64_le(&mut self) -> core::result::Result<i64, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_into_memory_block(&mut self, &mut syrp_io::MemoryBlock, core::option::Option<u64>) -> core::result::Result<u64, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_next_line(&mut self) -> core::result::Result<alloc::string::String, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_string(&mut self) -> core::result::Result<alloc::string::String, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::read_u8(&mut self) -> core::result::Result<u8, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::set_position(&mut self, u64) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::skip_next_bytes(&mut self, u64) -> core::result::Result<u64, syrp_io::IoError>
+pub fn syrp_io::GzipDecompressorInputStream<R>::total_length(&mut self) -> core::option::Option<u64>
 impl<S: syrp_io::InputStream + ?core::marker::Sized> syrp_io::InputStream for &mut S
 pub fn &mut S::is_exhausted(&mut self) -> bool
 pub fn &mut S::position(&self) -> u64
@@ -435,6 +823,29 @@ pub fn syrp_io::OutputStream::write_repeated_byte(&mut self, u8, u64) -> core::r
 pub fn syrp_io::OutputStream::write_string(&mut self, &str) -> core::result::Result<(), syrp_io::IoError>
 pub fn syrp_io::OutputStream::write_text(&mut self, &str, bool, bool, core::option::Option<&str>) -> core::result::Result<(), syrp_io::IoError>
 pub fn syrp_io::OutputStream::write_u8(&mut self, u8) -> core::result::Result<(), syrp_io::IoError>
+impl syrp_io::OutputStream for syrp_io::FileOutputStream
+pub fn syrp_io::FileOutputStream::new_line(&self) -> &str
+pub fn syrp_io::FileOutputStream::position(&self) -> u64
+pub fn syrp_io::FileOutputStream::set_new_line(&mut self, &str)
+pub fn syrp_io::FileOutputStream::set_position(&mut self, u64) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_bool(&mut self, bool) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_compressed_int(&mut self, i32) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_f32_be(&mut self, f32) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_f32_le(&mut self, f32) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_f64_be(&mut self, f64) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_f64_le(&mut self, f64) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_from_input_stream(&mut self, &mut dyn syrp_io::InputStream, core::option::Option<u64>) -> core::result::Result<u64, syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_i16_be(&mut self, i16) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_i16_le(&mut self, i16) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_i32_be(&mut self, i32) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_i32_le(&mut self, i32) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_i64_be(&mut self, i64) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_i64_le(&mut self, i64) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_new_line(&mut self) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_repeated_byte(&mut self, u8, u64) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_string(&mut self, &str) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_text(&mut self, &str, bool, bool, core::option::Option<&str>) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::FileOutputStream::write_u8(&mut self, u8) -> core::result::Result<(), syrp_io::IoError>
 impl syrp_io::OutputStream for syrp_io::MemoryOutputStream<'_>
 pub fn syrp_io::MemoryOutputStream<'_>::new_line(&self) -> &str
 pub fn syrp_io::MemoryOutputStream<'_>::position(&self) -> u64
@@ -527,3 +938,26 @@ pub fn syrp_io::StdOutputStream<W>::write_repeated_byte(&mut self, u8, u64) -> c
 pub fn syrp_io::StdOutputStream<W>::write_string(&mut self, &str) -> core::result::Result<(), syrp_io::IoError>
 pub fn syrp_io::StdOutputStream<W>::write_text(&mut self, &str, bool, bool, core::option::Option<&str>) -> core::result::Result<(), syrp_io::IoError>
 pub fn syrp_io::StdOutputStream<W>::write_u8(&mut self, u8) -> core::result::Result<(), syrp_io::IoError>
+impl<W: syrp_io::OutputStream> syrp_io::OutputStream for syrp_io::GzipCompressorOutputStream<W>
+pub fn syrp_io::GzipCompressorOutputStream<W>::new_line(&self) -> &str
+pub fn syrp_io::GzipCompressorOutputStream<W>::position(&self) -> u64
+pub fn syrp_io::GzipCompressorOutputStream<W>::set_new_line(&mut self, &str)
+pub fn syrp_io::GzipCompressorOutputStream<W>::set_position(&mut self, u64) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_bool(&mut self, bool) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_compressed_int(&mut self, i32) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_f32_be(&mut self, f32) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_f32_le(&mut self, f32) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_f64_be(&mut self, f64) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_f64_le(&mut self, f64) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_from_input_stream(&mut self, &mut dyn syrp_io::InputStream, core::option::Option<u64>) -> core::result::Result<u64, syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_i16_be(&mut self, i16) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_i16_le(&mut self, i16) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_i32_be(&mut self, i32) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_i32_le(&mut self, i32) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_i64_be(&mut self, i64) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_i64_le(&mut self, i64) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_new_line(&mut self) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_repeated_byte(&mut self, u8, u64) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_string(&mut self, &str) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_text(&mut self, &str, bool, bool, core::option::Option<&str>) -> core::result::Result<(), syrp_io::IoError>
+pub fn syrp_io::GzipCompressorOutputStream<W>::write_u8(&mut self, u8) -> core::result::Result<(), syrp_io::IoError>
