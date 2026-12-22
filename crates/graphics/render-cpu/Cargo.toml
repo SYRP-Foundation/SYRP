@@ -22,6 +22,7 @@ syrp-gfx-api = { version = "0.0.1", path = "../../contracts/gfx-api" }
 vello_cpu = { version = "=0.3.0", default-features = false, features = ["std", "u8_pipeline", "multithreading"] }
 
 [dev-dependencies]
+serde_json = { workspace = true }
 proptest = { version = "1.5", default-features = false, features = ["std"] }
 
 [lints]
