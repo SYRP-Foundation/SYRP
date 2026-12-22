@@ -7,7 +7,7 @@ use std::io::{self, Read};
 use proptest::prelude::*;
 use syrp_crypto::{CryptoError, Md5, Sha256, Whirlpool};
 use syrp_error::Diagnostic;
-use syrp_io::{InputStream, IoError, IoErrorKind, MemoryInputStream};
+use syrp_io::{File, InputStream, IoError, IoErrorKind, MemoryInputStream};
 
 const ALPHABET: &str = "abcdefghijklmnopqrstuvwxyz";
 const ALNUM: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
@@ -202,6 +202,26 @@ fn b1_a_failed_read_is_a_coded_error() {
         Sha256::from_input_stream(&mut stream, Some(60)).unwrap(),
         Sha256::from_bytes(&[7; 60])
     );
+}
+
+#[test]
+fn b1_files_hash_like_their_contents() {
+    let data: Vec<u8> = (0..20_000u32).map(|i| (i * 7 % 251) as u8).collect();
+    let path = std::env::temp_dir().join(format!("syrp-crypto-hash-{}.bin", std::process::id()));
+    std::fs::write(&path, &data).unwrap();
+    let file = File::new(&path).unwrap();
+    let hashes = (
+        Md5::from_file(&file),
+        Sha256::from_file(&file),
+        Whirlpool::from_file(&file),
+    );
+    std::fs::remove_file(&path).unwrap();
+    assert_eq!(hashes.0.unwrap(), Md5::from_bytes(&data));
+    assert_eq!(hashes.1.unwrap(), Sha256::from_bytes(&data));
+    assert_eq!(hashes.2.unwrap(), Whirlpool::from_bytes(&data));
+
+    let err = Sha256::from_file(&file).unwrap_err();
+    assert_eq!(err.code().as_str(), "SYRP-CRYPTO-0001");
 }
 
 #[test]

@@ -93,7 +93,37 @@ impl IoError {
         self.copied
     }
 
-    /// Records how many bytes a copy moved before this error.
+    /// An [`IoErrorKind::InvalidData`] error that keeps `source` as its cause.
+    pub(crate) fn invalid_data(source: io::Error) -> Self {
+        Self {
+            kind: IoErrorKind::InvalidData,
+            source: Some(source),
+            copied: None,
+            path: None,
+        }
+    }
+
+    /// An [`IoErrorKind::InvalidData`] error whose cause is the fixed message `msg`.
+    pub(crate) fn malformed(msg: &'static str) -> Self {
+        Self::invalid_data(io::Error::new(io::ErrorKind::InvalidData, msg))
+    }
+
+    /// An [`IoErrorKind::Unsupported`] error whose cause is the fixed message `msg`.
+    pub(crate) fn not_supported(msg: &'static str) -> Self {
+        Self::unsupported(io::Error::new(io::ErrorKind::Unsupported, msg))
+    }
+
+    /// An [`IoErrorKind::Unsupported`] error that keeps `source` as its cause.
+    pub(crate) fn unsupported(source: io::Error) -> Self {
+        Self {
+            kind: IoErrorKind::Unsupported,
+            source: Some(source),
+            copied: None,
+            path: None,
+        }
+    }
+
+    /// Records the path an error happened at.
     pub(crate) fn with_path(mut self, path: &std::path::Path) -> Self {
         self.path = Some(path.to_owned());
         self

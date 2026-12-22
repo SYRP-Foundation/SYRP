@@ -1,13 +1,15 @@
-//! WP-1.2-13 B3 and B5: the binary format, its limits, depth and determinism.
+//! WP-1.2-13 B3–B5: the binary format, its limits, its stream forms and determinism.
 
+use std::io::{self, Read, Write};
 use std::rc::Rc;
 
 use proptest::prelude::*;
+use syrp_io::{InputStream, IoError, IoErrorKind, MemoryInputStream, MemoryOutputStream};
 use syrp_loop_api::{ManualLoop, MessageThread};
 use syrp_state::persist::{
-    MAX_VALUE_DEPTH, ReadLimits, from_bytes, to_bytes, to_json_string, to_xml,
+    MAX_VALUE_DEPTH, ReadLimits, from_bytes, read_from, to_bytes, to_json_string, to_xml, write_to,
 };
-use syrp_state::{Diagnostic, NodeRef, StateErrorKind, Store};
+use syrp_state::{Diagnostic, NodeRef, StateErrorKind, Store, StreamError, UndoManager};
 use syrp_var::{DynamicObject, Identifier, Var, json};
 
 const LIMITS: ReadLimits = ReadLimits::new();
@@ -323,6 +325,112 @@ proptest! {
             assert_eq!(store.live_nodes(), before);
         });
     }
+}
+
+/// A stream that yields `data` in small pieces and then fails.
+struct Failing(MemoryInputStream<'static>);
+
+impl Read for Failing {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let n = buf.len().min(3);
+        match self.0.read(&mut buf[..n])? {
+            0 => Err(io::Error::other("unplugged")),
+            n => Ok(n),
+        }
+    }
+}
+
+impl InputStream for Failing {
+    fn total_length(&mut self) -> Option<u64> {
+        None
+    }
+    fn position(&self) -> u64 {
+        self.0.position()
+    }
+    fn set_position(&mut self, position: u64) -> Result<(), IoError> {
+        self.0.set_position(position)
+    }
+}
+
+#[test]
+fn b4_streams_hold_several_trees() {
+    ManualLoop::new().with_token(|mt| {
+        let store = Store::new();
+        let (first, second) = (sample(&store, mt), store.create(mt, id("Second")));
+        let mut out = MemoryOutputStream::new();
+        out.write_all(b"lead").unwrap();
+        write_to(&store, &first, &mut out).unwrap();
+        write_to(&store, &second, &mut out).unwrap();
+        out.write_all(b"tail").unwrap();
+        let mut input = MemoryInputStream::new(out.data());
+        input.set_position(4).unwrap();
+        let mut cursor = store.cursor();
+        for original in [&first, &second] {
+            let copy = read_from(&store, mt, &mut input, LIMITS).unwrap();
+            let bytes = to_bytes(&store, &copy).unwrap();
+            assert_eq!(bytes, to_bytes(&store, original).unwrap());
+            assert_eq!(store.parent(&copy).unwrap(), None);
+        }
+        assert!(cursor.next().is_none(), "reading logs nothing");
+        assert_eq!(input.read_entire_stream_as_string().unwrap(), "tail");
+    });
+}
+
+#[test]
+fn b4_attaching_the_result_can_be_undone() {
+    ManualLoop::new().with_token(|mt| {
+        let store = Store::new();
+        let root = store.create(mt, id("Root"));
+        let mut undo = UndoManager::new();
+        let bytes = to_bytes(&store, &sample(&store, mt)).unwrap();
+        let mut input = MemoryInputStream::new(&bytes);
+        let copy = read_from(&store, mt, &mut input, LIMITS).unwrap();
+        assert!(!undo.can_undo());
+        store
+            .add_child_with_undo(mt, &mut undo, &root, &copy, None)
+            .unwrap();
+        assert!(undo.undo(mt).unwrap());
+        assert_eq!(store.num_children(&root).unwrap(), 0);
+        assert_eq!(to_bytes(&store, &copy).unwrap(), bytes);
+    });
+}
+
+#[test]
+fn b4_stream_and_state_errors_stay_apart() {
+    ManualLoop::new().with_token(|mt| {
+        let store = Store::new();
+        let root = sample(&store, mt);
+        let bytes = to_bytes(&store, &root).unwrap();
+        let nodes = store.live_nodes();
+        for cut in [0, 5, 18, bytes.len() - 1] {
+            let mut short = MemoryInputStream::new(&bytes[..cut]);
+            let error = read_from(&store, mt, &mut short, LIMITS).unwrap_err();
+            assert_eq!(error.code().as_str(), "SYRP-STATE-0013", "cut at {cut}");
+            let mut failing = Failing(MemoryInputStream::from_vec(bytes[..cut].to_vec()));
+            let error = read_from(&store, mt, &mut failing, LIMITS).unwrap_err();
+            assert_eq!(error.code().as_str(), "SYRP-IO-0003", "cut at {cut}");
+            assert!(error.to_string().contains("unplugged"), "{error}");
+        }
+        let mut whole = Failing(MemoryInputStream::from_vec(bytes.clone()));
+        drop(read_from(&store, mt, &mut whole, LIMITS).unwrap());
+        let mut input = MemoryInputStream::new(&bytes);
+        let tight = LIMITS.with_max_bytes(bytes.len() - 1);
+        let error = read_from(&store, mt, &mut input, tight).unwrap_err();
+        assert_eq!(error.code().as_str(), "SYRP-STATE-0015");
+        assert_eq!(input.position(), 18, "the payload was never read");
+        assert_eq!(store.live_nodes(), nodes);
+
+        let mut small = [0; 4];
+        let mut full = MemoryOutputStream::over_slice(&mut small);
+        match write_to(&store, &root, &mut full).unwrap_err() {
+            StreamError::Io(error) => assert_eq!(error.kind(), IoErrorKind::BufferFull),
+            other => panic!("{other}"),
+        }
+        let mut out = MemoryOutputStream::new();
+        let error = write_to(&Store::new(), &root, &mut out).unwrap_err();
+        assert_eq!(error.code().as_str(), "SYRP-STATE-0003");
+        assert!(out.is_empty());
+    });
 }
 
 #[test]

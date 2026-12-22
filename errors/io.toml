@@ -18,15 +18,15 @@ fix = "Give the stream a larger slice, or write into a growing MemoryBlock inste
 code = "SYRP-IO-0003"
 title = "Underlying I/O operation failed"
 severity = "error"
-cause = "The reader, writer or seek target under a stream returned an error. The original std::io::Error is the source of this error; for write_from_input_stream the message also says how many bytes were copied before the failure."
+cause = "The reader, writer or seek target under a stream returned an error. The original std::io::Error is the source of this error; for write_from_input_stream the message also says how many bytes were copied before the failure. For an operation on a File the message also has the path and the operating system's error number."
 fix = "Inspect the source error (for example with std::error::Error::source). Seeking needs a source that supports it."
 
 [[error]]
 code = "SYRP-IO-0004"
 title = "Malformed data in a stream"
 severity = "error"
-cause = "read_compressed_int found a length byte that announces more than four value bytes, so the data was not written by write_compressed_int."
-fix = "Make sure the reader and writer agree on the format, and that the stream is positioned at the start of a compressed integer."
+cause = "read_compressed_int found a length byte that announces more than four value bytes, so the data was not written by write_compressed_int. Also reported when a gzip, zlib or deflate stream is corrupt, truncated or has an unrecognised header."
+fix = "Make sure the reader and writer agree on the format, and that the stream is positioned at the start of a compressed integer or compressed data. For compressed data, check the format (zlib, gzip or raw deflate) and that the file was fully written."
 
 [[error]]
 code = "SYRP-IO-0005"
@@ -39,5 +39,5 @@ fix = "Check the requested size: a corrupt length field is the usual cause. Read
 code = "SYRP-IO-0006"
 title = "Unsupported filesystem operation"
 severity = "error"
-cause = "The platform lacks this operation or the file is on a different volume from the user trash."
+cause = "The platform lacks this operation or the file is on a different volume from the user trash. Also reported when a stream cannot seek, such as a gzip compressor asked to move its position."
 fix = "Check platform support and the volume containing the user trash."

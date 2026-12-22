@@ -1,0 +1,82 @@
+pub mod syrp_crypto
+#[non_exhaustive] pub enum syrp_crypto::CryptoError
+pub syrp_crypto::CryptoError::InvalidCiphertext
+#[non_exhaustive] pub syrp_crypto::CryptoError::InvalidKeyLength
+pub syrp_crypto::CryptoError::InvalidKeyLength::length: usize
+pub syrp_crypto::CryptoError::InvalidKeyText
+pub syrp_crypto::CryptoError::InvalidRsaOperation
+pub syrp_crypto::CryptoError::OutOfMemory
+pub syrp_crypto::CryptoError::Read(syrp_io::error::IoError)
+impl core::convert::From<syrp_io::error::IoError> for syrp_crypto::CryptoError
+pub fn syrp_crypto::CryptoError::from(syrp_io::error::IoError) -> Self
+impl core::error::Error for syrp_crypto::CryptoError
+pub fn syrp_crypto::CryptoError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Display for syrp_crypto::CryptoError
+pub fn syrp_crypto::CryptoError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_crypto::CryptoError
+pub fn syrp_crypto::CryptoError::code(&self) -> syrp_error::ErrorCode
+pub struct syrp_crypto::BlowFish
+impl syrp_crypto::BlowFish
+pub fn syrp_crypto::BlowFish::decrypt(&self, &mut alloc::vec::Vec<u8>) -> core::result::Result<(), syrp_crypto::CryptoError>
+pub fn syrp_crypto::BlowFish::decrypt_block(&self, &mut u32, &mut u32)
+pub fn syrp_crypto::BlowFish::encrypt(&self, &mut alloc::vec::Vec<u8>) -> core::result::Result<(), syrp_crypto::CryptoError>
+pub fn syrp_crypto::BlowFish::encrypt_block(&self, &mut u32, &mut u32)
+pub fn syrp_crypto::BlowFish::new(&[u8]) -> core::result::Result<syrp_crypto::BlowFish, syrp_crypto::CryptoError>
+impl core::fmt::Debug for syrp_crypto::BlowFish
+pub fn syrp_crypto::BlowFish::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct syrp_crypto::Md5(_)
+impl syrp_crypto::Md5
+pub fn syrp_crypto::Md5::from_bytes(&[u8]) -> Self
+pub fn syrp_crypto::Md5::from_file(&syrp_io::file::File) -> core::result::Result<Self, syrp_crypto::CryptoError>
+pub fn syrp_crypto::Md5::from_input_stream(&mut dyn syrp_io::input::InputStream, core::option::Option<u64>) -> core::result::Result<Self, syrp_crypto::CryptoError>
+pub fn syrp_crypto::Md5::from_utf8(&str) -> Self
+pub const fn syrp_crypto::Md5::raw_data(&self) -> [u8; 16]
+pub fn syrp_crypto::Md5::to_hex_string(&self) -> alloc::string::String
+impl core::default::Default for syrp_crypto::Md5
+pub fn syrp_crypto::Md5::default() -> Self
+impl core::fmt::Debug for syrp_crypto::Md5
+pub fn syrp_crypto::Md5::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for syrp_crypto::Md5
+pub fn syrp_crypto::Md5::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+#[non_exhaustive] pub struct syrp_crypto::Primes
+impl syrp_crypto::Primes
+pub fn syrp_crypto::Primes::create_probable_prime(u32, u32, &[i32]) -> syrp_maths::big_integer::BigInteger
+pub fn syrp_crypto::Primes::is_probably_prime(&syrp_maths::big_integer::BigInteger, u32) -> bool
+pub struct syrp_crypto::RsaKey
+impl syrp_crypto::RsaKey
+pub fn syrp_crypto::RsaKey::apply_to_value(&self, &mut syrp_maths::big_integer::BigInteger) -> core::result::Result<(), syrp_crypto::CryptoError>
+pub fn syrp_crypto::RsaKey::create_key_pair(u32, &[i32]) -> (syrp_crypto::RsaKey, syrp_crypto::RsaKey)
+pub fn syrp_crypto::RsaKey::from_string(&str) -> core::result::Result<syrp_crypto::RsaKey, syrp_crypto::CryptoError>
+pub fn syrp_crypto::RsaKey::is_valid(&self) -> bool
+impl core::fmt::Debug for syrp_crypto::RsaKey
+pub fn syrp_crypto::RsaKey::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for syrp_crypto::RsaKey
+pub fn syrp_crypto::RsaKey::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct syrp_crypto::Sha256(_)
+impl syrp_crypto::Sha256
+pub fn syrp_crypto::Sha256::from_bytes(&[u8]) -> Self
+pub fn syrp_crypto::Sha256::from_file(&syrp_io::file::File) -> core::result::Result<Self, syrp_crypto::CryptoError>
+pub fn syrp_crypto::Sha256::from_input_stream(&mut dyn syrp_io::input::InputStream, core::option::Option<u64>) -> core::result::Result<Self, syrp_crypto::CryptoError>
+pub fn syrp_crypto::Sha256::from_utf8(&str) -> Self
+pub const fn syrp_crypto::Sha256::raw_data(&self) -> [u8; 32]
+pub fn syrp_crypto::Sha256::to_hex_string(&self) -> alloc::string::String
+impl core::default::Default for syrp_crypto::Sha256
+pub fn syrp_crypto::Sha256::default() -> Self
+impl core::fmt::Debug for syrp_crypto::Sha256
+pub fn syrp_crypto::Sha256::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for syrp_crypto::Sha256
+pub fn syrp_crypto::Sha256::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct syrp_crypto::Whirlpool(_)
+impl syrp_crypto::Whirlpool
+pub fn syrp_crypto::Whirlpool::from_bytes(&[u8]) -> Self
+pub fn syrp_crypto::Whirlpool::from_file(&syrp_io::file::File) -> core::result::Result<Self, syrp_crypto::CryptoError>
+pub fn syrp_crypto::Whirlpool::from_input_stream(&mut dyn syrp_io::input::InputStream, core::option::Option<u64>) -> core::result::Result<Self, syrp_crypto::CryptoError>
+pub fn syrp_crypto::Whirlpool::from_utf8(&str) -> Self
+pub const fn syrp_crypto::Whirlpool::raw_data(&self) -> [u8; 64]
+pub fn syrp_crypto::Whirlpool::to_hex_string(&self) -> alloc::string::String
+impl core::default::Default for syrp_crypto::Whirlpool
+pub fn syrp_crypto::Whirlpool::default() -> Self
+impl core::fmt::Debug for syrp_crypto::Whirlpool
+pub fn syrp_crypto::Whirlpool::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for syrp_crypto::Whirlpool
+pub fn syrp_crypto::Whirlpool::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result

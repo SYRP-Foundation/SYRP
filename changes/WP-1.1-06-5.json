@@ -1,0 +1,1 @@
+{"wp": "WP-1.1-06", "kind": "added", "summary": "promote_current_thread and RealtimeGuard promote a thread this crate did not spawn; RealtimeOptions::check is public. The catalogue test now allows other crates to add SYRP-THREAD blocks."}

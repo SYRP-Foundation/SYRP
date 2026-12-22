@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "parity/scenarios/midi/ump/scenario.schema.json",
+  "title": "UMP conversion scenario",
+  "description": "Inputs only. Each case starts from a freshly constructed converter; its chunks are fed in order. The runner records every output of the case in order: UMP output as lowercase 8-digit hex words, one array per packet; MIDI 1.0 output as lowercase hex bytes, concatenated per group. Expected outputs come solely from harness runs. Ops: midi1ToMidi2 and midi2ToMidi1 translate UMP words to the other channel voice protocol; bytesToUmp converts a MIDI 1.0 byte stream to packets of the given protocol and group; umpToBytes converts UMP words to MIDI 1.0 bytes.",
+  "type": "object",
+  "required": [
+    "id",
+    "title",
+    "juce_tag",
+    "tolerance",
+    "wp",
+    "ledger_rows",
+    "docs",
+    "cases"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "juce_tag": {
+      "const": "9.0.4"
+    },
+    "tolerance": {
+      "const": "exact"
+    },
+    "wp": {
+      "const": "WP-2.1-09"
+    },
+    "ledger_rows": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "docs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source",
+          "says"
+        ]
+      }
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/words"
+          },
+          {
+            "$ref": "#/$defs/bytes"
+          }
+        ]
+      }
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "$defs": {
+    "words": {
+      "type": "object",
+      "required": [
+        "name",
+        "op",
+        "words"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "op": {
+          "enum": [
+            "midi1ToMidi2",
+            "midi2ToMidi1",
+            "umpToBytes"
+          ]
+        },
+        "words": {
+          "description": "Chunks of UMP words, each word 8 hex digits.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}$"
+            }
+          }
+        }
+      }
+    },
+    "bytes": {
+      "type": "object",
+      "required": [
+        "name",
+        "op",
+        "group",
+        "protocol",
+        "bytes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "op": {
+          "const": "bytesToUmp"
+        },
+        "group": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 15
+        },
+        "protocol": {
+          "enum": [
+            "midi1",
+            "midi2"
+          ]
+        },
+        "bytes": {
+          "description": "Chunks of MIDI 1.0 bytes in hex.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^([0-9a-f]{2})*$"
+          }
+        }
+      }
+    }
+  }
+}

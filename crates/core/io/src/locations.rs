@@ -1,8 +1,8 @@
 //! Standard per-user and per-machine locations, and the working directory.
 
 use crate::{File, IoError};
-use std::io;
-use std::path::PathBuf;
+#[cfg(any(target_os = "linux", target_os = "macos", windows))]
+use std::{io, path::PathBuf};
 
 /// A standard location, resolved by [`File::special_location`].
 ///

@@ -1,0 +1,1 @@
+{"wp": "WP-2.1-09", "kind": "added", "summary": "syrp-midi-utils: BytestreamToUmpDispatcher, U32ToUmpDispatcher and ToBytestreamDispatcher with fixed SysEx storage, and the SYRP-UMP error domain (increment 2: B4 to B6 without the scenarios)."}

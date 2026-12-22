@@ -3,13 +3,17 @@ name: ci
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
   push:
     branches: [main]
   workflow_dispatch:
 
+# A PR's newer push cancels its older run. Pushes to main share one group that never
+# cancels a started run: GitHub keeps the running main run plus the newest pending one and
+# drops older pending ones, so the scarce macOS runners only test the latest main.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && 'ci-main' || format('ci-{0}-{1}', github.event_name, github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -25,20 +29,80 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
+      - name: System libraries for the Linux audio and MIDI backends
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev
       - run: cargo syrp check --json
       - name: Role prompts render with no unfilled placeholders
         run: agents/check-templates.sh
 
+  platforms:
+    name: platforms (which OSes run the tests)
+    runs-on: ubuntu-24.04
+    outputs:
+      os: ${{ steps.pick.outputs.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          PLATFORM_CODE: 'target_os|target_vendor|target_arch|target_feature|target_family|cfg\((not\()?(windows|unix)|dispatch!|extern "C"'
+        run: |
+          # macOS runners are scarce. A PR runs macOS only if it is labelled `macos` or its
+          # diff touches platform code: a crate with a build script, a `links` key, or sources
+          # matching PLATFORM_CODE (target cfgs, cfg(windows|unix), SIMD dispatch, extern "C"),
+          # or the workspace manifests, the toolchain or the workflows.
+          # Pushes to main and manual runs always include macOS.
+          macos=true
+          if [ "$EVENT" = pull_request ] && ! echo "$LABELS" | grep -q '"macos"'; then
+            macos=false
+            while IFS= read -r f; do
+              case "$f" in
+                Cargo.toml|Cargo.lock|rust-toolchain*|.cargo/*|.github/workflows/*) macos=true ;;
+                crates/*/*/*)
+                  crate="$(echo "$f" | cut -d/ -f1-3)"
+                  if [ -d "$crate" ] && { [ -e "$crate/build.rs" ] \
+                      || grep -qsE '^links *=' "$crate/Cargo.toml" \
+                      || grep -rqsE "$PLATFORM_CODE" "$crate"; }; then macos=true; fi ;;
+              esac
+              [ "$macos" = true ] && break
+            done < <(git diff --name-only "origin/$BASE_REF...HEAD")
+          fi
+          if [ "$macos" = true ]; then
+            echo 'os=["ubuntu-24.04","macos-26","windows-2025"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'os=["ubuntu-24.04","windows-2025"]' >> "$GITHUB_OUTPUT"
+            echo "::notice::no platform code in this PR; macOS runs on main after merge (add the macos label to force it)"
+          fi
+
   test:
     name: test (${{ matrix.os }})
+    needs: platforms
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15, windows-2025]
+        os: ${{ fromJSON(needs.platforms.outputs.os) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
+      - name: System libraries for the Linux audio and MIDI backends, and JACK and PipeWire servers for loopback tests
+        if: runner.os == 'Linux'
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: sudo -E apt-get update && sudo -E apt-get install -y --no-install-recommends libasound2-dev jackd2 pipewire pipewire-bin
+      - name: ALSA sequencer for the MIDI loopback tests, if the runner's kernel has it
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y --no-install-recommends "linux-modules-extra-$(uname -r)" || true
+          if sudo modprobe -a snd-seq snd-seq-dummy && sudo chmod a+rw /dev/snd/seq; then
+            echo "SYRP_REQUIRE_ALSA_SEQ=1" >> "$GITHUB_ENV"
+          else
+            echo "::notice::no ALSA sequencer on this kernel; the loopback tests skip"
+          fi
       - run: cargo syrp test --json
 
   docs:
@@ -50,6 +114,8 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: mdbook
+      - name: System libraries for the Linux audio and MIDI backends
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev
       - run: cargo doc --workspace --no-deps
         env:
           RUSTDOCFLAGS: -D warnings

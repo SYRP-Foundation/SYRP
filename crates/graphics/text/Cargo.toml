@@ -1,0 +1,30 @@
+[package]
+name = "syrp-text"
+description = "Syrp text: typefaces, font metrics, fonts, system font enumeration and fallback over skrifa and fontique."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "AGPL-3.0-only OR BUSL-1.1"
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[package.metadata.syrp]
+layer = "L3"
+wp = "WP-3.1-04"
+
+[dependencies]
+syrp-error = { version = "0.0.1", path = "../../foundation/error" }
+syrp-gfx-api = { version = "0.0.1", path = "../../contracts/gfx-api" }
+# System font listing, matching and fallback. `fontconfig-dlopen` loads libfontconfig at run time
+# on Linux, so nothing has to be installed to build, and a system without it has no fonts listed.
+fontique = { version = "0.13", features = ["fontconfig-dlopen"] }
+# Font tables, metrics, variable axes and glyph outlines. It re-exports read-fonts as `raw`.
+skrifa = "0.49"
+
+[dev-dependencies]
+# Builds test fonts in code, so no font files are committed.
+write-fonts = "0.55"
+
+[lints]
+workspace = true

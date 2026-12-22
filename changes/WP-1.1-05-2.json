@@ -1,0 +1,1 @@
+{"wp": "WP-1.1-05", "kind": "added", "summary": "syrp-io: ZipFile reader (entries, lookup, streams for stored and deflate entries, Zip64)."}

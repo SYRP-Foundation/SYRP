@@ -1,6 +1,6 @@
 [package]
 name = "syrp-crypto"
-description = "Syrp's hashes and compatibility ciphers: MD5, SHA-256, Whirlpool and Blowfish, as in JUCE's juce_cryptography."
+description = "Syrp's hashes and compatibility ciphers: MD5, SHA-256, Whirlpool, Blowfish, primes and raw RSA, as in JUCE's juce_cryptography."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -16,6 +16,7 @@ wp = "WP-1.2-09"
 [dependencies]
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
 syrp-io = { version = "0.0.1", path = "../io" }
+syrp-maths = { version = "0.0.1", path = "../maths" }
 # RustCrypto, pure Rust. No default features: `alloc` and `oid` are not needed.
 md-5 = { version = "0.11", default-features = false }
 sha2 = { version = "0.11", default-features = false }
