@@ -90,3 +90,53 @@ title = "WAV metadata chunk is malformed"
 severity = "error"
 cause = "A bext, cue or smpl chunk is shorter than its fixed fields, declares more cue points or loops than its size holds, or has a loop that ends before it starts."
 fix = "The file's metadata is corrupt; strip the damaged chunk with another tool or re-export the file."
+
+# WP-2.2-04 (syrp-format-platform) owns SYRP-FORMAT-0400 to 0449.
+[[error]]
+code = "SYRP-FORMAT-0400"
+title = "The operating system does not recognise the audio file"
+severity = "error"
+cause = "AudioToolbox (macOS, iOS) or Media Foundation (Windows) could not identify the stream as an audio file it can open; the message holds its status code."
+fix = "Check that the file is audio in a format this OS version supports, or open it with one of Syrp's own codecs (WAV, AIFF, FLAC)."
+
+[[error]]
+code = "SYRP-FORMAT-0401"
+title = "An operating system audio call failed"
+severity = "error"
+cause = "AudioToolbox or Media Foundation recognised the file but failed while opening, seeking or decoding it; the message names the function and its status code."
+fix = "The file is probably damaged or uses a codec this OS version lacks: play it in a system player to check, or re-export it. Look the status code up in Apple's or Microsoft's documentation."
+
+[[error]]
+code = "SYRP-FORMAT-0402"
+title = "The platform reader cannot represent this file"
+severity = "error"
+cause = "The operating system can open the file, but its channel count, length or sample rate is outside what Syrp's reader supports."
+fix = "Convert the file to a supported shape; the message says which property is out of range."
+
+[[error]]
+code = "SYRP-FORMAT-0403"
+title = "Not enough memory to open a file through the operating system"
+severity = "error"
+cause = "A count or size read from the file needs an allocation that could not be reserved."
+fix = "The file is probably corrupt: check its size and header, or free memory and try again."
+
+[[error]]
+code = "SYRP-FORMAT-0404"
+title = "Platform audio formats are read-only"
+severity = "error"
+cause = "create_writer was called on CoreAudioFormat or WindowsMediaAudioFormat, which only decode."
+fix = "Write with a Syrp codec such as WavAudioFormat, AiffAudioFormat or FlacAudioFormat."
+
+[[error]]
+code = "SYRP-FORMAT-0405"
+title = "Audio ends before its declared length"
+severity = "error"
+cause = "The operating system's decoder reached the end of the file before the frame count the file declares; the file is truncated or its header is wrong."
+fix = "Re-copy or re-export the file; frames before the one the message names can still be read."
+
+[[error]]
+code = "SYRP-FORMAT-0406"
+title = "Media Foundation is not available"
+severity = "error"
+cause = "Windows could not load or start Media Foundation; the N editions and some Server installations ship without it."
+fix = "Install the Media Feature Pack (N editions) or the Media Foundation feature (Windows Server), or open the file with one of Syrp's own codecs."
