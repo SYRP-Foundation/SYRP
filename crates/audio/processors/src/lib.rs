@@ -35,9 +35,11 @@ mod error;
 mod layout;
 mod process;
 mod runtime;
+mod smoothing;
 
 pub use bypass::BypassSwitch;
 pub use error::ProcessorError;
 pub use layout::{BusDirection, BusRef};
 pub use process::EventIo;
 pub use runtime::ProcessorRuntime;
+pub use smoothing::ParamSmoothers;
