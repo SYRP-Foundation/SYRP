@@ -1,0 +1,1 @@
+{"wp": "WP-2.3-01", "kind": "added", "summary": "syrp-midi-ci: new crate with MUIDs, message addresses and headers, the 7-bit property encodings (ASCII, Mcoded7, zlib+Mcoded7) and the SYRP-MIDICI error domain (increment 1: B2, start of B1)."}
