@@ -37,7 +37,8 @@ juce_audio_processors_headless/AudioPluginFormat, juce_audio_processors_headless
   if it gains one, belongs there.
 
 - `KnownPluginList`: `add_type` replaces a duplicate in place; change callbacks (`on_change`) run once
-  per changing call, on the calling thread, after the lock is released (a callback may use the list).
+  per changing call, on the calling thread, after the lock is released (a callback may use the list; a callback already running is skipped for
+  changes made inside it, so it cannot deadlock). `==` copies one side out before locking the other.
   Sorting compares case-insensitively; default order is by name; most-recently-used is by
   `last_info_update_time`, newest first; ties keep their order, backwards reverses the comparison.
 - `create_tree` does not reorder the list; its indices point into `types()`. Plugins with no folder

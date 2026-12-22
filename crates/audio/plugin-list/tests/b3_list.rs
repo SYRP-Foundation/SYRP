@@ -288,3 +288,41 @@ fn b3_scanning_thread_can_add_while_another_reads() {
     writer.join().unwrap();
     assert_eq!(list.num_types(), 200);
 }
+
+#[test]
+fn b3_callback_that_changes_the_list_does_not_deadlock_or_renotify_itself() {
+    let list = Arc::new(KnownPluginList::new());
+    let own = Arc::new(AtomicUsize::new(0));
+    let (l2, o2) = (Arc::clone(&list), Arc::clone(&own));
+    list.on_change(Box::new(move || {
+        o2.fetch_add(1, Ordering::SeqCst);
+        l2.add_to_blacklist("from-callback");
+    }));
+    let other = counter(&list);
+    list.add_type(d("A", "VST3", "a"));
+    assert_eq!(list.blacklisted_files(), ["from-callback"]);
+    assert_eq!(
+        own.load(Ordering::SeqCst),
+        1,
+        "not told about its own change"
+    );
+    assert_eq!(
+        other.load(Ordering::SeqCst),
+        2,
+        "the other callback hears both changes"
+    );
+}
+
+#[test]
+fn b3_comparing_lists_from_two_threads_in_opposite_order_does_not_deadlock() {
+    let a = Arc::new(KnownPluginList::new());
+    let b = Arc::new(KnownPluginList::new());
+    a.add_type(d("A", "VST3", "a"));
+    b.add_type(d("B", "VST3", "b"));
+    let t = {
+        let (a, b) = (Arc::clone(&a), Arc::clone(&b));
+        std::thread::spawn(move || (0..20_000).filter(|_| *a == *b).count())
+    };
+    let here = (0..20_000).filter(|_| *b == *a).count();
+    assert_eq!((here, t.join().unwrap()), (0, 0));
+}

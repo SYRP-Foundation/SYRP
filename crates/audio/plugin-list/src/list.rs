@@ -2,7 +2,7 @@
 //! `KnownPluginList`: the plugins a host knows about, plus its blacklist.
 
 use std::cmp::Ordering;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 
 use syrp_var::XmlElement;
 
@@ -56,7 +56,9 @@ struct Inner {
 /// It can be shared between threads: every method takes `&self` and locks an internal mutex, so
 /// a scanner thread can add types while the message thread reads them. Change callbacks run on
 /// the thread that made the change, after the lock is released, so a callback may call back into
-/// the list.
+/// the list. A change made from inside a callback notifies the other callbacks but not the one
+/// that is running; and if another thread is running a callback at that moment, that callback
+/// is skipped for this change too (it is told about the change that started it).
 ///
 /// ```
 /// use syrp_plugin_list::{KnownPluginList, PluginDescription};
@@ -122,7 +124,14 @@ impl KnownPluginList {
             inner.callbacks.clone()
         };
         for callback in callbacks {
-            (callback.lock().unwrap_or_else(PoisonError::into_inner))();
+            // A callback that is already running on this thread (because it changed the list
+            // itself) is skipped, so it cannot block on its own lock.
+            let mut callback = match callback.try_lock() {
+                Ok(guard) => guard,
+                Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
+                Err(TryLockError::WouldBlock) => continue,
+            };
+            (*callback)();
         }
         true
     }
@@ -487,8 +496,14 @@ impl PartialEq for KnownPluginList {
         if std::ptr::eq(self, other) {
             return true;
         }
-        let (a, b) = (self.lock(), other.lock());
-        a.types == b.types && a.blacklist == b.blacklist
+        // Copy one side out and release its lock before locking the other, so two threads
+        // comparing a == b and b == a cannot wait on each other.
+        let (types, blacklist) = {
+            let a = self.lock();
+            (a.types.clone(), a.blacklist.clone())
+        };
+        let b = other.lock();
+        b.types == types && b.blacklist == blacklist
     }
 }
 
