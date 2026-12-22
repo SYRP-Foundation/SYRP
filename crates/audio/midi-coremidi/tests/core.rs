@@ -187,14 +187,19 @@ fn b1_errors_carry_a_catalogued_code_and_the_status() {
         (CoreMidiError::SysExSequence, DeviceError::UnsupportedSetup),
         (CoreMidiError::SysExTooLong, DeviceError::UnsupportedSetup),
         (CoreMidiError::NotSendable, DeviceError::UnsupportedSetup),
+        (
+            CoreMidiError::EndpointCreate { status },
+            DeviceError::NotOpen,
+        ),
     ];
     let catalogue = include_str!("../../../../errors/device.toml");
     for (i, (error, nearest)) in all.into_iter().enumerate() {
+        let has_status = i < 4 || i == 8;
         let code = format!("SYRP-DEVICE-07{i:02}");
         assert_eq!(error.code().as_str(), code);
         assert!(catalogue.contains(&format!("code = \"{code}\"")));
         assert_eq!(DeviceError::from(error), nearest);
-        assert_eq!(error.os_status(), (i < 4).then_some(status));
-        assert_eq!(error.to_string().contains("-10834"), i < 4);
+        assert_eq!(error.os_status(), has_status.then_some(status));
+        assert_eq!(error.to_string().contains("-10834"), has_status);
     }
 }

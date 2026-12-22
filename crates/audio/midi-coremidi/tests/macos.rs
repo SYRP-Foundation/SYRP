@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! B2 against the real CoreMIDI, with no hardware: the other end of each connection is a
-//! virtual endpoint this file makes with CoreMIDI's own functions, not the backend's. Tests
+//! B2 and B3 against the real CoreMIDI, with no hardware. In the B2 tests the other end of each
+//! connection is a virtual endpoint made with CoreMIDI's own functions, not the backend's. Tests
 //! skip with a message if the machine has no working MIDI server.
 #![cfg(target_os = "macos")]
 
@@ -252,4 +252,84 @@ fn b2_hot_plug_notifies_and_disconnects_open_ports() {
     assert_eq!(output.send(&note), Err(DeviceError::Disconnected));
     let reopened = midi.open_input(&input_id, ignore);
     assert_eq!(reopened.err(), Some(DeviceError::NotFound));
+}
+
+/// One message of every kind that can be sent, with a SysEx of several event lists.
+fn every_kind() -> Vec<MidiMessage> {
+    let long: Vec<u8> = (0..5_000).map(|i| (i % 127) as u8).collect();
+    let system = |bytes: &[u8]| MidiMessage::from_bytes(bytes).unwrap();
+    vec![
+        MidiMessage::note_on(1, 60, 100).unwrap(),
+        MidiMessage::note_off(16, 60, 64).unwrap(),
+        MidiMessage::poly_pressure(2, 61, 5).unwrap(),
+        MidiMessage::controller(3, 7, 127).unwrap(),
+        MidiMessage::program_change(4, 12).unwrap(),
+        MidiMessage::channel_pressure(5, 99).unwrap(),
+        MidiMessage::pitch_bend(6, 0x1234).unwrap(),
+        MidiMessage::sysex(&[0x7E, 0x7F, 6, 1]).unwrap(),
+        MidiMessage::sysex(&long).unwrap(),
+        system(&[0xF1, 0x23]),
+        system(&[0xF2, 1, 2]),
+        system(&[0xF3, 4]),
+        system(&[0xF6]),
+        system(&[0xF8]),
+        system(&[0xFA]),
+        system(&[0xFC]),
+    ]
+}
+
+fn assert_delivered(received: &Receiver<MidiMessage>, sent: &[MidiMessage], since: f64) {
+    for message in sent {
+        let got = received.recv_timeout(TIMEOUT).unwrap();
+        assert_eq!(got.bytes(), message.bytes());
+        let now = HostClock::system().now();
+        assert!((since - 1e-3..=now).contains(&got.timestamp()));
+    }
+}
+
+#[test]
+fn b3_a_virtual_output_reaches_an_input_opened_on_it() {
+    let Some(midi) = backend() else { return };
+    let mut output = midi.create_virtual_output("Syrp b3 source").unwrap();
+    assert_eq!(output.info().name(), "Syrp b3 source");
+    let id = named(|| midi.inputs(), "Syrp b3 source");
+    assert_eq!(output.info().id(), &id);
+    let (sender, received) = mpsc::channel();
+    let callback = move |m: &MidiMessage| sender.send(m.clone()).unwrap();
+    let mut input = midi.open_input(&id, Box::new(callback)).unwrap();
+    input.start().unwrap();
+    let start = HostClock::system().now();
+    let messages = every_kind();
+    for message in &messages {
+        output.send(message).unwrap();
+    }
+    assert_delivered(&received, &messages, start);
+    drop(output);
+    assert!(midi.inputs().iter().all(|d| d.id() != &id));
+    input.stop();
+    assert_eq!(input.start(), Err(DeviceError::Disconnected));
+}
+
+#[test]
+fn b3_a_virtual_input_receives_from_an_output_opened_on_it() {
+    let Some(midi) = backend() else { return };
+    let (sender, received) = mpsc::channel();
+    let callback = move |m: &MidiMessage| sender.send(m.clone()).unwrap();
+    let mut input = midi
+        .create_virtual_input("Syrp b3 destination", Box::new(callback))
+        .unwrap();
+    let id = named(|| midi.outputs(), "Syrp b3 destination");
+    assert_eq!(input.info().id(), &id);
+    let mut output = midi.open_output(&id).unwrap();
+    let messages = every_kind();
+    output.send(&messages[0]).unwrap(); // not started: discarded
+    sleep(Duration::from_millis(100));
+    input.start().unwrap();
+    let start = HostClock::system().now();
+    for message in &messages {
+        output.send(message).unwrap();
+    }
+    assert_delivered(&received, &messages, start);
+    drop(input);
+    assert_eq!(output.send(&messages[0]), Err(DeviceError::Disconnected));
 }

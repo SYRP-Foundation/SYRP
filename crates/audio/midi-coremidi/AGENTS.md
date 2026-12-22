@@ -20,6 +20,9 @@ juce_audio_devices/MidiInput, juce_audio_devices/MidiOutput
 - `DeviceId` is the endpoint's unique id in decimal. Once an endpoint disappears its `gone`
   flag stays set, so ports open on it stay `Disconnected` even if the id comes back.
 - A message's timestamp is seconds on the host clock; a SysEx has the time of its last packet.
+- A virtual input is a destination and a virtual output is a source: other applications see them
+  the other way round, and so do `outputs()` and `inputs()` here. Creating or dropping one
+  refreshes the listing, so the change is notified without waiting for CoreMIDI.
 - Bad input never stops an input: the packet is dropped and `take_error` reports it.
 - Sending puts packets of at most 64 words into lists of at most 4 KiB, at time 0 ("now").
 
@@ -46,9 +49,11 @@ The second type-checks the Apple code from any OS. `tests/macos.rs` runs only on
 the real MIDI server, and skips with a message if there is none.
 
 ## Known gaps
-- Virtual ports (B3), and UMP endpoints with the loopback and device-lab tests (B4, B5), are
+- UMP endpoints with the loopback and device-lab tests (B4, B5) are
   later increments of WP-2.2-12.
 - `DeviceError` has no "the OS refused" variant, so such failures become `NotOpen`;
   `take_error` has the `OSStatus`. The contract also has no group number: inputs merge all 16
   groups and outputs send on group 0.
+- CoreMIDI gives a virtual port a new id each time it is created; saving and restoring one is
+  not offered.
 - iOS is compile-checked only.

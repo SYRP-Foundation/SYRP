@@ -90,3 +90,10 @@ title = "Message cannot be sent to a MIDI device"
 severity = "error"
 cause = "The message is a Standard MIDI File meta event or has an undefined status byte. Neither exists on a MIDI connection."
 fix = "Filter meta events (kind MidiMessageKind::Meta) out of file data before sending it to an output."
+
+[[error]]
+code = "SYRP-DEVICE-0708"
+title = "CoreMIDI virtual endpoint not created"
+severity = "error"
+cause = "CoreMIDI refused to create a virtual source or destination. The OSStatus is in the message."
+fix = "Look up the OSStatus in Apple's CoreMIDI documentation. If it is -10844 (not permitted) on iOS, enable the audio background mode for the app."

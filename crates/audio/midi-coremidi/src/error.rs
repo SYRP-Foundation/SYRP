@@ -53,6 +53,11 @@ pub enum CoreMidiError {
     SysExTooLong,
     /// The message has no form that can go to a MIDI device (`SYRP-DEVICE-0707`).
     NotSendable,
+    /// CoreMIDI refused to create a virtual endpoint (`SYRP-DEVICE-0708`).
+    EndpointCreate {
+        /// The `OSStatus` CoreMIDI returned.
+        status: i32,
+    },
 }
 
 impl CoreMidiError {
@@ -83,6 +88,10 @@ impl CoreMidiError {
                 "SYRP-DEVICE-0707",
                 "the message cannot be sent to a MIDI device",
             ),
+            CoreMidiError::EndpointCreate { .. } => (
+                "SYRP-DEVICE-0708",
+                "CoreMIDI could not create a virtual endpoint",
+            ),
         }
     }
 
@@ -96,7 +105,8 @@ impl CoreMidiError {
             CoreMidiError::ClientCreate { status }
             | CoreMidiError::PortCreate { status }
             | CoreMidiError::Connect { status }
-            | CoreMidiError::Send { status } => Some(status),
+            | CoreMidiError::Send { status }
+            | CoreMidiError::EndpointCreate { status } => Some(status),
             _ => None,
         }
     }
@@ -136,6 +146,7 @@ impl From<CoreMidiError> for DeviceError {
             | CoreMidiError::Send { .. } => DeviceError::Disconnected,
             CoreMidiError::ClientCreate { .. }
             | CoreMidiError::PortCreate { .. }
+            | CoreMidiError::EndpointCreate { .. }
             | CoreMidiError::Connect { .. } => DeviceError::NotOpen,
             _ => DeviceError::UnsupportedSetup,
         }

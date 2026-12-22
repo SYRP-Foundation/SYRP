@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-12", "kind": "added", "summary": "syrp-midi-coremidi: create_virtual_input and create_virtual_output, MIDI ports that other applications can connect to (increment 3: B3)."}

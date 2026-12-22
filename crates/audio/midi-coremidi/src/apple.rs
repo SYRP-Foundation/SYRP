@@ -11,11 +11,12 @@ use std::thread;
 use block2::RcBlock;
 use objc2_core_foundation::{CFRetained, CFRunLoop, CFString};
 use objc2_core_midi::{
-    MIDIClientCreateWithBlock, MIDIEndpointRef, MIDIEventList, MIDIGetDestination,
-    MIDIGetNumberOfDestinations, MIDIGetNumberOfSources, MIDIGetSource,
-    MIDIInputPortCreateWithProtocol, MIDINotification, MIDIObjectGetIntegerProperty,
-    MIDIObjectGetStringProperty, MIDIOutputPortCreate, MIDIPortConnectSource,
-    MIDIPortDisconnectSource, MIDIPortDispose, MIDIPortRef, MIDIProtocolID, MIDISendEventList,
+    MIDIClientCreateWithBlock, MIDIDestinationCreateWithProtocol, MIDIEndpointDispose,
+    MIDIEndpointRef, MIDIEventList, MIDIGetDestination, MIDIGetNumberOfDestinations,
+    MIDIGetNumberOfSources, MIDIGetSource, MIDIInputPortCreateWithProtocol, MIDINotification,
+    MIDIObjectGetIntegerProperty, MIDIObjectGetStringProperty, MIDIOutputPortCreate,
+    MIDIPortConnectSource, MIDIPortDisconnectSource, MIDIPortDispose, MIDIPortRef, MIDIProtocolID,
+    MIDIReceivedEventList, MIDISendEventList, MIDISourceCreateWithProtocol, kMIDIObjectNotFound,
     kMIDIPropertyDisplayName, kMIDIPropertyOffline, kMIDIPropertyUniqueID, kMIDIServerStartErr,
 };
 use syrp_device_api::{
@@ -184,6 +185,24 @@ impl Client {
         }
     }
 
+    /// Describes a virtual endpoint this process has just made, and reports it as added.
+    fn created(
+        &self,
+        status: i32,
+        object: MIDIEndpointRef,
+        direction: Direction,
+    ) -> Result<Endpoint, CoreMidiError> {
+        check(status, |status| CoreMidiError::EndpointCreate { status })?;
+        self.refresh();
+        endpoint(object, direction).ok_or_else(|| {
+            // SAFETY: takes no pointers, and nothing else uses the new endpoint.
+            unsafe { MIDIEndpointDispose(object) };
+            CoreMidiError::EndpointCreate {
+                status: kMIDIObjectNotFound,
+            }
+        })
+    }
+
     fn list(&self, direction: Direction) -> Vec<DeviceInfo> {
         self.refresh();
         let known = lock(&self.known);
@@ -327,6 +346,88 @@ impl CoreMidiDeviceType {
         lock(&self.shared.error).take()
     }
 
+    /// Creates a MIDI input for other applications to send to: a virtual destination called
+    /// `name`, which they see among their outputs. It delivers to `callback` once started and
+    /// disappears when dropped. CoreMIDI chooses its id, which differs each time.
+    ///
+    /// On iOS the app needs the audio background mode.
+    ///
+    /// # Errors
+    /// [`CoreMidiError::ClientCreate`] or [`CoreMidiError::EndpointCreate`] if CoreMIDI refuses.
+    /// ```
+    /// let midi = syrp_midi_coremidi::CoreMidiDeviceType::new();
+    /// let print = |m: &syrp_midi::MidiMessage| println!("{m:?}");
+    /// if let Ok(mut input) = midi.create_virtual_input("My synth", Box::new(print)) {
+    ///     input.start()?;
+    /// }
+    /// # Ok::<(), syrp_device_api::DeviceError>(())
+    /// ```
+    #[doc(alias = "createNewDevice")]
+    pub fn create_virtual_input(
+        &self,
+        name: &str,
+        callback: Box<dyn MidiInputCallback>,
+    ) -> Result<Box<dyn MidiInput>, CoreMidiError> {
+        let client = self.client()?;
+        let receiver = Arc::new(Receiver::new(callback, Arc::clone(&self.shared)));
+        let block = receive_block(Arc::clone(&receiver));
+        let mut object = 0;
+        // SAFETY: `object` is writable for the call. The block matches `MIDIReceiveBlock`, is
+        // safe to run on any thread, and is retained by CoreMIDI, which copies it.
+        let status = unsafe {
+            MIDIDestinationCreateWithProtocol(
+                client.client,
+                &CFString::from_str(name),
+                MIDIProtocolID::Protocol_1_0,
+                NonNull::from(&mut object),
+                RcBlock::as_ptr(&block),
+            )
+        };
+        let endpoint = client.created(status, object, Direction::Output)?;
+        Ok(Box::new(InputPort {
+            endpoint,
+            receiver,
+            route: Route::Virtual(client),
+        }))
+    }
+
+    /// Creates a MIDI output for other applications to receive from: a virtual source called
+    /// `name`, which they see among their inputs. It disappears when dropped. CoreMIDI chooses
+    /// its id, which differs each time.
+    ///
+    /// On iOS the app needs the audio background mode.
+    ///
+    /// # Errors
+    /// [`CoreMidiError::ClientCreate`] or [`CoreMidiError::EndpointCreate`] if CoreMIDI refuses.
+    /// ```
+    /// let midi = syrp_midi_coremidi::CoreMidiDeviceType::new();
+    /// if let Ok(mut output) = midi.create_virtual_output("My sequencer") {
+    ///     output.send(&syrp_midi::MidiMessage::note_on(1, 60, 100)?)?;
+    /// }
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    #[doc(alias = "createNewDevice")]
+    pub fn create_virtual_output(&self, name: &str) -> Result<Box<dyn MidiOutput>, CoreMidiError> {
+        let client = self.client()?;
+        let mut object = 0;
+        // SAFETY: `object` is writable for the call.
+        let status = unsafe {
+            MIDISourceCreateWithProtocol(
+                client.client,
+                &CFString::from_str(name),
+                MIDIProtocolID::Protocol_1_0,
+                NonNull::from(&mut object),
+            )
+        };
+        let endpoint = client.created(status, object, Direction::Input)?;
+        Ok(Box::new(OutputPort {
+            endpoint,
+            route: Route::Virtual(client),
+            list: EventList::new(MIDIProtocolID::Protocol_1_0.0),
+            shared: Arc::clone(&self.shared),
+        }))
+    }
+
     fn client(&self) -> Result<&'static Client, CoreMidiError> {
         let client = Client::get()?;
         let mut listening = lock(&self.listening);
@@ -398,7 +499,7 @@ impl MidiDeviceType for CoreMidiDeviceType {
         Ok(Box::new(InputPort {
             endpoint,
             receiver,
-            port,
+            route: Route::Port(port),
         }))
     }
 
@@ -417,7 +518,7 @@ impl MidiDeviceType for CoreMidiDeviceType {
             .map_err(|e| self.shared.note(e))?;
         Ok(Box::new(OutputPort {
             endpoint,
-            port,
+            route: Route::Port(port),
             list: EventList::new(MIDIProtocolID::Protocol_1_0.0),
             shared: Arc::clone(&self.shared),
         }))
@@ -522,10 +623,36 @@ fn receive_block(receiver: Arc<Receiver>) -> ReceiveBlock {
     })
 }
 
+/// How an open port reaches CoreMIDI.
+enum Route {
+    /// A port connected to someone else's endpoint.
+    Port(MIDIPortRef),
+    /// The port is itself a virtual endpoint, owned by this client.
+    Virtual(&'static Client),
+}
+
+impl Route {
+    /// Disposes of the port, or of the virtual endpoint `object`. Called once, from drop.
+    fn close(&self, object: MIDIEndpointRef) {
+        match self {
+            // SAFETY: takes no pointers; the caller owns the port and does not use it again. A
+            // delivery already running keeps its receiver alive through the block.
+            Route::Port(port) => unsafe {
+                MIDIPortDispose(*port);
+            },
+            Route::Virtual(client) => {
+                // SAFETY: as for a port.
+                unsafe { MIDIEndpointDispose(object) };
+                client.refresh();
+            }
+        }
+    }
+}
+
 struct InputPort {
     endpoint: Endpoint,
     receiver: Arc<Receiver>,
-    port: MIDIPortRef,
+    route: Route,
 }
 
 impl MidiInput for InputPort {
@@ -541,9 +668,11 @@ impl MidiInput for InputPort {
             return Ok(());
         }
         self.receiver.start();
+        let Route::Port(port) = self.route else {
+            return Ok(());
+        };
         // SAFETY: a null connection context is allowed, and the block ignores it.
-        let status =
-            unsafe { MIDIPortConnectSource(self.port, self.endpoint.object, ptr::null_mut()) };
+        let status = unsafe { MIDIPortConnectSource(port, self.endpoint.object, ptr::null_mut()) };
         check(status, |status| CoreMidiError::Connect { status }).map_err(|error| {
             self.receiver.stop();
             self.receiver.shared.note(error)
@@ -553,8 +682,10 @@ impl MidiInput for InputPort {
     fn stop(&mut self) {
         if self.receiver.running.load(Ordering::Acquire) {
             self.receiver.stop();
-            // SAFETY: takes no pointers. It fails if the source has gone, which is harmless.
-            unsafe { MIDIPortDisconnectSource(self.port, self.endpoint.object) };
+            if let Route::Port(port) = self.route {
+                // SAFETY: takes no pointers. It fails, harmlessly, if the source has gone.
+                unsafe { MIDIPortDisconnectSource(port, self.endpoint.object) };
+            }
         }
     }
 }
@@ -562,15 +693,13 @@ impl MidiInput for InputPort {
 impl Drop for InputPort {
     fn drop(&mut self) {
         self.receiver.stop();
-        // SAFETY: this value owns the port, and nothing uses it after this. A delivery already
-        // running keeps the receiver alive through its block.
-        unsafe { MIDIPortDispose(self.port) };
+        self.route.close(self.endpoint.object);
     }
 }
 
 struct OutputPort {
     endpoint: Endpoint,
-    port: MIDIPortRef,
+    route: Route,
     list: EventList,
     shared: Arc<Shared>,
 }
@@ -584,7 +713,12 @@ impl OutputPort {
         let list = self.list.as_ptr().cast::<MIDIEventList>();
         // SAFETY: `list` is a complete event list in the documented layout that outlives the
         // call, during which CoreMIDI only reads it.
-        let status = unsafe { MIDISendEventList(self.port, self.endpoint.object, list) };
+        let status = unsafe {
+            match self.route {
+                Route::Port(port) => MIDISendEventList(port, self.endpoint.object, list),
+                Route::Virtual(_) => MIDIReceivedEventList(self.endpoint.object, list),
+            }
+        };
         self.list.clear();
         check(status, |status| CoreMidiError::Send { status })
     }
@@ -599,12 +733,17 @@ impl MidiOutput for OutputPort {
         if self.endpoint.gone.load(Ordering::Acquire) {
             return Err(DeviceError::Disconnected);
         }
+        // A destination takes time zero as "now"; a virtual source must stamp its messages.
+        let time = match self.route {
+            Route::Port(_) => 0,
+            Route::Virtual(_) => mach_absolute_time(),
+        };
         let mut sent = Ok(());
         let encoded = encode_message(message, |packet| {
-            // Time zero means "now". A full list goes out and the packet starts the next one.
-            if sent.is_ok() && !self.list.push(&packet, 0) {
+            // A full list goes out and the packet starts the next one.
+            if sent.is_ok() && !self.list.push(&packet, time) {
                 sent = self.flush();
-                self.list.push(&packet, 0);
+                self.list.push(&packet, time);
             }
         });
         let result = encoded.and(sent).and_then(|()| self.flush());
@@ -615,7 +754,6 @@ impl MidiOutput for OutputPort {
 
 impl Drop for OutputPort {
     fn drop(&mut self) {
-        // SAFETY: this value owns the port, and nothing uses it after this.
-        unsafe { MIDIPortDispose(self.port) };
+        self.route.close(self.endpoint.object);
     }
 }
