@@ -20,6 +20,12 @@ use crate::{KeyFileDetails, UnlockError};
 /// their way through e-mail; JUCE 9.0.4 was observed to accept the same changes. Anything else
 /// after the `#` is an error, as is text added after the block.
 ///
+/// Attributes that the layout does not name are ignored, as JUCE was observed to do. In other
+/// ways this is stricter than JUCE 9.0.4 (`parity/scenarios/unlock/key_file/crafted.json`),
+/// which skips some characters that are not digits and accepts another XML tag, a missing or
+/// malformed `date`, a missing `app`, and `mach` together with `expiryTime`. JUCE in turn
+/// refuses a file with an empty user name or e-mail address, which decodes here.
+///
 /// The work grows with the square of the block's length, so limit the size of files that come
 /// from strangers: a real one is a few kilobytes.
 ///

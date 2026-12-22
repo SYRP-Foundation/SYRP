@@ -54,7 +54,8 @@ const MONTHS: [&str; 12] = [
 /// Send the text to the user; the product reads it with [`decode_key_file`] and the public half
 /// of `private_key`. `machine_numbers` holds one or more machine numbers separated by commas.
 /// The [module documentation](self) gives the layout. The encoded block leaves out NUL characters,
-/// because XML cannot hold them.
+/// because XML cannot hold them. Give a user name and an e-mail address: JUCE 9.0.4 was observed
+/// to refuse files in which either is empty.
 ///
 /// The result only unlocks something if `private_key` is [valid](RsaKey::is_valid): as in JUCE,
 /// there is no error, and the block of the file is then `#0`.
