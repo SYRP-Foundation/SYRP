@@ -1,4 +1,7 @@
-//! Native XML and JSON persistence for detached subtrees.
+//! Native XML, JSON and binary persistence for detached subtrees.
+//!
+//! Every walk is iterative, so a very deep tree is safe in all three formats, and properties
+//! are written in the order of their names' text, so equal trees give equal output.
 //!
 //! XML uses tags and attributes. JSON uses an array in breadth-first order so even
 //! a very deep tree needs only three levels of JSON containers outside its values.
@@ -11,7 +14,36 @@
 //!  {"type":"Voice","properties":{"gain":0.5},"children":[]}]
 //! ```
 //!
-//! Both readers build new nodes without log entries or undo records. Attach the
+//! # Binary layout
+//! [`to_bytes`] uses this layout, version 1, which is Syrp's own.
+//! Fixed-width numbers are little-endian. A *count* is an unsigned LEB128 number in its
+//! shortest form, and a *blob* is a count followed by that many bytes.
+//!
+//! | Part | Contents |
+//! |---|---|
+//! | magic | the 8 bytes `SyrpTree` |
+//! | version | `u16`, 1 |
+//! | length | `u64`, the number of bytes that follow |
+//! | names | a count, then each distinct identifier once as a UTF-8 blob, in order of first use |
+//! | nodes | every node in pre-order |
+//!
+//! A *name* below is a count indexing the name table. A node is its type name, a property
+//! count, that many name and value pairs in ascending order of the name's bytes, and a child
+//! count; its children follow. A value is a tag byte and its data:
+//!
+//! | Tag | Value | Data |
+//! |---|---|---|
+//! | 0, 1 | void, undefined | none |
+//! | 2, 3 | false, true | none |
+//! | 4 | `i32` | 4 bytes |
+//! | 5 | `i64` | 8 bytes |
+//! | 6 | `f64` | 8 bytes, IEEE 754 bits |
+//! | 7 | string | UTF-8 blob |
+//! | 8 | array | a count, then that many values |
+//! | 9 | object | a count, then that many name and value pairs in the object's order |
+//! | 10 | binary | blob |
+//!
+//! All readers build new nodes without log entries or undo records. Attach the
 //! returned root explicitly to include the change in an undo transaction.
 
 use std::rc::Rc;
@@ -19,10 +51,13 @@ use std::rc::Rc;
 use syrp_loop_api::MessageThread;
 use syrp_var::{DynamicObject, Identifier, Var, XmlElement, json};
 
+use crate::node::NodeKey;
 use crate::store::Node;
 use crate::{NodeRef, StateError, StateErrorKind, Store};
 
-fn ordered(node: &Node) -> Vec<&(Identifier, Var)> {
+pub use crate::binary::{MAX_VALUE_DEPTH, ReadLimits, from_bytes, to_bytes};
+
+pub(crate) fn ordered(node: &Node) -> Vec<&(Identifier, Var)> {
     let mut props: Vec<_> = node.props.iter().collect();
     props.sort_unstable_by(|a, b| a.0.cmp_text(b.0));
     props
@@ -69,36 +104,33 @@ pub fn to_xml(store: &Store, node: &NodeRef) -> Result<XmlElement, StateError> {
     Ok(built.pop().expect("one root"))
 }
 
-// Validated breadth-first input. Keep parsing separate so even a malformed last
-// entry cannot leave partial nodes in the store.
-struct Entry {
-    ty: Identifier,
-    props: Vec<(Identifier, Var)>,
-    children: usize,
+// Validated input, every parent before its children and siblings in order. Keep
+// parsing separate so even a malformed last entry cannot leave partial nodes in the store.
+pub(crate) struct Entry {
+    pub(crate) ty: Identifier,
+    pub(crate) props: Vec<(Identifier, Var)>,
+    pub(crate) children: usize,
+    /// Index of the parent's entry; ignored for entry zero, the root.
+    pub(crate) parent: usize,
 }
 
-fn install(store: &Store, entries: Vec<Entry>) -> NodeRef {
+pub(crate) fn install(store: &Store, entries: Vec<Entry>) -> NodeRef {
     let mut inner = store.rc().borrow_mut();
-    let mut keys = Vec::with_capacity(entries.len());
-    let mut counts = Vec::with_capacity(entries.len());
+    let mut keys: Vec<NodeKey> = Vec::with_capacity(entries.len());
     for mut entry in entries {
         entry.props.sort_unstable_by_key(|p| p.0);
-        counts.push(entry.children);
-        keys.push(inner.nodes.insert(Node {
+        let parent = keys.get(entry.parent).copied();
+        let key = inner.nodes.insert(Node {
             node_type: entry.ty,
             props: entry.props,
             children: Vec::with_capacity(entry.children),
-            parent: None,
+            parent,
             refs: 1, // Root handle or the incoming parent link.
-        }));
-    }
-    let mut next = 1;
-    for (&parent, count) in keys.iter().zip(counts) {
-        for &child in &keys[next..next + count] {
-            inner.node_mut(child).parent = Some(parent);
-            inner.node_mut(parent).children.push(child);
+        });
+        if let Some(parent) = parent {
+            inner.node_mut(parent).children.push(key);
         }
-        next += count;
+        keys.push(key);
     }
     NodeRef::adopt(store.rc(), keys[0])
 }
@@ -118,11 +150,11 @@ pub fn from_xml(
     _mt: &MessageThread<'_>,
     xml: &XmlElement,
 ) -> Result<NodeRef, StateError> {
-    let mut queue = std::collections::VecDeque::from([xml]);
+    let mut queue = std::collections::VecDeque::from([(xml, 0)]);
     let mut entries = Vec::new();
-    while let Some(element) = queue.pop_front() {
+    while let Some((element, parent)) = queue.pop_front() {
         let before = queue.len();
-        queue.extend(element.child_elements());
+        queue.extend(element.child_elements().map(|child| (child, entries.len())));
         entries.push(Entry {
             ty: Identifier::new(element.tag_name()),
             props: element
@@ -130,6 +162,7 @@ pub fn from_xml(
                 .map(|a| (Identifier::new(a.name()), Var::from(a.value())))
                 .collect(),
             children: queue.len() - before,
+            parent,
         });
     }
     Ok(install(store, entries))
@@ -231,10 +264,10 @@ pub fn from_json(
     let invalid = StateError::new(StateErrorKind::InvalidJsonTree);
     let rows = data.as_array().ok_or(invalid)?;
     let mut entries = Vec::with_capacity(rows.len());
-    let mut next = 1;
+    let mut parents = vec![0];
     for (i, row) in rows.iter().enumerate() {
         let obj = row.as_object().ok_or(invalid)?;
-        if i >= next || obj.property_count() != 3 {
+        if i >= parents.len() || obj.property_count() != 3 {
             return Err(invalid);
         }
         let ty = obj.get_property(Identifier::new("type"));
@@ -242,13 +275,13 @@ pub fn from_json(
         let children = obj.get_property(Identifier::new("children"));
         let children = children.as_array().ok_or(invalid)?;
         for index in children {
-            if next >= rows.len()
+            if parents.len() >= rows.len()
                 || !(index.is_i32() || index.is_i64())
-                || usize::try_from(index.as_i64()) != Ok(next)
+                || usize::try_from(index.as_i64()) != Ok(parents.len())
             {
                 return Err(invalid);
             }
-            next += 1;
+            parents.push(i);
         }
         let mut values = Vec::new();
         for (name, value) in props.as_object().ok_or(invalid)?.properties().iter() {
@@ -259,9 +292,10 @@ pub fn from_json(
             ty: Identifier::new(ty.as_str().ok_or(invalid)?),
             props: values,
             children: children.len(),
+            parent: parents[i],
         });
     }
-    if next != rows.len() {
+    if parents.len() != rows.len() {
         return Err(invalid);
     }
     Ok(install(store, entries))
