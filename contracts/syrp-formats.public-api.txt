@@ -1,0 +1,155 @@
+pub mod syrp_formats
+#[non_exhaustive] pub enum syrp_formats::FormatsError
+#[non_exhaustive] pub syrp_formats::FormatsError::BufferTooLarge
+pub syrp_formats::FormatsError::BufferTooLarge::channels: usize
+pub syrp_formats::FormatsError::BufferTooLarge::frames: usize
+pub syrp_formats::FormatsError::Format(syrp_format_api::FormatError)
+#[non_exhaustive] pub syrp_formats::FormatsError::Map
+pub syrp_formats::FormatsError::Map::path: std::path::PathBuf
+pub syrp_formats::FormatsError::Map::source: alloc::boxed::Box<(dyn core::error::Error + core::marker::Send + core::marker::Sync)>
+#[non_exhaustive] pub syrp_formats::FormatsError::NotMapped
+pub syrp_formats::FormatsError::NotMapped::mapped: core::ops::range::Range<u64>
+pub syrp_formats::FormatsError::NotMapped::wanted: core::ops::range::Range<u64>
+#[non_exhaustive] pub syrp_formats::FormatsError::OpenFile
+pub syrp_formats::FormatsError::OpenFile::path: std::path::PathBuf
+pub syrp_formats::FormatsError::OpenFile::source: core::io::error::Error
+#[non_exhaustive] pub syrp_formats::FormatsError::SoundTooLarge
+pub syrp_formats::FormatsError::SoundTooLarge::channels: usize
+pub syrp_formats::FormatsError::SoundTooLarge::frames: u64
+pub syrp_formats::FormatsError::Stream(core::io::error::Error)
+#[non_exhaustive] pub syrp_formats::FormatsError::Unreadable
+pub syrp_formats::FormatsError::Unreadable::format: alloc::string::String
+pub syrp_formats::FormatsError::Unreadable::source: syrp_format_api::FormatError
+impl core::error::Error for syrp_formats::FormatsError
+pub fn syrp_formats::FormatsError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Display for syrp_formats::FormatsError
+pub fn syrp_formats::FormatsError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_formats::FormatsError
+pub fn syrp_formats::FormatsError::code(&self) -> syrp_error::ErrorCode
+pub struct syrp_formats::AudioFormatManager
+impl syrp_formats::AudioFormatManager
+pub fn syrp_formats::AudioFormatManager::clear_formats(&mut self)
+pub fn syrp_formats::AudioFormatManager::create_reader_for_path(&self, &std::path::Path) -> core::result::Result<core::option::Option<alloc::boxed::Box<dyn syrp_format_api::format::AudioReader>>, syrp_formats::FormatsError>
+pub fn syrp_formats::AudioFormatManager::create_reader_for_stream(&self, alloc::boxed::Box<dyn syrp_format_api::format::ReadSeek>) -> core::result::Result<core::option::Option<alloc::boxed::Box<dyn syrp_format_api::format::AudioReader>>, syrp_formats::FormatsError>
+pub fn syrp_formats::AudioFormatManager::default_format(&self) -> core::option::Option<&dyn syrp_format_api::format::AudioFormat>
+pub fn syrp_formats::AudioFormatManager::find_format_for_extension(&self, &str) -> core::option::Option<&dyn syrp_format_api::format::AudioFormat>
+pub fn syrp_formats::AudioFormatManager::formats(&self) -> &[alloc::boxed::Box<dyn syrp_format_api::format::AudioFormat>]
+pub fn syrp_formats::AudioFormatManager::new() -> Self
+pub fn syrp_formats::AudioFormatManager::register_basic_formats(&mut self)
+pub fn syrp_formats::AudioFormatManager::register_format(&mut self, alloc::boxed::Box<dyn syrp_format_api::format::AudioFormat>, bool) -> core::option::Option<alloc::boxed::Box<dyn syrp_format_api::format::AudioFormat>>
+pub fn syrp_formats::AudioFormatManager::wildcard_for_all_formats(&self) -> alloc::string::String
+impl core::fmt::Debug for syrp_formats::AudioFormatManager
+pub fn syrp_formats::AudioFormatManager::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct syrp_formats::BufferingAudioSource
+impl syrp_formats::BufferingAudioSource
+pub fn syrp_formats::BufferingAudioSource::new(impl syrp_audio_basics::sources::PositionableAudioSource + 'static, &syrp_thread::slice::TimeSliceThread, usize, usize, bool) -> core::result::Result<Self, syrp_formats::FormatsError>
+pub fn syrp_formats::BufferingAudioSource::wait_for_next_audio_block_ready(&self, &syrp_audio_basics::sources::AudioSourceChannelInfo<'_>, core::time::Duration) -> bool
+impl core::fmt::Debug for syrp_formats::BufferingAudioSource
+pub fn syrp_formats::BufferingAudioSource::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::ops::drop::Drop for syrp_formats::BufferingAudioSource
+pub fn syrp_formats::BufferingAudioSource::drop(&mut self)
+impl syrp_audio_basics::sources::AudioSource for syrp_formats::BufferingAudioSource
+pub fn syrp_formats::BufferingAudioSource::get_next_audio_block(&mut self, &mut syrp_audio_basics::sources::AudioSourceChannelInfo<'_>)
+pub fn syrp_formats::BufferingAudioSource::prepare_to_play(&mut self, usize, f64)
+pub fn syrp_formats::BufferingAudioSource::release_resources(&mut self)
+impl syrp_audio_basics::sources::PositionableAudioSource for syrp_formats::BufferingAudioSource
+pub fn syrp_formats::BufferingAudioSource::is_looping(&self) -> bool
+pub fn syrp_formats::BufferingAudioSource::next_read_position(&self) -> i64
+pub fn syrp_formats::BufferingAudioSource::set_looping(&mut self, bool)
+pub fn syrp_formats::BufferingAudioSource::set_next_read_position(&mut self, i64)
+pub fn syrp_formats::BufferingAudioSource::total_length(&self) -> i64
+pub struct syrp_formats::BufferingReader
+impl syrp_formats::BufferingReader
+pub fn syrp_formats::BufferingReader::new(alloc::boxed::Box<dyn syrp_format_api::format::AudioReader>, &syrp_thread::slice::TimeSliceThread, usize) -> core::result::Result<Self, syrp_formats::FormatsError>
+pub fn syrp_formats::BufferingReader::set_read_timeout(&mut self, core::time::Duration)
+pub fn syrp_formats::BufferingReader::timed_out_reads(&self) -> u64
+impl core::fmt::Debug for syrp_formats::BufferingReader
+pub fn syrp_formats::BufferingReader::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::ops::drop::Drop for syrp_formats::BufferingReader
+pub fn syrp_formats::BufferingReader::drop(&mut self)
+impl syrp_format_api::format::AudioReader for syrp_formats::BufferingReader
+pub fn syrp_formats::BufferingReader::length(&self) -> u64
+pub fn syrp_formats::BufferingReader::metadata(&self) -> &syrp_format_api::metadata::Metadata
+pub fn syrp_formats::BufferingReader::read_samples(&mut self, syrp_format_api::block::AnyBlockMut<'_>, u64) -> core::result::Result<(), syrp_format_api::FormatError>
+pub fn syrp_formats::BufferingReader::spec(&self) -> &syrp_format_api::spec::AudioSpec
+pub struct syrp_formats::MemoryMappedReader
+impl syrp_formats::MemoryMappedReader
+pub fn syrp_formats::MemoryMappedReader::map_entire_file(&mut self)
+pub fn syrp_formats::MemoryMappedReader::map_section(&mut self, core::ops::range::Range<u64>)
+pub fn syrp_formats::MemoryMappedReader::mapped_section(&self) -> core::ops::range::Range<u64>
+pub unsafe fn syrp_formats::MemoryMappedReader::open(&std::path::Path, &dyn syrp_format_api::format::AudioFormat) -> core::result::Result<Self, syrp_formats::FormatsError>
+pub fn syrp_formats::MemoryMappedReader::touch_sample(&mut self, u64) -> core::result::Result<(), syrp_format_api::FormatError>
+impl core::fmt::Debug for syrp_formats::MemoryMappedReader
+pub fn syrp_formats::MemoryMappedReader::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_format_api::format::AudioReader for syrp_formats::MemoryMappedReader
+pub fn syrp_formats::MemoryMappedReader::length(&self) -> u64
+pub fn syrp_formats::MemoryMappedReader::metadata(&self) -> &syrp_format_api::metadata::Metadata
+pub fn syrp_formats::MemoryMappedReader::read_samples(&mut self, syrp_format_api::block::AnyBlockMut<'_>, u64) -> core::result::Result<(), syrp_format_api::FormatError>
+pub fn syrp_formats::MemoryMappedReader::spec(&self) -> &syrp_format_api::spec::AudioSpec
+pub struct syrp_formats::NoteSet(_)
+impl syrp_formats::NoteSet
+pub const fn syrp_formats::NoteSet::all() -> Self
+pub fn syrp_formats::NoteSet::contains(self, u8) -> bool
+pub const fn syrp_formats::NoteSet::empty() -> Self
+pub fn syrp_formats::NoteSet::insert(&mut self, u8)
+pub fn syrp_formats::NoteSet::is_empty(self) -> bool
+pub fn syrp_formats::NoteSet::len(self) -> usize
+pub fn syrp_formats::NoteSet::range(core::ops::range::RangeInclusive<u8>) -> Self
+impl core::iter::traits::collect::FromIterator<u8> for syrp_formats::NoteSet
+pub fn syrp_formats::NoteSet::from_iter<I: core::iter::traits::collect::IntoIterator<Item = u8>>(I) -> Self
+pub struct syrp_formats::ReaderSource
+impl syrp_formats::ReaderSource
+pub fn syrp_formats::ReaderSource::new(alloc::boxed::Box<dyn syrp_format_api::format::AudioReader>) -> Self
+pub fn syrp_formats::ReaderSource::reader(&self) -> &dyn syrp_format_api::format::AudioReader
+pub fn syrp_formats::ReaderSource::take_error(&mut self) -> core::option::Option<syrp_format_api::FormatError>
+impl core::fmt::Debug for syrp_formats::ReaderSource
+pub fn syrp_formats::ReaderSource::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_audio_basics::sources::AudioSource for syrp_formats::ReaderSource
+pub fn syrp_formats::ReaderSource::get_next_audio_block(&mut self, &mut syrp_audio_basics::sources::AudioSourceChannelInfo<'_>)
+pub fn syrp_formats::ReaderSource::prepare_to_play(&mut self, usize, f64)
+pub fn syrp_formats::ReaderSource::release_resources(&mut self)
+impl syrp_audio_basics::sources::PositionableAudioSource for syrp_formats::ReaderSource
+pub fn syrp_formats::ReaderSource::is_looping(&self) -> bool
+pub fn syrp_formats::ReaderSource::next_read_position(&self) -> i64
+pub fn syrp_formats::ReaderSource::set_looping(&mut self, bool)
+pub fn syrp_formats::ReaderSource::set_next_read_position(&mut self, i64)
+pub fn syrp_formats::ReaderSource::total_length(&self) -> i64
+pub struct syrp_formats::Sampler
+impl syrp_formats::Sampler
+pub fn syrp_formats::Sampler::new(alloc::vec::Vec<syrp_formats::SamplerSound>) -> Self
+pub fn syrp_formats::Sampler::pool<S: syrp_audio_basics::voice::VoiceSample>(&self, usize) -> core::result::Result<syrp_audio_basics::voice::pool::VoicePool<S, syrp_formats::SamplerVoice<S>>, syrp_audio_basics::voice::pool::VoicePoolError>
+pub fn syrp_formats::Sampler::sound_for_note(&self, u8) -> core::option::Option<&syrp_formats::SamplerSound>
+pub fn syrp_formats::Sampler::sounds(&self) -> &[syrp_formats::SamplerSound]
+pub struct syrp_formats::SamplerSound
+impl syrp_formats::SamplerSound
+pub fn syrp_formats::SamplerSound::channel(&self, usize) -> &[f32]
+pub fn syrp_formats::SamplerSound::channels(&self) -> usize
+pub fn syrp_formats::SamplerSound::name(&self) -> &str
+pub fn syrp_formats::SamplerSound::new(impl core::convert::Into<alloc::string::String>, &mut dyn syrp_format_api::format::AudioReader, syrp_formats::NoteSet, u8, f32, f32, f64) -> core::result::Result<Self, syrp_formats::FormatsError>
+pub fn syrp_formats::SamplerSound::notes(&self) -> syrp_formats::NoteSet
+pub fn syrp_formats::SamplerSound::root_note(&self) -> u8
+pub fn syrp_formats::SamplerSound::sample_rate(&self) -> f64
+pub fn syrp_formats::SamplerSound::set_envelope(&mut self, syrp_audio_basics::control::adsr::AdsrParams<f32>)
+impl core::fmt::Debug for syrp_formats::SamplerSound
+pub fn syrp_formats::SamplerSound::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct syrp_formats::SamplerVoice<S>
+impl<S: syrp_audio_basics::voice::VoiceSample> syrp_formats::SamplerVoice<S>
+pub fn syrp_formats::SamplerVoice<S>::new(syrp_formats::Sampler) -> Self
+impl<S: syrp_audio_basics::voice::VoiceSample> syrp_audio_basics::voice::Voice<S> for syrp_formats::SamplerVoice<S>
+pub fn syrp_formats::SamplerVoice<S>::active(&self) -> <S as syrp_simd::sample::Sample>::Mask
+pub fn syrp_formats::SamplerVoice<S>::prepare(&mut self, f64, usize, usize)
+pub fn syrp_formats::SamplerVoice<S>::render(&mut self, &mut [&mut [S]], usize)
+pub fn syrp_formats::SamplerVoice<S>::start(&mut self, usize, &syrp_audio_basics::voice::NoteStart<'_>)
+pub fn syrp_formats::SamplerVoice<S>::stop(&mut self, usize, f32, bool)
+pub struct syrp_formats::SubsectionReader
+impl syrp_formats::SubsectionReader
+pub fn syrp_formats::SubsectionReader::into_inner(self) -> alloc::boxed::Box<dyn syrp_format_api::format::AudioReader>
+pub fn syrp_formats::SubsectionReader::new(alloc::boxed::Box<dyn syrp_format_api::format::AudioReader>, u64, u64) -> Self
+impl core::fmt::Debug for syrp_formats::SubsectionReader
+pub fn syrp_formats::SubsectionReader::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_format_api::format::AudioReader for syrp_formats::SubsectionReader
+pub fn syrp_formats::SubsectionReader::length(&self) -> u64
+pub fn syrp_formats::SubsectionReader::metadata(&self) -> &syrp_format_api::metadata::Metadata
+pub fn syrp_formats::SubsectionReader::read_samples(&mut self, syrp_format_api::block::AnyBlockMut<'_>, u64) -> core::result::Result<(), syrp_format_api::FormatError>
+pub fn syrp_formats::SubsectionReader::spec(&self) -> &syrp_format_api::spec::AudioSpec
+pub const syrp_formats::HEADER_PREFIX: usize
