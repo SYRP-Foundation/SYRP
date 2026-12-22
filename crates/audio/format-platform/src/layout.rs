@@ -13,6 +13,7 @@ pub(crate) struct Layout {
 }
 
 /// An `AudioChannelLayout`'s fields, copied out of the OS's variable-length structure.
+#[cfg(any(target_os = "macos", target_os = "ios", test))]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct RawLayout {
     pub(crate) tag: u32,
@@ -20,6 +21,7 @@ pub(crate) struct RawLayout {
     pub(crate) labels: Vec<u32>,
 }
 
+#[cfg(any(target_os = "macos", target_os = "ios", test))]
 impl RawLayout {
     /// Bytes before the descriptions: tag, bitmap and count, 32 bits each.
     const HEADER: usize = 12;
@@ -67,8 +69,9 @@ const NAMED: [ChannelSet; 11] = [
 /// documentation), or `None` when the contract has no such speaker.
 ///
 /// Core Audio's "surround" pair (5, 6) is the side pair, except next to a "surround direct"
-/// pair (10, 11), which is then the side pair and pushes 5 and 6 to the rear.
-fn speaker(label: u32, has_direct: bool) -> Option<Speaker> {
+/// pair (10, 11), which is then the side pair and pushes 5 and 6 to the rear. A rear pair
+/// (33, 34) without any side pair is the only surround pair, so it counts as the side one.
+fn speaker(label: u32, has_direct: bool, has_side: bool) -> Option<Speaker> {
     Some(match label {
         1 | 301 => Speaker::Left,
         2 | 302 => Speaker::Right,
@@ -79,6 +82,8 @@ fn speaker(label: u32, has_direct: bool) -> Option<Speaker> {
         5 | 10 | 55 => Speaker::LeftSurround,
         6 | 11 | 56 => Speaker::RightSurround,
         9 => Speaker::CentreSurround,
+        33 if !has_side => Speaker::LeftSurround,
+        34 if !has_side => Speaker::RightSurround,
         33 => Speaker::LeftRearSurround,
         34 => Speaker::RightRearSurround,
         13 => Speaker::TopFrontLeft,
@@ -89,8 +94,9 @@ fn speaker(label: u32, has_direct: bool) -> Option<Speaker> {
     })
 }
 
-/// The labels a `WAVEFORMATEXTENSIBLE` channel mask stands for, in file order. Core Audio
-/// numbers the 18 speaker positions as the mask's bits, counting from 1.
+/// The labels a `WAVEFORMATEXTENSIBLE` channel mask or a Core Audio channel bitmap stands for,
+/// in file order. Both use the same 18 bits, and Core Audio numbers its labels in their order,
+/// counting from 1. Higher bits give labels no speaker maps to.
 #[cfg_attr(
     not(any(windows, test)),
     allow(dead_code, reason = "Media Foundation only")
@@ -98,7 +104,7 @@ fn speaker(label: u32, has_direct: bool) -> Option<Speaker> {
 pub(crate) fn labels_of_mask(mask: u32) -> Vec<u32> {
     (0..32)
         .filter(|bit| mask & (1 << bit) != 0)
-        .map(|bit| bit + 1)
+        .map(|bit| if bit < 18 { bit + 1 } else { u32::MAX })
         .collect()
 }
 
@@ -119,13 +125,14 @@ pub(crate) fn unlabelled(count: usize) -> Layout {
 /// channels in file order.
 pub(crate) fn from_labels(labels: &[u32]) -> Layout {
     let has_direct = labels.contains(&10) || labels.contains(&11);
+    let has_side = [5, 6, 10, 11, 55, 56].iter().any(|l| labels.contains(l));
     for channels in NAMED {
         if channels.channel_count() != labels.len() {
             continue;
         }
         let dest: Option<Vec<usize>> = labels
             .iter()
-            .map(|&l| channels.index_of(speaker(l, has_direct)?))
+            .map(|&l| channels.index_of(speaker(l, has_direct, has_side)?))
             .collect();
         let Some(dest) = dest else { continue };
         // Every channel must be fed: a repeated label would leave another one silent.
@@ -155,6 +162,9 @@ mod tests {
         assert_eq!(rear, from_labels(&[1, 2, 3, 4, 10, 11, 5, 6]));
         assert_eq!(rear.channels, ChannelSet::surround_7_1());
         assert_eq!(rear.dest, (0..8).collect::<Vec<_>>());
+        // A lone rear pair is the surround pair.
+        let back = from_labels(&[1, 2, 3, 4, 33, 34]);
+        assert_eq!(back.channels, ChannelSet::surround_5_1());
     }
 
     #[test]

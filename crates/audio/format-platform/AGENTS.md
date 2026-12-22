@@ -11,10 +11,19 @@ Windows and memory-mapped readers are out of scope.
 | `bridge.rs` | `StreamBridge`: a `ReadSeek` as positioned reads for OS callbacks |
 | `error.rs` | `PlatformError`, codes `SYRP-FORMAT-0400` to `0406` (range reserved to `0449`) |
 | `layout.rs` | Core Audio channel labels and `WAVEFORMATEXTENSIBLE` masks to a `ChannelSet` |
+| `apple/` | `CoreAudioFormat`; `sys.rs` holds the OS calls |
 
 ## Ledger rows
-juce_audio_formats/CoreAudioFormat, juce_audio_formats/WindowsMediaAudioFormat (neither is
-built yet).
+juce_audio_formats/CoreAudioFormat, juce_audio_formats/WindowsMediaAudioFormat.
+
+## Bindings
+| Crate | Version | Licence | Target |
+|---|---|---|---|
+| `objc2-audio-toolbox`, `objc2-core-audio-types` | 0.3.2 | Zlib OR Apache-2.0 OR MIT | macOS, iOS |
+
+## Minimum OS versions
+- macOS 10.4 and iOS 2.1: `ExtAudioFile` over `AudioFileOpenWithCallbacks`. Rust's own minimums
+  are higher.
 
 ## Invariants
 - `StreamBridge` latches the first I/O error and refuses reads until `take_error`. A backend
@@ -24,9 +33,12 @@ built yet).
   of the reason text (`Io` stays `FormatError::Io`). OS status codes are always kept.
 - A file layout maps to a named `ChannelSet` only when its speakers match exactly, in any
   order; the reader then reorders. Anything else is discrete, in file order.
+- A seek in a lossy codec starts early (10 packets) and discards,
+  so that the decoder's state at the target equals that of one long read.
 
 ## Thread affinity
-The bridge is `Send` and used by one thread at a time. Nothing here is RT-safe.
+Readers are `Send` and used by one thread at a time. Nothing here is RT-safe: reading decodes,
+allocates and does I/O.
 
 ## Stability
 experimental
@@ -35,12 +47,19 @@ experimental
 ```sh
 cargo syrp test --crate syrp-format-platform
 ```
-The tests of these modules run on every OS.
+The backend's tests run on macOS only. On Linux,
+`cargo clippy -p syrp-format-platform --all-targets --target aarch64-apple-darwin` type-checks
+them.
 
 ## Open questions (Syrp's choices, for the parity harness)
+- Both: the format's name and extensions; a lossy codec reports 32-bit float.
 - Core Audio's surround pair (labels 5, 6) is the side pair, and the rear pair when a
-  "surround direct" pair (10, 11) is present. Headphone left and right map to stereo.
+  "surround direct" pair (10, 11) is present; a rear pair (33, 34) without a side pair is the
+  surround pair. Headphone left and right map to stereo.
+- `CoreAudioFormat` is read-only, because its documentation lists no writable rates or depths
+  (`b3_format_is_read_only_syrp_choice`).
+- `can_read`: any `ftyp` header counts for Core Audio.
 
 ## Known gaps
-- Both formats: the next increments of WP-2.2-04 add AudioToolbox (B2, B3), then Media
-  Foundation (B4), then the remaining tests and the parity scenarios (B5, B6).
+- `CoreAudioFormat` reports no metadata, and its tests read WAV files only: both follow with B3.
+- `WindowsMediaAudioFormat` (B4) and the parity scenarios (B6) are not built yet.
