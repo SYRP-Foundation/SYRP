@@ -1,0 +1,1 @@
+{"wp": "WP-1.2-01", "kind": "added", "summary": "syrp-events (increment 2): the flushable coalescers Updater (AsyncUpdater, with flush) and LockingUpdater (LockingAsyncUpdater: cancel waits for a running callback) on a TaskSender, stress-tested across threads on ManualLoop and EventLoop."}

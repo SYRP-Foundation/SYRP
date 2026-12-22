@@ -9,13 +9,15 @@ adds `run`, `run_for`, `dispatch_pending`, `with_token`, `now`, `QuitHandle`,
 `isThisTheMessageThread`), CallbackMessage, Message and MessageListener. Behaviour comes from
 the WP spec and public JUCE documentation only. WP-1.2-01 adds owned objects that work on
 any `MessageLoop`: `Timer` (= `TimedCallback`), `call_after_delay`, `MultiTimer`
-(`src/timer.rs`). Layout: `src/event_loop.rs` is the
+(`src/timer.rs`), and the flushable coalescers `Updater` and `LockingUpdater`
+(`src/updater.rs`; AsyncUpdater, LockingAsyncUpdater). Layout: `src/event_loop.rs` is the
 platform-neutral core (queue, timer schedule, dispatch pass); `src/os/` holds the backends.
 
 ## Ledger rows
 juce_events/MessageManager, juce_events/MessageManagerLock (not provided, §5.5),
 juce_events/CallbackMessage, juce_events/Message, juce_events/MessageListener,
-juce_events/Timer, juce_events/MultiTimer, juce_events/TimedCallback
+juce_events/Timer, juce_events/MultiTimer, juce_events/TimedCallback, juce_events/AsyncUpdater,
+juce_events/LockingAsyncUpdater
 
 ## Invariants
 - At most one `EventLoop` per thread (thread-local flag, `SYRP-LOOP-0004`); it is `!Send`.
@@ -34,6 +36,9 @@ juce_events/Timer, juce_events/MultiTimer, juce_events/TimedCallback
 - `Timer`/`MultiTimer` own one contract `TimerGuard` per running timer; restart replaces it
   (new phase), stop or drop drops it. The callback sits in a slot that is emptied while it
   runs, so stop, restart or drop inside it is safe and a re-entrant firing is skipped.
+- `Updater`: `pending` and `posted` atomics keep at most one task queued; the callback runs
+  under its mutex with a `running` flag, so `flush` inside the callback is a no-op.
+  `LockingUpdater::cancel` off the message thread takes that mutex to wait for a running call.
 - `contracts/` and `syrp-loop-api` are never changed here.
 
 ## Deviations from the spec
@@ -47,8 +52,9 @@ juce_events/Timer, juce_events/MultiTimer, juce_events/TimedCallback
 
 ## Thread affinity
 `EventLoop` and its guards and callbacks live on the message thread. `TaskSender` and
-`QuitHandle` are any-thread. `Timer` and `MultiTimer` are `!Send` message-thread objects. Nothing here
-is RT-safe.
+`QuitHandle` are any-thread. `Timer` and `MultiTimer` are `!Send` message-thread objects.
+`Updater` and `LockingUpdater` are `Send + Sync`: `trigger`, `cancel` and `is_pending` work from
+any thread, `flush` takes the token. Nothing here is RT-safe.
 
 ## Stability
 experimental
@@ -61,13 +67,13 @@ cargo check -p syrp-events --target x86_64-pc-windows-msvc
 ```
 `tests/windows.rs` (B6) and `tests/macos_main_thread.rs` (B5) run only on their OS.
 `tests/common/mod.rs` holds the `Driver` trait (ManualLoop: exact counts; EventLoop: loose
-bounds). `tests/conformance.rs` (WP-1.1-14 B2) and `tests/timers.rs`
-(WP-1.2-01 B1, B2) run every case on both loops; add cases there, never in two places. Timing
+bounds). `tests/conformance.rs` (WP-1.1-14 B2), `tests/timers.rs` and `tests/updaters.rs`
+(WP-1.2-01 B1-B3) run every case on both loops; add cases there, never in two places. Timing
 tests use loose bounds or clock comparisons (macOS coalesces, Windows ticks at ~15.6 ms).
 
 ## Known gaps
-WP-1.2-01 increment 1 (B1, B2); `Updater`/`LockingUpdater` (B3), `Broadcaster<T>`,
-`ActionBroadcaster` (B4, B5) and the migration page (B7) follow in later increments.
+WP-1.2-01 increments 1-2 (B1-B3); `Broadcaster<T>`, `ActionBroadcaster` (B4, B5) and the
+migration page (B7) follow in increment 3.
 WP-1.1-14 complete (B1-B9, increments 1-4). Backends: `src/os/epoll.rs` (Linux: eventfd
 wake, `epoll_wait` timeout rounded up to whole ms, `add_fd`), `src/os/cfrunloop.rs` (macOS:
 a `CFRunLoopSource` for wakes; timer deadlines from a `NOTE_CRITICAL` kqueue timer surfaced
