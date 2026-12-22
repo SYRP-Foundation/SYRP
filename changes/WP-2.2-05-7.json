@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-05", "kind": "fixed", "summary": "syrp-formats: BufferingAudioSource keeps blocks it reported ready through a seek, and is_looping no longer briefly shows an older request."}
