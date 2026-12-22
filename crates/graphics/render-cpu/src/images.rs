@@ -95,8 +95,7 @@ impl ImageStore {
 
     /// Forgets an image. Returns whether there was one.
     /// ```
-    /// use syrp_gfx_api::ImageHandle;
-    /// assert!(!syrp_render_cpu::ImageStore::new().remove(ImageHandle::from_raw(1)));
+    /// assert!(!syrp_render_cpu::ImageStore::new().remove(syrp_gfx_api::ImageHandle::from_raw(1)));
     /// ```
     pub fn remove(&mut self, handle: ImageHandle) -> bool {
         self.images.remove(&handle).is_some()
@@ -104,8 +103,7 @@ impl ImageStore {
 
     /// Whether `handle` has an image.
     /// ```
-    /// use syrp_gfx_api::ImageHandle;
-    /// assert!(!syrp_render_cpu::ImageStore::new().contains(ImageHandle::from_raw(1)));
+    /// assert!(!syrp_render_cpu::ImageStore::new().contains(syrp_gfx_api::ImageHandle::from_raw(1)));
     /// ```
     pub fn contains(&self, handle: ImageHandle) -> bool {
         self.images.contains_key(&handle)

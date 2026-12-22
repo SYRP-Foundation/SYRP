@@ -26,7 +26,8 @@ const MIN_STROKE_PIXELS: f64 = 0.25;
 
 /// A dashed stroke that would need more dashes than this is drawn solid. A dash counts as many
 /// times as the square root of its width in pixels, since that is how round caps get costly.
-const MAX_DASHES: f64 = 200_000.0;
+/// The backend also counts overlapping edges left of the target in an `i16`.
+const MAX_DASHES: f64 = 30_000.0;
 
 /// Curves with an end or control point further out than this (in physical pixels) are drawn as
 /// straight lines: the number of segments a curve needs grows with its size, without limit.

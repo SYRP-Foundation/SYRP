@@ -51,7 +51,7 @@ Each is pinned by a `*_syrp_choice` test.
 - Shapes and transforms that are not finite, and transforms that flatten everything, draw nothing;
   as clips they hide everything.
 - An unmatched `Pop` is ignored.
-- A stroke that needs more than 200,000 dashes (fewer when it is wide) is drawn solid. Curves with
+- A stroke that needs more than 30,000 dashes and gaps (fewer when it is wide) is drawn solid. Curves with
   an end or control point more than 1,000,000 pixels out are drawn as lines, and strokes are at most that wide.
 - Image quality: `Low` is nearest neighbour, `Medium` bilinear, `High` the backend's bicubic. An
   image that lands exactly on whole pixels is copied, whatever the quality.
@@ -61,8 +61,7 @@ Each is pinned by a `*_syrp_choice` test.
 - The clip masks of one render have a budget: 2^29 bytes, at one byte per target pixel and mask, and
   2^27 pixels covered by mask images. At 1920 x 1080 that is 258 small masks or 64 that cover the
   target. 16 masks always fit. The backend keeps masks until the render ends, so closed ones count
-  too. A mask
-  over that budget hides everything in its scope.
+  too. A mask over that budget hides everything in its scope.
 - Glyphs are filled one by one, unhinted and at fractional positions, so translucent glyphs that
   overlap add up. The brush spans the whole run.
 

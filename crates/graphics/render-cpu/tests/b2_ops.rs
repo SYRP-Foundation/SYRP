@@ -114,6 +114,12 @@ fn b2_too_many_dashes_are_drawn_solid_syrp_choice() {
     let line = poly(&[(0.0, 5.0), (40.0, 5.0)], false);
     let s = Stroke::new(2.0).with_dashes([1.0e-6, 1.0e-6], 0.0);
     assert_eq!(area(&draw(40, 10, |l| l.stroke_path(&line, &s, RED))), 80.0);
+    // Dashes on the left edge, more than the backend can count there.
+    let line = poly(&[(0.0, 5.0), (0.0, 4.0)], false);
+    let s = Stroke::new(2.0)
+        .with_cap(Cap::Square)
+        .with_dashes([1.0e-5], 0.0);
+    assert_eq!(area(&draw(40, 10, |l| l.stroke_path(&line, &s, RED))), 3.0);
 }
 
 #[test]

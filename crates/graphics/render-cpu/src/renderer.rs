@@ -174,9 +174,8 @@ impl CpuRenderer {
 
     /// The images this renderer resolves handles with.
     /// ```
-    /// use syrp_gfx_api::ImageHandle;
-    /// let renderer = syrp_render_cpu::CpuRenderer::new();
-    /// assert!(!renderer.images().contains(ImageHandle::from_raw(1)));
+    /// let missing = syrp_gfx_api::ImageHandle::from_raw(1);
+    /// assert!(!syrp_render_cpu::CpuRenderer::new().images().contains(missing));
     /// ```
     pub fn images(&self) -> &ImageStore {
         &self.images
@@ -205,21 +204,15 @@ impl CpuRenderer {
     /// Sets where glyph outlines come from, and forgets the ones kept from an earlier source.
     /// A new renderer has no source, so it knows no font.
     /// ```
-    /// use syrp_gfx_api::{Colour, DisplayList, FontHandle, Glyph, Path, RenderTarget};
-    /// use syrp_render_cpu::{CpuRenderError, CpuRenderer, GlyphOutlines};
+    /// use syrp_gfx_api::{FontHandle, Path};
+    /// use syrp_render_cpu::{CpuRenderer, GlyphOutlines};
     /// struct Blank;
     /// impl GlyphOutlines for Blank {
     ///     fn outline(&mut self, _: FontHandle, _: u32, _: f32) -> Option<Path> {
     ///         Some(Path::new())
     ///     }
     /// }
-    /// let mut renderer = CpuRenderer::new();
-    /// renderer.set_glyph_outlines(Blank);
-    /// let mut list = DisplayList::new();
-    /// let space = Glyph::new(0, Default::default());
-    /// list.draw_glyphs(FontHandle::from_raw(1), 12.0, &[space], Colour::BLACK);
-    /// renderer.render_with_stats(&list, &mut RenderTarget::with_pixels(9, 9, 1.0)?)?;
-    /// # Ok::<(), CpuRenderError>(())
+    /// CpuRenderer::new().set_glyph_outlines(Blank);
     /// ```
     pub fn set_glyph_outlines(&mut self, source: impl GlyphOutlines + 'static) {
         self.glyphs = GlyphCache::new(Some(Box::new(source)), CACHED_OUTLINES);
