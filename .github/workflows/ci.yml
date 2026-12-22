@@ -25,6 +25,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
+      - name: System libraries for the Linux audio and MIDI backends
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev
       - run: cargo syrp check --json
       - name: Role prompts render with no unfilled placeholders
         run: agents/check-templates.sh
@@ -39,6 +41,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
+      - name: System libraries for the Linux audio and MIDI backends
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev
       - run: cargo syrp test --json
 
   docs:
@@ -50,6 +55,8 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: mdbook
+      - name: System libraries for the Linux audio and MIDI backends
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev
       - run: cargo doc --workspace --no-deps
         env:
           RUSTDOCFLAGS: -D warnings
