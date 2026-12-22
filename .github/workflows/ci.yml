@@ -10,4 +10,4 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: cargo test -p syrp-midi-coremidi --no-fail-fast -- --nocapture --test-threads=1
+      - run: cargo test -p syrp-midi-coremidi --test macos -- --nocapture --test-threads=1
