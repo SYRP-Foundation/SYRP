@@ -47,6 +47,7 @@
 //! ```
 
 mod action;
+mod binary;
 mod copy;
 mod delivery;
 mod error;
@@ -58,7 +59,7 @@ mod undo;
 
 pub use action::UndoableAction;
 pub use delivery::Subscription;
-pub use error::{StateError, StateErrorKind};
+pub use error::{StateError, StateErrorKind, StreamError};
 pub use log::{Change, LogCursor, LogRecord};
 pub use node::{NodeKey, NodeRef, Properties};
 pub use store::Store;

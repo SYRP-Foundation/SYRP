@@ -1,0 +1,1 @@
+{"wp": "WP-2.1-09", "kind": "added", "summary": "syrp-midi-utils: ump::scale_up/scale_down (min-centre-max), Midi1ToMidi2Translator and midi2_to_midi1, the MIDI 2.0 default translation of channel voice packets in both directions (increment 1: B1 to B3)."}

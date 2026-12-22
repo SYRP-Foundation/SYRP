@@ -1,0 +1,10 @@
+id = "WP-2.2-09"
+title = "syrp-audio-asio: ASIO backend against a user-supplied SDK"
+crate = "crates/audio/audio-asio"
+depends_on = ["WP-0.2-05"]
+spec = "work/specs/WP-2.2-09.md"
+risk = ["public-api", "unsafe", "ffi", "rt-safety", "licensing", "supply-chain"]
+acceptance = "cargo syrp wp check WP-2.2-09 --json"
+platforms = ["windows"]
+role = "implementer"
+budget = { agent_hours = 32, max_review_rounds = 3, max_restarts = 2 }

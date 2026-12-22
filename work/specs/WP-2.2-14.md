@@ -1,0 +1,31 @@
+# WP-2.2-14: syrp-midi-alsa: ALSA sequencer and ALSA UMP backends
+
+## Purpose
+Wave 2.2 item 14: `syrp-midi-alsa`, the Linux MIDI backend from master plan §6 ("ALSA sequencer, ALSA UMP rawmidi (kernel ≥ 6.5, UNVERIFIED minimum)"), implementing the frozen `syrp-device-api` MIDI traits (WP-0.2-05) for MIDI 1.0 over the ALSA sequencer, as JUCE's `MidiInput`, `MidiOutput` and `MidiDeviceInfo` documentation describes them, plus the inherent UMP and virtual-port API in the shape WP-2.2-12 B4 names. Behaviour comes from JUCE's documentation and the public alsa-lib and Linux kernel ALSA documentation. This WP creates `syrp-midi-alsa`. Delivery: 3 PRs, each at most 1,200 changed lines (B1–B2, then B3, then B4–B5).
+
+## Behaviour
+- B1. OS-neutral core and errors: conversion between sequencer events and `syrp_midi::MidiMessage`s (this crate's own code from the event layout, so it is testable without alsa-lib), SysEx reassembly across events and splitting large outgoing SysEx, port naming and `DeviceId` rules, and the UMP plumbing shared with B4, behind a private `Seq` trait with a mock tested on every OS. Errors carry the negative errno in an `AlsaMidiError` (codes `SYRP-DEVICE-0900` to `SYRP-DEVICE-0999` in `errors/device.toml`); trait methods map them to the nearest `DeviceError` variant (a contract gap, listed under "Known gaps"). Every `unsafe` block has a `// SAFETY:` comment.
+- B2. `AlsaMidiDeviceType` implements `MidiDeviceType` over one sequencer client per device type: inputs are other clients' readable, subscribable ports, outputs their writable ones, excluding the system client and this client's own ports. Sequencer client numbers change between boots, so `DeviceId` is built from the client and port names (Syrp's rule, pinned with a `b2_..._syrp_choice` test and listed under "Open questions" in the crate `AGENTS.md`). Inputs are received on a backend-owned thread polling the sequencer and delivered with timestamps in seconds on the monotonic clock at receipt (Syrp's choice of clock source, listed); outputs send events for direct delivery. Announcements from the system announce port drive `Added` and `Removed`.
+- B3. Virtual ports (JUCE's `createNewDevice`): inherent `create_virtual_input(name)` makes a writable, subscribable port that other clients send to; `create_virtual_output(name)` makes a readable, subscribable port others receive from. Both return objects implementing the contract's `MidiInput` / `MidiOutput` and are removed on drop.
+- B4. UMP, inherent and named as in WP-2.2-12 B4: `ump_endpoints()` from the kernel's UMP rawmidi devices with endpoint and block information, `open_ump_input` and `open_ump_output` on them, and `create_virtual_ump_endpoint(name, info)` as a UMP sequencer client with its own endpoint and blocks. Both need a kernel and alsa-lib with UMP support; the crate checks at run time and returns a coded "unsupported" error otherwise, recording the minimum versions found in its `AGENTS.md` (the plan's kernel 6.5 minimum is UNVERIFIED). Packets pass through unchanged.
+- B5. Tests: B1 mock and conversion tests on every OS (every message kind, SysEx at every split point, the `DeviceId` rule, proptest over random sequences, malformed events give coded errors and never panic). On Linux CI, when the sequencer device exists, real loopback with no hardware: the backend's own virtual output subscribed to its own input delivers every message kind and SysEx exactly, and removing a port produces `Removed`; a UMP loopback between two virtual UMP clients runs when the kernel supports it. Each skips with a message otherwise; the PR files a change request for a CI step that loads the sequencer kernel modules if the runner kernel allows it (UNVERIFIED for hosted runners). Device-lab tests, `#[ignore = "device-lab"]`: a hardware loopback cable, a MIDI 2.0 device's endpoint information, and unplug while open.
+
+## Platforms
+Linux is required; the backend exists only on Linux. On macOS and Windows the crate builds with only the B1 core and mock, and their tests run there.
+
+## Not in this WP
+JACK MIDI and PipeWire MIDI, `syrp-midi-io`'s cross-platform front-ends, MIDI-CI, protocol translation (WP-2.1-09), raw MIDI 1.0 device access without the sequencer.
+
+## Third-party crates (candidates)
+The implementer verifies the current version, licence (against `deny.toml`'s allow list), maintenance and build needs of each before adding it, and records them in the crate `AGENTS.md`:
+- `alsa` (Apache-2.0 OR MIT) and `alsa-sys` (MIT), target-gated to Linux. They link the system's alsa-lib (LGPL-2.1) dynamically; record this and flag it in the PR for the licence review against master plan §4 policy 1. If they lack the UMP functions (UNVERIFIED), declare the few needed functions from the public alsa-lib documentation in this crate and resolve them at run time, so older alsa-lib versions still load.
+
+## Crate setup
+Create `crates/audio/midi-alsa/` with `Cargo.toml` (inherit `version`, `edition`, `rust-version`, `repository`, `authors`, `publish` from the workspace; `[lints] workspace = true`), `[package.metadata.syrp] layer = "L3"` and `wp = "WP-2.2-14"`, an `AGENTS.md` following `docs/agents/crate-agents-template.md`, and `src/lib.rs`. Workspace members are globbed, so no root edit is needed. Dependencies: `syrp-device-api`, `syrp-midi`, `syrp-thread`, `syrp-error`, and the target-gated crates above (explicit versions; list them in `deps_added`).
+Licence: `license = "AGPL-3.0-only OR BUSL-1.1"`.
+
+## Rules that apply to every WP
+- Clean room: work only from this spec, the master plan (`docs/design/master-plan.md`) and public JUCE *documentation* for behaviour. Never fetch or recall JUCE source code.
+- Name every test after the behaviour it proves, prefixed with its id, for example `b3_try_push_fails_when_full`.
+- Run `cargo syrp wp show WP-2.2-14` first and `cargo syrp wp check WP-2.2-14` last. A PR is ready only when that command exits 0.
+- Shared files (workspace `Cargo.toml`, CI, `deny.toml`) are not yours. If you need a new third-party dependency in `[workspace.dependencies]`, declare it with an explicit version in your crate's own `Cargo.toml` and list it in the PR front matter `deps_added`; the adversarial verifier reviews it.

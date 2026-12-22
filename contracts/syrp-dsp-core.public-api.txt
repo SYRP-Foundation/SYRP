@@ -1,0 +1,478 @@
+pub mod syrp_dsp_core
+pub use syrp_dsp_core::Complex
+pub mod syrp_dsp_core::special
+pub fn syrp_dsp_core::special::asne(num_complex::Complex<f64>, f64) -> num_complex::Complex<f64>
+pub fn syrp_dsp_core::special::bessel_i0(f64) -> f64
+pub fn syrp_dsp_core::special::cde(num_complex::Complex<f64>, f64) -> num_complex::Complex<f64>
+pub fn syrp_dsp_core::special::elliptic_integral_k(f64) -> (f64, f64)
+pub fn syrp_dsp_core::special::sne(num_complex::Complex<f64>, f64) -> num_complex::Complex<f64>
+#[non_exhaustive] pub enum syrp_dsp_core::DspError
+#[non_exhaustive] pub syrp_dsp_core::DspError::CannotAllocate
+pub syrp_dsp_core::DspError::CannotAllocate::len: usize
+pub syrp_dsp_core::DspError::CannotAllocate::what: &'static str
+#[non_exhaustive] pub syrp_dsp_core::DspError::InvalidTable
+pub syrp_dsp_core::DspError::InvalidTable::num_points: usize
+pub syrp_dsp_core::DspError::MatrixShape
+#[non_exhaustive] pub syrp_dsp_core::DspError::OrderTooLarge
+pub syrp_dsp_core::DspError::OrderTooLarge::max: u32
+pub syrp_dsp_core::DspError::OrderTooLarge::order: u32
+impl syrp_dsp_core::DspError
+pub const fn syrp_dsp_core::DspError::cannot_allocate(&'static str, usize) -> Self
+impl core::error::Error for syrp_dsp_core::DspError
+impl core::fmt::Display for syrp_dsp_core::DspError
+pub fn syrp_dsp_core::DspError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_dsp_core::DspError
+pub fn syrp_dsp_core::DspError::code(&self) -> syrp_error::ErrorCode
+#[non_exhaustive] pub enum syrp_dsp_core::WindowingMethod
+pub syrp_dsp_core::WindowingMethod::Blackman
+pub syrp_dsp_core::WindowingMethod::BlackmanHarris
+pub syrp_dsp_core::WindowingMethod::FlatTop
+pub syrp_dsp_core::WindowingMethod::Hamming
+pub syrp_dsp_core::WindowingMethod::Hann
+pub syrp_dsp_core::WindowingMethod::Kaiser
+pub syrp_dsp_core::WindowingMethod::Rectangular
+pub syrp_dsp_core::WindowingMethod::Triangular
+pub struct syrp_dsp_core::DspSpec
+impl syrp_dsp_core::DspSpec
+pub fn syrp_dsp_core::DspSpec::channels(self) -> usize
+pub fn syrp_dsp_core::DspSpec::max_block_size(self) -> usize
+pub fn syrp_dsp_core::DspSpec::new(syrp_audio_api::config::ProcessConfig, usize) -> Self
+pub fn syrp_dsp_core::DspSpec::sample_rate(self) -> f64
+pub fn syrp_dsp_core::DspSpec::with_channels(self, usize) -> Self
+pub struct syrp_dsp_core::FastMathApproximations
+impl syrp_dsp_core::FastMathApproximations
+pub fn syrp_dsp_core::FastMathApproximations::cos<S: syrp_dsp_core::DspSample<Elementsyrp_dsp_core::DspFloat>>(S) -> S
+pub fn syrp_dsp_core::FastMathApproximations::cosh<S: syrp_dsp_core::DspSample<Elementsyrp_dsp_core::DspFloat>>(S) -> S
+pub fn syrp_dsp_core::FastMathApproximations::exp<S: syrp_dsp_core::DspSample<Elementsyrp_dsp_core::DspFloat>>(S) -> S
+pub fn syrp_dsp_core::FastMathApproximations::log_nplusone<S: syrp_dsp_core::DspSample<Elementsyrp_dsp_core::DspFloat>>(S) -> S
+pub fn syrp_dsp_core::FastMathApproximations::sin<S: syrp_dsp_core::DspSample<Elementsyrp_dsp_core::DspFloat>>(S) -> S
+pub fn syrp_dsp_core::FastMathApproximations::sinh<S: syrp_dsp_core::DspSample<Elementsyrp_dsp_core::DspFloat>>(S) -> S
+pub fn syrp_dsp_core::FastMathApproximations::tan<S: syrp_dsp_core::DspSample<Elementsyrp_dsp_core::DspFloat>>(S) -> S
+pub fn syrp_dsp_core::FastMathApproximations::tanh<S: syrp_dsp_core::DspSample<Elementsyrp_dsp_core::DspFloat>>(S) -> S
+pub struct syrp_dsp_core::Fft
+impl syrp_dsp_core::Fft
+pub const syrp_dsp_core::Fft::MAX_ORDER: u32
+pub fn syrp_dsp_core::Fft::new(u32) -> core::result::Result<Self, syrp_dsp_core::DspError>
+pub fn syrp_dsp_core::Fft::order(&self) -> u32
+pub fn syrp_dsp_core::Fft::perform(&mut self, &[num_complex::Complex<f32>], &mut [num_complex::Complex<f32>], bool)
+pub fn syrp_dsp_core::Fft::perform_frequency_only_forward_transform(&mut self, &mut [f32], bool)
+pub fn syrp_dsp_core::Fft::perform_real_only_forward_transform(&mut self, &mut [f32], bool)
+pub fn syrp_dsp_core::Fft::perform_real_only_inverse_transform(&mut self, &mut [f32])
+pub fn syrp_dsp_core::Fft::size(&self) -> usize
+impl core::fmt::Debug for syrp_dsp_core::Fft
+pub fn syrp_dsp_core::Fft::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct syrp_dsp_core::LogRampedValue<T>
+impl<T: syrp_dsp_core::DspFloat> syrp_dsp_core::LogRampedValue<T>
+pub fn syrp_dsp_core::LogRampedValue<T>::current_value(&self) -> T
+pub fn syrp_dsp_core::LogRampedValue<T>::is_smoothing(&self) -> bool
+pub fn syrp_dsp_core::LogRampedValue<T>::new(T) -> Self
+pub fn syrp_dsp_core::LogRampedValue<T>::next_value(&mut self) -> T
+pub fn syrp_dsp_core::LogRampedValue<T>::reset(&mut self, usize)
+pub fn syrp_dsp_core::LogRampedValue<T>::reset_seconds(&mut self, f64, f64)
+pub fn syrp_dsp_core::LogRampedValue<T>::set_current_and_target_value(&mut self, T)
+pub fn syrp_dsp_core::LogRampedValue<T>::set_log_parameters(&mut self, f64, bool)
+pub fn syrp_dsp_core::LogRampedValue<T>::set_target_value(&mut self, T)
+pub fn syrp_dsp_core::LogRampedValue<T>::skip(&mut self, usize)
+pub fn syrp_dsp_core::LogRampedValue<T>::target_value(&self) -> T
+impl<T: syrp_dsp_core::DspFloat> core::default::Default for syrp_dsp_core::LogRampedValue<T>
+pub fn syrp_dsp_core::LogRampedValue<T>::default() -> Self
+pub struct syrp_dsp_core::LookupTable<T>
+impl<T: syrp_dsp_core::DspFloat> syrp_dsp_core::LookupTable<T>
+pub fn syrp_dsp_core::LookupTable<T>::get<S: syrp_dsp_core::DspSample<Element = T>>(&self, S) -> S
+pub fn syrp_dsp_core::LookupTable<T>::get_unchecked<S: syrp_dsp_core::DspSample<Element = T>>(&self, S) -> S
+pub fn syrp_dsp_core::LookupTable<T>::initialise(&mut self, impl core::ops::function::FnMut(T) -> T, usize) -> core::result::Result<(), syrp_dsp_core::DspError>
+pub fn syrp_dsp_core::LookupTable<T>::new(impl core::ops::function::FnMut(T) -> T, usize) -> core::result::Result<Self, syrp_dsp_core::DspError>
+pub fn syrp_dsp_core::LookupTable<T>::num_points(&self) -> usize
+pub struct syrp_dsp_core::LookupTableTransform<T>
+impl<T: syrp_dsp_core::DspFloat> syrp_dsp_core::LookupTableTransform<T>
+pub fn syrp_dsp_core::LookupTableTransform<T>::calculate_max_relative_error(impl core::ops::function::FnMut(T) -> T, T, T, usize, usize) -> core::result::Result<T, syrp_dsp_core::DspError>
+pub fn syrp_dsp_core::LookupTableTransform<T>::initialise(&mut self, impl core::ops::function::FnMut(T) -> T, T, T, usize) -> core::result::Result<(), syrp_dsp_core::DspError>
+pub fn syrp_dsp_core::LookupTableTransform<T>::new(impl core::ops::function::FnMut(T) -> T, T, T, usize) -> core::result::Result<Self, syrp_dsp_core::DspError>
+pub fn syrp_dsp_core::LookupTableTransform<T>::process<S: syrp_dsp_core::DspSample<Element = T>>(&self, &[S], &mut [S])
+pub fn syrp_dsp_core::LookupTableTransform<T>::process_sample<S: syrp_dsp_core::DspSample<Element = T>>(&self, S) -> S
+pub fn syrp_dsp_core::LookupTableTransform<T>::process_sample_unchecked<S: syrp_dsp_core::DspSample<Element = T>>(&self, S) -> S
+pub fn syrp_dsp_core::LookupTableTransform<T>::process_unchecked<S: syrp_dsp_core::DspSample<Element = T>>(&self, &[S], &mut [S])
+pub struct syrp_dsp_core::Matrix<T>
+impl<T: syrp_dsp_core::DspFloat> syrp_dsp_core::Matrix<T>
+pub fn syrp_dsp_core::Matrix<T>::clear(&mut self)
+pub fn syrp_dsp_core::Matrix<T>::compare(&Self, &Self, T) -> bool
+pub fn syrp_dsp_core::Matrix<T>::data(&self) -> &[T]
+pub fn syrp_dsp_core::Matrix<T>::data_mut(&mut self) -> &mut [T]
+pub fn syrp_dsp_core::Matrix<T>::from_row_major(usize, usize, &[T]) -> core::result::Result<Self, syrp_dsp_core::DspError>
+pub fn syrp_dsp_core::Matrix<T>::hadamard(&Self, &Self) -> Self
+pub fn syrp_dsp_core::Matrix<T>::hankel(&[T], usize, usize) -> core::result::Result<Self, syrp_dsp_core::DspError>
+pub fn syrp_dsp_core::Matrix<T>::identity(usize) -> core::result::Result<Self, syrp_dsp_core::DspError>
+pub fn syrp_dsp_core::Matrix<T>::is_null_matrix(&self) -> bool
+pub fn syrp_dsp_core::Matrix<T>::is_one_column_vector(&self) -> bool
+pub fn syrp_dsp_core::Matrix<T>::is_one_row_vector(&self) -> bool
+pub fn syrp_dsp_core::Matrix<T>::is_square(&self) -> bool
+pub fn syrp_dsp_core::Matrix<T>::is_vector(&self) -> bool
+pub fn syrp_dsp_core::Matrix<T>::new(usize, usize) -> core::result::Result<Self, syrp_dsp_core::DspError>
+pub fn syrp_dsp_core::Matrix<T>::num_columns(&self) -> usize
+pub fn syrp_dsp_core::Matrix<T>::num_rows(&self) -> usize
+pub fn syrp_dsp_core::Matrix<T>::solve(&self, &mut Self) -> bool
+pub fn syrp_dsp_core::Matrix<T>::swap_columns(&mut self, usize, usize) -> &mut Self
+pub fn syrp_dsp_core::Matrix<T>::swap_rows(&mut self, usize, usize) -> &mut Self
+pub fn syrp_dsp_core::Matrix<T>::toeplitz(&[T], usize) -> core::result::Result<Self, syrp_dsp_core::DspError>
+pub fn syrp_dsp_core::Matrix<T>::transpose(&self) -> Self
+impl<T: syrp_dsp_core::DspFloat> core::ops::arith::Add for &syrp_dsp_core::Matrix<T>
+pub type &syrp_dsp_core::Matrix<T>::Output = syrp_dsp_core::Matrix<T>
+pub fn &syrp_dsp_core::Matrix<T>::add(self, Self) -> syrp_dsp_core::Matrix<T>
+impl<T: syrp_dsp_core::DspFloat> core::ops::arith::AddAssign<&syrp_dsp_core::Matrix<T>> for syrp_dsp_core::Matrix<T>
+pub fn syrp_dsp_core::Matrix<T>::add_assign(&mut self, &syrp_dsp_core::Matrix<T>)
+impl<T: syrp_dsp_core::DspFloat> core::ops::arith::Mul for &syrp_dsp_core::Matrix<T>
+pub type &syrp_dsp_core::Matrix<T>::Output = syrp_dsp_core::Matrix<T>
+pub fn &syrp_dsp_core::Matrix<T>::mul(self, Self) -> syrp_dsp_core::Matrix<T>
+impl<T: syrp_dsp_core::DspFloat> core::ops::arith::Mul<T> for &syrp_dsp_core::Matrix<T>
+pub type &syrp_dsp_core::Matrix<T>::Output = syrp_dsp_core::Matrix<T>
+pub fn &syrp_dsp_core::Matrix<T>::mul(self, T) -> syrp_dsp_core::Matrix<T>
+impl<T: syrp_dsp_core::DspFloat> core::ops::arith::MulAssign<T> for syrp_dsp_core::Matrix<T>
+pub fn syrp_dsp_core::Matrix<T>::mul_assign(&mut self, T)
+impl<T: syrp_dsp_core::DspFloat> core::ops::arith::Sub for &syrp_dsp_core::Matrix<T>
+pub type &syrp_dsp_core::Matrix<T>::Output = syrp_dsp_core::Matrix<T>
+pub fn &syrp_dsp_core::Matrix<T>::sub(self, Self) -> syrp_dsp_core::Matrix<T>
+impl<T: syrp_dsp_core::DspFloat> core::ops::arith::SubAssign<&syrp_dsp_core::Matrix<T>> for syrp_dsp_core::Matrix<T>
+pub fn syrp_dsp_core::Matrix<T>::sub_assign(&mut self, &syrp_dsp_core::Matrix<T>)
+impl<T> core::ops::index::Index<(usize, usize)> for syrp_dsp_core::Matrix<T>
+pub type syrp_dsp_core::Matrix<T>::Output = T
+pub fn syrp_dsp_core::Matrix<T>::index(&self, (usize, usize)) -> &T
+impl<T> core::ops::index::IndexMut<(usize, usize)> for syrp_dsp_core::Matrix<T>
+pub fn syrp_dsp_core::Matrix<T>::index_mut(&mut self, (usize, usize)) -> &mut T
+pub struct syrp_dsp_core::Phase<S>
+impl<S: syrp_dsp_core::DspSample<Elementsyrp_dsp_core::DspFloat>> syrp_dsp_core::Phase<S>
+pub fn syrp_dsp_core::Phase<S>::advance(&mut self, S) -> S
+pub fn syrp_dsp_core::Phase<S>::new() -> Self
+pub fn syrp_dsp_core::Phase<S>::reset(&mut self)
+pub fn syrp_dsp_core::Phase<S>::value(&self) -> S
+pub struct syrp_dsp_core::Polynomial<T>
+impl<T: syrp_dsp_core::DspFloat> syrp_dsp_core::Polynomial<T>
+pub fn syrp_dsp_core::Polynomial<T>::coefficients(&self) -> &[T]
+pub fn syrp_dsp_core::Polynomial<T>::evaluate<S: syrp_dsp_core::DspSample<Element = T>>(&self, S) -> S
+pub fn syrp_dsp_core::Polynomial<T>::new(&[T]) -> core::result::Result<Self, syrp_dsp_core::DspError>
+pub fn syrp_dsp_core::Polynomial<T>::order(&self) -> usize
+pub fn syrp_dsp_core::Polynomial<T>::product_with(&self, &Self) -> core::result::Result<Self, syrp_dsp_core::DspError>
+pub fn syrp_dsp_core::Polynomial<T>::sum_with(&self, &Self) -> core::result::Result<Self, syrp_dsp_core::DspError>
+pub fn syrp_dsp_core::Polynomial<T>::with_gain(&self, T) -> core::result::Result<Self, syrp_dsp_core::DspError>
+impl<T> core::ops::index::Index<usize> for syrp_dsp_core::Polynomial<T>
+pub type syrp_dsp_core::Polynomial<T>::Output = T
+pub fn syrp_dsp_core::Polynomial<T>::index(&self, usize) -> &T
+impl<T> core::ops::index::IndexMut<usize> for syrp_dsp_core::Polynomial<T>
+pub fn syrp_dsp_core::Polynomial<T>::index_mut(&mut self, usize) -> &mut T
+pub struct syrp_dsp_core::ProcessContext<'a, S: syrp_dsp_core::DspSample>
+impl<'a, S: syrp_dsp_core::DspSample> syrp_dsp_core::ProcessContext<'a, S>
+pub fn syrp_dsp_core::ProcessContext<'a, S>::as_replacing(&mut self) -> syrp_dsp_core::ProcessContext<'_, S>
+pub fn syrp_dsp_core::ProcessContext<'a, S>::copy_input_to_output(&mut self)
+pub fn syrp_dsp_core::ProcessContext<'a, S>::input_block(&self) -> syrp_audio_api::block::AudioBlock<'_, <S as syrp_simd::sample::Sample>::Element>
+pub fn syrp_dsp_core::ProcessContext<'a, S>::is_bypassed(&self) -> bool
+pub fn syrp_dsp_core::ProcessContext<'a, S>::non_replacing(syrp_audio_api::block::AudioBlock<'a, <S as syrp_simd::sample::Sample>::Element>, syrp_audio_api::block::AudioBlockMut<'a, <S as syrp_simd::sample::Sample>::Element>) -> Self
+pub fn syrp_dsp_core::ProcessContext<'a, S>::output_block(&mut self) -> syrp_audio_api::block::AudioBlockMut<'_, <S as syrp_simd::sample::Sample>::Element>
+pub fn syrp_dsp_core::ProcessContext<'a, S>::replacing(syrp_audio_api::block::AudioBlockMut<'a, <S as syrp_simd::sample::Sample>::Element>) -> Self
+pub fn syrp_dsp_core::ProcessContext<'a, S>::separate_blocks(&mut self) -> core::option::Option<(syrp_audio_api::block::AudioBlock<'_, <S as syrp_simd::sample::Sample>::Element>, syrp_audio_api::block::AudioBlockMut<'_, <S as syrp_simd::sample::Sample>::Element>)>
+pub fn syrp_dsp_core::ProcessContext<'a, S>::set_bypassed(&mut self, bool)
+pub fn syrp_dsp_core::ProcessContext<'a, S>::uses_separate_input_and_output_blocks(&self) -> bool
+impl<S: syrp_dsp_core::DspSample> core::fmt::Debug for syrp_dsp_core::ProcessContext<'_, S>
+pub fn syrp_dsp_core::ProcessContext<'_, S>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct syrp_dsp_core::ProcessorChain<T>
+impl<T> syrp_dsp_core::ProcessorChain<T>
+pub fn syrp_dsp_core::ProcessorChain<T>::get<const N: usize>(&self) -> &<T as syrp_dsp_core::ChainIndex>::Processor where T: syrp_dsp_core::ChainIndex<N>
+pub fn syrp_dsp_core::ProcessorChain<T>::get_mut<const N: usize>(&mut self) -> &mut <T as syrp_dsp_core::ChainIndex>::Processor where T: syrp_dsp_core::ChainIndex<N>
+pub fn syrp_dsp_core::ProcessorChain<T>::into_inner(self) -> T
+pub fn syrp_dsp_core::ProcessorChain<T>::is_bypassed<const N: usize>(&self) -> bool where T: syrp_dsp_core::ChainIndex<N>
+pub fn syrp_dsp_core::ProcessorChain<T>::new(T) -> Self
+pub fn syrp_dsp_core::ProcessorChain<T>::processors(&self) -> &T
+pub fn syrp_dsp_core::ProcessorChain<T>::processors_mut(&mut self) -> &mut T
+pub fn syrp_dsp_core::ProcessorChain<T>::set_bypassed<const N: usize>(&mut self, bool) where T: syrp_dsp_core::ChainIndex<N>
+impl<S: syrp_dsp_core::DspSample, T: syrp_dsp_core::ChainProcessors<S>> syrp_dsp_core::DspProcessor<S> for syrp_dsp_core::ProcessorChain<T>
+pub fn syrp_dsp_core::ProcessorChain<T>::prepare(&mut self, &syrp_dsp_core::DspSpec) -> core::result::Result<(), syrp_dsp_core::DspError>
+pub fn syrp_dsp_core::ProcessorChain<T>::process(&mut self, &mut syrp_dsp_core::ProcessContext<'_, S>)
+pub fn syrp_dsp_core::ProcessorChain<T>::reset(&mut self)
+pub struct syrp_dsp_core::ProcessorDuplicator<P: syrp_dsp_core::LaneProcessor<St>, St>
+impl<P: syrp_dsp_core::LaneProcessor<St>, St> syrp_dsp_core::ProcessorDuplicator<P, St>
+pub fn syrp_dsp_core::ProcessorDuplicator<P, St>::new(St, impl core::ops::function::FnMut() -> P + core::marker::Send + 'static) -> Self
+pub fn syrp_dsp_core::ProcessorDuplicator<P, St>::processors(&self) -> &[P]
+pub fn syrp_dsp_core::ProcessorDuplicator<P, St>::processors_mut(&mut self) -> &mut [P]
+pub fn syrp_dsp_core::ProcessorDuplicator<P, St>::state(&self) -> &St
+pub fn syrp_dsp_core::ProcessorDuplicator<P, St>::state_mut(&mut self) -> &mut St
+impl<P, St> syrp_dsp_core::DspProcessor<<<P as syrp_dsp_core::LaneProcessor<St>>::Lanes as syrp_simd::sample::Sample>::Element> for syrp_dsp_core::ProcessorDuplicator<P, St> where P: syrp_dsp_core::LaneProcessor<St>, St: core::marker::Send, <<P as syrp_dsp_core::LaneProcessor<St>>::Lanes as syrp_simd::sample::Sample>::Element: syrp_dsp_core::DspSample
+pub fn syrp_dsp_core::ProcessorDuplicator<P, St>::prepare(&mut self, &syrp_dsp_core::DspSpec) -> core::result::Result<(), syrp_dsp_core::DspError>
+pub fn syrp_dsp_core::ProcessorDuplicator<P, St>::process(&mut self, &mut syrp_dsp_core::ProcessContext<'_, <<P as syrp_dsp_core::LaneProcessor<St>>::Lanes as syrp_simd::sample::Sample>::Element>)
+pub fn syrp_dsp_core::ProcessorDuplicator<P, St>::reset(&mut self)
+impl<P: syrp_dsp_core::LaneProcessor<St>, St: core::fmt::Debug> core::fmt::Debug for syrp_dsp_core::ProcessorDuplicator<P, St>
+pub fn syrp_dsp_core::ProcessorDuplicator<P, St>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct syrp_dsp_core::ProcessorWrapper<P, F>
+impl<P, F> syrp_dsp_core::ProcessorWrapper<P, F>
+pub fn syrp_dsp_core::ProcessorWrapper<P, F>::get(&self) -> &P
+pub fn syrp_dsp_core::ProcessorWrapper<P, F>::get_mut(&mut self) -> &mut P
+pub fn syrp_dsp_core::ProcessorWrapper<P, F>::into_inner(self) -> P
+pub fn syrp_dsp_core::ProcessorWrapper<P, F>::new<S>(P, F) -> Self where S: syrp_dsp_core::DspSample, F: core::ops::function::FnMut(&mut P, &mut syrp_dsp_core::ProcessContext<'_, S>) + core::marker::Send
+pub fn syrp_dsp_core::ProcessorWrapper<P, F>::with_prepare(self, fn(&mut P, &syrp_dsp_core::DspSpec) -> core::result::Result<(), syrp_dsp_core::DspError>) -> Self
+pub fn syrp_dsp_core::ProcessorWrapper<P, F>::with_reset(self, fn(&mut P)) -> Self
+impl<P: core::fmt::Debug, F> core::fmt::Debug for syrp_dsp_core::ProcessorWrapper<P, F>
+pub fn syrp_dsp_core::ProcessorWrapper<P, F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<S, P, F> syrp_dsp_core::DspProcessor<S> for syrp_dsp_core::ProcessorWrapper<P, F> where S: syrp_dsp_core::DspSample, P: core::marker::Send, F: core::ops::function::FnMut(&mut P, &mut syrp_dsp_core::ProcessContext<'_, S>) + core::marker::Send
+pub fn syrp_dsp_core::ProcessorWrapper<P, F>::prepare(&mut self, &syrp_dsp_core::DspSpec) -> core::result::Result<(), syrp_dsp_core::DspError>
+pub fn syrp_dsp_core::ProcessorWrapper<P, F>::process(&mut self, &mut syrp_dsp_core::ProcessContext<'_, S>)
+pub fn syrp_dsp_core::ProcessorWrapper<P, F>::reset(&mut self)
+pub struct syrp_dsp_core::WindowingFunction<T>
+impl<T: syrp_dsp_core::DspFloat> syrp_dsp_core::WindowingFunction<T>
+pub fn syrp_dsp_core::WindowingFunction<T>::fill_windowing_tables(&mut self, usize, syrp_dsp_core::WindowingMethod, bool, T) -> core::result::Result<(), syrp_dsp_core::DspError>
+pub fn syrp_dsp_core::WindowingFunction<T>::fill_windowing_tables_into(&mut [T], syrp_dsp_core::WindowingMethod, bool, T)
+pub fn syrp_dsp_core::WindowingFunction<T>::multiply_with_windowing_table(&self, &mut [T])
+pub fn syrp_dsp_core::WindowingFunction<T>::new(usize, syrp_dsp_core::WindowingMethod, bool, T) -> core::result::Result<Self, syrp_dsp_core::DspError>
+pub fn syrp_dsp_core::WindowingFunction<T>::size(&self) -> usize
+pub fn syrp_dsp_core::WindowingFunction<T>::table(&self) -> &[T]
+pub trait syrp_dsp_core::ChainIndex<const N: usize>
+pub type syrp_dsp_core::ChainIndex::Processor
+pub fn syrp_dsp_core::ChainIndex::get(&self) -> &Self::Processor
+pub fn syrp_dsp_core::ChainIndex::get_mut(&mut self) -> &mut Self::Processor
+impl<A, B, C, D, E, F, G, H> syrp_dsp_core::ChainIndex<0> for (A, B, C, D, E, F, G, H)
+pub type (A, B, C, D, E, F, G, H)::Processor = A
+pub fn (A, B, C, D, E, F, G, H)::get(&self) -> &A
+pub fn (A, B, C, D, E, F, G, H)::get_mut(&mut self) -> &mut A
+impl<A, B, C, D, E, F, G, H> syrp_dsp_core::ChainIndex<1> for (A, B, C, D, E, F, G, H)
+pub type (A, B, C, D, E, F, G, H)::Processor = B
+pub fn (A, B, C, D, E, F, G, H)::get(&self) -> &B
+pub fn (A, B, C, D, E, F, G, H)::get_mut(&mut self) -> &mut B
+impl<A, B, C, D, E, F, G, H> syrp_dsp_core::ChainIndex<2> for (A, B, C, D, E, F, G, H)
+pub type (A, B, C, D, E, F, G, H)::Processor = C
+pub fn (A, B, C, D, E, F, G, H)::get(&self) -> &C
+pub fn (A, B, C, D, E, F, G, H)::get_mut(&mut self) -> &mut C
+impl<A, B, C, D, E, F, G, H> syrp_dsp_core::ChainIndex<3> for (A, B, C, D, E, F, G, H)
+pub type (A, B, C, D, E, F, G, H)::Processor = D
+pub fn (A, B, C, D, E, F, G, H)::get(&self) -> &D
+pub fn (A, B, C, D, E, F, G, H)::get_mut(&mut self) -> &mut D
+impl<A, B, C, D, E, F, G, H> syrp_dsp_core::ChainIndex<4> for (A, B, C, D, E, F, G, H)
+pub type (A, B, C, D, E, F, G, H)::Processor = E
+pub fn (A, B, C, D, E, F, G, H)::get(&self) -> &E
+pub fn (A, B, C, D, E, F, G, H)::get_mut(&mut self) -> &mut E
+impl<A, B, C, D, E, F, G, H> syrp_dsp_core::ChainIndex<5> for (A, B, C, D, E, F, G, H)
+pub type (A, B, C, D, E, F, G, H)::Processor = F
+pub fn (A, B, C, D, E, F, G, H)::get(&self) -> &F
+pub fn (A, B, C, D, E, F, G, H)::get_mut(&mut self) -> &mut F
+impl<A, B, C, D, E, F, G, H> syrp_dsp_core::ChainIndex<6> for (A, B, C, D, E, F, G, H)
+pub type (A, B, C, D, E, F, G, H)::Processor = G
+pub fn (A, B, C, D, E, F, G, H)::get(&self) -> &G
+pub fn (A, B, C, D, E, F, G, H)::get_mut(&mut self) -> &mut G
+impl<A, B, C, D, E, F, G, H> syrp_dsp_core::ChainIndex<7> for (A, B, C, D, E, F, G, H)
+pub type (A, B, C, D, E, F, G, H)::Processor = H
+pub fn (A, B, C, D, E, F, G, H)::get(&self) -> &H
+pub fn (A, B, C, D, E, F, G, H)::get_mut(&mut self) -> &mut H
+impl<A, B, C, D, E, F, G> syrp_dsp_core::ChainIndex<0> for (A, B, C, D, E, F, G)
+pub type (A, B, C, D, E, F, G)::Processor = A
+pub fn (A, B, C, D, E, F, G)::get(&self) -> &A
+pub fn (A, B, C, D, E, F, G)::get_mut(&mut self) -> &mut A
+impl<A, B, C, D, E, F, G> syrp_dsp_core::ChainIndex<1> for (A, B, C, D, E, F, G)
+pub type (A, B, C, D, E, F, G)::Processor = B
+pub fn (A, B, C, D, E, F, G)::get(&self) -> &B
+pub fn (A, B, C, D, E, F, G)::get_mut(&mut self) -> &mut B
+impl<A, B, C, D, E, F, G> syrp_dsp_core::ChainIndex<2> for (A, B, C, D, E, F, G)
+pub type (A, B, C, D, E, F, G)::Processor = C
+pub fn (A, B, C, D, E, F, G)::get(&self) -> &C
+pub fn (A, B, C, D, E, F, G)::get_mut(&mut self) -> &mut C
+impl<A, B, C, D, E, F, G> syrp_dsp_core::ChainIndex<3> for (A, B, C, D, E, F, G)
+pub type (A, B, C, D, E, F, G)::Processor = D
+pub fn (A, B, C, D, E, F, G)::get(&self) -> &D
+pub fn (A, B, C, D, E, F, G)::get_mut(&mut self) -> &mut D
+impl<A, B, C, D, E, F, G> syrp_dsp_core::ChainIndex<4> for (A, B, C, D, E, F, G)
+pub type (A, B, C, D, E, F, G)::Processor = E
+pub fn (A, B, C, D, E, F, G)::get(&self) -> &E
+pub fn (A, B, C, D, E, F, G)::get_mut(&mut self) -> &mut E
+impl<A, B, C, D, E, F, G> syrp_dsp_core::ChainIndex<5> for (A, B, C, D, E, F, G)
+pub type (A, B, C, D, E, F, G)::Processor = F
+pub fn (A, B, C, D, E, F, G)::get(&self) -> &F
+pub fn (A, B, C, D, E, F, G)::get_mut(&mut self) -> &mut F
+impl<A, B, C, D, E, F, G> syrp_dsp_core::ChainIndex<6> for (A, B, C, D, E, F, G)
+pub type (A, B, C, D, E, F, G)::Processor = G
+pub fn (A, B, C, D, E, F, G)::get(&self) -> &G
+pub fn (A, B, C, D, E, F, G)::get_mut(&mut self) -> &mut G
+impl<A, B, C, D, E, F> syrp_dsp_core::ChainIndex<0> for (A, B, C, D, E, F)
+pub type (A, B, C, D, E, F)::Processor = A
+pub fn (A, B, C, D, E, F)::get(&self) -> &A
+pub fn (A, B, C, D, E, F)::get_mut(&mut self) -> &mut A
+impl<A, B, C, D, E, F> syrp_dsp_core::ChainIndex<1> for (A, B, C, D, E, F)
+pub type (A, B, C, D, E, F)::Processor = B
+pub fn (A, B, C, D, E, F)::get(&self) -> &B
+pub fn (A, B, C, D, E, F)::get_mut(&mut self) -> &mut B
+impl<A, B, C, D, E, F> syrp_dsp_core::ChainIndex<2> for (A, B, C, D, E, F)
+pub type (A, B, C, D, E, F)::Processor = C
+pub fn (A, B, C, D, E, F)::get(&self) -> &C
+pub fn (A, B, C, D, E, F)::get_mut(&mut self) -> &mut C
+impl<A, B, C, D, E, F> syrp_dsp_core::ChainIndex<3> for (A, B, C, D, E, F)
+pub type (A, B, C, D, E, F)::Processor = D
+pub fn (A, B, C, D, E, F)::get(&self) -> &D
+pub fn (A, B, C, D, E, F)::get_mut(&mut self) -> &mut D
+impl<A, B, C, D, E, F> syrp_dsp_core::ChainIndex<4> for (A, B, C, D, E, F)
+pub type (A, B, C, D, E, F)::Processor = E
+pub fn (A, B, C, D, E, F)::get(&self) -> &E
+pub fn (A, B, C, D, E, F)::get_mut(&mut self) -> &mut E
+impl<A, B, C, D, E, F> syrp_dsp_core::ChainIndex<5> for (A, B, C, D, E, F)
+pub type (A, B, C, D, E, F)::Processor = F
+pub fn (A, B, C, D, E, F)::get(&self) -> &F
+pub fn (A, B, C, D, E, F)::get_mut(&mut self) -> &mut F
+impl<A, B, C, D, E> syrp_dsp_core::ChainIndex<0> for (A, B, C, D, E)
+pub type (A, B, C, D, E)::Processor = A
+pub fn (A, B, C, D, E)::get(&self) -> &A
+pub fn (A, B, C, D, E)::get_mut(&mut self) -> &mut A
+impl<A, B, C, D, E> syrp_dsp_core::ChainIndex<1> for (A, B, C, D, E)
+pub type (A, B, C, D, E)::Processor = B
+pub fn (A, B, C, D, E)::get(&self) -> &B
+pub fn (A, B, C, D, E)::get_mut(&mut self) -> &mut B
+impl<A, B, C, D, E> syrp_dsp_core::ChainIndex<2> for (A, B, C, D, E)
+pub type (A, B, C, D, E)::Processor = C
+pub fn (A, B, C, D, E)::get(&self) -> &C
+pub fn (A, B, C, D, E)::get_mut(&mut self) -> &mut C
+impl<A, B, C, D, E> syrp_dsp_core::ChainIndex<3> for (A, B, C, D, E)
+pub type (A, B, C, D, E)::Processor = D
+pub fn (A, B, C, D, E)::get(&self) -> &D
+pub fn (A, B, C, D, E)::get_mut(&mut self) -> &mut D
+impl<A, B, C, D, E> syrp_dsp_core::ChainIndex<4> for (A, B, C, D, E)
+pub type (A, B, C, D, E)::Processor = E
+pub fn (A, B, C, D, E)::get(&self) -> &E
+pub fn (A, B, C, D, E)::get_mut(&mut self) -> &mut E
+impl<A, B, C, D> syrp_dsp_core::ChainIndex<0> for (A, B, C, D)
+pub type (A, B, C, D)::Processor = A
+pub fn (A, B, C, D)::get(&self) -> &A
+pub fn (A, B, C, D)::get_mut(&mut self) -> &mut A
+impl<A, B, C, D> syrp_dsp_core::ChainIndex<1> for (A, B, C, D)
+pub type (A, B, C, D)::Processor = B
+pub fn (A, B, C, D)::get(&self) -> &B
+pub fn (A, B, C, D)::get_mut(&mut self) -> &mut B
+impl<A, B, C, D> syrp_dsp_core::ChainIndex<2> for (A, B, C, D)
+pub type (A, B, C, D)::Processor = C
+pub fn (A, B, C, D)::get(&self) -> &C
+pub fn (A, B, C, D)::get_mut(&mut self) -> &mut C
+impl<A, B, C, D> syrp_dsp_core::ChainIndex<3> for (A, B, C, D)
+pub type (A, B, C, D)::Processor = D
+pub fn (A, B, C, D)::get(&self) -> &D
+pub fn (A, B, C, D)::get_mut(&mut self) -> &mut D
+impl<A, B, C> syrp_dsp_core::ChainIndex<0> for (A, B, C)
+pub type (A, B, C)::Processor = A
+pub fn (A, B, C)::get(&self) -> &A
+pub fn (A, B, C)::get_mut(&mut self) -> &mut A
+impl<A, B, C> syrp_dsp_core::ChainIndex<1> for (A, B, C)
+pub type (A, B, C)::Processor = B
+pub fn (A, B, C)::get(&self) -> &B
+pub fn (A, B, C)::get_mut(&mut self) -> &mut B
+impl<A, B, C> syrp_dsp_core::ChainIndex<2> for (A, B, C)
+pub type (A, B, C)::Processor = C
+pub fn (A, B, C)::get(&self) -> &C
+pub fn (A, B, C)::get_mut(&mut self) -> &mut C
+impl<A, B> syrp_dsp_core::ChainIndex<0> for (A, B)
+pub type (A, B)::Processor = A
+pub fn (A, B)::get(&self) -> &A
+pub fn (A, B)::get_mut(&mut self) -> &mut A
+impl<A, B> syrp_dsp_core::ChainIndex<1> for (A, B)
+pub type (A, B)::Processor = B
+pub fn (A, B)::get(&self) -> &B
+pub fn (A, B)::get_mut(&mut self) -> &mut B
+impl<A> syrp_dsp_core::ChainIndex<0> for (A)
+pub type (A)::Processor = A
+pub fn (A)::get(&self) -> &A
+pub fn (A)::get_mut(&mut self) -> &mut A
+pub trait syrp_dsp_core::ChainProcessors<S: syrp_dsp_core::DspSample>: core::marker::Send
+pub const syrp_dsp_core::ChainProcessors::LEN: usize
+pub fn syrp_dsp_core::ChainProcessors::prepare_all(&mut self, &syrp_dsp_core::DspSpec) -> core::result::Result<(), syrp_dsp_core::DspError>
+pub fn syrp_dsp_core::ChainProcessors::process_all(&mut self, &mut syrp_dsp_core::ProcessContext<'_, S>, u8)
+pub fn syrp_dsp_core::ChainProcessors::reset_all(&mut self)
+impl<S: syrp_dsp_core::DspSample, A: syrp_dsp_core::DspProcessor<S>, B: syrp_dsp_core::DspProcessor<S>, C: syrp_dsp_core::DspProcessor<S>, D: syrp_dsp_core::DspProcessor<S>, E: syrp_dsp_core::DspProcessor<S>, F: syrp_dsp_core::DspProcessor<S>, G: syrp_dsp_core::DspProcessor<S>, H: syrp_dsp_core::DspProcessor<S>> syrp_dsp_core::ChainProcessors<S> for (A, B, C, D, E, F, G, H)
+pub const (A, B, C, D, E, F, G, H)::LEN: usize
+pub fn (A, B, C, D, E, F, G, H)::prepare_all(&mut self, &syrp_dsp_core::DspSpec) -> core::result::Result<(), syrp_dsp_core::DspError>
+pub fn (A, B, C, D, E, F, G, H)::process_all(&mut self, &mut syrp_dsp_core::ProcessContext<'_, S>, u8)
+pub fn (A, B, C, D, E, F, G, H)::reset_all(&mut self)
+impl<S: syrp_dsp_core::DspSample, A: syrp_dsp_core::DspProcessor<S>, B: syrp_dsp_core::DspProcessor<S>, C: syrp_dsp_core::DspProcessor<S>, D: syrp_dsp_core::DspProcessor<S>, E: syrp_dsp_core::DspProcessor<S>, F: syrp_dsp_core::DspProcessor<S>, G: syrp_dsp_core::DspProcessor<S>> syrp_dsp_core::ChainProcessors<S> for (A, B, C, D, E, F, G)
+pub const (A, B, C, D, E, F, G)::LEN: usize
+pub fn (A, B, C, D, E, F, G)::prepare_all(&mut self, &syrp_dsp_core::DspSpec) -> core::result::Result<(), syrp_dsp_core::DspError>
+pub fn (A, B, C, D, E, F, G)::process_all(&mut self, &mut syrp_dsp_core::ProcessContext<'_, S>, u8)
+pub fn (A, B, C, D, E, F, G)::reset_all(&mut self)
+impl<S: syrp_dsp_core::DspSample, A: syrp_dsp_core::DspProcessor<S>, B: syrp_dsp_core::DspProcessor<S>, C: syrp_dsp_core::DspProcessor<S>, D: syrp_dsp_core::DspProcessor<S>, E: syrp_dsp_core::DspProcessor<S>, F: syrp_dsp_core::DspProcessor<S>> syrp_dsp_core::ChainProcessors<S> for (A, B, C, D, E, F)
+pub const (A, B, C, D, E, F)::LEN: usize
+pub fn (A, B, C, D, E, F)::prepare_all(&mut self, &syrp_dsp_core::DspSpec) -> core::result::Result<(), syrp_dsp_core::DspError>
+pub fn (A, B, C, D, E, F)::process_all(&mut self, &mut syrp_dsp_core::ProcessContext<'_, S>, u8)
+pub fn (A, B, C, D, E, F)::reset_all(&mut self)
+impl<S: syrp_dsp_core::DspSample, A: syrp_dsp_core::DspProcessor<S>, B: syrp_dsp_core::DspProcessor<S>, C: syrp_dsp_core::DspProcessor<S>, D: syrp_dsp_core::DspProcessor<S>, E: syrp_dsp_core::DspProcessor<S>> syrp_dsp_core::ChainProcessors<S> for (A, B, C, D, E)
+pub const (A, B, C, D, E)::LEN: usize
+pub fn (A, B, C, D, E)::prepare_all(&mut self, &syrp_dsp_core::DspSpec) -> core::result::Result<(), syrp_dsp_core::DspError>
+pub fn (A, B, C, D, E)::process_all(&mut self, &mut syrp_dsp_core::ProcessContext<'_, S>, u8)
+pub fn (A, B, C, D, E)::reset_all(&mut self)
+impl<S: syrp_dsp_core::DspSample, A: syrp_dsp_core::DspProcessor<S>, B: syrp_dsp_core::DspProcessor<S>, C: syrp_dsp_core::DspProcessor<S>, D: syrp_dsp_core::DspProcessor<S>> syrp_dsp_core::ChainProcessors<S> for (A, B, C, D)
+pub const (A, B, C, D)::LEN: usize
+pub fn (A, B, C, D)::prepare_all(&mut self, &syrp_dsp_core::DspSpec) -> core::result::Result<(), syrp_dsp_core::DspError>
+pub fn (A, B, C, D)::process_all(&mut self, &mut syrp_dsp_core::ProcessContext<'_, S>, u8)
+pub fn (A, B, C, D)::reset_all(&mut self)
+impl<S: syrp_dsp_core::DspSample, A: syrp_dsp_core::DspProcessor<S>, B: syrp_dsp_core::DspProcessor<S>, C: syrp_dsp_core::DspProcessor<S>> syrp_dsp_core::ChainProcessors<S> for (A, B, C)
+pub const (A, B, C)::LEN: usize
+pub fn (A, B, C)::prepare_all(&mut self, &syrp_dsp_core::DspSpec) -> core::result::Result<(), syrp_dsp_core::DspError>
+pub fn (A, B, C)::process_all(&mut self, &mut syrp_dsp_core::ProcessContext<'_, S>, u8)
+pub fn (A, B, C)::reset_all(&mut self)
+impl<S: syrp_dsp_core::DspSample, A: syrp_dsp_core::DspProcessor<S>, B: syrp_dsp_core::DspProcessor<S>> syrp_dsp_core::ChainProcessors<S> for (A, B)
+pub const (A, B)::LEN: usize
+pub fn (A, B)::prepare_all(&mut self, &syrp_dsp_core::DspSpec) -> core::result::Result<(), syrp_dsp_core::DspError>
+pub fn (A, B)::process_all(&mut self, &mut syrp_dsp_core::ProcessContext<'_, S>, u8)
+pub fn (A, B)::reset_all(&mut self)
+impl<S: syrp_dsp_core::DspSample, A: syrp_dsp_core::DspProcessor<S>> syrp_dsp_core::ChainProcessors<S> for (A)
+pub const (A)::LEN: usize
+pub fn (A)::prepare_all(&mut self, &syrp_dsp_core::DspSpec) -> core::result::Result<(), syrp_dsp_core::DspError>
+pub fn (A)::process_all(&mut self, &mut syrp_dsp_core::ProcessContext<'_, S>, u8)
+pub fn (A)::reset_all(&mut self)
+pub trait syrp_dsp_core::DspFloat: syrp_dsp_core::DspSample<Element = Self> + core::cmp::PartialOrd
+pub fn syrp_dsp_core::DspFloat::from_f64(f64) -> Self
+pub fn syrp_dsp_core::DspFloat::to_f64(self) -> f64
+impl syrp_dsp_core::DspFloat for f32
+pub fn f32::from_f64(f64) -> Self
+pub fn f32::to_f64(self) -> f64
+impl syrp_dsp_core::DspFloat for f64
+pub fn f64::from_f64(f64) -> Self
+pub fn f64::to_f64(self) -> f64
+pub trait syrp_dsp_core::DspProcessor<S: syrp_dsp_core::DspSample>: core::marker::Send
+pub fn syrp_dsp_core::DspProcessor::prepare(&mut self, &syrp_dsp_core::DspSpec) -> core::result::Result<(), syrp_dsp_core::DspError>
+pub fn syrp_dsp_core::DspProcessor::process(&mut self, &mut syrp_dsp_core::ProcessContext<'_, S>)
+pub fn syrp_dsp_core::DspProcessor::reset(&mut self)
+impl<P, St> syrp_dsp_core::DspProcessor<<<P as syrp_dsp_core::LaneProcessor<St>>::Lanes as syrp_simd::sample::Sample>::Element> for syrp_dsp_core::ProcessorDuplicator<P, St> where P: syrp_dsp_core::LaneProcessor<St>, St: core::marker::Send, <<P as syrp_dsp_core::LaneProcessor<St>>::Lanes as syrp_simd::sample::Sample>::Element: syrp_dsp_core::DspSample
+pub fn syrp_dsp_core::ProcessorDuplicator<P, St>::prepare(&mut self, &syrp_dsp_core::DspSpec) -> core::result::Result<(), syrp_dsp_core::DspError>
+pub fn syrp_dsp_core::ProcessorDuplicator<P, St>::process(&mut self, &mut syrp_dsp_core::ProcessContext<'_, <<P as syrp_dsp_core::LaneProcessor<St>>::Lanes as syrp_simd::sample::Sample>::Element>)
+pub fn syrp_dsp_core::ProcessorDuplicator<P, St>::reset(&mut self)
+impl<S, P, F> syrp_dsp_core::DspProcessor<S> for syrp_dsp_core::ProcessorWrapper<P, F> where S: syrp_dsp_core::DspSample, P: core::marker::Send, F: core::ops::function::FnMut(&mut P, &mut syrp_dsp_core::ProcessContext<'_, S>) + core::marker::Send
+pub fn syrp_dsp_core::ProcessorWrapper<P, F>::prepare(&mut self, &syrp_dsp_core::DspSpec) -> core::result::Result<(), syrp_dsp_core::DspError>
+pub fn syrp_dsp_core::ProcessorWrapper<P, F>::process(&mut self, &mut syrp_dsp_core::ProcessContext<'_, S>)
+pub fn syrp_dsp_core::ProcessorWrapper<P, F>::reset(&mut self)
+impl<S: syrp_dsp_core::DspSample, P: syrp_dsp_core::DspProcessor<S> + ?core::marker::Sized> syrp_dsp_core::DspProcessor<S> for alloc::boxed::Box<P>
+pub fn alloc::boxed::Box<P>::prepare(&mut self, &syrp_dsp_core::DspSpec) -> core::result::Result<(), syrp_dsp_core::DspError>
+pub fn alloc::boxed::Box<P>::process(&mut self, &mut syrp_dsp_core::ProcessContext<'_, S>)
+pub fn alloc::boxed::Box<P>::reset(&mut self)
+impl<S: syrp_dsp_core::DspSample, T: syrp_dsp_core::ChainProcessors<S>> syrp_dsp_core::DspProcessor<S> for syrp_dsp_core::ProcessorChain<T>
+pub fn syrp_dsp_core::ProcessorChain<T>::prepare(&mut self, &syrp_dsp_core::DspSpec) -> core::result::Result<(), syrp_dsp_core::DspError>
+pub fn syrp_dsp_core::ProcessorChain<T>::process(&mut self, &mut syrp_dsp_core::ProcessContext<'_, S>)
+pub fn syrp_dsp_core::ProcessorChain<T>::reset(&mut self)
+pub trait syrp_dsp_core::DspSample: syrp_simd::sample::Sample<Elementsyrp_audio_api::block::AudioSample> + syrp_dsp_core::sample::sealed::Sealed
+pub fn syrp_dsp_core::DspSample::extract(self, usize) -> Self::Element
+pub fn syrp_dsp_core::DspSample::from_fn(impl core::ops::function::FnMut(usize) -> Self::Element) -> Self
+pub fn syrp_dsp_core::DspSample::scalar_slice_mut(&mut [Self::Element]) -> core::option::Option<&mut [Self]>
+impl syrp_dsp_core::DspSample for f32
+pub fn f32::extract(self, usize) -> f32
+pub fn f32::from_fn(impl core::ops::function::FnMut(usize) -> f32) -> Self
+pub fn f32::scalar_slice_mut(&mut [f32]) -> core::option::Option<&mut [f32]>
+impl syrp_dsp_core::DspSample for f64
+pub fn f64::extract(self, usize) -> f64
+pub fn f64::from_fn(impl core::ops::function::FnMut(usize) -> f64) -> Self
+pub fn f64::scalar_slice_mut(&mut [f64]) -> core::option::Option<&mut [f64]>
+impl syrp_dsp_core::DspSample for syrp_simd::sample::F32x4
+pub fn syrp_simd::sample::F32x4::extract(self, usize) -> Self::Element
+pub fn syrp_simd::sample::F32x4::from_fn(impl core::ops::function::FnMut(usize) -> Self::Element) -> Self
+pub fn syrp_simd::sample::F32x4::scalar_slice_mut(&mut [Self::Element]) -> core::option::Option<&mut [Self]>
+impl syrp_dsp_core::DspSample for syrp_simd::sample::F32x8
+pub fn syrp_simd::sample::F32x8::extract(self, usize) -> Self::Element
+pub fn syrp_simd::sample::F32x8::from_fn(impl core::ops::function::FnMut(usize) -> Self::Element) -> Self
+pub fn syrp_simd::sample::F32x8::scalar_slice_mut(&mut [Self::Element]) -> core::option::Option<&mut [Self]>
+impl syrp_dsp_core::DspSample for syrp_simd::sample::F64x2
+pub fn syrp_simd::sample::F64x2::extract(self, usize) -> Self::Element
+pub fn syrp_simd::sample::F64x2::from_fn(impl core::ops::function::FnMut(usize) -> Self::Element) -> Self
+pub fn syrp_simd::sample::F64x2::scalar_slice_mut(&mut [Self::Element]) -> core::option::Option<&mut [Self]>
+impl syrp_dsp_core::DspSample for syrp_simd::sample::F64x4
+pub fn syrp_simd::sample::F64x4::extract(self, usize) -> Self::Element
+pub fn syrp_simd::sample::F64x4::from_fn(impl core::ops::function::FnMut(usize) -> Self::Element) -> Self
+pub fn syrp_simd::sample::F64x4::scalar_slice_mut(&mut [Self::Element]) -> core::option::Option<&mut [Self]>
+pub trait syrp_dsp_core::LaneProcessor<St>: core::marker::Send
+pub type syrp_dsp_core::LaneProcessor::Lanes: syrp_dsp_core::DspSample
+pub fn syrp_dsp_core::LaneProcessor::prepare(&mut self, &syrp_dsp_core::DspSpec, &St) -> core::result::Result<(), syrp_dsp_core::DspError>
+pub fn syrp_dsp_core::LaneProcessor::process_lanes(&mut self, &St, &mut [Self::Lanes], bool)
+pub fn syrp_dsp_core::LaneProcessor::reset(&mut self)

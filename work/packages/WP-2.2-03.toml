@@ -1,0 +1,12 @@
+id = "WP-2.2-03"
+title = "syrp-format-opus: Ogg Opus decoding and encoding (libopus) behind AudioFormat"
+crate = "crates/audio/format-opus"
+paths = ["parity/scenarios/formats/opus/"]
+depends_on = ["WP-0.2-04"]
+ledger_rows = ["juce_audio_formats/OpusAudioFormat"]
+spec = "work/specs/WP-2.2-03.md"
+risk = ["public-api", "supply-chain"]
+acceptance = "cargo syrp wp check WP-2.2-03 --json"
+platforms = ["linux", "macos", "windows"]
+role = "implementer"
+budget = { agent_hours = 32, max_review_rounds = 3, max_restarts = 2 }

@@ -8,19 +8,23 @@
 //!
 //! - [`value`]: [`MpeValue`], a 14-bit controller value.
 //! - [`note`]: [`MpeNote`], the expression state of one note.
+//! - [`zone`]: [`MpeZone`] and [`MpeZoneLayout`], which follows configuration messages.
 //!
 //! ```
-//! use syrp_mpe::{MpeNote, MpeValue};
-//! let note = MpeNote::new(1, 2, 60, MpeValue::from_7bit(100)?)?
-//!     .with_total_pitchbend_semitones(0.5)?;
-//! assert!(note.frequency_hz(440.0) > 261.63);
+//! use syrp_mpe::MpeZoneLayout;
+//! let mut layout = MpeZoneLayout::new();
+//! layout.set_lower_zone(8, 48, 2)?;
+//! assert!(layout.is_active());
+//! assert_eq!(layout.lower_zone().member_channels().collect::<Vec<_>>(), [2, 3, 4, 5, 6, 7, 8, 9]);
 //! # Ok::<(), syrp_mpe::MpeError>(())
 //! ```
 
 mod error;
 pub mod note;
 pub mod value;
+pub mod zone;
 
 pub use error::MpeError;
 pub use note::{MpeKeyState, MpeNote};
 pub use value::MpeValue;
+pub use zone::{MpeZone, MpeZoneKind, MpeZoneLayout, MpeZoneLayoutListener};

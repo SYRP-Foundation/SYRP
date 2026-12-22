@@ -128,6 +128,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "blowfish"
+version = "0.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "62ce3946557b35e71d1bbe07ec385073ce9eda05043f95de134eb578fcf1a298"
+dependencies = [
+ "byteorder",
+ "cipher",
+]
+
+[[package]]
 name = "built"
 version = "0.7.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -208,6 +218,16 @@ dependencies = [
  "num-traits",
  "serde",
  "windows-link",
+]
+
+[[package]]
+name = "cipher"
+version = "0.5.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "45b4c992923b8e9b6bbf40cbc26a6e531c07c128d8baf2ec9ff67fddbfaf88b5"
+dependencies = [
+ "crypto-common 0.2.2",
+ "inout",
 ]
 
 [[package]]
@@ -459,7 +479,7 @@ dependencies = [
  "built",
  "crc",
  "heapless",
- "md-5",
+ "md-5 0.10.6",
  "num-traits",
  "rustversion",
  "seq-macro",
@@ -733,6 +753,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "inout"
+version = "0.2.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3a580c13f0ffc335ef42dd3f6b1a41b726051c5e1656d9a3aa6fddb3c5dfbbf9"
+dependencies = [
+ "hybrid-array",
+]
+
+[[package]]
 name = "is_terminal_polyfill"
 version = "1.70.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -834,6 +863,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "md-5"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "69b6441f590336821bb897fb28fc622898ccceb1d6cea3fde5ea86b090c4de98"
+dependencies = [
+ "cfg-if",
+ "digest 0.11.3",
+]
+
+[[package]]
 name = "memchr"
 version = "2.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -922,6 +961,34 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "08849bbd4767dfae9457696856ae1c84fe4e0281bbe4a7abff2d0e06fb7981f8"
 dependencies = [
  "objc2-encode",
+]
+
+[[package]]
+name = "objc2-core-audio"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e1eebcea8b0dbff5f7c8504f3107c68fc061a3eb44932051c8cf8a68d969c3b2"
+dependencies = [
+ "objc2-core-audio-types",
+ "objc2-core-foundation",
+]
+
+[[package]]
+name = "objc2-core-audio-types"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5a89f2ec274a0cf4a32642b2991e8b351a404d290da87bb6a9a9d8632490bd1c"
+dependencies = [
+ "bitflags",
+]
+
+[[package]]
+name = "objc2-core-foundation"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2a180dd8642fa45cdb7dd721cd4c11b1cadd4929ce112ebd8b9f5803cc79d536"
+dependencies = [
+ "bitflags",
 ]
 
 [[package]]
@@ -1412,6 +1479,31 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
 
 [[package]]
+name = "symphonia-bundle-mp3"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "98ea5ffc8716bff677dfb3b01b420c7b758de901a72b8c330bf2040ab74b4add"
+dependencies = [
+ "lazy_static",
+ "log",
+ "symphonia-core",
+]
+
+[[package]]
+name = "symphonia-core"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "01c412864d599d4750d0c3d684d7e093ec05e5309681ef5252cc1096a437f6e0"
+dependencies = [
+ "bitflags",
+ "bytemuck",
+ "lazy_static",
+ "log",
+ "num-complex",
+ "smallvec",
+]
+
+[[package]]
 name = "syn"
 version = "2.0.119"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1449,6 +1541,7 @@ dependencies = [
 name = "syrp-analytics"
 version = "0.0.1"
 dependencies = [
+ "proptest",
  "syrp-error",
  "syrp-sys",
 ]
@@ -1473,6 +1566,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "syrp-audio-coreaudio"
+version = "0.0.1"
+dependencies = [
+ "objc2-core-audio",
+ "objc2-core-audio-types",
+ "objc2-core-foundation",
+ "syrp-device-api",
+ "syrp-error",
+]
+
+[[package]]
 name = "syrp-cli"
 version = "0.0.1"
 dependencies = [
@@ -1489,6 +1593,20 @@ dependencies = [
  "syrp-loop-api",
  "syrp-state",
  "syrp-var",
+]
+
+[[package]]
+name = "syrp-crypto"
+version = "0.0.1"
+dependencies = [
+ "blowfish",
+ "md-5 0.11.0",
+ "proptest",
+ "sha2",
+ "syrp-error",
+ "syrp-io",
+ "syrp-maths",
+ "whirlpool",
 ]
 
 [[package]]
@@ -1524,6 +1642,14 @@ dependencies = [
  "syrp-rt",
  "syrp-simd",
  "syrp-testkit",
+]
+
+[[package]]
+name = "syrp-dsp-filters"
+version = "0.0.1"
+dependencies = [
+ "syrp-dsp-core",
+ "syrp-error",
 ]
 
 [[package]]
@@ -1578,6 +1704,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "syrp-format-mp3"
+version = "0.0.1"
+dependencies = [
+ "proptest",
+ "symphonia-bundle-mp3",
+ "symphonia-core",
+ "syrp-audio-api",
+ "syrp-error",
+ "syrp-format-api",
+]
+
+[[package]]
 name = "syrp-format-wav"
 version = "0.0.1"
 dependencies = [
@@ -1611,6 +1749,7 @@ dependencies = [
 name = "syrp-io"
 version = "0.0.1"
 dependencies = [
+ "flate2",
  "libc",
  "memmap2",
  "objc2-foundation",
@@ -1674,6 +1813,9 @@ version = "0.0.1"
 dependencies = [
  "proptest",
  "syrp-error",
+ "syrp-midi",
+ "syrp-midi-utils",
+ "syrp-rt",
 ]
 
 [[package]]
@@ -1685,6 +1827,17 @@ dependencies = [
  "socket2",
  "syrp-error",
  "windows-sys",
+]
+
+[[package]]
+name = "syrp-osc"
+version = "0.0.1"
+dependencies = [
+ "proptest",
+ "syrp-error",
+ "syrp-loop-api",
+ "syrp-net",
+ "syrp-sys",
 ]
 
 [[package]]
@@ -1768,6 +1921,7 @@ dependencies = [
  "proptest",
  "slotmap",
  "syrp-error",
+ "syrp-io",
  "syrp-loop-api",
  "syrp-rt",
  "syrp-var",
@@ -2225,6 +2379,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "23f0c9c52aa7cd7d77769a4cfe2a9adb1b331f489a41d912ce14513d5ab995c6"
 dependencies = [
  "unicode-ident",
+]
+
+[[package]]
+name = "whirlpool"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2f91573899d76e68467e923f18e87a7cee644a243a4ff110de3e6c173667d1c7"
+dependencies = [
+ "digest 0.11.3",
 ]
 
 [[package]]
