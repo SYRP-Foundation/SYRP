@@ -6,15 +6,16 @@ use std::time::{Duration, Instant};
 
 use syrp_audio_api::{AudioBlock, AudioBlockMut};
 use syrp_device_api::{
-    AudioCallback, AudioDevice, AudioDeviceSetup, AudioDeviceType, ChannelMask, DeviceError,
-    DeviceId, DeviceRtCtx,
+    AudioCallback, AudioDevice, AudioDeviceSetup, AudioDeviceType, ChannelMask, DeviceChange,
+    DeviceChangeNotifier, DeviceError, DeviceId, DeviceRtCtx,
 };
 use syrp_error::Diagnostic;
+use syrp_loop_api::{ManualLoop, MessageLoop};
 use syrp_rt::{GuardedAllocator, no_alloc};
 
 use crate::mock::{MockIo, MockServer};
 use crate::server::lock;
-use crate::{JackDeviceType, JackError, JackOptions, PortDirection};
+use crate::{JackDeviceType, JackError, JackOptions, JackPort, PortDirection};
 
 #[global_allocator]
 static ALLOC: GuardedAllocator = GuardedAllocator;
@@ -313,6 +314,114 @@ fn b2_server_shutdown_stops_the_callback_and_disconnects() {
     assert_eq!(dev.open(&stereo()), Err(DeviceError::Disconnected));
     server.edit(|s| s.down = None);
     assert_eq!(dev.open(&stereo()), Ok(()));
+}
+
+#[test]
+fn b2_stop_waits_for_the_running_cycle_and_never_blocks_audio() {
+    let (server, ty) = backend(JackOptions::new());
+    let mut dev = ty.create(&DeviceId::new(SYSTEM)).unwrap();
+    dev.open(&stereo()).unwrap();
+    let events = server.events("Syrp").unwrap();
+    let quit = Arc::new(AtomicU32::new(0));
+    let flag = quit.clone();
+    let audio = std::thread::spawn(move || {
+        let (inputs, mut outputs) = ([1.0; 128], [0.0; 128]);
+        while flag.load(Ordering::Relaxed) == 0 {
+            let mut io = MockIo {
+                frames: 64,
+                inputs: &inputs,
+                outputs: &mut outputs,
+            };
+            no_alloc(|| events.process(64, &mut io));
+            // Either the callback ran for the whole cycle or the output is silent.
+            assert!(outputs == [2.0; 128] || outputs == [0.0; 128]);
+        }
+    });
+    for _ in 0..200 {
+        let inside = Arc::new(AtomicU32::new(0));
+        let seen = inside.clone();
+        let cb = move |i: AudioBlock<'_, f32>,
+                       mut o: AudioBlockMut<'_, f32>,
+                       _: &mut DeviceRtCtx<'_>| {
+            seen.store(1, Ordering::SeqCst);
+            for c in 0..2 {
+                for (o, i) in o.channel_mut(c).iter_mut().zip(i.channel(c)) {
+                    *o = i * 2.0;
+                }
+            }
+            seen.store(0, Ordering::SeqCst);
+        };
+        dev.start(Box::new(cb)).unwrap();
+        std::thread::yield_now();
+        assert!(dev.stop().is_some());
+        assert_eq!(inside.load(Ordering::SeqCst), 0, "no cycle outlives stop");
+    }
+    quit.store(1, Ordering::Relaxed);
+    audio.join().unwrap();
+}
+
+/// The changes a notifier delivered on the message thread so far.
+fn delivered(lp: &ManualLoop, seen: &Mutex<Vec<DeviceChange>>) -> Vec<DeviceChange> {
+    lp.run_until_idle().unwrap();
+    std::mem::take(&mut lock(seen))
+}
+
+fn notifier(lp: &ManualLoop) -> (DeviceChangeNotifier, Arc<Mutex<Vec<DeviceChange>>>) {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let sink = seen.clone();
+    let n = DeviceChangeNotifier::new(lp.task_sender(), move |_, c| lock(&sink).push(c.clone()));
+    (n, seen)
+}
+
+fn wait_for_changes(lp: &ManualLoop, seen: &Mutex<Vec<DeviceChange>>, expected: &[DeviceChange]) {
+    let mut got = Vec::new();
+    wait_until("device changes", || {
+        assert!(lock(seen).is_empty(), "a change was delivered inline");
+        got.extend(delivered(lp, seen));
+        got.len() >= expected.len()
+    });
+    assert_eq!(got, expected);
+}
+
+#[test]
+fn b3_client_and_port_events_reach_the_notifier_through_the_loop() {
+    let (server, ty) = backend(JackOptions::new());
+    let (lp, id) = (ManualLoop::new(), |n: &str| DeviceId::new(n));
+    let (n, seen) = notifier(&lp);
+    ty.set_change_notifier(Some(n));
+    let sampler = JackPort::new("sampler:out".into(), PortDirection::Output, false);
+    server.change_ports(|p| p.push(sampler.clone()));
+    wait_for_changes(&lp, &seen, &[DeviceChange::Added(id("jack:sampler"))]);
+    // A second port of a known device and our own ports are not device changes.
+    let second = JackPort::new("sampler:in".into(), PortDirection::Input, false);
+    server.change_ports(|p| p.push(second));
+    let mut dev = ty.create(&id(SYSTEM)).unwrap();
+    dev.open(&stereo()).unwrap();
+    server.change_ports(|p| p.retain(|p| !p.name().starts_with("system:")));
+    let expected = [
+        DeviceChange::Removed(id(SYSTEM)),
+        DeviceChange::DefaultChanged,
+    ];
+    wait_for_changes(&lp, &seen, &expected);
+    ty.set_change_notifier(None);
+    server.change_ports(Vec::clear);
+    std::thread::sleep(Duration::from_millis(30));
+    assert!(delivered(&lp, &seen).is_empty());
+}
+
+#[test]
+fn b3_a_server_stopping_and_starting_is_reported() {
+    let (server, ty) = backend(JackOptions::new());
+    let lp = ManualLoop::new();
+    let (n, seen) = notifier(&lp);
+    ty.set_change_notifier(Some(n));
+    server.shut_down();
+    let ids = [DeviceId::new(SYSTEM), DeviceId::new("jack:synth")];
+    let [a, b] = ids.clone().map(DeviceChange::Removed);
+    wait_for_changes(&lp, &seen, &[a, b, DeviceChange::DefaultChanged]);
+    server.edit(|s| s.down = None);
+    let [a, b] = ids.map(DeviceChange::Added);
+    wait_for_changes(&lp, &seen, &[a, b, DeviceChange::DefaultChanged]);
 }
 
 #[test]

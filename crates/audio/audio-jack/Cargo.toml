@@ -22,6 +22,7 @@ syrp-error = { version = "0.0.1", path = "../../foundation/error" }
 libloading = "0.9"
 
 [dev-dependencies]
+syrp-loop-api = { version = "0.0.1", path = "../../contracts/loop-api" }
 syrp-rt = { version = "0.0.1", path = "../../foundation/rt" }
 
 [lints]

@@ -5,10 +5,11 @@ use std::ops::Deref;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::thread::{JoinHandle, Thread};
+use std::time::Duration;
 
 use syrp_device_api::{
-    AudioDevice, AudioDeviceType, ChannelMask, DeviceChangeNotifier, DeviceError, DeviceId,
-    DeviceInfo,
+    AudioDevice, AudioDeviceType, ChannelMask, DeviceChange, DeviceChangeNotifier, DeviceError,
+    DeviceId, DeviceInfo,
 };
 
 use crate::engine::Engine;
@@ -16,6 +17,9 @@ use crate::server::{ClientEvents, JackClient, JackServer, lock};
 use crate::{JackDevice, JackError, JackPort, PortDirection};
 
 const ID_PREFIX: &str = "jack:";
+/// How often the monitor looks for a server while a notifier is installed and none runs.
+const SERVER_POLL: Duration = Duration::from_secs(2);
+
 fn device_id(client: &str) -> DeviceId {
     DeviceId::new(format!("{ID_PREFIX}{client}"))
 }
@@ -153,6 +157,28 @@ impl ClientEvents for ControlEvents {
     }
 }
 
+/// The installed notifier and the device names it was last told about, default first.
+struct Watcher {
+    notifier: DeviceChangeNotifier,
+    known: Vec<String>,
+}
+
+impl Watcher {
+    /// Tells the notifier how `names` differs from the last list.
+    fn update(&mut self, names: Vec<String>) {
+        for gone in self.known.iter().filter(|n| !names.contains(n)) {
+            self.notifier.notify(DeviceChange::Removed(device_id(gone)));
+        }
+        for new in names.iter().filter(|n| !self.known.contains(n)) {
+            self.notifier.notify(DeviceChange::Added(device_id(new)));
+        }
+        if names.first() != self.known.first() {
+            self.notifier.notify(DeviceChange::DefaultChanged);
+        }
+        self.known = names;
+    }
+}
+
 struct Control {
     client: Box<dyn JackClient>,
     events: Arc<ControlEvents>,
@@ -176,6 +202,7 @@ pub(crate) struct Shared {
     own: Mutex<Vec<String>>,
     /// Open devices, each with the name of the client it stands for.
     engines: Mutex<Vec<(Weak<Engine>, String)>>,
+    watcher: Mutex<Option<Watcher>>,
     pub(crate) signal: Arc<Signal>,
 }
 
@@ -187,6 +214,7 @@ impl Shared {
             control: Mutex::new(None),
             own: Mutex::new(Vec::new()),
             engines: Mutex::new(Vec::new()),
+            watcher: Mutex::new(None),
             signal: Arc::new(Signal::default()),
         })
     }
@@ -281,15 +309,19 @@ impl Shared {
         engines.push((Arc::downgrade(engine), name.to_owned()));
     }
 
-    /// One pass of the monitor: stops the callbacks of lost devices.
+    /// One pass of the monitor: reports changed devices and stops the callbacks of lost ones.
     fn tick(&self, flags: u8) {
         if flags & Signal::CHANGED != 0 {
+            let mut watcher = lock(&self.watcher);
             // Without a server there are no devices.
             let names = self.device_names().unwrap_or_default();
             for (engine, name) in &*lock(&self.engines) {
                 if let Some(engine) = engine.upgrade().filter(|_| !names.contains(name)) {
                     engine.set_lost();
                 }
+            }
+            if let Some(w) = &mut *watcher {
+                w.update(names);
             }
         }
         let engines = lock(&self.engines).clone();
@@ -298,6 +330,11 @@ impl Shared {
                 engine.retire();
             }
         }
+    }
+
+    /// Whether the monitor should look for a server, because nothing can report one starting.
+    fn is_waiting_for_server(&self) -> bool {
+        lock(&self.watcher).is_some() && lock(&self.control).is_none()
     }
 }
 
@@ -331,6 +368,9 @@ impl Backend {
                 }
                 if flags != 0 {
                     shared.tick(flags);
+                } else if shared.is_waiting_for_server() {
+                    std::thread::park_timeout(SERVER_POLL);
+                    shared.signal.raise(Signal::CHANGED);
                 } else {
                     std::thread::park();
                 }
@@ -367,8 +407,7 @@ pub(crate) fn client_of(port: &str) -> &str {
 /// The sound card is usually the client `system`, and it is the default device. A device's
 /// input channels are the ports it sends audio from, and its output channels the ports it
 /// receives audio on. Rate and buffer size belong to the server, so each device offers exactly
-/// one of each. libjack is loaded at run time; without it the list is empty. Change notifiers
-/// are accepted but not told anything yet.
+/// one of each. libjack is loaded at run time; without it the list is empty.
 /// ```
 /// use syrp_audio_jack::JackDeviceType;
 /// use syrp_device_api::AudioDeviceType;
@@ -535,6 +574,18 @@ impl AudioDeviceType for JackDeviceType {
         Ok(Box::new(self.create_jack(id)?))
     }
 
-    /// Reports nothing yet.
-    fn set_change_notifier(&self, _notifier: Option<DeviceChangeNotifier>) {}
+    fn set_change_notifier(&self, notifier: Option<DeviceChangeNotifier>) {
+        let on = notifier.is_some();
+        {
+            // Held while listing, so a change after the listing reaches the new watcher.
+            let mut watcher = lock(&self.shared.watcher);
+            *watcher = notifier.map(|notifier| Watcher {
+                notifier,
+                known: self.shared.device_names().unwrap_or_default(),
+            });
+        }
+        if on {
+            self.shared.start_monitor();
+        }
+    }
 }
