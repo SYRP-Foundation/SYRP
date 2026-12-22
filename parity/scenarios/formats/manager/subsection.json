@@ -1,0 +1,17 @@
+{
+  "id": "formats/manager/subsection",
+  "title": "Subsection reads are slices of the whole file",
+  "juce_tag": "9.0.4",
+  "tolerance": "exact",
+  "wp": "WP-2.2-05",
+  "ledger_rows": ["juce_audio_formats/AudioSubsectionReader"],
+  "docs": [{"page": "AudioSubsectionReader", "member": "AudioSubsectionReader", "says": "Sample 0 is the first of the subsection; samples beyond the region are zero."}],
+  "steps": [
+    {"op": "subsection", "file": "inputs/right.wav", "start": 100, "length": 100, "ranges": [[0, 100], [-10, 20], [90, 20], [150, 5]]},
+    {"op": "subsection", "file": "inputs/right.wav", "start": 0, "length": 300, "ranges": [[0, 300]]},
+    {"op": "subsection", "file": "inputs/right.wav", "start": 250, "length": 200, "ranges": [[0, 60], [40, 20]]},
+    {"op": "subsection", "file": "inputs/right.wav", "start": 300, "length": 10, "ranges": [[0, 10]]},
+    {"op": "subsection", "file": "inputs/right.wav", "start": 50, "length": 0, "ranges": [[0, 4]]}
+  ],
+  "notes": "right.wav has 300 frames. The third window reaches past the end of the file and the fourth starts there: the recorded length shows whether JUCE cuts the window, as Syrp does."
+}

@@ -91,11 +91,15 @@ experimental
 cargo syrp test --crate syrp-formats
 cargo syrp wp check WP-2.2-05
 ```
-`tests/common/mod.rs` has a made-up reader with a hook that can block or fail a read.
+`tests/common/mod.rs` has a made-up reader with a hook that can block or fail a read. Parity
+scenarios (inputs only) are in `parity/scenarios/formats/manager/` and `.../sampler/`, each
+described by its `scenario.schema.json`; `SYRP_BLESS=1 cargo test -p syrp-formats --test scenarios`
+writes their input files again.
 
 ## Known gaps
 - The background client polls every 5 ms when idle, because nothing can wake it (the audio
   thread must not lock); a jump is noticed up to that much later.
+- The scenarios have no harness results yet. If JUCE's sampler interpolates differently, the
+  sampler scenarios change to the `resample` tolerance and the gap is listed here.
 - `Ring` has a stress test but no loom model.
-- Later increments of this WP: the parity scenarios.
-  `AudioTransportSource` is WP-2.2-06.
+- `AudioTransportSource` is WP-2.2-06.

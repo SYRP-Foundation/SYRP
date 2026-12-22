@@ -1,0 +1,30 @@
+{
+  "id": "formats/manager/format_choice",
+  "title": "The format manager picks a format by content",
+  "juce_tag": "9.0.4",
+  "tolerance": "exact",
+  "wp": "WP-2.2-05",
+  "ledger_rows": ["juce_audio_formats/AudioFormatManager"],
+  "docs": [{"page": "AudioFormatManager", "member": "createReaderFor", "says": "Searches through the known formats to try to create a suitable reader; none gives nullptr."}],
+  "steps": [
+    {"op": "open", "file": "inputs/right.wav", "via": "path"},
+    {"op": "open", "file": "inputs/right.wav", "via": "stream"},
+    {"op": "open", "file": "inputs/right.aiff", "via": "path"},
+    {"op": "open", "file": "inputs/right.aiff", "via": "stream"},
+    {"op": "open", "file": "inputs/right.flac", "via": "path"},
+    {"op": "open", "file": "inputs/right.flac", "via": "stream"},
+    {"op": "open", "file": "inputs/flac_inside.wav", "via": "path"},
+    {"op": "open", "file": "inputs/flac_inside.wav", "via": "stream"},
+    {"op": "open", "file": "inputs/wav_inside.aiff", "via": "path"},
+    {"op": "open", "file": "inputs/wav_inside.aiff", "via": "stream"},
+    {"op": "open", "file": "inputs/aiff_inside.flac", "via": "path"},
+    {"op": "open", "file": "inputs/aiff_inside.flac", "via": "stream"},
+    {"op": "open", "file": "inputs/wav_inside", "via": "path"},
+    {"op": "open", "file": "inputs/wav_inside", "via": "stream"},
+    {"op": "open", "file": "inputs/text_inside.wav", "via": "path"},
+    {"op": "open", "file": "inputs/text_inside.wav", "via": "stream"},
+    {"op": "open", "file": "inputs/cut_short.wav", "via": "path"},
+    {"op": "open", "file": "inputs/cut_short.wav", "via": "stream"}
+  ],
+  "notes": "Names say what the content is where the extension lies. text_inside.wav is plain text; cut_short.wav is the first 20 bytes of right.wav, which Syrp reports as SYRP-FORMAT-0502 where a null reader is documented. The step also shows whether JUCE tries a format whose extension does not match."
+}

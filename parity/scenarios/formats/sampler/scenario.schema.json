@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "parity/scenarios/formats/sampler/scenario.schema.json",
+  "title": "Sampler rendering scenario",
+  "description": "Inputs only; expected outputs come solely from harness runs. Every input holds 16-bit integers made from the ramp signal: at frame i of channel c (both from 0), ((i * (37 + 6c) + 1000c) mod 65536) - 32768. A `render` step makes a Synthesiser with `voices` SamplerVoice objects and one SamplerSound per entry of `sounds`, in order (the notes are an inclusive range, times are in seconds), sets the playback sample rate, and renders `frames` frames of `outputs` channels in blocks of `block`. Each event is [frame, \"on\" or \"off\", note, velocity from 0 to 1], on MIDI channel 1. The output samples are recorded as floats, channel after channel.",
+  "type": "object",
+  "required": ["id", "title", "juce_tag", "tolerance", "wp", "ledger_rows", "docs", "steps"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"type": "string"},
+    "title": {"type": "string"},
+    "juce_tag": {"const": "9.0.4"},
+    "tolerance": {"enum": ["f32-arith", "resample"]},
+    "wp": {"type": "string"},
+    "ledger_rows": {"type": "array", "items": {"type": "string"}},
+    "docs": {"type": "array", "items": {"type": "object", "required": ["page", "member", "says"]}},
+    "steps": {"type": "array", "items": {"oneOf": [{"$ref": "#/$defs/render"}]}},
+    "notes": {"type": "string"}
+  },
+  "$defs": {
+    "render": {
+      "type": "object",
+      "required": ["op", "sounds", "voices", "sample_rate", "outputs", "frames", "block", "events"],
+      "additionalProperties": false,
+      "properties": {
+        "op": {"const": "render"},
+        "sounds": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["file", "notes", "root", "attack", "release", "max_seconds"],
+            "additionalProperties": false,
+            "properties": {
+              "file": {"type": "string", "pattern": "^inputs/[a-z0-9_]+(\\.[a-z]+)?$"},
+              "notes": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 127}, "minItems": 2, "maxItems": 2},
+              "root": {"type": "integer", "minimum": 0, "maximum": 127},
+              "attack": {"type": "number", "minimum": 0},
+              "release": {"type": "number", "minimum": 0},
+              "max_seconds": {"type": "number", "minimum": 0}
+            }
+          }
+        },
+        "voices": {"type": "integer", "minimum": 1},
+        "sample_rate": {"type": "number"},
+        "outputs": {"type": "integer", "minimum": 1},
+        "frames": {"type": "integer", "minimum": 1},
+        "block": {"type": "integer", "minimum": 1},
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {"type": "integer", "minimum": 0},
+              {"enum": ["on", "off"]},
+              {"type": "integer", "minimum": 0, "maximum": 127},
+              {"type": "number", "minimum": 0, "maximum": 1}
+            ],
+            "items": false
+          }
+        }
+      }
+    }
+  }
+}

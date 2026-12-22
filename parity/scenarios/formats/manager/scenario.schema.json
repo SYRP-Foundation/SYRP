@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "parity/scenarios/formats/manager/scenario.schema.json",
+  "title": "Format choice and subsection scenario",
+  "description": "Inputs only; expected outputs come solely from harness runs. Every input holds 16-bit integers made from the ramp signal: at frame i of channel c (both from 0), ((i * (37 + 6c) + 1000c) mod 65536) - 32768. The harness makes an AudioFormatManager and calls registerBasicFormats. An `open` step opens a file under this directory with createReaderFor, by path or as a stream (`via`), and records the reader's format name, sample rate, channel count, bit depth and length in frames, or that there is no reader. A `subsection` step opens the file by path, wraps the reader in an AudioSubsectionReader with the given start and length, and records its length and the samples of each range (start frame, frame count) as floats, channel after channel.",
+  "type": "object",
+  "required": ["id", "title", "juce_tag", "tolerance", "wp", "ledger_rows", "docs", "steps"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"type": "string"},
+    "title": {"type": "string"},
+    "juce_tag": {"const": "9.0.4"},
+    "tolerance": {"const": "exact"},
+    "wp": {"type": "string"},
+    "ledger_rows": {"type": "array", "items": {"type": "string"}},
+    "docs": {"type": "array", "items": {"type": "object", "required": ["page", "member", "says"]}},
+    "steps": {"type": "array", "items": {"oneOf": [{"$ref": "#/$defs/open"}, {"$ref": "#/$defs/subsection"}]}},
+    "notes": {"type": "string"}
+  },
+  "$defs": {
+    "open": {
+      "type": "object",
+      "required": ["op", "file", "via"],
+      "additionalProperties": false,
+      "properties": {"op": {"const": "open"}, "file": {"type": "string", "pattern": "^inputs/[a-z0-9_]+(\\.[a-z]+)?$"}, "via": {"enum": ["path", "stream"]}}
+    },
+    "subsection": {
+      "type": "object",
+      "required": ["op", "file", "start", "length", "ranges"],
+      "additionalProperties": false,
+      "properties": {
+        "op": {"const": "subsection"},
+        "file": {"type": "string", "pattern": "^inputs/[a-z0-9_]+(\\.[a-z]+)?$"},
+        "start": {"type": "integer", "minimum": 0},
+        "length": {"type": "integer", "minimum": 0},
+        "ranges": {"type": "array", "items": {"type": "array", "prefixItems": [{"type": "integer"}, {"type": "integer", "minimum": 1}], "items": false}}
+      }
+    }
+  }
+}
