@@ -1,0 +1,197 @@
+pub mod syrp_text
+#[non_exhaustive] pub enum syrp_text::DefaultFamily
+pub syrp_text::DefaultFamily::Emoji
+pub syrp_text::DefaultFamily::Monospaced
+pub syrp_text::DefaultFamily::SansSerif
+pub syrp_text::DefaultFamily::Serif
+pub syrp_text::DefaultFamily::SystemUi
+impl syrp_text::DefaultFamily
+pub const fn syrp_text::DefaultFamily::placeholder(self) -> &'static str
+#[non_exhaustive] pub enum syrp_text::TextError
+#[non_exhaustive] pub syrp_text::TextError::BadOutline
+pub syrp_text::TextError::BadOutline::glyph: syrp_text::GlyphId
+pub syrp_text::TextError::BadOutline::reason: alloc::string::String
+#[non_exhaustive] pub syrp_text::TextError::FaceIndex
+pub syrp_text::TextError::FaceIndex::count: u32
+pub syrp_text::TextError::FaceIndex::index: u32
+#[non_exhaustive] pub syrp_text::TextError::Malformed
+pub syrp_text::TextError::Malformed::reason: alloc::string::String
+#[non_exhaustive] pub syrp_text::TextError::MissingTable
+pub syrp_text::TextError::MissingTable::table: syrp_text::FontTag
+#[non_exhaustive] pub syrp_text::TextError::NoSuchFamily
+pub syrp_text::TextError::NoSuchFamily::family: alloc::string::String
+#[non_exhaustive] pub syrp_text::TextError::Unreadable
+pub syrp_text::TextError::Unreadable::path: std::path::PathBuf
+pub syrp_text::TextError::Unreadable::reason: alloc::string::String
+impl core::error::Error for syrp_text::TextError
+impl core::fmt::Display for syrp_text::TextError
+pub fn syrp_text::TextError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_text::TextError
+pub fn syrp_text::TextError::code(&self) -> syrp_error::ErrorCode
+#[non_exhaustive] pub enum syrp_text::TypefaceMetricsKind
+pub syrp_text::TypefaceMetricsKind::Legacy
+pub syrp_text::TypefaceMetricsKind::Portable
+pub struct syrp_text::FallbackResolver
+impl syrp_text::FallbackResolver
+pub fn syrp_text::FallbackResolver::resolve(&syrp_text::Font, &str, core::option::Option<&str>) -> impl core::iter::traits::iterator::Iterator<Item = (core::ops::range::Range<usize>, syrp_text::Typeface)> + use<>
+pub struct syrp_text::Font(_)
+impl syrp_text::Font
+pub fn syrp_text::Font::ascent(&self) -> f32
+pub fn syrp_text::Font::collection(&self) -> &syrp_text::FontCollection
+pub fn syrp_text::Font::descent(&self) -> f32
+pub fn syrp_text::Font::handle(&self, &syrp_text::FontRegistry) -> syrp_gfx_api::FontHandle
+pub fn syrp_text::Font::height(&self) -> f32
+pub fn syrp_text::Font::height_in_points(&self) -> f32
+pub fn syrp_text::Font::is_bold(&self) -> bool
+pub fn syrp_text::Font::is_italic(&self) -> bool
+pub fn syrp_text::Font::metrics(&self) -> syrp_text::TypefaceMetrics
+pub fn syrp_text::Font::new(syrp_text::FontOptions) -> Self
+pub fn syrp_text::Font::new_in(syrp_text::FontOptions, &syrp_text::FontCollection) -> Self
+pub fn syrp_text::Font::options(&self) -> &syrp_text::FontOptions
+pub fn syrp_text::Font::typeface(&self) -> core::option::Option<&syrp_text::Typeface>
+pub fn syrp_text::Font::variations(&self) -> &[syrp_text::FontVariation]
+pub fn syrp_text::Font::with_bold(&self, bool) -> Self
+pub fn syrp_text::Font::with_height(&self, f32) -> Self
+pub fn syrp_text::Font::with_italic(&self, bool) -> Self
+pub fn syrp_text::Font::with_point_height(&self, f32) -> Self
+pub fn syrp_text::Font::with_style(&self, &str) -> Self
+impl core::cmp::Eq for syrp_text::Font
+impl core::cmp::PartialEq for syrp_text::Font
+pub fn syrp_text::Font::eq(&self, &Self) -> bool
+impl core::convert::From<syrp_text::FontOptions> for syrp_text::Font
+pub fn syrp_text::Font::from(syrp_text::FontOptions) -> Self
+impl core::fmt::Debug for syrp_text::Font
+pub fn syrp_text::Font::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for syrp_text::Font
+pub fn syrp_text::Font::hash<H: core::hash::Hasher>(&self, &mut H)
+pub struct syrp_text::FontCollection(_)
+impl syrp_text::FontCollection
+pub fn syrp_text::FontCollection::default_family(&self, syrp_text::DefaultFamily) -> core::option::Option<alloc::string::String>
+pub fn syrp_text::FontCollection::find(&self, &str, &str) -> core::option::Option<syrp_text::FontMatch>
+pub fn syrp_text::FontCollection::from_fonts<D>(impl core::iter::traits::collect::IntoIterator<Item = D>) -> core::result::Result<Self, syrp_text::TextError> where D: core::convert::AsRef<[u8]> + core::marker::Send + core::marker::Sync + 'static
+pub fn syrp_text::FontCollection::preload(&self) -> core::io::error::Result<std::thread::join_handle::JoinHandle<()>>
+pub fn syrp_text::FontCollection::register(&self, impl core::convert::AsRef<[u8]> + core::marker::Send + core::marker::Sync + 'static) -> core::result::Result<alloc::vec::Vec<syrp_text::Typeface>, syrp_text::TextError>
+pub fn syrp_text::FontCollection::rescan(&self)
+pub fn syrp_text::FontCollection::set_default_family(&self, syrp_text::DefaultFamily, &str) -> core::result::Result<(), syrp_text::TextError>
+pub fn syrp_text::FontCollection::set_script_fallback(&self, syrp_text::FontTag, core::option::Option<&str>, &[&str]) -> core::result::Result<(), syrp_text::TextError>
+pub fn syrp_text::FontCollection::system() -> Self
+pub fn syrp_text::FontCollection::typeface_names(&self) -> alloc::vec::Vec<alloc::string::String>
+pub fn syrp_text::FontCollection::typeface_styles(&self, &str) -> alloc::vec::Vec<alloc::string::String>
+impl core::cmp::Eq for syrp_text::FontCollection
+impl core::cmp::PartialEq for syrp_text::FontCollection
+pub fn syrp_text::FontCollection::eq(&self, &Self) -> bool
+impl core::fmt::Debug for syrp_text::FontCollection
+pub fn syrp_text::FontCollection::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for syrp_text::FontCollection
+pub fn syrp_text::FontCollection::hash<H: core::hash::Hasher>(&self, &mut H)
+pub struct syrp_text::FontMatch
+impl syrp_text::FontMatch
+pub fn syrp_text::FontMatch::typeface(&self) -> &syrp_text::Typeface
+pub fn syrp_text::FontMatch::variations(&self) -> &[syrp_text::FontVariation]
+pub struct syrp_text::FontOptions
+impl syrp_text::FontOptions
+pub fn syrp_text::FontOptions::fallback_enabled(&self) -> bool
+pub fn syrp_text::FontOptions::fallbacks(&self) -> &[alloc::string::String]
+pub fn syrp_text::FontOptions::height(&self) -> core::option::Option<f32>
+pub fn syrp_text::FontOptions::horizontal_scale(&self) -> f32
+pub fn syrp_text::FontOptions::kerning(&self) -> f32
+pub fn syrp_text::FontOptions::metrics_kind(&self) -> syrp_text::TypefaceMetricsKind
+pub fn syrp_text::FontOptions::name(&self) -> &str
+pub fn syrp_text::FontOptions::new() -> Self
+pub fn syrp_text::FontOptions::point_height(&self) -> core::option::Option<f32>
+pub fn syrp_text::FontOptions::style(&self) -> &str
+pub fn syrp_text::FontOptions::typeface(&self) -> core::option::Option<&syrp_text::Typeface>
+pub fn syrp_text::FontOptions::underline(&self) -> bool
+pub fn syrp_text::FontOptions::variations(&self) -> &[syrp_text::FontVariation]
+pub fn syrp_text::FontOptions::with_fallback_enabled(self, bool) -> Self
+pub fn syrp_text::FontOptions::with_fallbacks<S: core::convert::Into<alloc::string::String>>(self, impl core::iter::traits::collect::IntoIterator<Item = S>) -> Self
+pub fn syrp_text::FontOptions::with_height(self, f32) -> Self
+pub fn syrp_text::FontOptions::with_horizontal_scale(self, f32) -> Self
+pub fn syrp_text::FontOptions::with_kerning(self, f32) -> Self
+pub fn syrp_text::FontOptions::with_metrics_kind(self, syrp_text::TypefaceMetricsKind) -> Self
+pub fn syrp_text::FontOptions::with_name(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn syrp_text::FontOptions::with_point_height(self, f32) -> Self
+pub fn syrp_text::FontOptions::with_style(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn syrp_text::FontOptions::with_typeface(self, impl core::convert::Into<core::option::Option<syrp_text::Typeface>>) -> Self
+pub fn syrp_text::FontOptions::with_underline(self, bool) -> Self
+pub fn syrp_text::FontOptions::with_variation(self, syrp_text::FontVariation) -> Self
+pub fn syrp_text::FontOptions::without_variations(self) -> Self
+impl core::convert::From<syrp_text::FontOptions> for syrp_text::Font
+pub fn syrp_text::Font::from(syrp_text::FontOptions) -> Self
+impl core::default::Default for syrp_text::FontOptions
+pub fn syrp_text::FontOptions::default() -> Self
+pub struct syrp_text::FontRegistry(_)
+impl syrp_text::FontRegistry
+pub const syrp_text::FontRegistry::NO_FONT: syrp_gfx_api::FontHandle
+pub fn syrp_text::FontRegistry::new() -> Self
+pub fn syrp_text::FontRegistry::register(&self, &syrp_text::Typeface, &[syrp_text::FontVariation]) -> syrp_gfx_api::FontHandle
+pub fn syrp_text::FontRegistry::resolve(&self, syrp_gfx_api::FontHandle) -> core::option::Option<syrp_text::FontMatch>
+pub struct syrp_text::FontTag(_)
+impl syrp_text::FontTag
+pub const fn syrp_text::FontTag::new(&[u8; 4]) -> Self
+pub const fn syrp_text::FontTag::to_bytes(self) -> [u8; 4]
+impl core::fmt::Debug for syrp_text::FontTag
+pub fn syrp_text::FontTag::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for syrp_text::FontTag
+pub fn syrp_text::FontTag::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct syrp_text::FontVariation
+impl syrp_text::FontVariation
+pub const fn syrp_text::FontVariation::new(syrp_text::FontTag, f32) -> Self
+pub const fn syrp_text::FontVariation::tag(self) -> syrp_text::FontTag
+pub const fn syrp_text::FontVariation::value(self) -> f32
+impl core::cmp::Eq for syrp_text::FontVariation
+impl core::cmp::Ord for syrp_text::FontVariation
+pub fn syrp_text::FontVariation::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for syrp_text::FontVariation
+pub fn syrp_text::FontVariation::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for syrp_text::FontVariation
+pub fn syrp_text::FontVariation::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::hash::Hash for syrp_text::FontVariation
+pub fn syrp_text::FontVariation::hash<H: core::hash::Hasher>(&self, &mut H)
+pub struct syrp_text::GlyphId(_)
+impl syrp_text::GlyphId
+pub const syrp_text::GlyphId::MISSING: syrp_text::GlyphId
+pub const fn syrp_text::GlyphId::new(u32) -> Self
+pub const fn syrp_text::GlyphId::to_u32(self) -> u32
+pub struct syrp_text::Typeface(_)
+impl syrp_text::Typeface
+pub fn syrp_text::Typeface::data(&self) -> &[u8]
+pub fn syrp_text::Typeface::face_count(&[u8]) -> core::result::Result<u32, syrp_text::TextError>
+pub fn syrp_text::Typeface::face_index(&self) -> u32
+pub fn syrp_text::Typeface::family(&self) -> &str
+pub fn syrp_text::Typeface::from_bytes(impl core::convert::AsRef<[u8]> + core::marker::Send + core::marker::Sync + 'static, u32) -> core::result::Result<Self, syrp_text::TextError>
+pub fn syrp_text::Typeface::from_path(impl core::convert::AsRef<std::path::Path>, u32) -> core::result::Result<Self, syrp_text::TextError>
+pub fn syrp_text::Typeface::from_system(&str, &str) -> core::result::Result<Self, syrp_text::TextError>
+pub fn syrp_text::Typeface::glyph_advance(&self, syrp_text::GlyphId, f32) -> f32
+pub fn syrp_text::Typeface::glyph_for_char(&self, char) -> core::option::Option<syrp_text::GlyphId>
+pub fn syrp_text::Typeface::glyph_outline(&self, syrp_text::GlyphId, f32, &[syrp_text::FontVariation]) -> syrp_gfx_api::path::Path
+pub fn syrp_text::Typeface::has_glyphs_for(&self, &str) -> bool
+pub fn syrp_text::Typeface::metrics(&self, syrp_text::TypefaceMetricsKind) -> syrp_text::TypefaceMetrics
+pub fn syrp_text::Typeface::style(&self) -> &str
+pub fn syrp_text::Typeface::try_glyph_outline(&self, syrp_text::GlyphId, f32, &[syrp_text::FontVariation]) -> core::result::Result<syrp_gfx_api::path::Path, syrp_text::TextError>
+pub fn syrp_text::Typeface::units_per_em(&self) -> u16
+pub fn syrp_text::Typeface::variation_axes(&self) -> &[syrp_text::VariationAxis]
+impl core::cmp::Eq for syrp_text::Typeface
+impl core::cmp::PartialEq for syrp_text::Typeface
+pub fn syrp_text::Typeface::eq(&self, &Self) -> bool
+impl core::fmt::Debug for syrp_text::Typeface
+pub fn syrp_text::Typeface::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for syrp_text::Typeface
+pub fn syrp_text::Typeface::hash<H: core::hash::Hasher>(&self, &mut H)
+pub struct syrp_text::TypefaceMetrics
+impl syrp_text::TypefaceMetrics
+pub fn syrp_text::TypefaceMetrics::ascent(self) -> f32
+pub fn syrp_text::TypefaceMetrics::descent(self) -> f32
+pub const fn syrp_text::TypefaceMetrics::em_ascent(self) -> f32
+pub const fn syrp_text::TypefaceMetrics::em_descent(self) -> f32
+pub const fn syrp_text::TypefaceMetrics::em_line_gap(self) -> f32
+pub const fn syrp_text::TypefaceMetrics::from_em(f32, f32, f32) -> Self
+pub fn syrp_text::TypefaceMetrics::height_to_points(self) -> f32
+pub fn syrp_text::TypefaceMetrics::line_gap(self) -> f32
+pub struct syrp_text::VariationAxis
+impl syrp_text::VariationAxis
+pub fn syrp_text::VariationAxis::default_value(&self) -> f32
+pub fn syrp_text::VariationAxis::max(&self) -> f32
+pub fn syrp_text::VariationAxis::min(&self) -> f32
+pub fn syrp_text::VariationAxis::name(&self) -> &str
+pub fn syrp_text::VariationAxis::tag(&self) -> syrp_text::FontTag
