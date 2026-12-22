@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! B6: the parity scenario inputs under `parity/scenarios/formats/opus/` are exactly what the
-//! writer produces. Run with `SYRP_BLESS=1` to regenerate them after a writer change.
+//! B6: the parity scenario inputs under `parity/scenarios/formats/opus/` decode to the scenario
+//! signal. Run with `SYRP_BLESS=1` to regenerate them after a writer change.
 
 mod common;
 
@@ -75,32 +75,48 @@ fn produce(input: &Input) -> Vec<u8> {
     sink.bytes()
 }
 
+/// The committed inputs are what the scenarios say they are. Bytes are not compared: libopus
+/// float encoding is not bit-exact across architectures. `SYRP_BLESS=1` rewrites the files.
 #[test]
-fn b6_scenario_inputs_are_what_the_writer_produces() {
+fn b6_scenario_inputs_decode_to_the_scenario_signal() {
     let bless = std::env::var_os("SYRP_BLESS").is_some();
     let read_json = std::fs::read_to_string(dir().join("read.json")).unwrap();
     for input in &INPUTS {
         let path = dir().join("inputs").join(input.0);
-        let bytes = produce(input);
         if bless {
-            std::fs::write(&path, &bytes).unwrap();
+            std::fs::write(&path, produce(input)).unwrap();
         }
-        assert_eq!(
-            std::fs::read(&path).unwrap(),
-            bytes,
-            "{} is stale: rerun with SYRP_BLESS=1",
-            input.0
-        );
         assert!(
             read_json.contains(&format!("\"inputs/{}\"", input.0)),
             "read.json names {}",
             input.0
         );
-        let r = reader(bytes);
+        let bytes = std::fs::read(&path)
+            .unwrap_or_else(|e| panic!("{}: {e}; rerun with SYRP_BLESS=1", input.0));
+        let (channels, frames) = (input.1, input.2);
+        let mut r = reader(bytes);
         assert_eq!(
             (r.length(), r.spec().channel_count()),
-            (input.2 as u64, input.1)
+            (frames as u64, channels)
         );
+        let items = r.metadata().items();
+        let tags: Vec<_> = items.iter().skip(1).collect();
+        assert_eq!(tags.len(), input.4.len(), "{}", input.0);
+        for (item, (tag, value)) in tags.iter().zip(input.4) {
+            let mut m = Metadata::new();
+            m.set_tag(tag.clone(), *value);
+            assert_eq!(**item, m.items()[0], "{}", input.0);
+        }
+        let want = tone(frames, channels);
+        let got = read(&mut *r, 0, frames);
+        for (c, channel) in got.iter().enumerate() {
+            // The 5.1 LFE channel (index 3) is low-passed by the encoder; its 600 Hz tone is lost.
+            if channels == 6 && c == 3 {
+                continue;
+            }
+            let db = snr(&want[c * frames..(c + 1) * frames], channel);
+            assert!(db > 15.0, "{} channel {c}: {db} dB", input.0);
+        }
     }
 }
 
