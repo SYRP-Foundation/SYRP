@@ -28,3 +28,31 @@ title = "Null image has no pixels"
 severity = "error"
 cause = "An operation that needs pixel data was given a null image."
 fix = "Check `Image::is_null()` first, or make the image with `Image::new`."
+
+[[error]]
+code = "SYRP-IMAGE-0100"
+title = "Damaged or invalid image file"
+severity = "error"
+cause = "The data begins like a known format but is truncated, corrupt or holds values the format forbids. The message names the format and what was wrong."
+fix = "Check that the whole file was copied (binary mode, not truncated) and that it opens in another viewer."
+
+[[error]]
+code = "SYRP-IMAGE-0101"
+title = "Unknown image format"
+severity = "error"
+cause = "The first bytes match none of PNG, JPEG, GIF or WebP. Syrp picks the format from the content, never from the file name."
+fix = "Convert the file to PNG, JPEG, GIF or WebP, or check that it is an image at all."
+
+[[error]]
+code = "SYRP-IMAGE-0102"
+title = "Operation not supported by this image format"
+severity = "error"
+cause = "The format cannot do this: GIF cannot be written, and animated WebP is not decoded."
+fix = "Write PNG, JPEG or lossless data in a format that has an encoder; use a still image."
+
+[[error]]
+code = "SYRP-IMAGE-0103"
+title = "Image input or output failed"
+severity = "error"
+cause = "Reading the file or stream, or writing to it, failed at the operating system, or the input is over the 1 GiB limit."
+fix = "Check the path, permissions and free space; the message holds the system's reason."

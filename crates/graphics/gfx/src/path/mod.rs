@@ -1,16 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! Path building over the contract's [`Path`] storage: [`PathExt`] and [`RectCorners`].
+//! Path building and queries over the contract's [`Path`] storage: [`PathExt`] builds and moves
+//! a path, [`PathQuery`] measures it and derives new ones, [`PathFlattener`] cuts it into lines.
 //!
 //! Every closed shape here winds clockwise on screen (y grows downwards), so overlapping shapes
 //! merge under the non-zero fill rule. Curves are recorded as cubic Béziers, one per 45 degrees
 //! or less of arc, which keeps the radial error below 0.0005 % of the radius.
 
-mod shapes;
+mod flatten;
+mod query;
+pub(crate) mod segments;
+pub(crate) mod shapes;
 
 use core::ops::BitOr;
 
-use syrp_geom::{AffineTransform, Coord, Line, Point, Rect};
+use syrp_geom::{AffineTransform, Coord, Justification, Line, Point, Rect};
 use syrp_gfx_api::{Path, PathView};
+
+pub use flatten::{FlatSegment, PathFlattener, TOLERANCE_FOR_MEASUREMENT, TOLERANCE_FOR_TESTING};
+pub use query::{NearestPoint, PathQuery};
 
 /// Which corners of a rectangle are rounded, for
 /// [`add_rounded_rectangle_corners`](PathExt::add_rounded_rectangle_corners). Combine with `|`.
@@ -277,6 +284,31 @@ pub trait PathExt {
     /// ```
     #[doc(alias = "addPath")]
     fn add_path<'p>(&mut self, other: impl Into<PathView<'p>>, transform: &AffineTransform);
+
+    /// Moves every point by `transform`.
+    /// ```
+    /// use syrp_geom::{AffineTransform, Point};
+    /// use syrp_gfx::PathExt;
+    /// let mut p = syrp_gfx_api::Path::new();
+    /// p.line_to(1.0, 1.0);
+    /// p.apply_transform(&AffineTransform::translation(2.0, 0.0));
+    /// assert_eq!(p.as_view().points(), &[Point::new(2.0, 0.0), Point::new(3.0, 1.0)]);
+    /// ```
+    #[doc(alias = "applyTransform")]
+    fn apply_transform(&mut self, transform: &AffineTransform);
+
+    /// Scales and moves the path to fit `area`, centred if `preserve_proportions` leaves room.
+    /// See [`PathQuery::transform_to_scale_to_fit`].
+    /// ```
+    /// use syrp_geom::Rect;
+    /// use syrp_gfx::PathExt;
+    /// let mut p = syrp_gfx_api::Path::new();
+    /// p.add_rectangle(Rect::new(5.0, 5.0, 1.0, 1.0));
+    /// p.scale_to_fit(Rect::new(0.0, 0.0, 30.0, 20.0), false);
+    /// assert_eq!(p.bounds(), Some(Rect::new(0.0, 0.0, 30.0, 20.0)));
+    /// ```
+    #[doc(alias = "scaleToFit")]
+    fn scale_to_fit(&mut self, area: Rect<f32>, preserve_proportions: bool);
 }
 
 impl PathExt for Path {
@@ -367,5 +399,14 @@ impl PathExt for Path {
 
     fn add_path<'p>(&mut self, other: impl Into<PathView<'p>>, transform: &AffineTransform) {
         shapes::append(self, other.into(), transform);
+    }
+
+    fn apply_transform(&mut self, transform: &AffineTransform) {
+        *self = self.transformed(transform);
+    }
+
+    fn scale_to_fit(&mut self, area: Rect<f32>, preserve_proportions: bool) {
+        let t = self.transform_to_scale_to_fit(area, preserve_proportions, Justification::CENTRED);
+        self.apply_transform(&t);
     }
 }

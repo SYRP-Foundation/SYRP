@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
+//! [`FormatsError`].
+
+use std::fmt;
+use std::io;
+use std::path::PathBuf;
+
+use syrp_error::{Diagnostic, ErrorCode};
+use syrp_format_api::FormatError;
+
+/// Errors from opening audio files, catalogued in `errors/format.toml`.
+///
+/// ```
+/// use syrp_error::Diagnostic;
+/// use syrp_formats::AudioFormatManager;
+/// let missing = std::path::Path::new("no/such/file.wav");
+/// let error = AudioFormatManager::new().create_reader_for_path(missing).err().unwrap();
+/// assert_eq!(error.code().as_str(), "SYRP-FORMAT-0500");
+/// ```
+#[derive(Debug)]
+#[non_exhaustive]
+pub enum FormatsError {
+    /// An audio file could not be opened (`SYRP-FORMAT-0500`).
+    #[non_exhaustive]
+    OpenFile {
+        /// The file that was asked for.
+        path: PathBuf,
+        /// What the operating system said.
+        source: io::Error,
+    },
+    /// The stream failed while its format was being looked for (`SYRP-FORMAT-0501`).
+    Stream(io::Error),
+    /// A format recognised the content, but no format could open it (`SYRP-FORMAT-0502`).
+    #[non_exhaustive]
+    Unreadable {
+        /// Name of the first format that recognised the content.
+        format: String,
+        /// Why that format could not open it.
+        source: FormatError,
+    },
+}
+
+impl fmt::Display for FormatsError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::OpenFile { path, source } => {
+                write!(f, "cannot open the audio file {}: {source}", path.display())
+            }
+            Self::Stream(source) => write!(f, "cannot read the audio stream: {source}"),
+            Self::Unreadable { format, source } => {
+                write!(
+                    f,
+                    "this looks like a {format} but cannot be opened: {source}"
+                )
+            }
+        }
+    }
+}
+
+impl std::error::Error for FormatsError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::OpenFile { source, .. } | Self::Stream(source) => Some(source),
+            Self::Unreadable { source, .. } => Some(source),
+        }
+    }
+}
+
+impl Diagnostic for FormatsError {
+    fn code(&self) -> ErrorCode {
+        ErrorCode::new(match self {
+            Self::OpenFile { .. } => "SYRP-FORMAT-0500",
+            Self::Stream(_) => "SYRP-FORMAT-0501",
+            Self::Unreadable { .. } => "SYRP-FORMAT-0502",
+        })
+    }
+}

@@ -1,0 +1,1 @@
+{"wp":"WP-2.2-11","kind":"added","summary":"syrp-audio-jack (new crate) adds JackError, JackPort and the libjack binding behind the JACK audio backend, loaded at run time."}

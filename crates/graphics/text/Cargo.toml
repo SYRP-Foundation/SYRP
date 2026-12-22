@@ -16,6 +16,9 @@ wp = "WP-3.1-04"
 [dependencies]
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
 syrp-gfx-api = { version = "0.0.1", path = "../../contracts/gfx-api" }
+# System font listing, matching and fallback. `fontconfig-dlopen` loads libfontconfig at run time
+# on Linux, so nothing has to be installed to build, and a system without it has no fonts listed.
+fontique = { version = "0.13", features = ["fontconfig-dlopen"] }
 # Font tables, metrics, variable axes and glyph outlines. It re-exports read-fonts as `raw`.
 skrifa = "0.49"
 

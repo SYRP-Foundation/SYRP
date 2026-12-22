@@ -191,6 +191,7 @@ fn b1_errors_are_catalogued_and_map_to_device_errors() {
     let cases = [
         (mm(2), DeviceError::NotFound),
         (mm(4), DeviceError::AlreadyRunning),
+        (mm(67), DeviceError::AlreadyRunning),
         (mm(6), DeviceError::Disconnected),
         (mm(7), DeviceError::UnsupportedSetup),
         (system, DeviceError::Disconnected),
@@ -200,7 +201,7 @@ fn b1_errors_are_catalogued_and_map_to_device_errors() {
         (WindowsMidiError::SysExTimeout, DeviceError::Disconnected),
         (WindowsMidiError::OutOfMemory, DeviceError::UnsupportedSetup),
     ];
-    let catalogue = include_str!("../../../../errors/device.toml");
+    let catalogue = include_str!("../../../../../errors/device.toml");
     for (error, device) in cases {
         assert_eq!(DeviceError::from(error), device, "{error}");
         let line = format!("code = \"{}\"", error.code().as_str());
