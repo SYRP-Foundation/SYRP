@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use syrp_loop_api::{MessageLoop, MessageThread, TimerGuard};
 use syrp_plugin_api::{ParamHandles, ParamIndex, ParamSpec, Params, Processor};
-use syrp_state::{NodeKey, NodeRef, StateError, Store, Subscription, UndoManager};
+use syrp_state::{Change, NodeKey, NodeRef, StateError, Store, Subscription, UndoManager};
 use syrp_var::{Identifier, Var, VarView};
 
 use crate::ProcessorRuntime;
@@ -55,7 +55,7 @@ struct Slot {
 }
 
 /// What the timer and the store's listeners share with the [`ParamTree`]. They hold it weakly.
-struct Tree {
+pub(crate) struct Tree {
     store: Rc<Store>,
     root: NodeRef,
     handles: ParamHandles,
@@ -223,7 +223,7 @@ impl ParamTree {
     pub fn param(&self, id: &str) -> Option<ParamRef<'_>> {
         Some(ParamRef {
             handles: &self.tree.handles,
-            slot: self.tree.slot(id).ok()?,
+            slot: &self.tree.slots[self.tree.position(id)?],
         })
     }
 
@@ -293,8 +293,8 @@ impl ParamTree {
         value: f64,
         undo: Option<&mut UndoManager>,
     ) -> Result<(), ParamTreeError> {
-        let slot = self.tree.slot(id)?;
-        Ok(self.tree.set(mt, slot, value, undo)?)
+        let at = self.tree.find(id)?;
+        Ok(self.tree.set(mt, at, value, undo)?)
     }
 
     /// Starts a gesture: the user takes hold of a control. The runtime's
@@ -324,8 +324,7 @@ impl ParamTree {
         id: &str,
         undo: Option<&mut UndoManager>,
     ) -> Result<(), ParamTreeError> {
-        let slot = self.tree.slot(id)?;
-        self.tree.begin_gesture(slot, undo);
+        self.tree.begin_gesture(self.tree.find(id)?, undo);
         Ok(())
     }
 
@@ -347,9 +346,12 @@ impl ParamTree {
         id: &str,
         undo: Option<&mut UndoManager>,
     ) -> Result<(), ParamTreeError> {
-        let slot = self.tree.slot(id)?;
-        self.tree.end_gesture(slot, undo);
+        self.tree.end_gesture(self.tree.find(id)?, undo);
         Ok(())
+    }
+
+    pub(crate) fn shared(&self) -> &Rc<Tree> {
+        &self.tree
     }
 
     /// Brings the store up to date now instead of at the next tick, for example before saving.
@@ -476,15 +478,14 @@ impl fmt::Debug for ParamRef<'_> {
 
 impl Tree {
     /// Where in `slots` the parameter with this id is.
-    fn position(&self, id: &str) -> Option<usize> {
+    pub(crate) fn position(&self, id: &str) -> Option<usize> {
         let index = self.handles.index_of(id)?;
         Some(self.by_index[index.as_usize()])
     }
 
-    fn slot(&self, id: &str) -> Result<&Slot, ParamTreeError> {
+    fn find(&self, id: &str) -> Result<usize, ParamTreeError> {
         let at = self.position(id);
-        let at = at.ok_or_else(|| ParamTreeError::UnknownParam(id.to_owned()))?;
-        Ok(&self.slots[at])
+        at.ok_or_else(|| ParamTreeError::UnknownParam(id.to_owned()))
     }
 
     fn live(&self, slot: &Slot) -> Live<'_> {
@@ -495,7 +496,8 @@ impl Tree {
     }
 
     /// Puts one parameter's latest value into the store if it is a new one.
-    fn pull(&self, mt: &MessageThread<'_>, slot: &Slot) {
+    pub(crate) fn pull(&self, mt: &MessageThread<'_>, at: usize) {
+        let slot = &self.slots[at];
         if let Some(value) = slot.mirror.pull(&self.live(slot), slot.spec.range()) {
             let value = f64::from(value);
             // No reason to fail is known. If there is one, this runs in a timer, with nobody to
@@ -511,18 +513,19 @@ impl Tree {
     }
 
     fn publish(&self, mt: &MessageThread<'_>) {
-        for slot in &self.slots {
-            self.pull(mt, slot);
+        for at in 0..self.slots.len() {
+            self.pull(mt, at);
         }
     }
 
-    fn set(
+    pub(crate) fn set(
         &self,
         mt: &MessageThread<'_>,
-        slot: &Slot,
+        at: usize,
         value: f64,
         undo: Option<&mut UndoManager>,
     ) -> Result<(), StateError> {
+        let slot = &self.slots[at];
         let value = legal(slot.spec.range(), value);
         let live = self.live(slot);
         let new = f64::from(value);
@@ -537,24 +540,28 @@ impl Tree {
             Some(now) => store.set_property_with_undo(mt, undo, node, self.value, now)?,
             None => drop(store.remove_property_with_undo(mt, undo, node, self.value)?),
         }
-        self.pull(mt, slot);
+        self.pull(mt, at);
         slot.mirror.push(&live, value);
         store.set_property_with_undo(mt, undo, node, self.value, new)
     }
 
-    fn begin_gesture(&self, slot: &Slot, undo: Option<&mut UndoManager>) {
+    /// Returns whether it started one.
+    pub(crate) fn begin_gesture(&self, at: usize, undo: Option<&mut UndoManager>) -> bool {
+        let slot = &self.slots[at];
         let mut gestures = self.gestures.borrow_mut();
         let first = gestures.is_empty();
         if !gestures.insert(slot.index) {
-            return;
+            return false;
         }
         if let (true, Some(undo)) = (first, undo) {
             undo.begin_new_transaction(slot.spec.name());
         }
         self.handles.begin_gesture(slot.index);
+        true
     }
 
-    fn end_gesture(&self, slot: &Slot, undo: Option<&mut UndoManager>) {
+    pub(crate) fn end_gesture(&self, at: usize, undo: Option<&mut UndoManager>) {
+        let slot = &self.slots[at];
         let mut gestures = self.gestures.borrow_mut();
         if !gestures.remove(&slot.index) {
             return;
@@ -563,6 +570,22 @@ impl Tree {
             undo.begin_new_transaction("");
         }
         self.handles.end_gesture(slot.index);
+    }
+
+    /// The value as the message thread knows it, which is the one that goes into the store.
+    pub(crate) fn known(&self, at: usize) -> f32 {
+        let slot = &self.slots[at];
+        slot.mirror.known(slot.spec.range())
+    }
+
+    /// Adds a listener to a parameter's node.
+    pub(crate) fn subscribe(
+        &self,
+        mt: &MessageThread<'_>,
+        at: usize,
+        listener: impl FnMut(&Store, &MessageThread<'_>, &Change) + 'static,
+    ) -> Result<Subscription, StateError> {
+        self.store.subscribe(mt, &self.slots[at].node, listener)
     }
 
     /// Takes over the store's value of a parameter, if it did not come from here.
@@ -633,14 +656,14 @@ fn build(
 /// the processor's value already changed.
 fn subscribe(mt: &MessageThread<'_>, tree: &Rc<Tree>) -> Result<Vec<Subscription>, ParamTreeError> {
     let mut subscriptions = Vec::with_capacity(tree.slots.len());
-    for (at, slot) in tree.slots.iter().enumerate() {
+    for at in 0..tree.slots.len() {
         let weak: Weak<Tree> = Rc::downgrade(tree);
-        let listener = move |_: &Store, _: &MessageThread<'_>, _: &syrp_state::Change| {
+        let listener = move |_: &Store, _: &MessageThread<'_>, _: &Change| {
             if let Some(tree) = weak.upgrade() {
                 tree.adopt(at);
             }
         };
-        subscriptions.push(tree.store.subscribe(mt, &slot.node, listener)?);
+        subscriptions.push(tree.subscribe(mt, at, listener)?);
     }
     Ok(subscriptions)
 }

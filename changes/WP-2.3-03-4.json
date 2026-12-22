@@ -1,0 +1,1 @@
+{"wp": "WP-2.3-03", "kind": "added", "summary": "syrp-processors: ParamAttachment connects a control to a parameter of a ParamTree, with gestures and undo; migration guide for AudioProcessorValueTreeState."}
