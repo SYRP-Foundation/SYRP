@@ -5,7 +5,7 @@ use std::fmt;
 use std::io::{self, Read};
 
 use md5::Digest;
-use syrp_io::{InputStream, IoError};
+use syrp_io::{File, FileInputStream, InputStream, IoError};
 
 use crate::CryptoError;
 
@@ -86,6 +86,23 @@ macro_rules! digest_type {
             ) -> Result<Self, CryptoError> {
                 let hasher = hash_stream::<$algorithm>(stream, max_bytes)?;
                 Ok(Self(hasher.finalize().into()))
+            }
+
+            /// The hash of a whole file's contents.
+            ///
+            /// # Errors
+            /// [`CryptoError::Read`] (`SYRP-CRYPTO-0001`) when the file cannot be opened or
+            /// read. JUCE documents an all-zero hash for a file it cannot open.
+            ///
+            /// ```
+            #[doc = concat!("use syrp_crypto::", stringify!($name), ";")]
+            /// use syrp_io::File;
+            /// let missing = File::new(std::env::temp_dir().join("syrp-no-such-file"))?;
+            #[doc = concat!("assert!(", stringify!($name), "::from_file(&missing).is_err());")]
+            /// # Ok::<(), syrp_io::IoError>(())
+            /// ```
+            pub fn from_file(file: &File) -> Result<Self, CryptoError> {
+                Self::from_input_stream(&mut FileInputStream::new(file)?, None)
             }
 
             #[doc = concat!("The hash as ", stringify!($len), " bytes.")]
