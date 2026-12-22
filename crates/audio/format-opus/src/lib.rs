@@ -15,7 +15,7 @@
 //! - The header's output gain is applied and the pre-skip is removed from the start.
 //! - `length()` is the last page's granule position less the stream's starting position and
 //!   the pre-skip (RFC 7845 sections 4.4 and 4.5).
-//! - Seeking bisects the pages by granule position and decodes at least 80 ms before the
+//! - Seeking bisects the pages by granule position and decodes at least 240 ms before the
 //!   target (RFC 7845 section 4.6), so a seek result is close to, not bit-identical with, a
 //!   read from the start.
 //! - A lost page (a gap in the page sequence numbers) is concealed by libopus for up to 120 ms
