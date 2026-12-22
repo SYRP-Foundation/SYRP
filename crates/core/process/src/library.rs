@@ -195,6 +195,9 @@ mod os {
         library: NonNull<c_void>,
         name: &CStr,
     ) -> Result<NonNull<c_void>, Refusal> {
+        // Forget any earlier error, so that a symbol whose address is null is not blamed on it.
+        // SAFETY: `dlerror` has no preconditions, and its result is not used.
+        unsafe { libc::dlerror() };
         // SAFETY: `library` is a handle from `dlopen` that its owner has not closed yet, and
         // `name` is a NUL-terminated string that outlives the call.
         let address = unsafe { libc::dlsym(library.as_ptr(), name.as_ptr()) };
