@@ -1,0 +1,1 @@
+{"wp": "WP-2.1-11", "kind": "added", "summary": "syrp-dsp-filters: new crate with IirCoefficients and ArrayCoefficients (eleven cookbook designs, magnitude and phase responses) and SYRP-DSP-0005 to 0007 (increment 1: B1 designs)."}

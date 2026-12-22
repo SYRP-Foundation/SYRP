@@ -1,0 +1,21 @@
+[package]
+name = "syrp-dsp-filters"
+description = "Syrp DSP filters: IIR and FIR filters and their design, state-variable, crossover, ladder and ballistics filters, and delay lines."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "AGPL-3.0-only OR BUSL-1.1"
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[package.metadata.syrp]
+layer = "L3"
+wp = "WP-2.1-11"
+
+[dependencies]
+syrp-dsp-core = { version = "0.0.1", path = "../dsp-core" }
+syrp-error = { version = "0.0.1", path = "../../foundation/error" }
+
+[lints]
+workspace = true
