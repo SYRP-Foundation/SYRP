@@ -86,6 +86,22 @@ severity = "error"
 cause = "The process has clients on one JACK server and asked for another. libjack keeps one server's state per process, so mixing servers would corrupt it."
 fix = "Drop every JackDeviceType and JackDevice of the first server before using the second, or run one process per server."
 
+# 0600-0649: device management (syrp-devices, WP-2.2-06).
+
+[[error]]
+code = "SYRP-DEVICE-0601"
+title = "No audio device to open"
+severity = "error"
+cause = "No backend is registered, or the last device was to be restarted before one had been open."
+fix = "Register the platform's backends, check that the system has an audio device, and open one before restarting it."
+
+[[error]]
+code = "SYRP-DEVICE-0602"
+title = "Audio device type registered twice"
+severity = "error"
+cause = "A backend was added to the device manager under a name that another registered backend has. Types are chosen and saved by name, so the names must differ."
+fix = "Add each backend once."
+
 # 0800-0899: Windows MIDI (syrp-midi-windows).
 
 [[error]]

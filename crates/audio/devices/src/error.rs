@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
+//! [`DevicesError`].
+
+use std::fmt;
+
+use syrp_device_api::DeviceError;
+use syrp_error::{Diagnostic, ErrorCode};
+
+/// Errors from the device manager, catalogued in `errors/device.toml`.
+///
+/// ```
+/// use syrp_devices::DevicesError;
+/// use syrp_error::Diagnostic;
+/// assert_eq!(DevicesError::NoDevice.code().as_str(), "SYRP-DEVICE-0601");
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum DevicesError {
+    /// There is no device to open: no type is registered, or no device was open before a restart (`SYRP-DEVICE-0601`).
+    NoDevice,
+    /// A device type with that name is already registered (`SYRP-DEVICE-0602`).
+    #[non_exhaustive]
+    DuplicateDeviceType {
+        /// The name both types have.
+        name: String,
+    },
+    /// The backend refused; the code is the backend error's own.
+    Device(DeviceError),
+}
+
+impl From<DeviceError> for DevicesError {
+    fn from(error: DeviceError) -> Self {
+        DevicesError::Device(error)
+    }
+}
+
+impl fmt::Display for DevicesError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoDevice => f.write_str("there is no audio device to open"),
+            Self::DuplicateDeviceType { name } => {
+                write!(
+                    f,
+                    "an audio device type called {name:?} is already registered"
+                )
+            }
+            Self::Device(error) => error.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for DevicesError {}
+
+impl Diagnostic for DevicesError {
+    fn code(&self) -> ErrorCode {
+        match self {
+            Self::NoDevice => ErrorCode::new("SYRP-DEVICE-0601"),
+            Self::DuplicateDeviceType { .. } => ErrorCode::new("SYRP-DEVICE-0602"),
+            Self::Device(error) => error.code(),
+        }
+    }
+}
