@@ -41,3 +41,31 @@ title = "Process operation unsupported on this target"
 severity = "error"
 cause = "The operation needs an operating-system facility that this target does not have (for example starting a process on wasm32)."
 fix = "Build for Linux, macOS or Windows, or avoid the operation on this target."
+
+[[error]]
+code = "SYRP-PROCESS-0007"
+title = "Timed out waiting for an inter-process lock"
+severity = "error"
+cause = "InterProcessLock::lock was given a timeout, and another process, or another InterProcessLock object with the same name, held the lock for all of it."
+fix = "Retry later, wait longer, or pass None to wait as long as it takes."
+
+[[error]]
+code = "SYRP-PROCESS-0008"
+title = "Inter-process lock failed"
+severity = "error"
+cause = "The lock file (Unix) or named mutex (Windows) behind an InterProcessLock could not be created or locked. On Unix this includes a lock folder that belongs to another user or that others may write to."
+fix = "The message carries the reason. Make sure the temporary folder exists and is writable; on Unix remove a syrp-locks folder there that this user does not own."
+
+[[error]]
+code = "SYRP-PROCESS-0009"
+title = "Dynamic library could not be opened"
+severity = "error"
+cause = "The OS loader did not load the library: it was not found, was built for another architecture, depends on a library that is missing, or its initialisation failed."
+fix = "The message carries the loader's reason. Pass an absolute path, and check the library's architecture and dependencies."
+
+[[error]]
+code = "SYRP-PROCESS-0010"
+title = "Symbol not found in a dynamic library"
+severity = "error"
+cause = "The library does not export a symbol of that name, or the name contains a NUL character."
+fix = "Check the spelling and case, and that the library exports the symbol with C linkage."

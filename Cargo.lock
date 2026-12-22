@@ -2593,8 +2593,11 @@ dependencies = [
 name = "syrp-process"
 version = "0.0.1"
 dependencies = [
+ "libc",
  "syrp-error",
+ "syrp-io",
  "syrp-thread",
+ "windows-sys",
 ]
 
 [[package]]

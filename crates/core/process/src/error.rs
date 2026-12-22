@@ -6,6 +6,30 @@ use std::{fmt, io};
 
 use syrp_error::{Diagnostic, ErrorCode};
 
+/// What the OS said, before it becomes a [`ProcessError`] with its context.
+pub(crate) struct Refusal {
+    pub(crate) message: String,
+    pub(crate) os_error: Option<i32>,
+}
+
+impl Refusal {
+    pub(crate) fn new(message: impl ToString) -> Self {
+        Self {
+            message: message.to_string(),
+            os_error: None,
+        }
+    }
+}
+
+impl From<io::Error> for Refusal {
+    fn from(e: io::Error) -> Self {
+        Self {
+            message: e.to_string(),
+            os_error: e.raw_os_error(),
+        }
+    }
+}
+
 /// Everything that can fail in this crate. Each variant has a stable code, and variants that
 /// come from the operating system carry its message.
 ///
@@ -57,6 +81,42 @@ pub enum ProcessError {
         /// The operation that was attempted.
         operation: &'static str,
     },
+    /// SYRP-PROCESS-0007: another holder kept an inter-process lock for the whole timeout.
+    #[non_exhaustive]
+    LockTimeout {
+        /// The lock's name.
+        name: String,
+    },
+    /// SYRP-PROCESS-0008: the OS object behind an inter-process lock could not be used.
+    #[non_exhaustive]
+    LockFailed {
+        /// The lock's name.
+        name: String,
+        /// What went wrong, in the operating system's words where it reported something.
+        message: String,
+        /// The OS error code, when the OS reported one.
+        os_error: Option<i32>,
+    },
+    /// SYRP-PROCESS-0009: a dynamic library could not be opened.
+    #[non_exhaustive]
+    LibraryNotOpened {
+        /// The path or name that was asked for.
+        library: String,
+        /// The operating system's message.
+        message: String,
+        /// The OS error code, when the OS reported one (the Unix loader has only a message).
+        os_error: Option<i32>,
+    },
+    /// SYRP-PROCESS-0010: a dynamic library does not export a symbol.
+    #[non_exhaustive]
+    SymbolNotFound {
+        /// The symbol that was asked for.
+        symbol: String,
+        /// The operating system's message.
+        message: String,
+        /// The OS error code, when the OS reported one (the Unix loader has only a message).
+        os_error: Option<i32>,
+    },
 }
 
 impl ProcessError {
@@ -84,8 +144,14 @@ impl ProcessError {
         match self {
             Self::StartFailed { os_error, .. }
             | Self::OutputFailed { os_error, .. }
-            | Self::KillFailed { os_error, .. } => *os_error,
-            Self::NoProgram | Self::UnterminatedQuote { .. } | Self::Unsupported { .. } => None,
+            | Self::KillFailed { os_error, .. }
+            | Self::LockFailed { os_error, .. }
+            | Self::LibraryNotOpened { os_error, .. }
+            | Self::SymbolNotFound { os_error, .. } => *os_error,
+            Self::NoProgram
+            | Self::UnterminatedQuote { .. }
+            | Self::Unsupported { .. }
+            | Self::LockTimeout { .. } => None,
         }
     }
 }
@@ -99,6 +165,10 @@ impl Diagnostic for ProcessError {
             Self::OutputFailed { .. } => "SYRP-PROCESS-0004",
             Self::KillFailed { .. } => "SYRP-PROCESS-0005",
             Self::Unsupported { .. } => "SYRP-PROCESS-0006",
+            Self::LockTimeout { .. } => "SYRP-PROCESS-0007",
+            Self::LockFailed { .. } => "SYRP-PROCESS-0008",
+            Self::LibraryNotOpened { .. } => "SYRP-PROCESS-0009",
+            Self::SymbolNotFound { .. } => "SYRP-PROCESS-0010",
         })
     }
 
@@ -114,6 +184,14 @@ impl Diagnostic for ProcessError {
             Self::OutputFailed { .. } => "the output read so far is still valid".into(),
             Self::KillFailed { .. } => "check that this process may signal the child".into(),
             Self::Unsupported { .. } => "build for Linux, macOS or Windows".into(),
+            Self::LockTimeout { .. } => "retry later, or wait longer".into(),
+            Self::LockFailed { .. } => "check the temporary folder and its permissions".into(),
+            Self::LibraryNotOpened { .. } => {
+                "check the path, the architecture and the library's own dependencies".into()
+            }
+            Self::SymbolNotFound { .. } => {
+                "check the spelling, and that the library exports it without name mangling".into()
+            }
         })
     }
 }
@@ -139,6 +217,27 @@ impl fmt::Display for ProcessError {
             Self::Unsupported { operation } => {
                 write!(f, "{code}: {operation} is not supported on this target")
             }
+            Self::LockTimeout { name } => {
+                write!(
+                    f,
+                    "{code}: timed out waiting for the inter-process lock {name:?}"
+                )
+            }
+            Self::LockFailed { name, message, .. } => {
+                write!(
+                    f,
+                    "{code}: the inter-process lock {name:?} failed: {message}"
+                )
+            }
+            Self::LibraryNotOpened {
+                library, message, ..
+            } => write!(
+                f,
+                "{code}: could not open the library {library:?}: {message}"
+            ),
+            Self::SymbolNotFound {
+                symbol, message, ..
+            } => write!(f, "{code}: could not find the symbol {symbol:?}: {message}"),
         }
     }
 }
