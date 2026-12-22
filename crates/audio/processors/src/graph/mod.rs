@@ -2,6 +2,7 @@
 //! The processor graph: processors joined by audio and MIDI connections.
 
 mod cell;
+mod compile;
 mod connection;
 mod error;
 mod io;
@@ -10,6 +11,7 @@ mod node;
 mod plan;
 mod render;
 
+pub use compile::CompileTicket;
 pub use connection::{Connection, NodeChannel, NodeId};
 pub use error::GraphError;
 pub use io::{IoKind, IoNode};

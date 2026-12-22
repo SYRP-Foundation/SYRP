@@ -179,6 +179,13 @@ impl GraphNode {
             .map_or((0, Tail::None), |p| (p.latency, p.tail))
     }
 
+    /// Notes the processor's present latency and tail.
+    pub(super) fn set_timing(&mut self, latency: u32, tail: Tail) {
+        if let NodeKind::Processor(p) = &mut self.kind {
+            (p.latency, p.tail) = (latency, tail);
+        }
+    }
+
     /// `None` for an I/O node.
     pub(super) fn bypass(&self) -> Option<&BypassSwitch> {
         self.processor().map(|p| &p.bypass)

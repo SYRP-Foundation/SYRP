@@ -18,6 +18,7 @@ Plugin wrappers, `ParamTree`, `ProcessorGraph` and hosted plugins drive processo
 | `src/graph/model.rs`; `tests/graph_model.rs` | `ProcessorGraph`: nodes and connections (WP-2.3-04 B1) |
 | `src/graph/io.rs`; `tests/graph_io.rs` | `IoNode`, the graph's layout, `GraphProcessor` (WP-2.3-04 B2; renders silence so far) |
 | `src/graph/plan.rs`; `tests/graph_plan.rs`, `tests/golden/graph/` | `RenderPlan`: order, slots, delays (WP-2.3-04 B3, B4) |
+| `src/graph/compile.rs`; `tests/graph_compile.rs` | The compile worker, `CompileTicket`, plan handover (WP-2.3-04 B3) |
 | `src/error.rs`, `errors/processor.toml` | `ProcessorError`, `SYRP-PROCESSOR-0001` onwards; `GraphError` from 0100 |
 
 ## Ledger rows
@@ -70,6 +71,10 @@ All are juce_audio_processors_headless classes.
   connections. After an intended change, `SYRP_BLESS=1` writes the golden plans again.
 - Everything that arrives at a node, audio or MIDI, is delayed to its latest path, and everything
   that arrives at any of the graph's outputs to the latest of them all.
+- Locks are taken in this order: `Shared::compiler`, then `Shared::model`. A `NodeCell` that a plan
+  holds may be locked only for moments off the audio thread, and the audio thread only ever tries.
+- Processors and plans are dropped on the message thread: removed cells wait in `Garbage` until no
+  plan holds them, and old plans come back through the `Collector`. `dispatch_changes` empties both.
 - Nothing here names `syrp-ui`; `NodeHandle` and `EditorHost` stay in `syrp-plugin-api`.
 
 ## Thread affinity

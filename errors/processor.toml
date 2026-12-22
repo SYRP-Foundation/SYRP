@@ -104,3 +104,17 @@ title = "The graph's processor exists already"
 severity = "error"
 cause = "create_processor was called while the GraphProcessor from an earlier call still exists. Two of them would run the same nodes at once."
 fix = "Drop the earlier GraphProcessor, or the ProcessorRuntime that owns it, before making a new one."
+
+[[error]]
+code = "SYRP-PROCESSOR-0107"
+title = "Graph node could not be prepared"
+severity = "error"
+cause = "While a graph was compiled, one of its nodes failed to prepare for the graph's sample rate, block size and precision. The error names the node and holds what its runtime reported. The last plan stays in use, and the graph still needs a compile."
+fix = "Look up the inner error's code. Fix or remove the node, then compile again."
+
+[[error]]
+code = "SYRP-PROCESSOR-0108"
+title = "Graph compile cancelled"
+severity = "warning"
+cause = "The ProcessorGraph was dropped while a compile was still waiting for its turn, so it never ran. The graph's processor keeps the plan it has."
+fix = "Wait for the ticket before dropping the graph if the last edits have to be heard."

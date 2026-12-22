@@ -4,6 +4,7 @@
 use std::fmt;
 
 use syrp_error::{Diagnostic, ErrorCode};
+use syrp_plugin_api::PluginError;
 
 use super::{Connection, NodeChannel, NodeId};
 use crate::ProcessorError;
@@ -35,6 +36,16 @@ pub enum GraphError {
     NodeIdInUse(NodeId),
     /// The graph's processor exists already (`SYRP-PROCESSOR-0106`).
     ProcessorExists,
+    /// A node could not be prepared, so the last plan stays in use (`SYRP-PROCESSOR-0107`).
+    #[non_exhaustive]
+    PrepareFailed {
+        /// The node.
+        node: NodeId,
+        /// What went wrong.
+        error: ProcessorError,
+    },
+    /// The graph was dropped before a compile was done (`SYRP-PROCESSOR-0108`).
+    CompileCancelled,
     /// A processor could not be made into a node; the code is the inner error's.
     Processor(ProcessorError),
 }
@@ -51,6 +62,10 @@ impl fmt::Display for GraphError {
             GraphError::Cycle(c) => write!(f, "connecting {c} would make a cycle"),
             GraphError::NodeIdInUse(id) => write!(f, "node id {id} is or was already in use"),
             GraphError::ProcessorExists => f.write_str("the graph's processor exists already"),
+            GraphError::PrepareFailed { node, error } => {
+                write!(f, "node {node} could not be prepared: {error}")
+            }
+            GraphError::CompileCancelled => f.write_str("the graph was dropped while compiling"),
             GraphError::Processor(inner) => inner.fmt(f),
         }
     }
@@ -68,8 +83,25 @@ impl Diagnostic for GraphError {
             GraphError::Cycle(_) => "SYRP-PROCESSOR-0104",
             GraphError::NodeIdInUse(_) => "SYRP-PROCESSOR-0105",
             GraphError::ProcessorExists => "SYRP-PROCESSOR-0106",
+            GraphError::PrepareFailed { .. } => "SYRP-PROCESSOR-0107",
+            GraphError::CompileCancelled => "SYRP-PROCESSOR-0108",
             GraphError::Processor(inner) => return inner.code(),
         })
+    }
+}
+
+/// For [`Processor::prepare`](syrp_plugin_api::Processor::prepare), which can only return
+/// contract errors.
+impl From<GraphError> for PluginError {
+    fn from(error: GraphError) -> Self {
+        match error {
+            GraphError::PrepareFailed { error, .. } => match error {
+                ProcessorError::Plugin(inner) => inner,
+                ProcessorError::OutOfMemory => PluginError::AllocationFailed,
+                _ => PluginError::PrepareFailed,
+            },
+            _ => PluginError::PrepareFailed,
+        }
     }
 }
 
