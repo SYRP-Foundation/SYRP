@@ -1659,6 +1659,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "syrp-mpe"
+version = "0.0.1"
+dependencies = [
+ "proptest",
+ "syrp-error",
+]
+
+[[package]]
 name = "syrp-net"
 version = "0.0.1"
 dependencies = [
