@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
+//! [`FilterError`], catalogued in `errors/dsp.toml`.
+
+use std::fmt;
+
+use syrp_error::{Diagnostic, ErrorCode};
+
+/// What can go wrong when a filter is designed. Each variant carries a code from
+/// `errors/dsp.toml`. It is `Copy`, so a failed design on the audio thread frees nothing.
+///
+/// ```
+/// use syrp_dsp_filters::{FilterError, IirCoefficients};
+/// use syrp_error::Diagnostic;
+/// let err = IirCoefficients::<f32>::make_first_order_low_pass(48_000.0, 24_000.0).unwrap_err();
+/// assert!(matches!(err, FilterError::FrequencyOutOfRange { .. }));
+/// assert_eq!(err.code().as_str(), "SYRP-DSP-0005");
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
+pub enum FilterError {
+    /// A design frequency is not strictly between 0 and half the sample rate, or the sample
+    /// rate is not finite and positive (`SYRP-DSP-0005`).
+    #[non_exhaustive]
+    FrequencyOutOfRange {
+        /// The requested frequency in Hz.
+        frequency: f64,
+        /// The sample rate in Hz.
+        sample_rate: f64,
+    },
+    /// A design parameter that must be finite and positive is not (`SYRP-DSP-0006`).
+    #[non_exhaustive]
+    InvalidParameter {
+        /// Which parameter.
+        name: &'static str,
+        /// Its value.
+        value: f64,
+    },
+    /// Raw coefficients do not describe a filter this crate can run: an empty side, an order
+    /// above [`IirCoefficients::MAX_ORDER`](crate::IirCoefficients::MAX_ORDER), a leading
+    /// denominator of zero, or a value that is not finite (`SYRP-DSP-0007`).
+    #[non_exhaustive]
+    InvalidCoefficients {
+        /// The number of feed-forward (`b`) coefficients given.
+        numerator: usize,
+        /// The number of feedback (`a`) coefficients given.
+        denominator: usize,
+    },
+}
+
+impl fmt::Display for FilterError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::FrequencyOutOfRange {
+                frequency,
+                sample_rate,
+            } => write!(
+                f,
+                "filter frequency {frequency} Hz is not between 0 and half of the sample rate {sample_rate} Hz"
+            ),
+            Self::InvalidParameter { name, value } => {
+                write!(f, "filter {name} must be finite and positive, got {value}")
+            }
+            Self::InvalidCoefficients {
+                numerator,
+                denominator,
+            } => write!(
+                f,
+                "{numerator} numerator and {denominator} denominator coefficients do not form a usable filter"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for FilterError {}
+
+impl Diagnostic for FilterError {
+    fn code(&self) -> ErrorCode {
+        match self {
+            Self::FrequencyOutOfRange { .. } => ErrorCode::new("SYRP-DSP-0005"),
+            Self::InvalidParameter { .. } => ErrorCode::new("SYRP-DSP-0006"),
+            Self::InvalidCoefficients { .. } => ErrorCode::new("SYRP-DSP-0007"),
+        }
+    }
+}
+
+/// `value` if it is finite and positive.
+pub(crate) fn positive(name: &'static str, value: f64) -> Result<f64, FilterError> {
+    if value.is_finite() && value > 0.0 {
+        Ok(value)
+    } else {
+        Err(FilterError::InvalidParameter { name, value })
+    }
+}

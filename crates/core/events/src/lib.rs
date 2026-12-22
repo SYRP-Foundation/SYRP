@@ -8,6 +8,10 @@
 //! `epoll` loop, and peers add their file descriptors with `EventLoop::add_fd`.
 //! Display peers take over VBlank callbacks with [`EventLoop::vblank_driver`].
 //!
+//! On top of any `MessageLoop` (this crate's or `ManualLoop`) it adds owned, restartable
+//! timers ([`Timer`], [`MultiTimer`], [`call_after_delay`]) and flushable coalescers
+//! ([`Updater`], [`LockingUpdater`]), and broadcasters ([`Broadcaster`], [`ActionBroadcaster`]).
+//!
 //! [`run`]: EventLoop::run
 //! [`run_for`]: EventLoop::run_for
 //! [`dispatch_pending`]: EventLoop::dispatch_pending
@@ -23,13 +27,19 @@
 //! # Ok::<(), syrp_events::EventsError>(())
 //! ```
 
+mod broadcast;
 mod error;
 mod event_loop;
 mod os;
+mod timer;
+mod updater;
 mod vblank;
 
+pub use broadcast::{ActionBroadcaster, Broadcaster, ChangeBroadcaster, Subscription};
 pub use error::EventsError;
 pub use event_loop::{EventLoop, QuitHandle};
 #[cfg(target_os = "linux")]
 pub use os::epoll::{FdFn, FdGuard, Interest, Readiness};
+pub use timer::{MultiTimer, TimedCallback, Timer, call_after_delay};
+pub use updater::{LockingUpdater, Updater};
 pub use vblank::VBlankDriver;

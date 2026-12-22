@@ -1,0 +1,12 @@
+id = "WP-2.2-05"
+title = "syrp-formats: AudioFormatManager, subsection, buffering and memory-mapped readers, reader sources, BufferingAudioSource and the sampler"
+crate = "crates/audio/formats"
+paths = ["parity/scenarios/formats/manager/", "parity/scenarios/formats/sampler/"]
+depends_on = ["WP-0.2-04", "WP-2.1-03", "WP-2.1-04", "WP-2.1-05", "WP-2.1-14", "WP-2.1-15", "WP-2.1-17", "WP-1.1-07"]
+ledger_rows = ["juce_audio_formats/AudioFormatManager", "juce_audio_formats/AudioSubsectionReader", "juce_audio_formats/BufferingAudioReader", "juce_audio_formats/MemoryMappedAudioFormatReader", "juce_audio_formats/AudioFormatReaderSource", "juce_audio_basics/BufferingAudioSource", "juce_audio_formats/SamplerSound", "juce_audio_formats/SamplerVoice"]
+spec = "work/specs/WP-2.2-05.md"
+risk = ["public-api", "rt-safety", "unsafe", "supply-chain"]
+acceptance = "cargo syrp wp check WP-2.2-05 --json"
+platforms = ["linux", "macos", "windows"]
+role = "implementer"
+budget = { agent_hours = 40, max_review_rounds = 3, max_restarts = 2 }

@@ -1,0 +1,1 @@
+{"wp":"WP-2.1-16","kind":"added","summary":"syrp-audio-basics adds IirCoefficients (Audio EQ Cookbook designs) and a lane-generic IirFilter that stays accurate at very low cutoffs in f32."}

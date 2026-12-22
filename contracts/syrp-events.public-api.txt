@@ -1,0 +1,108 @@
+pub mod syrp_events
+#[non_exhaustive] pub enum syrp_events::EventsError
+pub syrp_events::EventsError::LoopAlreadyOnThread
+#[non_exhaustive] pub syrp_events::EventsError::Os
+pub syrp_events::EventsError::Os::call: &'static str
+pub syrp_events::EventsError::Os::os_error: core::option::Option<i32>
+pub syrp_events::EventsError::UnsupportedTarget
+impl core::error::Error for syrp_events::EventsError
+impl core::fmt::Display for syrp_events::EventsError
+pub fn syrp_events::EventsError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_events::EventsError
+pub fn syrp_events::EventsError::code(&self) -> syrp_error::ErrorCode
+pub fn syrp_events::EventsError::hint(&self) -> core::option::Option<alloc::borrow::Cow<'static, str>>
+pub struct syrp_events::ActionBroadcaster
+impl syrp_events::ActionBroadcaster
+pub fn syrp_events::ActionBroadcaster::new(syrp_loop_api::TaskSender) -> Self
+pub fn syrp_events::ActionBroadcaster::send_action_message(&self, impl core::convert::Into<alloc::string::String>)
+pub fn syrp_events::ActionBroadcaster::subscribe(&self, &syrp_loop_api::MessageThread<'_>, impl core::ops::function::FnMut(&syrp_loop_api::MessageThread<'_>, &str) + 'static) -> syrp_events::Subscription
+pub struct syrp_events::Broadcaster<T: core::clone::Clone + core::marker::Send + 'static>
+impl<T: core::clone::Clone + core::marker::Send + 'static> syrp_events::Broadcaster<T>
+pub fn syrp_events::Broadcaster<T>::dispatch_pending(&self, &syrp_loop_api::MessageThread<'_>)
+pub fn syrp_events::Broadcaster<T>::new(syrp_loop_api::TaskSender) -> Self
+pub fn syrp_events::Broadcaster<T>::send(&self, T)
+pub fn syrp_events::Broadcaster<T>::send_now(&self, &syrp_loop_api::MessageThread<'_>, T)
+pub fn syrp_events::Broadcaster<T>::subscribe(&self, &syrp_loop_api::MessageThread<'_>, impl core::ops::function::FnMut(&syrp_loop_api::MessageThread<'_>, &T) + 'static) -> syrp_events::Subscription
+pub struct syrp_events::EventLoop
+impl syrp_events::EventLoop
+pub fn syrp_events::EventLoop::add_fd(&self, std::os::fd::owned::BorrowedFd<'_>, syrp_events::Interest, syrp_events::FdFn) -> core::result::Result<syrp_events::FdGuard, syrp_events::EventsError>
+impl syrp_events::EventLoop
+pub fn syrp_events::EventLoop::dispatch_pending(&self) -> usize
+pub fn syrp_events::EventLoop::new() -> core::result::Result<Self, syrp_events::EventsError>
+pub fn syrp_events::EventLoop::now(&self) -> core::time::Duration
+pub fn syrp_events::EventLoop::quit_handle(&self) -> syrp_events::QuitHandle
+pub fn syrp_events::EventLoop::run(&self)
+pub fn syrp_events::EventLoop::run_for(&self, core::time::Duration) -> bool
+pub fn syrp_events::EventLoop::with_token<R>(&self, impl core::ops::function::FnOnce(&syrp_loop_api::MessageThread<'_>) -> R) -> R
+impl syrp_events::EventLoop
+pub fn syrp_events::EventLoop::vblank_driver(&self, syrp_loop_api::PeerId) -> syrp_events::VBlankDriver
+impl core::ops::drop::Drop for syrp_events::EventLoop
+pub fn syrp_events::EventLoop::drop(&mut self)
+impl syrp_loop_api::MessageLoop for syrp_events::EventLoop
+pub fn syrp_events::EventLoop::on_vblank(&self, syrp_loop_api::PeerId, syrp_loop_api::VBlankFn) -> syrp_loop_api::VBlankGuard
+pub fn syrp_events::EventLoop::task_sender(&self) -> syrp_loop_api::TaskSender
+pub fn syrp_events::EventLoop::timer(&self, core::time::Duration, syrp_loop_api::TimerFn) -> syrp_loop_api::TimerGuard
+pub struct syrp_events::Interest
+impl syrp_events::Interest
+pub const syrp_events::Interest::BOTH: Self
+pub const syrp_events::Interest::READABLE: Self
+pub const syrp_events::Interest::WRITABLE: Self
+pub const fn syrp_events::Interest::is_readable(self) -> bool
+pub const fn syrp_events::Interest::is_writable(self) -> bool
+pub struct syrp_events::LockingUpdater
+impl syrp_events::LockingUpdater
+pub fn syrp_events::LockingUpdater::cancel(&self)
+pub fn syrp_events::LockingUpdater::flush(&self, &syrp_loop_api::MessageThread<'_>)
+pub fn syrp_events::LockingUpdater::is_pending(&self) -> bool
+pub fn syrp_events::LockingUpdater::new(syrp_loop_api::TaskSender, impl core::ops::function::FnMut(&syrp_loop_api::MessageThread<'_>) + core::marker::Send + 'static) -> Self
+pub fn syrp_events::LockingUpdater::trigger(&self)
+impl core::ops::drop::Drop for syrp_events::LockingUpdater
+pub fn syrp_events::LockingUpdater::drop(&mut self)
+pub struct syrp_events::MultiTimer
+impl syrp_events::MultiTimer
+pub fn syrp_events::MultiTimer::interval(&self, i32) -> core::option::Option<core::time::Duration>
+pub fn syrp_events::MultiTimer::is_running(&self, i32) -> bool
+pub fn syrp_events::MultiTimer::new(impl core::ops::function::FnMut(&syrp_loop_api::MessageThread<'_>, i32) + 'static) -> Self
+pub fn syrp_events::MultiTimer::start(&self, &dyn syrp_loop_api::MessageLoop, &syrp_loop_api::MessageThread<'_>, i32, core::time::Duration)
+pub fn syrp_events::MultiTimer::stop(&self, &syrp_loop_api::MessageThread<'_>, i32)
+pub fn syrp_events::MultiTimer::stop_all(&self, &syrp_loop_api::MessageThread<'_>)
+pub struct syrp_events::QuitHandle
+impl syrp_events::QuitHandle
+pub fn syrp_events::QuitHandle::quit(&self)
+pub struct syrp_events::Readiness
+impl syrp_events::Readiness
+pub const fn syrp_events::Readiness::is_error(self) -> bool
+pub const fn syrp_events::Readiness::is_hangup(self) -> bool
+pub const fn syrp_events::Readiness::is_readable(self) -> bool
+pub const fn syrp_events::Readiness::is_writable(self) -> bool
+pub struct syrp_events::Subscription
+impl core::ops::drop::Drop for syrp_events::Subscription
+pub fn syrp_events::Subscription::drop(&mut self)
+pub struct syrp_events::Timer
+impl syrp_events::Timer
+pub fn syrp_events::Timer::interval(&self) -> core::option::Option<core::time::Duration>
+pub fn syrp_events::Timer::is_running(&self) -> bool
+pub fn syrp_events::Timer::new(impl core::ops::function::FnMut(&syrp_loop_api::MessageThread<'_>) + 'static) -> Self
+pub fn syrp_events::Timer::start(&self, &dyn syrp_loop_api::MessageLoop, &syrp_loop_api::MessageThread<'_>, core::time::Duration)
+pub fn syrp_events::Timer::start_hz(&self, &dyn syrp_loop_api::MessageLoop, &syrp_loop_api::MessageThread<'_>, u32)
+pub fn syrp_events::Timer::stop(&self, &syrp_loop_api::MessageThread<'_>)
+pub struct syrp_events::Updater
+impl syrp_events::Updater
+pub fn syrp_events::Updater::cancel(&self)
+pub fn syrp_events::Updater::flush(&self, &syrp_loop_api::MessageThread<'_>)
+pub fn syrp_events::Updater::is_pending(&self) -> bool
+pub fn syrp_events::Updater::new(syrp_loop_api::TaskSender, impl core::ops::function::FnMut(&syrp_loop_api::MessageThread<'_>) + core::marker::Send + 'static) -> Self
+pub fn syrp_events::Updater::trigger(&self)
+impl core::ops::drop::Drop for syrp_events::Updater
+pub fn syrp_events::Updater::drop(&mut self)
+pub struct syrp_events::VBlankDriver
+impl syrp_events::VBlankDriver
+pub fn syrp_events::VBlankDriver::fire(&self, core::time::Duration) -> usize
+pub fn syrp_events::VBlankDriver::peer(&self) -> syrp_loop_api::PeerId
+impl core::ops::drop::Drop for syrp_events::VBlankDriver
+pub fn syrp_events::VBlankDriver::drop(&mut self)
+pub fn syrp_events::call_after_delay(&dyn syrp_loop_api::MessageLoop, &syrp_loop_api::MessageThread<'_>, core::time::Duration, impl core::ops::function::FnOnce(&syrp_loop_api::MessageThread<'_>) + 'static) -> syrp_loop_api::TimerGuard
+pub type syrp_events::ChangeBroadcaster = syrp_events::Broadcaster<()>
+pub type syrp_events::FdFn = alloc::boxed::Box<dyn core::ops::function::FnMut(&syrp_loop_api::MessageThread<'_>, syrp_events::Readiness)>
+pub type syrp_events::FdGuard = syrp_loop_api::CallbackGuard
+pub type syrp_events::TimedCallback = syrp_events::Timer

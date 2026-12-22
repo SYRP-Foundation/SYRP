@@ -90,3 +90,178 @@ title = "WAV metadata chunk is malformed"
 severity = "error"
 cause = "A bext, cue or smpl chunk is shorter than its fixed fields, declares more cue points or loops than its size holds, or has a loop that ends before it starts."
 fix = "The file's metadata is corrupt; strip the damaged chunk with another tool or re-export the file."
+
+[[error]]
+code = "SYRP-FORMAT-0200"
+title = "MP3 stream has no Layer III frame"
+severity = "error"
+cause = "The input holds no run of MPEG audio Layer III frame headers that agree with each other, so it is not an MP3 stream, or it is damaged from the start."
+fix = "Check the file type; if it is an MP3, re-export or re-download it."
+
+[[error]]
+code = "SYRP-FORMAT-0201"
+title = "MP3 free-format bitrate is not read"
+severity = "error"
+cause = "The frames use bitrate index 0 (free format), whose frame length is not in the header. Syrp's choice is to refuse such streams rather than guess lengths."
+fix = "Re-encode the file with a fixed or variable bitrate."
+
+[[error]]
+code = "SYRP-FORMAT-0202"
+title = "MP3 stream changes its parameters"
+severity = "error"
+cause = "A confirmed frame run has a different MPEG version, sample rate or channel mode from the first frames. Syrp's choice is to refuse such streams, because a reader has one fixed spec."
+fix = "Split the file at the change or re-encode it with one rate and channel mode."
+
+[[error]]
+code = "SYRP-FORMAT-0203"
+title = "MP3 file is MPEG Layer I or II"
+severity = "error"
+cause = "Only Layer I or II frames were found. Syrp reads Layer III only (Syrp's choice)."
+fix = "Convert the file to Layer III, or open it with a tool that reads MP1 or MP2."
+
+[[error]]
+code = "SYRP-FORMAT-0204"
+title = "MP3 frame index too large for memory"
+severity = "error"
+cause = "The reader could not allocate room to index every frame of the file."
+fix = "Free memory, or split the file."
+
+[[error]]
+code = "SYRP-FORMAT-0205"
+title = "MP3 frame failed to decode"
+severity = "error"
+cause = "The decoder rejected a frame: its side information or main data is inconsistent, or the file ended inside it."
+fix = "The file is corrupt; re-export it. Frames before the failing one are still readable."
+
+[[error]]
+code = "SYRP-FORMAT-0206"
+title = "MP3 format cannot write"
+severity = "error"
+cause = "Mp3AudioFormat is read-only: Syrp does not link an MP3 encoder."
+fix = "Write another format (WAV, FLAC), or encode with an external tool."
+
+[[error]]
+code = "SYRP-FORMAT-0207"
+title = "MP3 ID3v2 tag is malformed"
+severity = "error"
+cause = "An ID3v2 tag has a bad size, a frame that runs past the tag, a bad frame id, an unknown text encoding, or UTF-16 text without a byte order mark."
+fix = "Re-tag the file with another tool, or strip the damaged tag."
+
+[[error]]
+code = "SYRP-FORMAT-0208"
+title = "MP3 ID3v2 feature is not supported"
+severity = "error"
+cause = "The tag uses a feature Syrp does not read: an ID3v2.2 tag with the compression flag set, whose format the standard never defined."
+fix = "Re-tag the file as ID3v2.3 or 2.4."
+
+[[error]]
+code = "SYRP-FORMAT-0300"
+title = "Not an Ogg Opus stream"
+severity = "error"
+cause = "The input does not start with an Ogg page whose first packet is an OpusHead packet."
+fix = "Check that the file is an Ogg Opus (.opus) file; Opus in Matroska or WebM, and Ogg Vorbis, are other formats."
+
+[[error]]
+code = "SYRP-FORMAT-0301"
+title = "OpusHead packet holds impossible values"
+severity = "error"
+cause = "The OpusHead packet is too short, has zero channels, a channel mapping table that does not fit its stream and coupling counts, or a channel count its mapping family cannot have."
+fix = "The file header is corrupt; re-export the file from its source."
+
+[[error]]
+code = "SYRP-FORMAT-0302"
+title = "Opus stream feature is not supported"
+severity = "error"
+cause = "The OpusHead packet has a version this crate does not know, or a channel mapping family other than 0, 1 or 255 (such as ambisonics)."
+fix = "Convert the file to a mapping family 0, 1 or 255 stream with another tool."
+
+[[error]]
+code = "SYRP-FORMAT-0303"
+title = "Ogg pages are damaged"
+severity = "error"
+cause = "The stream has no audio page with a granule position, no tags packet after the header, or a page that cannot be read where the structure requires one."
+fix = "The file is truncated or corrupt; re-export or re-download it."
+
+[[error]]
+code = "SYRP-FORMAT-0304"
+title = "Opus audio packet is malformed"
+severity = "error"
+cause = "An audio packet is empty, has a table of contents whose frame count or duration is impossible, or libopus refused to decode it."
+fix = "The file is corrupt; re-export it, or open it with a tool that conceals the damaged packet."
+
+[[error]]
+code = "SYRP-FORMAT-0305"
+title = "Opus size needs more memory than is available"
+severity = "error"
+cause = "A count or size read from the Ogg Opus file needs an allocation that could not be reserved."
+fix = "Free memory, or check that the file is not corrupt; sizes are checked against the input length first."
+
+[[error]]
+code = "SYRP-FORMAT-0100"
+title = "Input is not an Ogg Vorbis stream"
+severity = "error"
+cause = "The input does not start with an Ogg page that begins a stream with a Vorbis identification header (it may be Opus, FLAC, or not Ogg at all)."
+fix = "Open it with the format that matches its content, or check that the file is an Ogg Vorbis file."
+
+[[error]]
+code = "SYRP-FORMAT-0101"
+title = "Ogg page is malformed"
+severity = "error"
+cause = "A page has a bad capture pattern or version, or its checksum does not match its bytes."
+fix = "The file is corrupt; re-export or re-download it."
+
+[[error]]
+code = "SYRP-FORMAT-0102"
+title = "Ogg page or packet runs past the end of the input"
+severity = "error"
+cause = "A page header, a page body or the headers of the stream end before their declared length."
+fix = "The file is truncated; re-copy it, or finish the recording."
+
+[[error]]
+code = "SYRP-FORMAT-0103"
+title = "Vorbis header is invalid"
+severity = "error"
+cause = "The identification, comment or setup header is malformed, or audio data shares a page with the headers."
+fix = "The file is corrupt or was written by a faulty encoder; re-encode it."
+
+[[error]]
+code = "SYRP-FORMAT-0104"
+title = "Ogg Vorbis feature is not supported"
+severity = "error"
+cause = "The stream uses something this crate does not decode, such as a Vorbis version above I."
+fix = "Convert the file with another tool."
+
+[[error]]
+code = "SYRP-FORMAT-0105"
+title = "Ogg Vorbis length cannot be found"
+severity = "error"
+cause = "No complete page with a granule position follows the headers, so the stream length is unknown."
+fix = "The file is truncated; re-copy it."
+
+[[error]]
+code = "SYRP-FORMAT-0106"
+title = "Ogg granule position disagrees with the audio"
+severity = "error"
+cause = "A page's granule position is below or too far above the samples decoded up to it, or the stream starts below zero."
+fix = "The file is corrupt or was cut badly; re-export it."
+
+[[error]]
+code = "SYRP-FORMAT-0107"
+title = "Ogg page is missing"
+severity = "error"
+cause = "Page sequence numbers skip, so a page was lost."
+fix = "The file is damaged; re-copy it."
+
+[[error]]
+code = "SYRP-FORMAT-0108"
+title = "Vorbis audio packet cannot be decoded"
+severity = "error"
+cause = "An audio packet is invalid for the stream's setup header."
+fix = "The file is corrupt; re-export it."
+
+[[error]]
+code = "SYRP-FORMAT-0109"
+title = "Ogg size needs more memory than is available"
+severity = "error"
+cause = "A size read from the file needs an allocation that could not be reserved."
+fix = "Free memory, or check that the file is not corrupt."

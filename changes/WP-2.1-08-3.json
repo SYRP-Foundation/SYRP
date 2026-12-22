@@ -1,0 +1,1 @@
+{"wp": "WP-2.1-08", "kind": "added", "summary": "syrp-midi-utils: MidiFile tick-to-seconds conversion from the tempo map or SMPTE rate, tempo, time and key signature collection, round-trip and corruption proptests, and parity scenarios for reading and writing (increment 3, final: B4 to B6)."}

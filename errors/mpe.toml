@@ -1,0 +1,29 @@
+# Error catalogue: MIDI Polyphonic Expression (syrp-mpe). Never renumber.
+
+[[error]]
+code = "SYRP-MPE-0001"
+title = "MPE value out of range"
+severity = "error"
+cause = "A syrp-mpe function was given a channel outside 1 to 16, a note above 127, a 7-bit value above 127, a 14-bit value above 16383 or a floating-point value that is not a number."
+fix = "Channels are numbered 1 to 16. Clamp or scale the value into range first. Finite floating-point values are clamped for you; only NaN is refused."
+
+[[error]]
+code = "SYRP-MPE-0002"
+title = "Invalid MPE zone"
+severity = "error"
+cause = "A zone was given more than 15 member channels or a pitch-bend range above 96 semitones, or a zone without member channels was used where an active zone is needed."
+fix = "Use 1 to 15 member channels (0 turns a zone off) and pitch-bend ranges of 0 to 96 semitones. The MPE defaults are 48 semitones per note and 2 for the master channel."
+
+[[error]]
+code = "SYRP-MPE-0003"
+title = "MPE note table full"
+severity = "error"
+cause = "MpeInstrument was given a note on while it already tracked as many notes as it was built for. The table has a fixed size because it never allocates on the audio thread. The new note was dropped; the notes already playing are unchanged."
+fix = "Build the instrument with MpeInstrument::with_capacity and room for the most notes that can sound at once, notes held by a pedal included. If notes pile up without playing, check that their note offs arrive on the channel of the note on."
+
+[[error]]
+code = "SYRP-MPE-0004"
+title = "Out of memory for the MPE note table"
+severity = "error"
+cause = "The allocator could not provide the note table that MpeInstrument::with_capacity asked for."
+fix = "Ask for a smaller capacity or free memory. No instrument needs more than 2048 notes, one per key and channel."

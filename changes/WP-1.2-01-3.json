@@ -1,0 +1,1 @@
+{"wp": "WP-1.2-01", "kind": "added", "summary": "syrp-events (increment 3): Broadcaster<T> (ChangeBroadcaster = Broadcaster<()>, coalesced any-thread send, send_now, dispatch_pending) and ActionBroadcaster (every message, in order) with Subscription guards, plus the docs/migration/timers-and-broadcasters.md page."}

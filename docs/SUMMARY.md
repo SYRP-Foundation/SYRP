@@ -15,6 +15,14 @@
 # Migrating from JUCE
 
 - [Overview](migration/README.md)
+  - [MessageManager and messages](migration/message-manager.md)
+  - [Timers, updaters and broadcasters](migration/timers-and-broadcasters.md)
+  - [Locks and thread-local values](migration/locks.md)
+  - [SpinLock](migration/spin-lock.md)
+  - [ReadWriteLock](migration/read-write-lock.md)
+  - [WaitableEvent](migration/waitable-event.md)
+  - [ThreadLocalValue](migration/thread-local-value.md)
+  - [XML: `XmlElement` and `XmlDocument`](migration/xml.md)
 
 # For agents
 

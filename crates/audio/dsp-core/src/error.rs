@@ -46,6 +46,29 @@ pub enum DspError {
         /// The requested number of points.
         num_points: usize,
     },
+    /// A [`Matrix`](crate::Matrix) builder got data of the wrong length for the shape
+    /// (`SYRP-DSP-0004`).
+    MatrixShape,
+}
+
+impl DspError {
+    /// A failed allocation (`SYRP-DSP-0001`), for processors outside this crate that
+    /// allocate in [`DspProcessor::prepare`](crate::DspProcessor::prepare).
+    ///
+    /// The variant is `#[non_exhaustive]`, so other crates build it with this constructor.
+    ///
+    /// ```
+    /// use syrp_dsp_core::DspError;
+    /// use syrp_error::Diagnostic;
+    ///
+    /// let err = DspError::cannot_allocate("filter state", 1 << 40);
+    /// assert!(matches!(err, DspError::CannotAllocate { what: "filter state", .. }));
+    /// assert_eq!(err.code().as_str(), "SYRP-DSP-0001");
+    /// ```
+    #[must_use]
+    pub const fn cannot_allocate(what: &'static str, len: usize) -> Self {
+        Self::CannotAllocate { what, len }
+    }
 }
 
 impl fmt::Display for DspError {
@@ -65,6 +88,7 @@ impl fmt::Display for DspError {
                 "a lookup table needs at least 2 points and a finite range with min < max \
                  (got {num_points} points)"
             ),
+            Self::MatrixShape => write!(f, "the data does not fit the requested matrix shape"),
         }
     }
 }
@@ -77,6 +101,7 @@ impl Diagnostic for DspError {
             Self::CannotAllocate { .. } => ErrorCode::new("SYRP-DSP-0001"),
             Self::OrderTooLarge { .. } => ErrorCode::new("SYRP-DSP-0002"),
             Self::InvalidTable { .. } => ErrorCode::new("SYRP-DSP-0003"),
+            Self::MatrixShape => ErrorCode::new("SYRP-DSP-0004"),
         }
     }
 }

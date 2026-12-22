@@ -1,0 +1,10 @@
+id = "WP-2.2-08"
+title = "syrp-audio-wasapi: WASAPI backend in shared, exclusive and low-latency modes"
+crate = "crates/audio/audio-wasapi"
+depends_on = ["WP-0.2-05", "WP-1.1-06"]
+spec = "work/specs/WP-2.2-08.md"
+risk = ["public-api", "unsafe", "ffi", "rt-safety", "supply-chain"]
+acceptance = "cargo syrp wp check WP-2.2-08 --json"
+platforms = ["windows"]
+role = "implementer"
+budget = { agent_hours = 40, max_review_rounds = 3, max_restarts = 2 }

@@ -1,0 +1,1 @@
+{"wp": "WP-1.2-10", "kind": "added", "summary": "syrp-osc: OscSender and OscReceiver over UDP, with realtime and message-thread listeners."}

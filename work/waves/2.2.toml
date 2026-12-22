@@ -1,0 +1,25 @@
+id = "2.2"
+phase = 2
+title = "Formats, devices and MIDI I/O: Ogg Vorbis, MP3, Opus and platform codecs, syrp-formats, syrp-devices, CoreAudio, WASAPI, ASIO, ALSA, JACK and PipeWire audio, and CoreMIDI, Windows and ALSA MIDI"
+# Numbers follow the master plan's Wave 2.2 list (§7.2), one WP per item. Item 11 is one WP
+# that owns two crates (syrp-audio-jack and syrp-audio-pipewire). PipeWire goes beyond parity:
+# JUCE reaches it through its ALSA and JACK layers, so WP-2.2-11's PipeWire half has no row.
+# Ready now: the codec leaves (01-04) need only syrp-format-api, and the backends (07-14) only
+# syrp-device-api, syrp-midi and syrp-thread, all merged. They run in parallel.
+# Waiting: syrp-formats (05) needs the AudioSource family (WP-2.1-04, itself after WP-2.1-16)
+# and TimeSliceThread (WP-1.1-07); syrp-devices (06) needs WP-2.1-04. The conductor holds them
+# on depends_on, so the wave is enabled as a whole.
+# syrp-devices does not depend on any backend or on syrp-formats: backends are registered by
+# the caller, and read-ahead is composed with syrp_formats::BufferingAudioSource.
+# The device-api contract has no UMP endpoints, virtual ports or separate input/output devices
+# yet. Backends 07-14 expose those as inherent APIs in one shared shape (WP-2.2-12 B4) until a
+# contract-change WP and syrp-midi-io (not in this wave's list) lift them.
+# Error codes: each WP owns a block in errors/format.toml or errors/device.toml (stated in its
+# spec) so parallel WPs never collide.
+# Hardware tests are #[ignore = "device-lab"] and run in the nightly device lab; every backend
+# also has mock tests that run on all three CI OSes.
+enabled = true
+packages = [
+  "WP-2.2-01", "WP-2.2-02", "WP-2.2-03", "WP-2.2-04", "WP-2.2-05", "WP-2.2-06", "WP-2.2-07",
+  "WP-2.2-08", "WP-2.2-09", "WP-2.2-10", "WP-2.2-11", "WP-2.2-12", "WP-2.2-13", "WP-2.2-14",
+]
