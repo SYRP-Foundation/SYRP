@@ -23,7 +23,11 @@ use syrp_device_api::{
     DeviceChangeNotifier, DeviceError, DeviceId, DeviceInfo, MidiDeviceType, MidiInput,
     MidiInputCallback, MidiOutput,
 };
-use syrp_midi::MidiMessage;
+use syrp_midi::{MidiMessage, UmpPacket};
+
+mod ump;
+
+pub use ump::{UmpInput, UmpInputCallback, UmpOutput};
 
 use crate::event_list::{EventList, read_event_list};
 use crate::registry::{Direction, Endpoint, reconcile};
@@ -212,6 +216,11 @@ impl Client {
 
     fn find(&self, id: &DeviceId, direction: Direction) -> Option<Endpoint> {
         self.refresh();
+        self.known(id, direction)
+    }
+
+    /// Finds an endpoint of the last listing.
+    fn known(&self, id: &DeviceId, direction: Direction) -> Option<Endpoint> {
         let known = lock(&self.known);
         let mut matching = known.iter().filter(|e| e.direction == direction);
         matching.find(|e| e.info.id() == id).cloned()
@@ -781,6 +790,13 @@ impl OutputPort {
             Route::Port(_) => Ok(0),
             Route::Virtual(_) => Ok(mach_absolute_time()),
         }
+    }
+
+    fn send_packet(&mut self, packet: &UmpPacket) -> Result<(), CoreMidiError> {
+        let time = self.time()?;
+        self.list.clear();
+        self.list.push(packet, time);
+        self.flush()
     }
 
     fn send_message(&mut self, message: &MidiMessage) -> Result<(), CoreMidiError> {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! B2 and B3 against the real CoreMIDI, with no hardware. In the B2 tests the other end of each
+//! B2 to B5 against the real CoreMIDI, with no hardware. In the B2 tests the other end of each
 //! connection is a virtual endpoint made with CoreMIDI's own functions, not the backend's. Tests
 //! skip with a message if the machine has no working MIDI server.
 #![cfg(target_os = "macos")]
@@ -21,8 +21,8 @@ use syrp_device_api::{
     DeviceChange, DeviceChangeNotifier, DeviceError, DeviceId, DeviceInfo, MidiDeviceType,
 };
 use syrp_loop_api::{ManualLoop, MessageLoop, MessageThread};
-use syrp_midi::{MidiData, MidiMessage};
-use syrp_midi_coremidi::{CoreMidiDeviceType, CoreMidiError, HostClock, UmpDecoder};
+use syrp_midi::{MidiData, MidiMessage, UmpPacket};
+use syrp_midi_coremidi::{CoreMidiDeviceType, CoreMidiError, HostClock, UmpDecoder, UmpProtocol};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 const MIDI_1: MIDIProtocolID = MIDIProtocolID::Protocol_1_0;
@@ -332,4 +332,91 @@ fn b3_a_virtual_input_receives_from_an_output_opened_on_it() {
     assert_delivered(&received, &messages, start);
     drop(input);
     assert_eq!(output.send(&messages[0]), Err(DeviceError::Disconnected));
+}
+
+type Packets = Receiver<(UmpPacket, f64)>;
+
+fn collect() -> (Box<syrp_midi_coremidi::UmpInputCallback>, Packets) {
+    let (sender, received) = mpsc::channel();
+    let callback = move |p: &UmpPacket, seconds: f64| sender.send((*p, seconds)).unwrap();
+    (Box::new(callback), received)
+}
+
+fn assert_unchanged(received: &Packets, sent: &[UmpPacket]) {
+    for packet in sent {
+        let (got, seconds) = received.recv_timeout(TIMEOUT).unwrap();
+        assert_eq!(&got, packet);
+        assert!((HostClock::system().now() - seconds).abs() < TIMEOUT.as_secs_f64());
+    }
+}
+
+#[test]
+fn b4_plain_endpoints_are_listed_without_details_and_carry_packets() {
+    let Some(midi) = backend() else { return };
+    let mut source = midi.create_virtual_output("Syrp b4 source").unwrap();
+    let id = source.info().id().clone();
+    let listed = midi.ump_endpoints();
+    let listed = listed.iter().find(|e| e.id() == &id).unwrap();
+    assert_eq!(
+        (listed.name(), listed.protocol()),
+        ("Syrp b4 source", UmpProtocol::Midi1)
+    );
+    assert_eq!((listed.input(), listed.output()), (Some(&id), None));
+    assert_eq!(listed.details(), None);
+    let missing = CoreMidiError::Device(DeviceError::NotFound);
+    assert_eq!(midi.open_ump_output(&id).err(), Some(missing));
+
+    let (callback, received) = collect();
+    let mut input = midi.open_ump_input(&id, callback).unwrap();
+    input.start().unwrap();
+    source
+        .send(&MidiMessage::note_on(1, 60, 100).unwrap())
+        .unwrap();
+    let note = UmpPacket::midi1_channel_voice(0, 0x90, 60, 100).unwrap();
+    assert_unchanged(&received, &[note]);
+}
+
+#[test]
+#[ignore = "device-lab"]
+fn b5_lab_a_midi_2_device_describes_itself() {
+    let midi = backend().expect("a working MIDI server");
+    let endpoints = midi.ump_endpoints();
+    println!("{endpoints:#?}");
+    let blocks = endpoints.iter().filter_map(|e| e.details());
+    assert!(blocks.into_iter().any(|d| !d.function_blocks().is_empty()));
+}
+
+/// Needs an interface whose first output is cabled to its first input.
+#[test]
+#[ignore = "device-lab"]
+fn b5_lab_a_hardware_cable_loops_back() {
+    let midi = backend().expect("a working MIDI server");
+    let (sender, received) = mpsc::channel();
+    let callback = move |m: &MidiMessage| sender.send(m.clone()).unwrap();
+    let mut input = midi
+        .open_input(midi.inputs()[0].id(), Box::new(callback))
+        .unwrap();
+    input.start().unwrap();
+    let mut output = midi.open_output(midi.outputs()[0].id()).unwrap();
+    let start = HostClock::system().now();
+    let messages = every_kind();
+    for message in &messages {
+        output.send(message).unwrap();
+    }
+    assert_delivered(&received, &messages, start);
+}
+
+/// Unplug the first output's device within a minute of starting this.
+#[test]
+#[ignore = "device-lab"]
+fn b5_lab_unplugging_disconnects_an_open_port() {
+    let midi = backend().expect("a working MIDI server");
+    let mut output = midi.open_output(midi.outputs()[0].id()).unwrap();
+    let sensing = MidiMessage::from_bytes(&[0xFE]).unwrap();
+    println!("unplug {} now", output.info().name());
+    let start = Instant::now();
+    while output.send(&sensing) != Err(DeviceError::Disconnected) {
+        assert!(start.elapsed() < Duration::from_secs(60), "still connected");
+        sleep(Duration::from_millis(50));
+    }
 }

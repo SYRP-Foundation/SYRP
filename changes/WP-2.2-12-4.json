@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-12", "kind": "added", "summary": "syrp-midi-coremidi: ump_endpoints, open_ump_input and open_ump_output, Universal MIDI Packets sent and received unchanged, with MIDI 2.0 device and function-block details where the system reports them (increment 4: part of B4, B5 device-lab tests)."}

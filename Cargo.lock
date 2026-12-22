@@ -990,9 +990,11 @@ version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f171af1a0d1762fb4ca116a58a584cf0238f7b02e9cf7af08a10755424c15950"
 dependencies = [
+ "bitflags",
  "block2",
  "objc2",
  "objc2-core-foundation",
+ "objc2-foundation",
 ]
 
 [[package]]
@@ -1755,8 +1757,10 @@ name = "syrp-midi-coremidi"
 version = "0.0.1"
 dependencies = [
  "block2",
+ "objc2",
  "objc2-core-foundation",
  "objc2-core-midi",
+ "objc2-foundation",
  "proptest",
  "syrp-device-api",
  "syrp-error",
