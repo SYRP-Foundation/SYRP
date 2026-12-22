@@ -41,7 +41,7 @@ experimental
 ```sh
 cargo syrp test --crate syrp-audio-pipewire
 ```
-The device type and the daemon tests follow in later increments.
+The tests use the mock daemon and need no PipeWire. Tests against a real daemon follow.
 
 ## Third-party crates
 `libloading` 0.9 (ISC, maintained, no build script), Linux only. It opens
@@ -54,5 +54,5 @@ and links the library, so programs would not start without it.
   The device-lab test decides.
 
 ## Known gaps
-- `device_type`, `device` and `mock`, named above, are not here yet.
+- `PipeWireDevice` is not here yet: `create` always fails.
 - PipeWire MIDI is not covered.

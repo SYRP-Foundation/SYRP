@@ -1,0 +1,1 @@
+{"wp":"WP-2.2-11","kind":"added","summary":"syrp-audio-pipewire: PipeWireDeviceType lists sinks and sources by node name, follows the default sink and reports changes."}

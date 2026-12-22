@@ -1585,7 +1585,9 @@ dependencies = [
  "syrp-audio-api",
  "syrp-device-api",
  "syrp-error",
+ "syrp-loop-api",
  "syrp-rt",
+ "syrp-thread",
 ]
 
 [[package]]
