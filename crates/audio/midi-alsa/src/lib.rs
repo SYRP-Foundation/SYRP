@@ -24,7 +24,7 @@ mod ump;
 
 pub use error::AlsaMidiError;
 #[cfg(target_os = "linux")]
-pub use linux::{AlsaMidiDeviceType, UmpInput, UmpInputCallback, UmpOutput};
+pub use linux::{AlsaMidiDeviceType, UmpInput, UmpInputCallback, UmpOutput, VirtualUmpEndpoint};
 pub use ump::{
     UmpDeviceIdentity, UmpDirection, UmpEndpointDetails, UmpEndpointInfo, UmpFunctionBlock,
     UmpProtocol,

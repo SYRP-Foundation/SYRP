@@ -9,6 +9,8 @@ mod convert;
 #[cfg(target_os = "linux")]
 mod numbers;
 mod ump;
+#[cfg(target_os = "linux")]
+mod ump_loopback;
 
 const KEYS: Addr = Addr {
     client: 20,

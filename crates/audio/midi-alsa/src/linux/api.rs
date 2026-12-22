@@ -7,8 +7,8 @@ use std::ffi::{CStr, c_char, c_int, c_uchar, c_uint, c_void};
 use std::sync::LazyLock;
 
 use alsa_sys::{
-    self as alsa, snd_ctl_t as Ctl, snd_ump_block_info_t as Block,
-    snd_ump_endpoint_info_t as Endpoint, snd_ump_t as Ump,
+    self as alsa, snd_ctl_t as Ctl, snd_seq_t as SeqHandle, snd_seq_ump_event_t as UmpEvent,
+    snd_ump_block_info_t as Block, snd_ump_endpoint_info_t as Endpoint, snd_ump_t as Ump,
 };
 
 /// Declares a table of functions that are looked up together. For each name the macro writes the
@@ -58,7 +58,7 @@ unsafe fn function<F: Copy>(name: &CStr) -> Option<F> {
 }
 
 functions! {
-    /// Endpoints of the kernel (alsa-lib 1.2.10).
+    /// Endpoints of the kernel, and sequencer clients that speak UMP (alsa-lib 1.2.10).
     UmpApi {
         snd_ctl_ump_next_device: fn(*mut Ctl, *mut c_int) -> c_int;
         snd_ctl_ump_endpoint_info: fn(*mut Ctl, *mut Endpoint) -> c_int;
@@ -92,14 +92,34 @@ functions! {
         snd_ump_block_info_get_first_group: fn(*const Block) -> c_uint;
         snd_ump_block_info_get_num_groups: fn(*const Block) -> c_uint;
         snd_ump_block_info_get_name: fn(*const Block) -> *const c_char;
+        snd_seq_set_client_ump_conversion: fn(*mut SeqHandle, c_int) -> c_int;
+        snd_seq_ump_event_input: fn(*mut SeqHandle, *mut *mut UmpEvent) -> c_int;
+        snd_seq_ump_event_output_direct: fn(*mut SeqHandle, *mut UmpEvent) -> c_int;
     }
 }
 
 functions! {
-    /// Setters (alsa-lib 1.2.13).
+    /// Setters, and the creation of virtual endpoints (alsa-lib 1.2.13).
     VirtualApi {
+        snd_seq_create_ump_endpoint: fn(*mut SeqHandle, *const Endpoint, c_uint) -> c_int;
+        snd_seq_create_ump_block: fn(*mut SeqHandle, c_int, *const Block) -> c_int;
         snd_ump_endpoint_info_set_device: fn(*mut Endpoint, c_uint);
+        snd_ump_endpoint_info_set_flags: fn(*mut Endpoint, c_uint);
+        snd_ump_endpoint_info_set_protocol_caps: fn(*mut Endpoint, c_uint);
+        snd_ump_endpoint_info_set_protocol: fn(*mut Endpoint, c_uint);
+        snd_ump_endpoint_info_set_num_blocks: fn(*mut Endpoint, c_uint);
+        snd_ump_endpoint_info_set_manufacturer_id: fn(*mut Endpoint, c_uint);
+        snd_ump_endpoint_info_set_family_id: fn(*mut Endpoint, c_uint);
+        snd_ump_endpoint_info_set_model_id: fn(*mut Endpoint, c_uint);
+        snd_ump_endpoint_info_set_sw_revision: fn(*mut Endpoint, *const c_uchar);
+        snd_ump_endpoint_info_set_name: fn(*mut Endpoint, *const c_char);
+        snd_ump_endpoint_info_set_product_id: fn(*mut Endpoint, *const c_char);
         snd_ump_block_info_set_device: fn(*mut Block, c_uint);
+        snd_ump_block_info_set_active: fn(*mut Block, c_uint);
+        snd_ump_block_info_set_direction: fn(*mut Block, c_uint);
+        snd_ump_block_info_set_first_group: fn(*mut Block, c_uint);
+        snd_ump_block_info_set_num_groups: fn(*mut Block, c_uint);
+        snd_ump_block_info_set_name: fn(*mut Block, *const c_char);
     }
 }
 
