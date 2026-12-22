@@ -6,6 +6,8 @@
 //! Plugin wrappers, the processor graph and hosted plugins all go through it, so each of them
 //! follows the same rules.
 //!
+//! [`ProcessorGraph`] joins several processors by audio and MIDI connections.
+//!
 //! ```
 //! use syrp_audio_api::{AudioBlockMut, ProcessConfig};
 //! use syrp_plugin_api::*;
@@ -32,6 +34,7 @@
 
 mod bypass;
 mod error;
+mod graph;
 mod layout;
 mod notify;
 mod params;
@@ -42,6 +45,7 @@ mod state;
 
 pub use bypass::BypassSwitch;
 pub use error::ProcessorError;
+pub use graph::{Connection, GraphError, GraphNode, NodeChannel, NodeId, ProcessorGraph};
 pub use layout::{BusDirection, BusRef};
 pub use notify::{DetailsChange, ListenerId, ProcessorListener, ProcessorNotifier};
 pub use params::{

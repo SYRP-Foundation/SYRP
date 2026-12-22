@@ -55,3 +55,45 @@ title = "Invalid parameter group id"
 severity = "error"
 cause = "A parameter group was opened with an empty id, or with the id of another group made through the same ParamGroups. When the error is passed on from register_params it appears as SYRP-PLUGIN-0002, because the contract has no code for groups."
 fix = "Give every group its own non-empty id, nested groups included. Groups may share a display name."
+
+[[error]]
+code = "SYRP-PROCESSOR-0100"
+title = "No such node in the graph"
+severity = "error"
+cause = "A connection or an edit names a node that ProcessorGraph does not have: it was removed, or the id comes from another graph. The graph is unchanged."
+fix = "Use the ids that add, add_with_id and add_runtime of the same graph return, and check node(id) after nodes may have been removed."
+
+[[error]]
+code = "SYRP-PROCESSOR-0101"
+title = "No such channel on the node"
+severity = "error"
+cause = "A connection starts at an output or ends at an input that the node does not have. Channels count over all buses of the node's current layout. The graph is unchanged."
+fix = "Look at node(id).layout() for the channels there are. Change the node's layout first if it should have more."
+
+[[error]]
+code = "SYRP-PROCESSOR-0102"
+title = "Audio connected to MIDI"
+severity = "error"
+cause = "One end of the connection is an audio channel and the other is MIDI. The graph is unchanged."
+fix = "Build connections with Connection::audio or Connection::midi, which join ends of the same kind."
+
+[[error]]
+code = "SYRP-PROCESSOR-0103"
+title = "Connection exists already"
+severity = "error"
+cause = "The graph already has a connection between these two ends. A second one would add the same signal twice. The graph is unchanged."
+fix = "Check is_connected first, or ignore this error. To make a signal louder, put a gain processor in between."
+
+[[error]]
+code = "SYRP-PROCESSOR-0104"
+title = "Connection would make a cycle"
+severity = "error"
+cause = "The target of the connection already leads back to its source, or both are the same node, so a node would need its own output before it has run. The graph is unchanged."
+fix = "Remove one connection of the loop first. Feedback has to happen inside a processor, which can keep the last block's signal."
+
+[[error]]
+code = "SYRP-PROCESSOR-0105"
+title = "Node id already used"
+severity = "error"
+cause = "add_with_id was given the id of a node that is in the graph, or was before it was removed. A graph never gives an id to a second node. The graph is unchanged."
+fix = "Use add, which picks a free id, or choose an id this graph has never had."
