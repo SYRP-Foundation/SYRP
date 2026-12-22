@@ -30,11 +30,13 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
+mod bypass;
 mod error;
 mod layout;
 mod process;
 mod runtime;
 
+pub use bypass::BypassSwitch;
 pub use error::ProcessorError;
 pub use layout::{BusDirection, BusRef};
 pub use process::EventIo;
