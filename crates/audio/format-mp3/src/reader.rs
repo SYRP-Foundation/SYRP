@@ -51,6 +51,7 @@ impl Mp3Reader {
         let header = found.header;
         let spf = header.samples_per_frame() as usize;
         let scanned = found.frames.len() as u64;
+        let metadata = crate::id3::read_all(&mut input, found.tag_len)?;
         let counted = found.declared_frames.map_or(scanned, |n| n.min(scanned));
         let channels = if header.mono {
             ChannelSet::mono()
@@ -66,7 +67,7 @@ impl Mp3Reader {
         Ok(Self {
             input,
             spec,
-            metadata: Metadata::new(),
+            metadata,
             frames: found.frames,
             spf,
             length: counted * spf as u64,

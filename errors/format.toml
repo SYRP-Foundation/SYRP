@@ -139,3 +139,17 @@ title = "MP3 format cannot write"
 severity = "error"
 cause = "Mp3AudioFormat is read-only: Syrp does not link an MP3 encoder."
 fix = "Write another format (WAV, FLAC), or encode with an external tool."
+
+[[error]]
+code = "SYRP-FORMAT-0207"
+title = "MP3 ID3v2 tag is malformed"
+severity = "error"
+cause = "An ID3v2 tag has a bad size, a frame that runs past the tag, a bad frame id, an unknown text encoding, or UTF-16 text without a byte order mark."
+fix = "Re-tag the file with another tool, or strip the damaged tag."
+
+[[error]]
+code = "SYRP-FORMAT-0208"
+title = "MP3 ID3v2 feature is not supported"
+severity = "error"
+cause = "The tag uses a feature Syrp does not read: an ID3v2.2 tag with the compression flag set, whose format the standard never defined."
+fix = "Re-tag the file as ID3v2.3 or 2.4."

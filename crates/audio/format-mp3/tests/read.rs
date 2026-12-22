@@ -201,12 +201,44 @@ fn b2_error_codes_are_diagnostics() {
     use syrp_format_mp3::Mp3Error;
     assert_eq!(Mp3Error::NoFrames.code().as_str(), "SYRP-FORMAT-0200");
     let catalogue = include_str!("../../../../errors/format.toml");
-    for n in 200..=206 {
+    for n in 200..=208 {
         assert!(
             catalogue
                 .lines()
                 .any(|l| l == format!("code = \"SYRP-FORMAT-{n:04}\"")),
             "{n}"
         );
+    }
+}
+#[test]
+fn b2_truncated_last_frame_is_dropped() {
+    let mut bytes = silent_frames(V1_STEREO, 5);
+    bytes.truncate(bytes.len() - 100);
+    assert_eq!(open(bytes).unwrap().length(), 4 * 1152);
+}
+
+#[test]
+fn b2_rate_change_is_unsupported_syrp_choice() {
+    let bytes = [silent_frames(V1_STEREO, 3), silent_frames(V1_48K, 3)].concat();
+    let m = message(open(bytes));
+    assert!(m.contains("SYRP-FORMAT-0202"), "{m}");
+}
+
+#[test]
+fn b2_f64_reads_match_f32() {
+    use syrp_audio_api::AudioBlockMut;
+    use syrp_format_api::AnyBlockMut;
+    let mut r = open(STEREO_44K.to_vec()).unwrap();
+    let a = read_f32(&mut *r, 3000, 2000).unwrap();
+    let mut data = vec![0.0f64; 4000];
+    r.read_samples(
+        AnyBlockMut::F64(AudioBlockMut::new(&mut data, 2, 2000, 2000).unwrap()),
+        3000,
+    )
+    .unwrap();
+    for ch in 0..2 {
+        for i in 0..2000 {
+            assert_eq!(data[ch * 2000 + i], f64::from(a[ch][i]));
+        }
     }
 }
