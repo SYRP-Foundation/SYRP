@@ -12,7 +12,7 @@ shape building; queries follow), `stroke` and `graphics` (the `Graphics` front-e
 |---|---|
 | `colour`, `colours`, `gradient`, `fill` | WP-3.1-02's value types |
 | `path` | `PathExt` (building, in `path/shapes.rs`), `PathQuery` (`path/query.rs`), `PathFlattener` (`path/flatten.rs`) and the per-subpath edits (`path/segments.rs`) |
-| `stroke` | `stroke_to_path`; the outline is built in `stroke/outline.rs`, whose header explains why it never leaves holes |
+| `stroke` | `stroke_to_path`, `dashed`, `stroke_with_arrowheads`; the outline is built in `stroke/outline.rs`, whose header explains why it never leaves holes |
 
 ## Ledger rows
 juce_graphics/Colour, juce_graphics/ColourGradient, juce_graphics/FillType (WP-3.1-02);
@@ -78,6 +78,10 @@ closes it, even one with no length; `contains` closes open subpaths, as filling 
 `with_rounded_corners` uses true arcs that take at most half of each line.
 Strokes: a transform moves the points, not the width; a cusp inside a curve is rounded whatever
 the join; a dot with a square cap is upright; segments without length are ignored by joins.
+Dashes: the pattern carries on across subpaths; an odd list swaps on and off at each repeat; a
+closed subpath's first and last dash are not merged; a dash without length is an upright dot.
+Arrowheads: every open subpath gets both, tip at the end point, base centred on the path; heads
+longer than the path share it.
 
 ## Gradient and fill notes
 `ColourGradient` keeps stops sorted by proportion, equal proportions in insertion order (a hard

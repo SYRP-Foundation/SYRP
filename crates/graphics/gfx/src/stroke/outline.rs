@@ -101,6 +101,9 @@ pub(super) struct Pen {
     half: f64,
     join: Join,
     cap: Cap,
+    /// The caps of open subpaths; an arrowhead replaces one with a flat end.
+    pub(super) start_cap: Cap,
+    pub(super) end_cap: Cap,
     miter_limit: f64,
     tolerance: f64,
 }
@@ -116,6 +119,8 @@ impl Pen {
             half: f64::from(stroke.width()) * 0.5,
             join: stroke.join(),
             cap: stroke.cap(),
+            start_cap: stroke.cap(),
+            end_cap: stroke.cap(),
             miter_limit: f64::from(stroke.miter_limit()),
             // One half for flattening curves, the other for simplifying their joins.
             tolerance: f64::from(tolerance) * 0.5,
@@ -216,19 +221,19 @@ impl Pen {
         }
         left.line_to(last.to + offset(last.dir_to));
         right.line_to(last.to - offset(last.dir_to));
-        self.end(&mut left, last.to, last.dir_to);
+        self.end(self.end_cap, &mut left, last.to, last.dir_to);
         if let Some(back) = right.into_subpath(false).map(SubPath::reversed) {
             left.line_to(back.start);
             left.segments.extend(back.segments);
         }
-        self.end(&mut left, first.from, -first.dir_from);
+        self.end(self.start_cap, &mut left, first.from, -first.dir_from);
         left.into_subpath(true).inspect(|s| s.record(out));
     }
 
     /// Goes round the end of the stroke at `at`, facing `dir`, from its left to its right.
-    fn end(&self, side: &mut Side, at: P, dir: P) {
+    fn end(&self, cap: Cap, side: &mut Side, at: P, dir: P) {
         let left = Point::new(dir.y, -dir.x) * self.half;
-        match self.cap {
+        match cap {
             Cap::Butt => {}
             Cap::Square => {
                 let on = dir * self.half;

@@ -34,6 +34,32 @@ impl Segment {
         }
     }
 
+    /// The part between `a` and `b` of a segment that starts at `from`: its start, and the rest.
+    pub(crate) fn part(self, from: P, a: f64, b: f64) -> (P, Segment) {
+        if a <= 0.0 && b >= 1.0 {
+            return (from, self);
+        }
+        let mix = |p: P, q: P, t: f64| p * (1.0 - t) + q * t;
+        // The polar form of a quadratic: the same parameter twice gives the curve's point, two
+        // different ones give the control point between them.
+        let quad = |p: [P; 3], s: f64, t: f64| mix(mix(p[0], p[1], s), mix(p[1], p[2], s), t);
+        let start = self.point_at(from, a);
+        let end = if b >= 1.0 {
+            self.end()
+        } else {
+            self.point_at(from, b)
+        };
+        let rest = match self {
+            Segment::Line(_) => Segment::Line(end),
+            Segment::Quad(c, p) => Segment::Quad(quad([from, c, p], a, b), end),
+            Segment::Cubic(c, d, p) => {
+                let polar = |s, t, u| mix(quad([from, c, d], s, t), quad([c, d, p], s, t), u);
+                Segment::Cubic(polar(a, a, b), polar(a, b, b), end)
+            }
+        };
+        (start, rest)
+    }
+
     /// The directions at both ends, for a segment that starts at `from`: towards the first and
     /// from the last control point that is somewhere else. `None` if the segment is a point.
     pub(crate) fn tangents(self, from: P) -> Option<(P, P)> {
