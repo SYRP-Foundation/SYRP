@@ -54,6 +54,19 @@ pub enum AlsaMidiError {
     NotSendable,
     /// The thread that receives MIDI could not be started (`SYRP-DEVICE-0908`).
     ThreadStart,
+    /// This kernel or alsa-lib has no MIDI 2.0 support (`SYRP-DEVICE-0909`).
+    UmpUnsupported,
+    /// A UMP endpoint could not be opened (`SYRP-DEVICE-0910`).
+    UmpOpen {
+        /// The negative error number alsa-lib returned.
+        errno: i32,
+    },
+    /// The name or details of a virtual UMP endpoint break a limit (`SYRP-DEVICE-0911`).
+    InvalidUmpDetails,
+    /// Received words are not a well-formed Universal MIDI Packet (`SYRP-DEVICE-0912`).
+    MalformedUmp,
+    /// The device contract's error for the same situation, with its code.
+    Device(DeviceError),
 }
 
 impl AlsaMidiError {
@@ -77,6 +90,21 @@ impl AlsaMidiError {
                 "SYRP-DEVICE-0908",
                 "the MIDI receive thread could not be started",
             ),
+            Self::UmpUnsupported => (
+                "SYRP-DEVICE-0909",
+                "this kernel or alsa-lib does not support MIDI 2.0",
+            ),
+            Self::UmpOpen { .. } => ("SYRP-DEVICE-0910", "the UMP endpoint could not be opened"),
+            Self::InvalidUmpDetails => (
+                "SYRP-DEVICE-0911",
+                "the UMP endpoint's name or details break a limit",
+            ),
+            Self::MalformedUmp => (
+                "SYRP-DEVICE-0912",
+                "received words are not a Universal MIDI Packet",
+            ),
+            // `code` and `Display` ask the contract's error instead.
+            Self::Device(_) => ("", ""),
         }
     }
 
@@ -90,7 +118,8 @@ impl AlsaMidiError {
             Self::Open { errno }
             | Self::PortCreate { errno }
             | Self::Connect { errno }
-            | Self::Send { errno } => Some(errno),
+            | Self::Send { errno }
+            | Self::UmpOpen { errno } => Some(errno),
             _ => None,
         }
     }
@@ -98,6 +127,9 @@ impl AlsaMidiError {
 
 impl fmt::Display for AlsaMidiError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Self::Device(error) = self {
+            return error.fmt(f);
+        }
         f.write_str(self.parts().1)?;
         match self.errno() {
             Some(errno) => write!(f, " (errno {errno})"),
@@ -110,7 +142,10 @@ impl std::error::Error for AlsaMidiError {}
 
 impl Diagnostic for AlsaMidiError {
     fn code(&self) -> ErrorCode {
-        ErrorCode::new(self.parts().0)
+        match self {
+            Self::Device(error) => error.code(),
+            _ => ErrorCode::new(self.parts().0),
+        }
     }
 }
 
@@ -124,7 +159,10 @@ impl Diagnostic for AlsaMidiError {
 impl From<AlsaMidiError> for DeviceError {
     fn from(error: AlsaMidiError) -> Self {
         match error {
-            AlsaMidiError::Connect { errno } | AlsaMidiError::Send { errno }
+            AlsaMidiError::Device(error) => error,
+            AlsaMidiError::Connect { errno }
+            | AlsaMidiError::Send { errno }
+            | AlsaMidiError::UmpOpen { errno }
                 if [ENOENT, ENXIO, ENODEV].contains(&errno.wrapping_neg()) =>
             {
                 DeviceError::Disconnected
@@ -133,6 +171,7 @@ impl From<AlsaMidiError> for DeviceError {
             | AlsaMidiError::PortCreate { .. }
             | AlsaMidiError::Connect { .. }
             | AlsaMidiError::Send { .. }
+            | AlsaMidiError::UmpOpen { .. }
             | AlsaMidiError::ThreadStart => DeviceError::NotOpen,
             _ => DeviceError::UnsupportedSetup,
         }

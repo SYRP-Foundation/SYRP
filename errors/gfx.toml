@@ -27,3 +27,17 @@ title = "Render backend failure"
 severity = "error"
 cause = "The renderer's backend failed, for example a lost GPU device or a failed surface acquisition. The message names the backend's own error."
 fix = "Retry the frame; on a lost device, recreate the renderer. If it persists, fall back to the CPU renderer and report the message."
+
+[[error]]
+code = "SYRP-GFX-0100"
+title = "Colour text has the wrong length"
+severity = "error"
+cause = "The strict colour parser (ColourExt::from_string) needs exactly eight hexadecimal digits, AARRGGBB, and the text had a different number of characters."
+fix = "Write the colour as eight hex digits, for example ff8040c0, or use from_string_lenient to accept shorter text."
+
+[[error]]
+code = "SYRP-GFX-0101"
+title = "Colour text has a non-hex character"
+severity = "error"
+cause = "The strict colour parser found a character that is not a hexadecimal digit, such as a '#' prefix or a stray letter."
+fix = "Use only the digits 0-9 and a-f, with no prefix. Strip a leading '#' first, or use from_string_lenient."
