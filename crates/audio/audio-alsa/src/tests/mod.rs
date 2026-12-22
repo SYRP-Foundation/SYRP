@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! Behaviour tests for syrp-audio-alsa (WP-2.2-10), run on every OS against [`mock`].
+//! Behaviour tests for syrp-audio-alsa (WP-2.2-10), run on every OS against [`mock`]. The
+//! allocator guard is on, so the engine tests can prove the loop never allocates.
 
+mod engine;
 mod list;
 mod mock;
 mod negotiate;
@@ -9,6 +11,9 @@ use crate::AlsaError;
 use crate::pcm::Errno;
 use syrp_device_api::DeviceError;
 use syrp_error::Diagnostic as _;
+
+#[global_allocator]
+static ALLOC: syrp_rt::GuardedAllocator = syrp_rt::GuardedAllocator;
 
 #[test]
 fn b1_errors_carry_the_errno_and_map_to_the_nearest_device_error() {
