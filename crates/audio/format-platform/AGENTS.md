@@ -13,10 +13,11 @@ Windows and memory-mapped readers are out of scope.
 | `layout.rs` | Core Audio channel labels and `WAVEFORMATEXTENSIBLE` masks to a `ChannelSet` |
 | `info.rs` | Core Audio's info dictionary, markers and regions to `Metadata` |
 | `apple/` | `CoreAudioFormat`; `sys.rs` holds the decoding calls, `meta.rs` the metadata calls |
-| `windows/` | `WindowsMediaAudioFormat`; `api.rs` loads and starts Media Foundation, `stream.rs` is the COM stream |
+| `windows/` | `WindowsMediaAudioFormat`; `api.rs` loads and starts Media Foundation, `stream.rs` is the COM stream, `tags.rs` the property store |
 
 ## Ledger rows
-juce_audio_formats/CoreAudioFormat, juce_audio_formats/WindowsMediaAudioFormat.
+juce_audio_formats/CoreAudioFormat, juce_audio_formats/WindowsMediaAudioFormat. Scenarios:
+`parity/scenarios/formats/platform/`, each for one OS.
 
 ## Bindings
 | Crate | Version | Licence | Target |
@@ -43,6 +44,8 @@ juce_audio_formats/CoreAudioFormat, juce_audio_formats/WindowsMediaAudioFormat.
 - A seek in a lossy codec starts early (10 packets on Apple, 0.25 s on Windows) and discards,
   so that the decoder's state at the target equals that of one long read.
 - Media Foundation runs while any `Session` lives; the last one stops it.
+- Media Foundation gives a source opened from a stream no property store, so `tags.rs` opens
+  the property handler Windows registers for the kind of file on a stream of its own.
 
 ## CoreAudioFormat metadata keys
 The class documentation names four keys. Each is reported when the file has it:
@@ -78,7 +81,7 @@ Foundation is missing.
 - `CoreAudioFormat` is read-only, because its documentation lists no writable rates or depths
   (`b3_format_is_read_only_syrp_choice`).
 - `can_read`: any `ftyp` header counts for Core Audio; Media Foundation is not asked, only the
-  signatures.
+  signatures (`b4_can_read_knows_the_signatures_syrp_choice`).
 - A Core Audio region's last marker is the loop's last frame.
 - Media Foundation's length is the source's duration rounded to the nearest frame
   (`b4_durations_round_to_the_nearest_frame_syrp_choice`).
@@ -86,4 +89,5 @@ Foundation is missing.
 ## Known gaps
 - Media Foundation reports whole packets for the MPEG-4 files it writes, so the length of such
   a file can exceed the encoded audio by up to one packet.
-- `WindowsMediaAudioFormat` reports no tags yet, its signature, failing-stream and seek tests follow, and the parity scenarios (B6) are not built yet.
+- Tags need a property handler: a Windows without one for the file's kind reports none.
+- Windows' MPEG-4 property handler does not report the iTunes copyright item (`cprt`).

@@ -1,0 +1,17 @@
+{
+  "id": "formats/platform/macos_aac",
+  "title": "AAC decodes in time and without priming through AudioToolbox",
+  "juce_tag": "9.0.4",
+  "os": "macos",
+  "tolerance": "lossy-decode",
+  "wp": "WP-2.2-04",
+  "ledger_rows": ["juce_audio_formats/CoreAudioFormat"],
+  "docs": [
+    {"page": "CoreAudioFormat", "member": "CoreAudioFormat", "says": "Reads audio files through the codecs that macOS and iOS provide."},
+    {"page": "AudioFormatReader", "member": "read", "says": "Samples requested outside the file come back as zero."}
+  ],
+  "steps": [
+    {"op": "encode_and_read", "format": "CoreAudioFormat", "encoder": "audio_toolbox", "file": "m4a_aac", "channels": 1, "frames": 50001, "ranges": [[0, 50001], [49990, 20], [20000, 3000], [7, 1], [-10, 20]]},
+    {"op": "encode_and_read", "format": "CoreAudioFormat", "encoder": "audio_toolbox", "file": "m4a_aac", "channels": 2, "frames": 50001, "ranges": [[0, 50001], [49990, 20], [20000, 3000], [7, 1], [-10, 20]]}
+  ]
+}

@@ -10,6 +10,7 @@ use crate::PlatformError;
 mod api;
 mod reader;
 mod stream;
+mod tags;
 
 pub use reader::WindowsMediaReader;
 
