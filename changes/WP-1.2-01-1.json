@@ -1,0 +1,1 @@
+{"wp": "WP-1.2-01", "kind": "added", "summary": "syrp-events (increment 1): Timer (TimedCallback), call_after_delay and MultiTimer over any MessageLoop; the loop test driver moves to tests/common so every suite runs on ManualLoop and EventLoop."}

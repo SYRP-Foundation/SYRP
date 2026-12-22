@@ -10,6 +10,9 @@
 //! - [`WaitableEvent`] is an auto- or manual-reset signal to wait on, and [`SpinLock`] a lock
 //!   for very short sections. [`ThreadPool`] runs [`ThreadPoolJob`]s and closures on a fixed
 //!   set of workers. JUCE's other locks map to `std` (see `docs/migration/locks.md`).
+//! - [`HighResolutionTimer`] calls a closure on absolute, drift-free deadlines from its own
+//!   high-priority thread, using each OS's precise wait. [`TimeSliceThread`] shares one
+//!   background thread among [`TimeSliceClient`]s, earliest due first.
 //!
 //! ```
 //! use std::time::Duration;
@@ -27,20 +30,24 @@
 
 mod error;
 mod event;
+mod hires;
 mod os;
 mod pool;
 pub mod priority;
+mod slice;
 mod spin;
 mod sync;
 mod thread;
 
 pub use error::ThreadError;
 pub use event::WaitableEvent;
+pub use hires::HighResolutionTimer;
 pub use pool::{JobContext, JobHandle, JobStatus, ThreadPool, ThreadPoolJob, ThreadPoolOptions};
 pub use priority::{
     MAX_REALTIME_PRIORITY, Priority, RealtimeOptions, SchedulingStatus,
     set_current_thread_affinity_mask, set_current_thread_priority,
 };
+pub use slice::{BoxedClient, ClientId, Slice, TimeSliceClient, TimeSliceThread};
 pub use spin::{SpinLock, SpinLockGuard};
 pub use syrp_error::Diagnostic;
 pub use thread::{

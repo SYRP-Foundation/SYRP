@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! macOS and iOS: QoS classes and the Mach time-constraint policy. No thread affinity.
+//! macOS and iOS: QoS classes, the Mach time-constraint policy and `mach_wait_until`. No
+//! thread affinity.
 
 use std::ffi::c_int;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::{Priority, RealtimeOptions, ThreadError};
 
@@ -24,10 +25,12 @@ const QOS_UTILITY: u32 = 0x11;
 const QOS_BACKGROUND: u32 = 0x09;
 
 // SAFETY: these declarations match the C prototypes in <pthread/qos.h> and
-// <mach/mach_time.h> (`qos_class_t` is an unsigned int enum).
+// <mach/mach_time.h> (`qos_class_t` is an unsigned int enum, `kern_return_t` an int).
 unsafe extern "C" {
     fn pthread_set_qos_class_self_np(qos_class: u32, relative_priority: c_int) -> c_int;
     fn mach_timebase_info(info: *mut Timebase) -> c_int;
+    fn mach_absolute_time() -> u64;
+    fn mach_wait_until(deadline: u64) -> c_int;
 }
 
 pub(crate) fn set_priority(priority: Priority) -> Result<(), Option<i32>> {
@@ -92,4 +95,49 @@ pub(crate) fn enter_realtime(opts: &RealtimeOptions) -> Result<RealtimeToken, Op
 
 pub(crate) fn set_affinity(_: u64) -> Result<(), ThreadError> {
     Err(ThreadError::AffinityUnsupported)
+}
+
+/// Precise waits for [`HighResolutionTimer`](crate::HighResolutionTimer): `mach_wait_until` on
+/// Mach absolute time, which timer coalescing leaves alone (unlike ordinary timed waits).
+pub(crate) struct PreciseSleeper {
+    /// Mach absolute time units are `numer / denom` nanoseconds; `numer == 0` means the
+    /// timebase was unavailable and `std::thread::sleep` is used instead.
+    numer: u64,
+    denom: u64,
+}
+
+impl PreciseSleeper {
+    pub(crate) fn new() -> Self {
+        let mut tb = Timebase { numer: 0, denom: 0 };
+        // SAFETY: `tb` is a valid, aligned, writable Timebase that outlives the call.
+        let ok = unsafe { mach_timebase_info(&mut tb) } == 0 && tb.numer != 0 && tb.denom != 0;
+        Self {
+            numer: if ok { u64::from(tb.numer) } else { 0 },
+            denom: u64::from(tb.denom),
+        }
+    }
+
+    /// Blocks the calling thread until `deadline`, or returns at once if it has passed.
+    pub(crate) fn sleep_until(&mut self, deadline: Instant) {
+        let Some(left) = deadline.checked_duration_since(Instant::now()) else {
+            return;
+        };
+        if self.numer == 0 {
+            std::thread::sleep(left);
+            return;
+        }
+        let ticks = left.as_nanos() * u128::from(self.denom) / u128::from(self.numer);
+        let ticks = u64::try_from(ticks).unwrap_or(u64::MAX / 2);
+        // SAFETY: mach_absolute_time takes no arguments and cannot fail.
+        let target = unsafe { mach_absolute_time() }.saturating_add(ticks);
+        loop {
+            // SAFETY: mach_wait_until takes a plain integer deadline and only blocks the
+            // calling thread.
+            let r = unsafe { mach_wait_until(target) };
+            // SAFETY: as above, mach_absolute_time has no preconditions.
+            if r == 0 || unsafe { mach_absolute_time() } >= target {
+                break;
+            }
+        }
+    }
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
 //! Platform scheduling calls. Each backend provides `set_priority`, `set_affinity` and
-//! `enter_realtime`, which all act on the calling thread. Errors are raw OS codes.
+//! `enter_realtime`, which all act on the calling thread, and `PreciseSleeper`, the precise
+//! wait behind `HighResolutionTimer` (made and used on one thread). Errors are raw OS codes.
 
 #[cfg(any(target_os = "linux", target_os = "android"))]
 mod linux;
