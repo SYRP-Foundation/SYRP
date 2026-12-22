@@ -13,6 +13,8 @@ changing the type and `initialise` (B1); (3) callback mixing, meters, CPU use an
 | `src/manager.rs` | `AudioDeviceManager` (B1). `State` does the work, behind the `RefCell` of `Shared` |
 | `src/setup.rs` | `DeviceSetup`: the contract's setup plus the device, with open fields; `resolve` fills them in |
 | `src/wildcard.rs` | Device name patterns for `initialise` |
+| `src/mixer.rs` | `Mixer` (message thread) and `Engine` (the one callback the device gets) (B2) |
+| `src/monitor.rs` | `Monitor` (CPU use, overruns, levels), `LevelMeter` and the test sound (B2) |
 | `src/error.rs` | `DevicesError` (`SYRP-DEVICE-0600`..`0602`; `0600`..`0649` are reserved here) |
 
 ## Ledger rows
@@ -25,6 +27,10 @@ juce_audio_devices/AudioSourcePlayer, juce_audio_devices/AudioTransportSource
 - The same device keeps its handle when its settings change: some drivers load only once.
 - Hot-plug changes reach `State` through a `Broadcaster` that is only ever sent to synchronously,
   so none are coalesced. Those that find the state borrowed wait in `Shared::unhandled`.
+- A registered callback belongs to whoever set its `Slot::busy`. The audio thread tries once per
+  block and otherwise leaves the callback out; the message thread waits. A removed callback is
+  thus taken out synchronously, while the list that named it retires through the `Collector`.
+- Every start gets a new `Engine`, because a device drops the callback of a failed start.
 
 ## Open questions (Syrp's choices, compare with the harness)
 JUCE's documentation is silent on all of these.
@@ -37,10 +43,15 @@ JUCE's documentation is silent on all of these.
   case.
 - `select_default_on_failure` also covers a preferred setup; JUCE documents it for saved state.
 - Only a device the user chose is reopened after a replug, and not if the app closed it meanwhile.
+- CPU use is smoothed with a time constant of 0.3 s. A level is the peak over all channels, rises
+  at once and falls with the same time constant.
+- The test sound is 0.5 s of 440 Hz at 0.25, faded over 10 ms at both ends
+  (`b2_the_test_sound_is_a_short_beep_syrp_choice`). JUCE's documentation only says "a beep".
 - Change messages are also sent when the list of devices changes.
 
 ## Thread affinity
-`AudioDeviceManager` lives on the message thread and is `!Send`.
+`AudioDeviceManager` lives on the message thread and is `!Send`. Registered callbacks run on the
+device's audio thread; their `about_to_start` and `stopped` run on the message thread.
 
 ## Stability
 experimental
@@ -50,11 +61,10 @@ experimental
 cargo syrp test --crate syrp-devices
 cargo syrp wp check WP-2.2-06
 ```
-`tests/common/mod.rs` has a named fake backend that hands out its driver.
+`tests/common/mod.rs` has a named fake backend that hands out its driver, and a logging callback.
 
 ## Known gaps
 - One device serves input and output, because the contract's `AudioDevice` does. JUCE can name a
   separate input device.
-- Later increments of this WP: audio callbacks (the device plays silence), meters, CPU use, the
-  test sound, MIDI, saved state, the player and the transport.
+- Later increments of this WP: MIDI, saved state, the player and the transport.
 - `AudioWorkgroup` access is Wave 2.3's.

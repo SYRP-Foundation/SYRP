@@ -15,10 +15,12 @@ wp = "WP-2.2-06"
 
 [dependencies]
 syrp-audio-api = { version = "0.0.1", path = "../../contracts/audio-api" }
+syrp-audio-basics = { version = "0.0.1", path = "../audio-basics" }
 syrp-device-api = { version = "0.0.1", path = "../../contracts/device-api" }
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
 syrp-events = { version = "0.0.1", path = "../../core/events" }
 syrp-loop-api = { version = "0.0.1", path = "../../contracts/loop-api" }
+syrp-rt = { version = "0.0.1", path = "../../foundation/rt" }
 
 [lints]
 workspace = true
