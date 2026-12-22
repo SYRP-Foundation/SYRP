@@ -38,6 +38,36 @@ pub enum CoreAudioError {
         /// The `OSStatus` the HAL returned.
         status: i32,
     },
+    /// The device does not offer this sample rate (`SYRP-DEVICE-0102`).
+    #[non_exhaustive]
+    RateNotOffered {
+        /// The rate asked for, in Hz.
+        rate: f64,
+    },
+    /// The device does not offer this buffer size (`SYRP-DEVICE-0103`).
+    #[non_exhaustive]
+    BufferSizeNotOffered {
+        /// The size asked for, in frames.
+        frames: u32,
+    },
+    /// The setup names a channel the device does not have (`SYRP-DEVICE-0104`).
+    #[non_exhaustive]
+    ChannelsMissing {
+        /// The channels the setup needs on one side.
+        needed: u32,
+        /// The channels the device has there.
+        available: u32,
+    },
+    /// The device took a new setting but never confirmed it (`SYRP-DEVICE-0105`).
+    #[non_exhaustive]
+    NotConfirmed {
+        /// The setting that did not change.
+        setting: &'static str,
+    },
+    /// A stream carries something other than 32-bit float samples (`SYRP-DEVICE-0106`).
+    NotFloat,
+    /// There is no memory for the audio buffers (`SYRP-DEVICE-0107`).
+    OutOfMemory,
 }
 
 impl CoreAudioError {
@@ -79,6 +109,23 @@ impl fmt::Display for CoreAudioError {
                     ShowStatus(*status)
                 )
             }
+            CoreAudioError::RateNotOffered { rate } => {
+                write!(f, "the device does not offer a sample rate of {rate} Hz")
+            }
+            CoreAudioError::BufferSizeNotOffered { frames } => {
+                write!(f, "the device does not offer buffers of {frames} frames")
+            }
+            CoreAudioError::ChannelsMissing { needed, available } => write!(
+                f,
+                "the setup needs {needed} channels on one side and the device has {available}"
+            ),
+            CoreAudioError::NotConfirmed { setting } => {
+                write!(f, "the device did not confirm its new {setting} in time")
+            }
+            CoreAudioError::NotFloat => {
+                f.write_str("the device has a stream that does not carry 32-bit float samples")
+            }
+            CoreAudioError::OutOfMemory => f.write_str("no memory for the audio buffers"),
         }
     }
 }
@@ -91,6 +138,12 @@ impl Diagnostic for CoreAudioError {
             CoreAudioError::Device(e) => e.code(),
             CoreAudioError::Unavailable => ErrorCode::new("SYRP-DEVICE-0100"),
             CoreAudioError::Status { .. } => ErrorCode::new("SYRP-DEVICE-0101"),
+            CoreAudioError::RateNotOffered { .. } => ErrorCode::new("SYRP-DEVICE-0102"),
+            CoreAudioError::BufferSizeNotOffered { .. } => ErrorCode::new("SYRP-DEVICE-0103"),
+            CoreAudioError::ChannelsMissing { .. } => ErrorCode::new("SYRP-DEVICE-0104"),
+            CoreAudioError::NotConfirmed { .. } => ErrorCode::new("SYRP-DEVICE-0105"),
+            CoreAudioError::NotFloat => ErrorCode::new("SYRP-DEVICE-0106"),
+            CoreAudioError::OutOfMemory => ErrorCode::new("SYRP-DEVICE-0107"),
         }
     }
 }
@@ -102,7 +155,7 @@ impl From<DeviceError> for CoreAudioError {
 }
 
 /// The nearest contract error: a status that says the object has gone is `Disconnected`, every
-/// other failed call is `UnsupportedSetup`.
+/// other failure to run a setup is `UnsupportedSetup`.
 impl From<CoreAudioError> for DeviceError {
     fn from(e: CoreAudioError) -> Self {
         match e {
@@ -112,7 +165,13 @@ impl From<CoreAudioError> for DeviceError {
                 status: BAD_OBJECT | BAD_DEVICE,
                 ..
             } => DeviceError::Disconnected,
-            CoreAudioError::Status { .. } => DeviceError::UnsupportedSetup,
+            CoreAudioError::Status { .. }
+            | CoreAudioError::RateNotOffered { .. }
+            | CoreAudioError::BufferSizeNotOffered { .. }
+            | CoreAudioError::ChannelsMissing { .. }
+            | CoreAudioError::NotConfirmed { .. }
+            | CoreAudioError::NotFloat
+            | CoreAudioError::OutOfMemory => DeviceError::UnsupportedSetup,
         }
     }
 }
@@ -168,7 +227,19 @@ mod tests {
     #[test]
     fn b1_error_codes_are_catalogued() {
         let catalogue = include_str!("../../../../errors/device.toml");
-        for e in [CoreAudioError::Unavailable, status(0)] {
+        for e in [
+            CoreAudioError::Unavailable,
+            status(0),
+            CoreAudioError::RateNotOffered { rate: 1.0 },
+            CoreAudioError::BufferSizeNotOffered { frames: 1 },
+            CoreAudioError::ChannelsMissing {
+                needed: 2,
+                available: 1,
+            },
+            CoreAudioError::NotConfirmed { setting: "rate" },
+            CoreAudioError::NotFloat,
+            CoreAudioError::OutOfMemory,
+        ] {
             let line = format!("code = \"{}\"", e.code());
             assert!(catalogue.lines().any(|l| l == line), "{line}");
         }

@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-07", "kind": "added", "summary": "syrp-audio-coreaudio: running a callback on the HAL IO thread, with channel mapping and sample positions (increment 3: most of B3)."}

@@ -38,55 +38,6 @@ fix = "Close it, list devices again, and open the same DeviceId when it comes ba
 # 0800-0899: Windows MIDI (syrp-midi-windows).
 
 [[error]]
-code = "SYRP-DEVICE-0800"
-title = "WinMM call failed"
-severity = "error"
-cause = "A Windows multimedia MIDI function returned an error. MMRESULT 4 means another program has the port open, 6 that its driver has gone."
-fix = "Look the MMRESULT up in Microsoft's mmsyserr documentation. Close other programs using the port, or list the ports again."
-
-[[error]]
-code = "SYRP-DEVICE-0801"
-title = "Windows call failed"
-severity = "error"
-cause = "A Windows function other than WinMM's failed, such as registering for device notifications."
-fix = "Look the HRESULT up in Microsoft's documentation. Ports still work without device notifications, but list them again to see changes."
-
-[[error]]
-code = "SYRP-DEVICE-0802"
-title = "MIDI port not found"
-severity = "error"
-cause = "No WinMM port has that id now. The device may have been unplugged, or the id belongs to another backend or the other direction."
-fix = "List inputs or outputs again and use an id from that list."
-
-[[error]]
-code = "SYRP-DEVICE-0803"
-title = "MIDI port removed"
-severity = "error"
-cause = "The device behind an open port was unplugged. The handle stays unusable even if the device comes back."
-fix = "Drop the port, wait for the Added change with the same id, and open it again."
-
-[[error]]
-code = "SYRP-DEVICE-0804"
-title = "Message cannot be sent over MIDI 1.0"
-severity = "error"
-cause = "The message exists only in MIDI files, such as a tempo or end-of-track meta event."
-fix = "Skip meta events when playing a sequence to a port."
-
-[[error]]
-code = "SYRP-DEVICE-0805"
-title = "SysEx send timed out"
-severity = "error"
-cause = "The driver did not finish a system-exclusive message in about three times the time a MIDI cable needs. The rest of the message was cancelled."
-fix = "Check the device and its driver, then reopen the port and send the message again."
-
-[[error]]
-code = "SYRP-DEVICE-0806"
-title = "No memory for a MIDI message"
-severity = "error"
-cause = "A buffer for an outgoing system-exclusive message could not be allocated, or the message is over 4 GiB."
-fix = "Send the data as several smaller messages."
-
-[[error]]
 code = "SYRP-DEVICE-0100"
 title = "CoreAudio not available"
 severity = "error"
@@ -101,6 +52,48 @@ cause = "A CoreAudio HAL call returned an error status. The message names the op
 fix = "Look the status up in Apple's Core Audio documentation. '!obj' and '!dev' mean the device has gone: list the devices again. For other codes, check the device in Audio MIDI Setup and whether another app holds it exclusively."
 
 # WP-2.2-08 (syrp-audio-wasapi): 0200 to 0299.
+
+[[error]]
+code = "SYRP-DEVICE-0102"
+title = "CoreAudio device does not offer that sample rate"
+severity = "error"
+cause = "The setup's sample rate is not in the device's available_sample_rates. Nothing was changed on the device."
+fix = "Pick a rate from available_sample_rates. The list can change when the device's clock source or format is changed in Audio MIDI Setup, so read it just before opening."
+
+[[error]]
+code = "SYRP-DEVICE-0103"
+title = "CoreAudio device does not offer that buffer size"
+severity = "error"
+cause = "The setup's buffer size is not in the device's available_buffer_sizes. Nothing was changed on the device."
+fix = "Pick a size from available_buffer_sizes: the powers of two in the device's range, and the range's two ends."
+
+[[error]]
+code = "SYRP-DEVICE-0104"
+title = "CoreAudio device lacks a requested channel"
+severity = "error"
+cause = "The setup's input or output ChannelMask names a channel at or past the device's channel count on that side. Nothing was changed on the device."
+fix = "Use only channels below the length of input_channel_names or output_channel_names."
+
+[[error]]
+code = "SYRP-DEVICE-0105"
+title = "CoreAudio device did not confirm a setting"
+severity = "error"
+cause = "The device accepted a new sample rate or buffer size but was still using the old one when the time limit ran out. Another app may be holding or changing it, or its clock may be locked to an external source."
+fix = "Try again, open the device at the rate it already runs at, or check its clock source in Audio MIDI Setup."
+
+[[error]]
+code = "SYRP-DEVICE-0106"
+title = "CoreAudio stream does not carry float samples"
+severity = "error"
+cause = "A stream the setup uses delivers something other than native 32-bit float samples, for example encoded audio or integer samples in exclusive mode. The backend only converts float streams."
+fix = "Set the device to a linear PCM format in Audio MIDI Setup, or quit the app that holds it in exclusive mode."
+
+[[error]]
+code = "SYRP-DEVICE-0107"
+title = "No memory for CoreAudio buffers"
+severity = "error"
+cause = "The buffers between the HAL and the callback could not be allocated. Their size is the active channels times the buffer size."
+fix = "Open the device with fewer channels or a smaller buffer size."
 
 [[error]]
 code = "SYRP-DEVICE-0200"
@@ -215,6 +208,55 @@ title = "ASIO backend thread failed"
 severity = "error"
 cause = "The system could not start one of the backend's own threads, or that thread has ended, usually because the process ran out of memory or threads."
 fix = "Free resources, close the device and open it again."
+
+[[error]]
+code = "SYRP-DEVICE-0800"
+title = "WinMM call failed"
+severity = "error"
+cause = "A Windows multimedia MIDI function returned an error. MMRESULT 4 means another program has the port open, 6 that its driver has gone."
+fix = "Look the MMRESULT up in Microsoft's mmsyserr documentation. Close other programs using the port, or list the ports again."
+
+[[error]]
+code = "SYRP-DEVICE-0801"
+title = "Windows call failed"
+severity = "error"
+cause = "A Windows function other than WinMM's failed, such as registering for device notifications."
+fix = "Look the HRESULT up in Microsoft's documentation. Ports still work without device notifications, but list them again to see changes."
+
+[[error]]
+code = "SYRP-DEVICE-0802"
+title = "MIDI port not found"
+severity = "error"
+cause = "No WinMM port has that id now. The device may have been unplugged, or the id belongs to another backend or the other direction."
+fix = "List inputs or outputs again and use an id from that list."
+
+[[error]]
+code = "SYRP-DEVICE-0803"
+title = "MIDI port removed"
+severity = "error"
+cause = "The device behind an open port was unplugged. The handle stays unusable even if the device comes back."
+fix = "Drop the port, wait for the Added change with the same id, and open it again."
+
+[[error]]
+code = "SYRP-DEVICE-0804"
+title = "Message cannot be sent over MIDI 1.0"
+severity = "error"
+cause = "The message exists only in MIDI files, such as a tempo or end-of-track meta event."
+fix = "Skip meta events when playing a sequence to a port."
+
+[[error]]
+code = "SYRP-DEVICE-0805"
+title = "SysEx send timed out"
+severity = "error"
+cause = "The driver did not finish a system-exclusive message in about three times the time a MIDI cable needs. The rest of the message was cancelled."
+fix = "Check the device and its driver, then reopen the port and send the message again."
+
+[[error]]
+code = "SYRP-DEVICE-0806"
+title = "No memory for a MIDI message"
+severity = "error"
+cause = "A buffer for an outgoing system-exclusive message could not be allocated, or the message is over 4 GiB."
+fix = "Send the data as several smaller messages."
 
 [[error]]
 code = "SYRP-DEVICE-0900"

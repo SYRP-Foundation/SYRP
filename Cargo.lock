@@ -1744,8 +1744,11 @@ dependencies = [
  "objc2-core-audio",
  "objc2-core-audio-types",
  "objc2-core-foundation",
+ "syrp-audio-api",
  "syrp-device-api",
  "syrp-error",
+ "syrp-loop-api",
+ "syrp-rt",
 ]
 
 [[package]]
