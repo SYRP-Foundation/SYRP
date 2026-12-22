@@ -1,0 +1,15 @@
+# Error catalogue: Open Sound Control (syrp-osc). Codes are permanent: never reuse or renumber one.
+
+[[error]]
+code = "SYRP-OSC-0001"
+title = "Invalid OSC address"
+severity = "error"
+cause = "OscAddress::new was given text that does not start with `/`, or holds a space, a non-printable or non-ASCII character, or one of # * , ? [ ] { }."
+fix = "Use a concrete address such as /mixer/1/gain. Wildcards belong in an OscAddressPattern."
+
+[[error]]
+code = "SYRP-OSC-0002"
+title = "Invalid OSC address pattern"
+severity = "error"
+cause = "OscAddressPattern::new was given text that does not start with `/`, holds a space, `#` or a non-printable or non-ASCII character, or has a malformed [] set or {} group."
+fix = "Close every [ and {, keep sets non-empty and ranges ascending, put commas only inside {}, and do not nest or span `/`."

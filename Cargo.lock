@@ -1687,6 +1687,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "syrp-osc"
+version = "0.0.1"
+dependencies = [
+ "proptest",
+ "syrp-error",
+ "syrp-sys",
+]
+
+[[package]]
 name = "syrp-peer-api"
 version = "0.0.1"
 dependencies = [
