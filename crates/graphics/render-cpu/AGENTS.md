@@ -13,6 +13,7 @@ renders use it.
 | `lower` | One walk over the ops: scopes, transforms, strokes, and the guards for unusable numbers |
 | `images` | `ImageStore`: checked, premultiplied pixels by `ImageHandle` |
 | `glyphs` | `GlyphOutlines`, the trait fonts come in by, and the LRU cache in front of it |
+| `choices` | `GradientSpace` and `ClipEdges`, the settings the parity scenarios will decide |
 | `convert` | Contract types to `kurbo`/`peniko` types; what a degenerate gradient paints |
 | `error` | `CpuRenderError` (`SYRP-GFX-0200` to `0249`) and its mapping onto `RenderError` |
 
@@ -53,6 +54,9 @@ Each is pinned by a `*_syrp_choice` test.
 - An unmatched `Pop` is ignored.
 - A stroke that needs more than 200,000 dashes (fewer when it is wide) is drawn solid. Curves with
   an end or control point more than 1,000,000 pixels out are drawn as lines, and strokes are at most that wide.
+- Gradients mix premultiplied colours (`GradientSpace`), and rectangular clips have smooth edges
+  (`ClipEdges`). `parity/scenarios/gfx/render/` asks JUCE both questions; once the ledger has the
+  answers, the defaults must follow them.
 - Image quality: `Low` is nearest neighbour, `Medium` bilinear, `High` the backend's bicubic. An
   image that lands exactly on whole pixels is copied, whatever the quality.
 - With `FILL_DESTINATION` the image is cut at the destination rectangle.
@@ -65,6 +69,6 @@ Each is pinned by a `*_syrp_choice` test.
 - `syrp-text` has no `GlyphOutlines` adapter yet; it goes where the two crates meet.
 - Images shrunk to less than half their size alias: the backend has no smaller versions to read.
 - Every open image mask holds one byte per target pixel, so very deep nesting costs memory.
-- B5 (gradient and clip-edge settings), B6 (goldens) and B7 (cross-check, bench) follow.
+- B6 (goldens) and B7 (cross-check, bench) follow.
 - A side may be at most 65,408 pixels, the backend's limit; render larger images in tiles.
 - Filters such as drop shadow and glow are not in the frozen display-list contract yet.

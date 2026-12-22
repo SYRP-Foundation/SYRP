@@ -24,6 +24,7 @@
 //! # Ok::<(), RenderError>(())
 //! ```
 
+mod choices;
 mod convert;
 mod error;
 mod glyphs;
@@ -31,6 +32,7 @@ mod images;
 mod lower;
 mod renderer;
 
+pub use choices::{ClipEdges, GradientSpace};
 pub use error::CpuRenderError;
 pub use glyphs::GlyphOutlines;
 pub use images::ImageStore;

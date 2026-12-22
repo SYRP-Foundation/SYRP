@@ -16,6 +16,7 @@ use vello_cpu::kurbo::{self, Affine, BezPath};
 use vello_cpu::peniko::{self, ImageSampler};
 use vello_cpu::{Image, ImageSource, Mask, Pixmap, RenderContext, RenderSettings, Resources};
 
+use crate::choices::{Choices, ClipEdges};
 use crate::convert;
 use crate::glyphs::GlyphCache;
 use crate::images::ImageStore;
@@ -55,6 +56,7 @@ pub(crate) struct Lowering<'a> {
     scopes: Vec<Scope>,
     ops: usize,
     skipped: usize,
+    choices: Choices,
     images: &'a ImageStore,
     glyphs: &'a mut GlyphCache,
     /// The product of the open image masks, in physical pixels.
@@ -93,6 +95,7 @@ impl<'a> Lowering<'a> {
     pub(crate) fn new(
         ctx: &'a mut RenderContext,
         root: AffineTransform,
+        choices: Choices,
         images: &'a ImageStore,
         glyphs: &'a mut GlyphCache,
     ) -> Self {
@@ -103,6 +106,7 @@ impl<'a> Lowering<'a> {
             scopes: Vec::new(),
             ops: 0,
             skipped: 0,
+            choices,
             images,
             glyphs,
             mask: None,
@@ -175,6 +179,7 @@ impl<'a> Lowering<'a> {
                 let rect = convert::rect(rect);
                 if rect.is_finite() && self.visible() {
                     self.ctx.set_transform(convert::affine(&self.transform));
+                    let rect = self.settle_clip(rect);
                     self.ctx.push_clip_rect(&rect);
                 } else {
                     self.clip_everything();
@@ -232,6 +237,19 @@ impl<'a> Lowering<'a> {
             }
             None => {}
         }
+    }
+
+    /// The clip rectangle to use for `rect`, in the space the context's transform is then in.
+    fn settle_clip(&mut self, rect: kurbo::Rect) -> kurbo::Rect {
+        let user = convert::affine(&self.transform);
+        let [a, b, c, d, ..] = user.as_coeffs();
+        let upright = (b, c) == (0.0, 0.0) || (a, d) == (0.0, 0.0);
+        if self.choices.clip_edges == ClipEdges::Smooth || !upright {
+            return rect;
+        }
+        self.ctx.set_transform(Affine::IDENTITY);
+        let r = user.transform_rect_bbox(rect);
+        kurbo::Rect::new(r.x0.round(), r.y0.round(), r.x1.round(), r.y1.round())
     }
 
     fn image(&self, handle: ImageHandle) -> Result<Arc<Pixmap>, RenderError> {
@@ -349,7 +367,7 @@ impl<'a> Lowering<'a> {
         if !self.visible() {
             return false;
         }
-        let Some(paint) = convert::paint(brush) else {
+        let Some(paint) = convert::paint(brush, self.choices.gradient_space) else {
             return false;
         };
         let user = convert::affine(&self.transform);
@@ -489,8 +507,14 @@ mod tests {
         let (images, mut glyphs) = (ImageStore::new(), GlyphCache::new(None, 1));
         let pops = [Op::Pop, Op::Pop];
         let ops = pops.into_iter().chain(list.ops()).chain(pops);
-        let played =
-            Lowering::new(&mut ctx, AffineTransform::IDENTITY, &images, &mut glyphs).play(ops);
+        let played = Lowering::new(
+            &mut ctx,
+            AffineTransform::IDENTITY,
+            Choices::default(),
+            &images,
+            &mut glyphs,
+        )
+        .play(ops);
         assert_eq!(played, Ok((6, 0)));
     }
 
@@ -499,7 +523,13 @@ mod tests {
     fn b2_an_unknown_op_is_counted_and_left_out() {
         let mut ctx = context();
         let (images, mut glyphs) = (ImageStore::new(), GlyphCache::new(None, 1));
-        let mut lowering = Lowering::new(&mut ctx, AffineTransform::IDENTITY, &images, &mut glyphs);
+        let mut lowering = Lowering::new(
+            &mut ctx,
+            AffineTransform::IDENTITY,
+            Choices::default(),
+            &images,
+            &mut glyphs,
+        );
         lowering.skip();
         assert_eq!(lowering.play([Op::Pop].into_iter()), Ok((1, 1)));
     }
