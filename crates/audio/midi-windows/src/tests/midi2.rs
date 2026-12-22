@@ -133,10 +133,19 @@ fn b3_slots_of_midi_endpoint_device_information_statics() {
     check(
         WINRT,
         "CreateFromEndpointDeviceId FindAll FindAllSorted FindAllFiltered",
-        &[(
-            "FindAllFiltered",
-            offset_of!(IMidiEndpointDeviceInformationStatics_Vtbl, FindAllFiltered),
-        )],
+        &[
+            (
+                "CreateFromEndpointDeviceId",
+                offset_of!(
+                    IMidiEndpointDeviceInformationStatics_Vtbl,
+                    CreateFromEndpointDeviceId
+                ),
+            ),
+            (
+                "FindAllFiltered",
+                offset_of!(IMidiEndpointDeviceInformationStatics_Vtbl, FindAllFiltered),
+            ),
+        ],
     );
 }
 

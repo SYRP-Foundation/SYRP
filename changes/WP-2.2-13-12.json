@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-13", "kind": "added", "summary": "syrp-midi-windows: round-trip tests over the service's loopback and virtual endpoints, device-lab tests, and opening unlisted endpoints by id (increment 12: B5, final)."}

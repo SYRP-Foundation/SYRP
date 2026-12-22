@@ -95,7 +95,11 @@ pub(crate) unsafe trait IMidiGroup: IWinRt {
 /// `core/MidiEndpointDeviceInformation.idl`, the static members.
 #[interface("8087b303-0519-c0de-31d1-ee004000a000")]
 pub(crate) unsafe trait IMidiEndpointDeviceInformationStatics: IWinRt {
-    fn CreateFromEndpointDeviceId(&self) -> HRESULT; // unused
+    pub fn CreateFromEndpointDeviceId(
+        &self,
+        id: *mut c_void,
+        info: *mut Option<IMidiEndpointDeviceInformation>,
+    ) -> HRESULT;
     fn FindAll(&self) -> HRESULT; // unused
     fn FindAllSorted(&self) -> HRESULT; // unused
     pub fn FindAllFiltered(

@@ -141,6 +141,9 @@ impl MidiServicesDeviceType {
 /// MIDI 2.0 and virtual ports.
 impl MidiServicesDeviceType {
     /// The UMP endpoints present now. Every device of the service is one, MIDI 1.0 devices too.
+    ///
+    /// The service's own diagnostic endpoints are left out. They can be opened like any other,
+    /// by the id `wms-ump:` followed by the id Windows gives them.
     /// ```
     /// for endpoint in syrp_midi_windows::MidiServicesDeviceType::new().ump_endpoints() {
     ///     println!("{} {:?}", endpoint.name(), endpoint.protocol());
@@ -491,6 +494,16 @@ impl MidiService for Service {
         // An endpoint that goes away while it is read is left out.
         let endpoints = items(&found)?;
         Ok(endpoints.iter().filter_map(|e| endpoint(e).ok()).collect())
+    }
+
+    fn endpoint(&self, id: &str) -> Result<Endpoint> {
+        let api = self.api()?;
+        let id = HSTRING::from(id);
+        let found = out("MidiEndpointDeviceInformation.Create", |i| {
+            // SAFETY: `id` lives through the call and `i` is writable.
+            unsafe { api.endpoints.0.CreateFromEndpointDeviceId(handle(&id), i) }
+        })?;
+        endpoint(&found.ok_or(WindowsMidiError::PortNotFound)?)
     }
 
     fn connect(&self, endpoint: &str, sink: Arc<WordSink>) -> Result<Box<dyn Connection>> {

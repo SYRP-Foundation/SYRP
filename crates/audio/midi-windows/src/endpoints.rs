@@ -45,6 +45,17 @@ pub(crate) fn ump_id(endpoint: &str) -> DeviceId {
     DeviceId::new(format!("wms-ump:{endpoint}"))
 }
 
+/// The endpoint in an id from [`ump_id`].
+pub(crate) fn ump_endpoint_of(id: &DeviceId) -> Option<&str> {
+    id.as_str().strip_prefix("wms-ump:")
+}
+
+/// The endpoint in an id from [`port_id`].
+pub(crate) fn endpoint_of(id: &DeviceId) -> Option<&str> {
+    let (_, rest) = id.as_str().split_once(':')?;
+    rest.rsplit_once('|').map(|(endpoint, _)| endpoint)
+}
+
 /// The public id of one group of an endpoint.
 pub(crate) fn port_id(direction: Direction, endpoint: &str, group: u8) -> DeviceId {
     let prefix = match direction {

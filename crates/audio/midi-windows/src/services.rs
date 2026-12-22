@@ -12,7 +12,9 @@ use syrp_midi::{MidiData, MidiMessage};
 
 use crate::backend::{PortSource, Sender, lock};
 use crate::driver::{ChangeSignal, Direction, Result};
-use crate::endpoints::{Endpoint, GroupPort, group_ports, port_id, ump_id};
+use crate::endpoints::{
+    Endpoint, GroupPort, endpoint_of, group_ports, port_id, ump_endpoint_of, ump_id,
+};
 use crate::ump::{GroupReceiver, message_to_packets, split_packets};
 use crate::ump_ports::{UmpInput, UmpInputCallback, UmpListener, UmpOutput, VirtualUmpEndpoint};
 use crate::{
@@ -31,7 +33,10 @@ pub(crate) type WordSink = dyn Fn(&[u32], f64) + Send + Sync;
 pub(crate) trait MidiService: Send + Sync {
     /// Whether the service can be used, starting it if need be.
     fn check(&self) -> Result<()>;
+    /// The endpoints meant for apps.
     fn endpoints(&self) -> Result<Vec<Endpoint>>;
+    /// Any one endpoint that is present, listed or not.
+    fn endpoint(&self, id: &str) -> Result<Endpoint>;
     /// Opens a connection that passes everything the endpoint sends to `sink`.
     fn connect(&self, endpoint: &str, sink: Arc<WordSink>) -> Result<Box<dyn Connection>>;
     /// Creates a virtual device and opens its own side. Also returns the id of the endpoint that
@@ -155,8 +160,9 @@ impl ServicePorts {
 
     fn find(&self, direction: Direction, id: &DeviceId) -> Result<GroupPort> {
         self.service.check()?;
-        let endpoints = self.service.endpoints()?;
-        let mut ports = group_ports(direction, &endpoints).into_iter();
+        let endpoint = endpoint_of(id).ok_or(WindowsMidiError::PortNotFound)?;
+        let endpoint = self.service.endpoint(endpoint)?;
+        let mut ports = group_ports(direction, std::slice::from_ref(&endpoint)).into_iter();
         ports
             .find(|p| p.info.id() == id)
             .ok_or(WindowsMidiError::PortNotFound)
@@ -324,9 +330,8 @@ impl ServicePorts {
 
     fn find_ump(&self, id: &DeviceId) -> Result<(UmpEndpointInfo, Arc<Link>)> {
         self.service.check()?;
-        let endpoints = self.service.endpoints()?;
-        let found = endpoints.iter().find(|e| ump_id(&e.id) == *id);
-        let endpoint = found.ok_or(WindowsMidiError::PortNotFound)?;
+        let endpoint = ump_endpoint_of(id).ok_or(WindowsMidiError::PortNotFound)?;
+        let endpoint = self.service.endpoint(endpoint)?;
         Ok((endpoint.info(), self.link(&endpoint.id)?))
     }
 

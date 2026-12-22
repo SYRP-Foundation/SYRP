@@ -197,6 +197,8 @@ proptest! {
 struct MockService {
     unavailable: AtomicBool,
     endpoints: Mutex<Vec<Endpoint>>,
+    /// Present but not meant for apps.
+    unlisted: Mutex<Vec<Endpoint>>,
     sinks: Arc<Mutex<Vec<Arc<WordSink>>>>,
     /// The length of every `send`, across connections.
     sends: Arc<Mutex<Vec<usize>>>,
@@ -227,6 +229,16 @@ impl MidiService for MockService {
 
     fn endpoints(&self) -> Result<Vec<Endpoint>, WindowsMidiError> {
         Ok(self.endpoints.lock().unwrap().clone())
+    }
+
+    fn endpoint(&self, id: &str) -> Result<Endpoint, WindowsMidiError> {
+        let listed = self.endpoints()?;
+        let all = listed
+            .into_iter()
+            .chain(self.unlisted.lock().unwrap().clone());
+        all.into_iter()
+            .find(|e| e.id == id)
+            .ok_or(WindowsMidiError::PortNotFound)
     }
 
     fn connect(
@@ -444,6 +456,27 @@ fn b4_ump_ports_pass_every_packet_unchanged() {
     wait_until("removal", || input.start().is_err());
     assert_eq!(input.start(), Err(WindowsMidiError::PortRemoved));
     assert_eq!(out.send(&assorted()[0]), Err(WindowsMidiError::PortRemoved));
+}
+
+#[test]
+fn b4_an_unlisted_endpoint_opens_by_id() {
+    let (service, ports, backend) = with_ports();
+    let blocks = vec![block("", UmpDirection::Bidirectional, 0, 1)];
+    let mut hidden = endpoint(blocks, vec![]);
+    hidden.id = r"\\?\swd#diag|a:b".into();
+    let id = ump_id(&hidden.id);
+    *service.unlisted.lock().unwrap() = vec![hidden];
+    assert_eq!(ports.ump_endpoints().len(), 1);
+    let mut out = ports.open_ump_output(&id, backend.track(&id)).unwrap();
+    assert_eq!(out.info().id(), &id);
+    out.send(&assorted()[0]).unwrap();
+    let port = DeviceId::new(r"wms-out:\\?\swd#diag|a:b|0");
+    assert!(backend.open_output(&port).is_ok());
+    let wrong_way = DeviceId::new(r"wms-in:\\?\swd#diag|a:b|0");
+    assert_eq!(
+        backend.open_output(&wrong_way).err(),
+        Some(DeviceError::NotFound)
+    );
 }
 
 #[test]
