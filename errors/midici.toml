@@ -76,3 +76,10 @@ title = "Unknown profile"
 severity = "error"
 cause = "The profile was not added at this address. The same profile on another channel, group or on the whole block is a different one."
 fix = "Call Device::add_profile with the same ProfileAtAddress first."
+
+[[error]]
+code = "SYRP-MIDICI-0012"
+title = "Invalid property exchange header"
+severity = "error"
+cause = "The header of a property exchange message is not a JSON object, lacks its required property (resource in a request, status in a reply, command in a subscription), has a known property of the wrong type, or has only one of offset and limit."
+fix = "Answer a request with status 400. For your own headers, use the header types in syrp_midi_ci::property, which always write valid JSON."

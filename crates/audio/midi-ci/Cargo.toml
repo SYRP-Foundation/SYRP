@@ -20,6 +20,7 @@ zlib = ["dep:miniz_oxide"]
 
 [dependencies]
 miniz_oxide = { version = "0.9", optional = true }
+serde_json.workspace = true
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
 syrp-maths = { version = "0.0.1", path = "../../core/maths" }
 

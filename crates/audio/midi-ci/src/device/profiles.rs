@@ -261,6 +261,59 @@ impl Device {
         self.ask(muid, at.address, &Message::ProfileOff { profile })
     }
 
+    /// Asks a device for details of a profile. The profile's specification says which
+    /// `target` numbers there are.
+    /// [`DeviceListener::profile_details_received`](crate::DeviceListener::profile_details_received)
+    /// hears the answer.
+    ///
+    /// Fails like [`send_profile_inquiry`](Self::send_profile_inquiry).
+    /// ```
+    /// use syrp_midi_ci::profile::ProfileAtAddress;
+    /// use syrp_midi_ci::{ChannelAddress, Device, DeviceOptions, MidiCiError, Muid, Profile};
+    /// let mut device = Device::new(DeviceOptions::default(), |_: u8, _: &[u8]| {})?;
+    /// let at = ProfileAtAddress { profile: Profile::default(), address: ChannelAddress::BLOCK };
+    /// let result = device.send_profile_details_inquiry(Muid::new(1)?, at, 0);
+    /// assert_eq!(result, Err(MidiCiError::UnknownDevice));
+    /// # Ok::<(), MidiCiError>(())
+    /// ```
+    #[doc(alias = "sendProfileDetailsInquiry")]
+    pub fn send_profile_details_inquiry(
+        &mut self,
+        muid: Muid,
+        at: ProfileAtAddress,
+        target: u8,
+    ) -> Result<(), MidiCiError> {
+        let profile = at.profile;
+        let message = Message::ProfileDetailsInquiry { profile, target };
+        self.ask(muid, at.address, &message)
+    }
+
+    /// Sends 7-bit data that the profile's specification defines, to a device's profile or
+    /// from one of this device's own.
+    ///
+    /// Fails like [`send_profile_inquiry`](Self::send_profile_inquiry), and with
+    /// [`MidiCiError::MessageTooLarge`] when the device does not take that much.
+    /// ```
+    /// use syrp_midi_ci::profile::ProfileAtAddress;
+    /// use syrp_midi_ci::{ChannelAddress, Device, DeviceOptions, MidiCiError, Muid, Profile};
+    /// let mut device = Device::new(DeviceOptions::default(), |_: u8, _: &[u8]| {})?;
+    /// let at = ProfileAtAddress { profile: Profile::default(), address: ChannelAddress::BLOCK };
+    /// let result = device.send_profile_specific_data(Muid::new(1)?, at, &[1, 2]);
+    /// assert_eq!(result, Err(MidiCiError::UnknownDevice));
+    /// # Ok::<(), MidiCiError>(())
+    /// ```
+    #[doc(alias = "sendProfileSpecificData")]
+    pub fn send_profile_specific_data(
+        &mut self,
+        muid: Muid,
+        at: ProfileAtAddress,
+        data: &[u8],
+    ) -> Result<(), MidiCiError> {
+        let (profile, data) = (at.profile, data.to_vec());
+        let message = Message::ProfileSpecificData { profile, data };
+        self.ask(muid, at.address, &message)
+    }
+
     fn ask(
         &mut self,
         muid: Muid,
@@ -294,6 +347,9 @@ impl Device {
             Message::ProfileDisabled { profile, .. } => {
                 self.enablement_reported(muid, at(profile), 0);
             }
+            Message::ProfileSpecificData { profile, data } => {
+                self.notify(|l| l.profile_data_received(muid, at(profile), &data));
+            }
             other => return Some(other),
         }
         None
@@ -320,6 +376,7 @@ impl Device {
         message: Message,
     ) -> Option<Message> {
         let (muid, address) = (from.header.source, from.address());
+        let at = |profile| ProfileAtAddress { profile, address };
         let supported = self.options.features.contains(DeviceFeatures::PROFILES);
         match message {
             Message::ProfileInquiryReply { enabled, disabled } => {
@@ -328,6 +385,11 @@ impl Device {
                     self.notify(|l| l.profiles_received(muid, address));
                 }
             }
+            Message::ProfileDetailsReply {
+                profile,
+                target,
+                data,
+            } => self.notify(|l| l.profile_details_received(muid, at(profile), target, &data)),
             // Without the feature, the requests below are refused like unknown messages.
             Message::ProfileInquiry if supported => {
                 self.profiles.listed = true;
@@ -343,6 +405,20 @@ impl Device {
             }
             Message::ProfileOff { profile } if supported => {
                 self.enablement_requested(from, profile, 0);
+            }
+            Message::ProfileDetailsInquiry { profile, target } if supported => {
+                if !self.profiles.state(at(profile)).is_supported() {
+                    self.send_nak(from, nak::PROFILE_NOT_SUPPORTED);
+                } else if let Some(data) = self.profiles.delegate.details(at(profile), target) {
+                    let reply = Message::ProfileDetailsReply {
+                        profile,
+                        target,
+                        data,
+                    };
+                    self.reply(from, &reply);
+                } else {
+                    self.send_nak(from, nak::REFUSED);
+                }
             }
             other => return Some(other),
         }

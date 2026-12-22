@@ -67,7 +67,7 @@ fn b2_mcoded7_matches_the_specification() {
     assert_eq!(encode(&[0x80, 0x01, 0xFF]), [0b0101_0000, 0x00, 0x01, 0x7F]);
     let seven = [0x81, 0x02, 0x83, 0x04, 0x85, 0x06, 0x87];
     assert_eq!(encode(&seven), [0b0101_0101, 1, 2, 3, 4, 5, 6, 7]);
-    assert_eq!(encode(&[]), []);
+    assert!(encode(&[]).is_empty());
     assert_eq!(encode(&[0xFF; 8]).len(), 10);
 }
 
@@ -178,6 +178,7 @@ fn b1_every_error_code_is_catalogued() {
         MidiCiError::UnknownDevice,
         MidiCiError::FeatureDisabled,
         MidiCiError::UnknownProfile,
+        MidiCiError::InvalidHeader,
     ];
     let emitted: Vec<_> = errors.iter().map(|e| e.code().as_str()).collect();
     assert_eq!(codes, emitted);
