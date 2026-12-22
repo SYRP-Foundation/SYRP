@@ -76,3 +76,10 @@ title = "Plugin state from a newer version"
 severity = "error"
 cause = "The blob's state version is above the plugin's PluginState::state_version, or its envelope format is newer than this build reads. The plugin was not called."
 fix = "Update the plugin to a version that understands the saved state."
+
+[[error]]
+code = "SYRP-PLUGIN-0100"
+title = "Descriptor has no id for the requested format"
+severity = "error"
+cause = "PluginDescription::from_descriptor was asked for a format in which the PluginDescriptor has no unique id."
+fix = "Add the id with PluginDescriptor::with_id, or ask for a format the descriptor has an id for."
