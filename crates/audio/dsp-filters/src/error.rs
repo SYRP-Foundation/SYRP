@@ -45,6 +45,15 @@ pub enum FilterError {
         /// The number of feedback (`a`) coefficients given.
         denominator: usize,
     },
+    /// Published coefficients need more filter memory than the running filters reserved
+    /// (`SYRP-DSP-0008`).
+    #[non_exhaustive]
+    StateTooLarge {
+        /// The samples per channel the set needs.
+        size: usize,
+        /// The samples per channel the filters have.
+        max: usize,
+    },
 }
 
 impl fmt::Display for FilterError {
@@ -67,6 +76,10 @@ impl fmt::Display for FilterError {
                 f,
                 "{numerator} numerator and {denominator} denominator coefficients do not form a usable filter"
             ),
+            Self::StateTooLarge { size, max } => write!(
+                f,
+                "the coefficients need {size} samples of state per channel, but the running filters reserved {max}"
+            ),
         }
     }
 }
@@ -79,6 +92,7 @@ impl Diagnostic for FilterError {
             Self::FrequencyOutOfRange { .. } => ErrorCode::new("SYRP-DSP-0005"),
             Self::InvalidParameter { .. } => ErrorCode::new("SYRP-DSP-0006"),
             Self::InvalidCoefficients { .. } => ErrorCode::new("SYRP-DSP-0007"),
+            Self::StateTooLarge { .. } => ErrorCode::new("SYRP-DSP-0008"),
         }
     }
 }
