@@ -225,11 +225,12 @@ fn decrypt(cipher: &BlowFish, block: u64) -> u64 {
     (u64::from(left) << 32) | u64::from(right)
 }
 
-/// Raw blocks, encrypted without padding.
+/// Raw blocks of two little-endian words, encrypted without padding.
 fn raw(cipher: &BlowFish, blocks: &[[u8; 8]]) -> Vec<u8> {
+    let swap = |block: u64| block.rotate_left(32);
     blocks
         .iter()
-        .flat_map(|b| encrypt(cipher, u64::from_be_bytes(*b)).to_be_bytes())
+        .flat_map(|b| swap(encrypt(cipher, swap(u64::from_le_bytes(*b)))).to_le_bytes())
         .collect()
 }
 
@@ -270,29 +271,44 @@ fn b2_keys_of_1_to_72_bytes_are_accepted() {
     }
 }
 
+/// Observed with JUCE 9.0.4 by the differential harness (SYRP issue 217).
 #[test]
-fn b2_buffer_padding_is_pkcs7_syrp_choice() {
-    let cipher = BlowFish::new(b"padding key").unwrap();
-    for (data, padded) in [
-        (&b""[..], vec![[8; 8]]),
-        (b"abc", vec![*b"abc\x05\x05\x05\x05\x05"]),
-        (b"abcdefg", vec![*b"abcdefg\x01"]),
-        (b"abcdefgh", vec![*b"abcdefgh", [8; 8]]),
+fn b2_buffers_match_observed_juce_output() {
+    let count: Vec<u8> = (0..72).collect();
+    let thrice = count[..8].repeat(3);
+    let key = 0x0123_4567_89AB_CDEF_u64.to_be_bytes();
+    for (key, data, expected) in [
+        (&key[..], &count[..0], "c89045fdcc88bbe4"),
+        (&key, &count[..1], "f73c5d639571be44"),
+        (&key, &count[..2], "9ed495bfe8269475"),
+        (&key, &count[..3], "f0a1927c9d4a89a9"),
+        (&key, &count[..4], "dfcf33b26239bea2"),
+        (&key, &count[..5], "7ccf7903bdf81a0e"),
+        (&key, &count[..6], "2711c624fcdf2312"),
+        (&key, &count[..7], "3c7790f567f7d451"),
+        (&key, &count[..8], "7e8ac8dad205bc6ec89045fdcc88bbe4"),
+        (&key, &count[..9], "7e8ac8dad205bc6e9595a500ee6f2f81"),
+        (
+            &key,
+            &count[..16],
+            "7e8ac8dad205bc6ee3923f53ce8ef1e4c89045fdcc88bbe4",
+        ),
+        (
+            &key,
+            &thrice,
+            "7e8ac8dad205bc6e7e8ac8dad205bc6e7e8ac8dad205bc6ec89045fdcc88bbe4",
+        ),
+        (&count[..56], &count[..1], "996a501c9ac28e13"),
+        (&count[..72], &count[..1], "fd5a8c8da9c69fb0"),
     ] {
+        let cipher = BlowFish::new(key).unwrap();
         let mut buffer = data.to_vec();
         cipher.encrypt(&mut buffer).unwrap();
-        assert_eq!(buffer, raw(&cipher, &padded), "{data:?}");
+        let hex: String = buffer.iter().map(|b| format!("{b:02x}")).collect();
+        assert_eq!(hex, expected, "{data:?}");
+        cipher.decrypt(&mut buffer).unwrap();
+        assert_eq!(buffer, data);
     }
-}
-
-#[test]
-fn b2_buffer_blocks_are_big_endian_ecb_syrp_choice() {
-    let cipher = BlowFish::new(&[0; 8]).unwrap();
-    let mut buffer = vec![0; 16];
-    cipher.encrypt(&mut buffer).unwrap();
-    let block = 0x4EF9_9745_6198_DD78_u64.to_be_bytes();
-    assert_eq!(buffer[..8], block);
-    assert_eq!(buffer[8..16], block);
 }
 
 #[test]

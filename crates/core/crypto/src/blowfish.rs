@@ -20,10 +20,9 @@ const MAX_KEY: usize = 72;
 /// gigabytes, and the buffer methods encrypt equal blocks to equal blocks and do not detect
 /// tampering. Use it to read and write existing data, not to protect new data.
 ///
-/// Buffers are encrypted block by block (ECB), each block holding two big-endian 32-bit words,
-/// after PKCS#7 padding. JUCE's documentation does not state its block mode, byte order or
-/// padding, so these are Syrp's choices, and it is not yet known whether buffers written by
-/// JUCE decrypt here.
+/// Buffers get PKCS#7 padding and are encrypted block by block (ECB), each block holding two
+/// **little-endian** 32-bit words. This is the layout JUCE 9.0.4 was observed to use, so
+/// buffers interchange with it. Most other Blowfish software uses big-endian words.
 ///
 /// ```
 /// use syrp_crypto::BlowFish;
@@ -90,14 +89,17 @@ impl BlowFish {
     /// ```
     #[doc(alias = "decrypt")]
     pub fn decrypt_block(&self, left: &mut u32, right: &mut u32) {
+        // RustCrypto offers decryption only on bytes, which it reads as big-endian words.
         let joined = (u64::from(*left) << 32) | u64::from(*right);
-        let out = u64::from_be_bytes(self.decrypted(joined.to_be_bytes()));
+        let mut block = Block::<Blowfish>::from(joined.to_be_bytes());
+        BlockCipherDecrypt::decrypt_block(&self.cipher, &mut block);
+        let out = u64::from_be_bytes(block.into());
         *left = (out >> 32) as u32;
         *right = out as u32;
     }
 
     /// Pads `data` to a multiple of 8 bytes and encrypts it in place. It always grows, by 1 to
-    /// 8 bytes, each holding the number of bytes added (PKCS#7, Syrp's choice).
+    /// 8 bytes, each holding the number of bytes added (PKCS#7).
     ///
     /// # Errors
     /// [`CryptoError::OutOfMemory`] (`SYRP-CRYPTO-0004`) when `data` cannot grow; it is then
@@ -117,11 +119,9 @@ impl BlowFish {
         data.resize(data.len() + padding, padding as u8);
         let (blocks, _) = data.as_chunks_mut::<BLOCK>();
         for block in blocks {
-            let joined = u64::from_be_bytes(*block);
-            let [left, right] = self
-                .cipher
-                .bc_encrypt([(joined >> 32) as u32, joined as u32]);
-            *block = ((u64::from(left) << 32) | u64::from(right)).to_be_bytes();
+            let (mut left, mut right) = words(*block);
+            self.encrypt_block(&mut left, &mut right);
+            *block = bytes(left, right);
         }
         Ok(())
     }
@@ -133,7 +133,8 @@ impl BlowFish {
     ///
     /// # Errors
     /// [`CryptoError::InvalidCiphertext`] (`SYRP-CRYPTO-0003`) when `data` is empty, is not a
-    /// multiple of 8 bytes long, or does not end in valid padding; it is then unchanged.
+    /// multiple of 8 bytes long, or does not end in valid padding; it is then unchanged
+    /// (JUCE was observed to overwrite it when the padding is wrong).
     ///
     /// ```
     /// use syrp_crypto::BlowFish;
@@ -167,12 +168,23 @@ impl BlowFish {
         Ok(())
     }
 
-    /// One block decrypted, as big-endian bytes.
+    /// One buffer block decrypted.
     fn decrypted(&self, block: [u8; BLOCK]) -> [u8; BLOCK] {
-        let mut block = Block::<Blowfish>::from(block);
-        BlockCipherDecrypt::decrypt_block(&self.cipher, &mut block);
-        block.into()
+        let (mut left, mut right) = words(block);
+        self.decrypt_block(&mut left, &mut right);
+        bytes(left, right)
     }
+}
+
+/// The two little-endian words of a buffer block.
+fn words(block: [u8; BLOCK]) -> (u32, u32) {
+    let joined = u64::from_le_bytes(block);
+    (joined as u32, (joined >> 32) as u32)
+}
+
+/// The inverse of [`words`].
+fn bytes(left: u32, right: u32) -> [u8; BLOCK] {
+    ((u64::from(right) << 32) | u64::from(left)).to_le_bytes()
 }
 
 impl fmt::Debug for BlowFish {

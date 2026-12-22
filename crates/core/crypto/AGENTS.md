@@ -38,10 +38,12 @@ cargo syrp test --crate syrp-crypto
 - `from_file` on the digests waits for `syrp_io`'s `File` (WP-1.1-04).
 - JUCE's `MD5::fromUTF32`, documented as being for backward compatibility only, is left out.
 
+## Observed JUCE behaviour
+From the differential harness (WP-0.1-11, SYRP issue 217), JUCE 9.0.4:
+- `BlowFish` buffers are ECB with PKCS#7 padding and little-endian words, pinned by
+  `b2_buffers_match_observed_juce_output`.
+- Divergence: a failed `decrypt` for bad padding leaves the buffer unchanged here; JUCE
+  overwrites it.
+
 ## Open questions
-For the differential harness (WP-0.1-11); the JUCE documentation does not say.
-- `BlowFish` buffer padding: PKCS#7 is Syrp's choice, pinned by
-  `b2_buffer_padding_is_pkcs7_syrp_choice`.
-- `BlowFish` buffer layout: ECB with big-endian words is Syrp's choice, pinned by
-  `b2_buffer_blocks_are_big_endian_ecb_syrp_choice`.
-- `BlowFish` with an empty key is an error here.
+- `BlowFish` with an empty key is an error here; JUCE's behaviour has not been observed.
