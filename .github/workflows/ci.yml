@@ -3,6 +3,7 @@ name: ci
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
   push:
     branches: [main]
   workflow_dispatch:
@@ -48,10 +49,12 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          PLATFORM_CODE: 'target_os|target_vendor|target_arch|target_feature|target_family|cfg\((not\()?(windows|unix)|dispatch!|extern "C"'
         run: |
           # macOS runners are scarce. A PR runs macOS only if it is labelled `macos` or its
-          # diff touches platform code: a crate whose sources mention `target_os` or
-          # `target_vendor`, the workspace manifests, the toolchain or the workflows.
+          # diff touches platform code: a crate with a build script, a `links` key, or sources
+          # matching PLATFORM_CODE (target cfgs, cfg(windows|unix), SIMD dispatch, extern "C"),
+          # or the workspace manifests, the toolchain or the workflows.
           # Pushes to main and manual runs always include macOS.
           macos=true
           if [ "$EVENT" = pull_request ] && ! echo "$LABELS" | grep -q '"macos"'; then
@@ -61,7 +64,9 @@ jobs:
                 Cargo.toml|Cargo.lock|rust-toolchain*|.cargo/*|.github/workflows/*) macos=true ;;
                 crates/*/*/*)
                   crate="$(echo "$f" | cut -d/ -f1-3)"
-                  if [ -d "$crate" ] && grep -rqsE 'target_os|target_vendor' "$crate"; then macos=true; fi ;;
+                  if [ -d "$crate" ] && { [ -e "$crate/build.rs" ] \
+                      || grep -qsE '^links *=' "$crate/Cargo.toml" \
+                      || grep -rqsE "$PLATFORM_CODE" "$crate"; }; then macos=true; fi ;;
               esac
               [ "$macos" = true ] && break
             done < <(git diff --name-only "origin/$BASE_REF...HEAD")
