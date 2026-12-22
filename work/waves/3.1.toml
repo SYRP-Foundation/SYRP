@@ -12,7 +12,7 @@ title = "Graphics foundations, first slice: syrp-gfx colours, fills, paths, stro
 # Graphics front-end records fills from 02 (02 is the short one, so it goes first).
 # Error codes: 02 owns SYRP-GFX-0100..0149 and 01 owns SYRP-GFX-0150..0199 (errors/gfx.toml),
 # 03 owns SYRP-IMAGE-0001..0099 (new errors/image.toml), 04 owns SYRP-TEXT-0001..0049 (new
-# errors/text.toml; 05 and 06 take later blocks), 07 owns SYRP-GFX-0200..0249 (08 takes
+# errors/text.toml; 05 takes 0050..0099 and 06 0100..0149), 07 owns SYRP-GFX-0200..0249 (08 takes
 # 0250..0299), 10 owns SYRP-PEER-0100..0149, 11 SYRP-PEER-0150..0199 and 12 SYRP-PEER-0200..0249
 # (errors/peer.toml), 13 owns SYRP-A11Y-0001..0049 (new errors/a11y.toml), 09 owns
 # SYRP-DRAWABLE-0001..0049 (new errors/drawable.toml).
@@ -20,6 +20,6 @@ title = "Graphics foundations, first slice: syrp-gfx colours, fills, paths, stro
 # dumps and decoded pixels.
 enabled = true
 packages = [
-  "WP-3.1-01", "WP-3.1-02", "WP-3.1-03", "WP-3.1-04", "WP-3.1-05", "WP-3.1-07", "WP-3.1-09", "WP-3.1-10", "WP-3.1-11",
+  "WP-3.1-01", "WP-3.1-02", "WP-3.1-03", "WP-3.1-04", "WP-3.1-05", "WP-3.1-06", "WP-3.1-07", "WP-3.1-09", "WP-3.1-10", "WP-3.1-11",
   "WP-3.1-12", "WP-3.1-13",
 ]

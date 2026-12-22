@@ -1,0 +1,11 @@
+id = "WP-3.1-06"
+title = "syrp-text: AttributedString, TextLayout and GlyphArrangement"
+crate = "crates/graphics/text"
+depends_on = ["WP-3.1-05", "WP-3.1-01"]
+ledger_rows = ["juce_graphics/AttributedString", "juce_graphics/TextLayout", "juce_graphics/GlyphArrangement", "juce_graphics/PositionedGlyph"]
+spec = "work/specs/WP-3.1-06.md"
+risk = ["public-api"]
+acceptance = "cargo syrp wp check WP-3.1-06 --json"
+platforms = ["linux", "macos", "windows"]
+role = "implementer"
+budget = { agent_hours = 30, max_review_rounds = 3, max_restarts = 2 }

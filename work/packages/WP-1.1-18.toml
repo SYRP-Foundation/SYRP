@@ -1,0 +1,12 @@
+id = "WP-1.1-18"
+title = "syrp-var: read and write JUCE XML with element and attribute names that start with a digit"
+crate = "crates/core/var"
+paths = ["crates/core/state/src/", "docs/migration/xml.md"]
+depends_on = ["WP-1.1-15", "WP-1.2-08"]
+ledger_rows = ["juce_core/XmlDocument", "juce_core/XmlElement"]
+spec = "work/specs/WP-1.1-18.md"
+risk = ["public-api"]
+acceptance = "cargo syrp wp check WP-1.1-18 --json"
+platforms = ["linux", "macos", "windows"]
+role = "implementer"
+budget = { agent_hours = 6, max_review_rounds = 2, max_restarts = 1 }
