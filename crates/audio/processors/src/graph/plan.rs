@@ -46,10 +46,12 @@ pub(super) enum Step {
         add: bool,
         delay: Option<usize>,
     },
-    /// Adds the events of one MIDI buffer to another, through a MIDI delay line if there is one.
+    /// Copies the events of a MIDI buffer, or adds them to those that are there, through a MIDI
+    /// delay line if there is one.
     Midi {
         from: usize,
         to: usize,
+        add: bool,
         delay: Option<usize>,
     },
     /// Runs the node at this place in the plan.
@@ -330,7 +332,7 @@ impl RenderPlan {
                 }
 
                 let midi_in = (!midi_wires.is_empty()).then(|| midi.take(1));
-                for &(from, _, wire) in midi_wires {
+                for (i, &(from, _, wire)) in midi_wires.iter().enumerate() {
                     if let (Some(from_buffer), Some(to)) =
                         (self.nodes[place[from]].midi_out, midi_in)
                     {
@@ -338,6 +340,7 @@ impl RenderPlan {
                         self.steps.push(Step::Midi {
                             from: from_buffer,
                             to,
+                            add: i > 0,
                             delay,
                         });
                     }
@@ -458,11 +461,17 @@ impl RenderPlan {
                         r#"  {{"do": "{what}", "from": {from}, "to": {to}, "delay": {delay}}}"#
                     )?;
                 }
-                Step::Midi { from, to, delay } => {
+                Step::Midi {
+                    from,
+                    to,
+                    add,
+                    delay,
+                } => {
+                    let what = if add { "midi_add" } else { "midi_copy" };
                     let delay = samples(&self.midi_delays, delay);
                     write!(
                         out,
-                        r#"  {{"do": "midi", "from": {from}, "to": {to}, "delay": {delay}}}"#
+                        r#"  {{"do": "{what}", "from": {from}, "to": {to}, "delay": {delay}}}"#
                     )?;
                 }
                 Step::Run { node } => {
