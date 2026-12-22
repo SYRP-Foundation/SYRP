@@ -3,7 +3,7 @@
 ## Purpose
 The data side of plugin scanning (master plan §5.8). `PluginDescription` is one scanned plugin
 (JUCE's PluginDescription), with an identifier string, a duplicate rule and conversion from the
-contract's `PluginDescriptor`. The XML form comes in the next increment. `KnownPluginList` and the format trait and manager
+contract's `PluginDescriptor`. It also has an XML form. `KnownPluginList` and the format trait and manager
 follow in later increments. Directory scanning and the out-of-process scanner are WP-2.3-13.
 Behaviour comes from the WP spec and public JUCE documentation only.
 
@@ -30,6 +30,15 @@ juce_audio_processors_headless/AudioPluginFormat, juce_audio_processors_headless
   the other's uid or deprecated uid.
 - `from_descriptor`: uid is FNV-1a of the descriptor id; channel counts stay 0.
 
+- XML element and attribute names are Syrp's own, pinned by `tests/golden/description.xml`. Unknown
+  attributes are ignored; `name`, `format`, `file` are required; times keep milliseconds.
+- `from_descriptor` sets `descriptive_name` to the plain name; a longer description from the contract,
+  if it gains one, belongs there.
+
+## Open questions
+- Whether a JUCE-compatible XML reader is worth adding: the parity scenario
+  `parity/scenarios/processors/plugin-list/` asks JUCE for its XML so the ledger can show the gap.
+
 ## Thread affinity
 Any thread. Nothing here is RT-safe.
 
@@ -42,5 +51,5 @@ cargo syrp test --crate syrp-plugin-list
 ```
 
 ## Known gaps
-Increment 1 (B1). The XML form (B2) is next. `KnownPluginList` (B3, B4) and the format trait, manager and `FakeFormat`
+Increments 1-2 (B1, B2). `KnownPluginList` (B3, B4) and the format trait, manager and `FakeFormat`
 (B5, B6) follow.

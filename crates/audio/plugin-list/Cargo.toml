@@ -17,6 +17,7 @@ wp = "WP-2.3-05"
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
 syrp-plugin-api = { version = "0.0.1", path = "../../contracts/plugin-api" }
 syrp-sys = { version = "0.0.1", path = "../../core/sys" }
+syrp-var = { version = "0.0.1", path = "../../core/var" }
 
 [lints]
 workspace = true
