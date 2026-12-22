@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! [`Device`]: discovery and MUID collisions.
+//! [`Device`]: discovery, MUID collisions and refusals.
 
 mod listener;
 mod options;
@@ -16,7 +16,7 @@ pub use options::DeviceOptions;
 use options::{MIN_INITIATOR_SYSEX_SIZE, MIN_SYSEX_SIZE};
 
 use crate::message::split;
-use crate::{ChannelInGroup, DeviceInfo, Header, Message, MidiCiError, Muid};
+use crate::{Acknowledgement, ChannelInGroup, DeviceInfo, Header, Message, MidiCiError, Muid};
 
 /// How long to wait for replies to a discovery (M2-101-UM §5.5.5).
 const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(3);
@@ -27,6 +27,14 @@ const MAX_REDISCOVERIES: u32 = 4;
 const MAX_DEVICES: usize = 1024;
 /// The bytes `0xF0` and `0xF7`, which count towards the size of a SysEx message.
 const FRAMING: usize = 2;
+
+/// NAK status codes (M2-101-UM §5.11.2).
+mod nak {
+    pub const REFUSED: u8 = 0x00;
+    pub const NOT_SUPPORTED: u8 = 0x01;
+    pub const VERSION_NOT_SUPPORTED: u8 = 0x02;
+    pub const MALFORMED: u8 = 0x41;
+}
 
 /// Another MIDI-CI device, as it declared itself.
 /// ```
@@ -261,6 +269,24 @@ impl Device {
         self.broadcast(ChannelInGroup::WHOLE_BLOCK, &message);
     }
 
+    /// Asks a device about its UMP endpoint. `status` 0 asks for the product instance id, and
+    /// the other values are reserved. [`DeviceListener::endpoint_received`] gets the answer.
+    ///
+    /// [`MidiCiError::UnknownDevice`] when no such device was found.
+    /// ```
+    /// use syrp_midi_ci::{Device, DeviceOptions, MidiCiError, Muid};
+    /// let mut device = Device::new(DeviceOptions::default(), |_: u8, _: &[u8]| {})?;
+    /// let result = device.send_endpoint_inquiry(Muid::new(1)?, 0);
+    /// assert_eq!(result, Err(MidiCiError::UnknownDevice));
+    /// # Ok::<(), MidiCiError>(())
+    /// ```
+    #[doc(alias = "sendEndpointInquiry")]
+    pub fn send_endpoint_inquiry(&mut self, muid: Muid, status: u8) -> Result<(), MidiCiError> {
+        let group = self.device(muid).ok_or(MidiCiError::UnknownDevice)?.group;
+        let message = Message::EndpointInquiry { status };
+        self.send(group, ChannelInGroup::WHOLE_BLOCK, muid, &message)
+    }
+
     /// Moves time forward. Call it several times a second, also when nothing arrives. A time
     /// before the last one counts as the last one.
     /// ```
@@ -280,7 +306,8 @@ impl Device {
     /// Handles one received SysEx payload, with or without its `0xF0` and `0xF7`, that
     /// arrived on a UMP group (0 to 15; 0 for a MIDI 1.0 connection).
     ///
-    /// Messages for other devices are ignored. An error says why a payload could not be read; it
+    /// Messages for other devices are ignored. A message that this device cannot read or does
+    /// not support is answered with a NAK. An error says why a payload could not be read; it
     /// needs no action. [`MidiCiError::NotMidiCi`] means that the payload is for someone else.
     /// ```
     /// use std::time::Duration;
@@ -301,7 +328,7 @@ impl Device {
         if group >= 16 {
             return Err(MidiCiError::ValueOutOfRange);
         }
-        let (header, ..) = split(bytes)?;
+        let (header, sub_id, body) = split(bytes)?;
         let broadcast = header.destination == Muid::BROADCAST;
         if header.destination != self.muid && !broadcast {
             return Ok(());
@@ -323,12 +350,34 @@ impl Device {
         if header.source == self.muid || header.source == Muid::BROADCAST {
             return Ok(());
         }
-        self.handle(&Sender { group, header }, parsed?.message);
+        let from = Sender {
+            group,
+            header,
+            sub_id,
+            body,
+        };
+        match parsed {
+            Ok(parsed) => self.handle(&from, parsed.message),
+            Err(error) => {
+                // Only a discovery is an inquiry to everyone.
+                if !broadcast || sub_id == 0x70 {
+                    self.send_nak(
+                        &from,
+                        match error {
+                            MidiCiError::UnsupportedVersion => nak::VERSION_NOT_SUPPORTED,
+                            _ => nak::MALFORMED,
+                        },
+                    );
+                }
+                return Err(error);
+            }
+        }
         Ok(())
     }
 
     /// Handles a message from another device to this one or to everyone.
-    fn handle(&mut self, from: &Sender, message: Message) {
+    fn handle(&mut self, from: &Sender<'_>, message: Message) {
+        let muid = from.header.source;
         match message {
             Message::Discovery {
                 info,
@@ -352,13 +401,25 @@ impl Device {
                 let block = (function_block != 0x7F).then_some(function_block);
                 self.found(from, info, block, true);
             }
-            // Other messages are not supported yet.
-            _ => {}
+            Message::EndpointInquiry { status: 0 }
+                if !self.options.product_instance_id.is_empty() =>
+            {
+                let data = self.options.product_instance_id.clone().into_bytes();
+                self.reply(from, &Message::EndpointReply { status: 0, data });
+            }
+            Message::EndpointInquiry { .. } => self.send_nak(from, nak::REFUSED),
+            Message::EndpointReply { status, data } => {
+                self.notify(|l| l.endpoint_received(muid, status, &data));
+            }
+            Message::Nak(nak) => self.notify(|l| l.nak_received(muid, &nak)),
+            // Nothing waits for an ACK yet.
+            Message::Ack(_) => {}
+            _ => self.send_nak(from, nak::NOT_SUPPORTED),
         }
     }
 
     /// Remembers a device that sent a discovery or, if `reply`, answered one.
-    fn found(&mut self, from: &Sender, info: DeviceInfo, block: Option<u8>, reply: bool) {
+    fn found(&mut self, from: &Sender<'_>, info: DeviceInfo, block: Option<u8>, reply: bool) {
         let muid = from.header.source;
         let mut device = DiscoveredDevice {
             muid,
@@ -478,11 +539,26 @@ impl Device {
         debug_assert_eq!(sent, Ok(()), "the options were checked");
     }
 
-    /// Answers a message.
-    fn reply(&mut self, from: &Sender, message: &Message) {
+    /// Answers a message, or refuses it if the answer is too large for the other device.
+    fn reply(&mut self, from: &Sender<'_>, message: &Message) {
         let header = &from.header;
-        let sent = self.send(from.group, header.address, header.source, message);
-        debug_assert_eq!(sent, Ok(()), "a discovery reply always fits");
+        if (self.send(from.group, header.address, header.source, message)).is_err() {
+            self.send_nak(from, nak::REFUSED);
+        }
+    }
+
+    /// Refuses a message, unless it is one that must not be answered.
+    fn send_nak(&mut self, from: &Sender<'_>, status: u8) {
+        if matches!(from.sub_id, 0x7D..=0x7F) {
+            return;
+        }
+        let nak = Message::Nak(Acknowledgement {
+            details: from.details(),
+            ..Acknowledgement::new(from.sub_id, status, 0)
+        });
+        let header = &from.header;
+        let sent = self.send(from.group, header.address, header.source, &nak);
+        debug_assert_eq!(sent, Ok(()), "a NAK without text always fits");
     }
 }
 
@@ -494,7 +570,25 @@ impl Drop for Device {
 }
 
 /// A received message and where its answer goes.
-struct Sender {
+struct Sender<'a> {
     group: u8,
     header: Header,
+    sub_id: u8,
+    body: &'a [u8],
+}
+
+impl Sender<'_> {
+    /// The details for a NAK about this message (M2-101-UM §5.11.3), as far as it has them.
+    fn details(&self) -> [u8; 5] {
+        let mut details = [0; 5];
+        let len = match self.sub_id {
+            0x22..=0x2F => 5, // the profile
+            0x32..=0x3F => 1, // the request id
+            _ => 0,
+        };
+        for (to, from) in details[..len].iter_mut().zip(self.body) {
+            *to = *from;
+        }
+        details
+    }
 }

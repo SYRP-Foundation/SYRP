@@ -3,7 +3,7 @@
 
 use super::{
     Acknowledgement, ChannelInGroup, DeviceFeatures, DeviceIdentity, DeviceInfo, Header, Message,
-    Muid, Parsed, Profile,
+    MessageReport, Muid, Parsed, Profile, PropertyCapabilities, PropertyChunk, RequestId,
 };
 use crate::MidiCiError;
 use crate::encoding::{check_7bit, pack_u14, pack_u28, unpack_u14, unpack_u28};
@@ -79,6 +79,20 @@ impl Message {
             Message::ProfileDetailsInquiry { .. } => 0x28,
             Message::ProfileDetailsReply { .. } => 0x29,
             Message::ProfileSpecificData { .. } => 0x2F,
+            Message::PropertyCapabilities { .. } => 0x30,
+            Message::PropertyCapabilitiesReply { .. } => 0x31,
+            Message::PropertyGet(_) => 0x34,
+            Message::PropertyGetReply(_) => 0x35,
+            Message::PropertySet(_) => 0x36,
+            Message::PropertySetReply(_) => 0x37,
+            Message::PropertySubscribe(_) => 0x38,
+            Message::PropertySubscribeReply(_) => 0x39,
+            Message::PropertyNotify(_) => 0x3F,
+            Message::ProcessInquiry => 0x40,
+            Message::ProcessInquiryReply { .. } => 0x41,
+            Message::MessageReportInquiry { .. } => 0x42,
+            Message::MessageReportReply { .. } => 0x43,
+            Message::MessageReportEnd => 0x44,
             Message::Discovery { .. } => 0x70,
             Message::DiscoveryReply { .. } => 0x71,
             Message::EndpointInquiry { .. } => 0x72,
@@ -124,7 +138,7 @@ impl Message {
         w.u28(header.source.get())?;
         w.u28(header.destination.get())?;
         match self {
-            Message::ProfileInquiry => Ok(()),
+            Message::ProfileInquiry | Message::ProcessInquiry | Message::MessageReportEnd => Ok(()),
             Message::Discovery {
                 info,
                 output_path_id,
@@ -192,12 +206,36 @@ impl Message {
                 w.u28(u32::try_from(data.len()).map_err(|_| MidiCiError::ValueOutOfRange)?)?;
                 w.bytes(data)
             }
+            Message::PropertyCapabilities(limits) | Message::PropertyCapabilitiesReply(limits) => {
+                w.bytes(&[limits.simultaneous_requests])?;
+                w.added(v2, &[limits.major, limits.minor])
+            }
+            Message::PropertyGet(chunk)
+            | Message::PropertyGetReply(chunk)
+            | Message::PropertySet(chunk)
+            | Message::PropertySetReply(chunk)
+            | Message::PropertySubscribe(chunk)
+            | Message::PropertySubscribeReply(chunk)
+            | Message::PropertyNotify(chunk) => {
+                w.bytes(&[chunk.request_id.get()])?;
+                w.sized(&chunk.header)?;
+                w.bytes(&pack_u14(chunk.total_chunks)?)?;
+                w.bytes(&pack_u14(chunk.this_chunk)?)?;
+                w.sized(&chunk.body)
+            }
+            Message::ProcessInquiryReply { features } => w.bytes(&[*features]),
+            Message::MessageReportInquiry { control, report } => {
+                w.bytes(&[*control])?;
+                w.report(report)
+            }
+            Message::MessageReportReply { report } => w.report(report),
             Message::Generic { body, .. } => w.bytes(body),
         }
     }
 }
 
-/// Reads the fields after the header. `v2` says whether those of version 2 are present.
+/// Reads the fields after the header. `v2` says whether those of version 2 are present. Bytes
+/// that are left over are ignored on purpose: a later version may add fields.
 fn read_body(sub_id: u8, v2: bool, r: &mut Reader<'_>) -> Result<Message, MidiCiError> {
     Ok(match sub_id {
         0x20 => Message::ProfileInquiry,
@@ -243,6 +281,27 @@ fn read_body(sub_id: u8, v2: bool, r: &mut Reader<'_>) -> Result<Message, MidiCi
             let data = r.take(len)?.to_vec();
             Message::ProfileSpecificData { profile, data }
         }
+        0x30 => Message::PropertyCapabilities(r.limits(v2)?),
+        0x31 => Message::PropertyCapabilitiesReply(r.limits(v2)?),
+        0x34 => Message::PropertyGet(r.chunk()?),
+        0x35 => Message::PropertyGetReply(r.chunk()?),
+        0x36 => Message::PropertySet(r.chunk()?),
+        0x37 => Message::PropertySetReply(r.chunk()?),
+        0x38 => Message::PropertySubscribe(r.chunk()?),
+        0x39 => Message::PropertySubscribeReply(r.chunk()?),
+        0x3F => Message::PropertyNotify(r.chunk()?),
+        0x40 => Message::ProcessInquiry,
+        0x41 => Message::ProcessInquiryReply {
+            features: r.byte()?,
+        },
+        0x42 => Message::MessageReportInquiry {
+            control: r.byte()?,
+            report: r.report()?,
+        },
+        0x43 => Message::MessageReportReply {
+            report: r.report()?,
+        },
+        0x44 => Message::MessageReportEnd,
         0x70 => Message::Discovery {
             info: r.info()?,
             output_path_id: r.added(v2, [0])?[0],
@@ -330,6 +389,16 @@ impl<'a> Reader<'a> {
         })
     }
 
+    fn limits(&mut self, v2: bool) -> Result<PropertyCapabilities, MidiCiError> {
+        let simultaneous_requests = self.byte()?;
+        let [major, minor] = self.added(v2, [0; 2])?;
+        Ok(PropertyCapabilities {
+            simultaneous_requests,
+            major,
+            minor,
+        })
+    }
+
     fn acknowledgement(&mut self) -> Result<Acknowledgement, MidiCiError> {
         let [original_sub_id, status, status_data] = self.array()?;
         Ok(Acknowledgement {
@@ -338,6 +407,25 @@ impl<'a> Reader<'a> {
             status_data,
             details: self.array()?,
             text: self.sized()?,
+        })
+    }
+
+    fn chunk(&mut self) -> Result<PropertyChunk, MidiCiError> {
+        Ok(PropertyChunk {
+            request_id: RequestId::new(self.byte()?)?,
+            header: self.sized()?,
+            total_chunks: unpack_u14(self.array()?)?,
+            this_chunk: unpack_u14(self.array()?)?,
+            body: self.sized()?,
+        })
+    }
+
+    fn report(&mut self) -> Result<MessageReport, MidiCiError> {
+        let [system, _reserved, channel, note] = self.array()?;
+        Ok(MessageReport {
+            system,
+            channel,
+            note,
         })
     }
 }
@@ -377,5 +465,9 @@ impl Writer<'_> {
         self.bytes(&info.identity.revision)?;
         self.bytes(&[info.features.bits()])?;
         self.u28(info.max_sysex_size)
+    }
+
+    fn report(&mut self, report: &MessageReport) -> Result<(), MidiCiError> {
+        self.bytes(&[report.system, 0, report.channel, report.note])
     }
 }

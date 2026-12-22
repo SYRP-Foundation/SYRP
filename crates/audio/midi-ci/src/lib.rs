@@ -9,6 +9,7 @@
 //!
 //! - [`device`]: [`Device`], which finds other devices and answers them.
 //! - [`message`]: [`Message`], the MIDI-CI messages, with their parser and writer.
+//! - [`profile`]: the states of profiles.
 //! - [`encoding`]: the 7-bit encodings that message fields and property bodies use.
 //!
 //! ```
@@ -25,11 +26,13 @@ pub mod device;
 pub mod encoding;
 mod error;
 pub mod message;
+pub mod profile;
 
 pub use device::{Device, DeviceListener, DeviceOptions, DiscoveredDevice, Output};
 pub use encoding::Encoding;
 pub use error::MidiCiError;
 pub use message::{
     Acknowledgement, ChannelAddress, ChannelInGroup, DeviceFeatures, DeviceIdentity, DeviceInfo,
-    Header, Message, Muid, Parsed, Profile,
+    Header, Message, MessageReport, Muid, Parsed, Profile, PropertyCapabilities, PropertyChunk,
+    RequestId,
 };

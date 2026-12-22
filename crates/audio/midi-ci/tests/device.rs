@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! B3: discovery.
+//! B3 (discovery) and B4 (NAK and ACK).
 
 mod common;
 
@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use common::{Station, options, pump};
+use proptest::prelude::*;
 use syrp_maths::Random;
 use syrp_midi_ci::{
     ChannelInGroup, Device, DeviceFeatures, DeviceOptions, Header, Message, MidiCiError, Muid,
@@ -34,6 +35,20 @@ fn discovery_from(options: &DeviceOptions) -> Message {
     let mut station = Station::new(options.clone(), 99);
     station.device.send_discovery(NOW);
     station.messages().remove(0).message
+}
+
+/// The NAK (sub-id it is about, status, details) that the device sent, if it sent one thing.
+fn only_nak(station: &Station) -> Option<(u8, u8, [u8; 5])> {
+    let sent = station.messages();
+    assert!(sent.len() <= 1, "{sent:?}");
+    sent.into_iter().next().map(|parsed| {
+        assert_eq!(parsed.header.source, station.muid());
+        assert_eq!(parsed.header.destination, muid(5));
+        let Message::Nak(nak) = parsed.message else {
+            panic!("{parsed:?}")
+        };
+        (nak.original_sub_id, nak.status, nak.details)
+    })
 }
 
 #[test]
@@ -297,11 +312,25 @@ fn b3_messages_for_others_are_ignored() {
         assert_eq!(a.device.process_message(NOW, 0, &bytes), Ok(()));
         assert!(a.sent().is_empty());
     }
-    // Not even a damaged one is reported.
+    // Not even a damaged one gets a NAK.
     let mut cut = from_5(muid(6), &Message::EndpointInquiry { status: 0 });
     cut.pop();
     assert_eq!(a.device.process_message(NOW, 0, &cut), Ok(()));
     assert!(a.sent().is_empty());
+}
+
+#[test]
+fn b3_the_device_table_is_limited_syrp_choice() {
+    let mut a = Station::new(options(1), 1);
+    let inquiry = discovery_from(&options(2));
+    for source in 0..1100 {
+        let header = Header::new(BLOCK, muid(source), Muid::BROADCAST);
+        a.device
+            .process_message(NOW, 0, &bytes(header, &inquiry))
+            .unwrap();
+    }
+    assert_eq!(a.device.devices().count(), 1024);
+    assert_eq!(a.sent().len(), 1100); // each is still answered
 }
 
 #[test]
@@ -316,7 +345,151 @@ fn b3_options_are_checked() {
     bad(|o| o.max_sysex_size = 1 << 28);
     bad(|o| (o.max_sysex_size, o.features) = (511, DeviceFeatures::PROPERTIES));
     bad(|o| o.max_send_size = 511);
+    bad(|o| o.product_instance_id = "seventeen letters".into());
+    bad(|o| o.product_instance_id = "é".into());
     bad(|o| o.function_block = 32);
     bad(|o| o.group = 16);
     bad(|o| o.identity.revision[3] = 0x80);
+}
+
+#[test]
+fn b3_endpoint_inquiry_returns_the_product_instance_id() {
+    let mut a = Station::new(options(1), 1);
+    let mut b_options = options(2);
+    b_options.product_instance_id = "unit 7".into();
+    let mut b = Station::new(b_options, 2);
+    a.device.send_discovery(NOW);
+    pump(NOW, &mut [&mut a, &mut b]);
+    a.events.take();
+
+    let id = b.muid();
+    a.device.send_endpoint_inquiry(id, 0).unwrap();
+    a.device.send_endpoint_inquiry(id, 1).unwrap(); // reserved
+    pump(NOW, &mut [&mut a, &mut b]);
+    let id = id.get();
+    let expected = [
+        format!("endpoint {id} 0 unit 7"),
+        format!("nak {id} 0x72 0x0"),
+    ];
+    assert_eq!(a.events.take(), expected);
+    // a itself has no product instance id.
+    b.device.send_endpoint_inquiry(a.muid(), 0).unwrap();
+    pump(NOW, &mut [&mut a, &mut b]);
+    let refused = format!("nak {} 0x72 0x0", a.muid().get());
+    assert_eq!(b.events.take().last(), Some(&refused));
+}
+
+#[test]
+fn b4_what_a_device_cannot_do_gets_a_nak() {
+    let mut a = Station::new(options(1), 1);
+    let own = a.muid();
+    let profile = syrp_midi_ci::Profile([1, 2, 3, 4, 5]);
+    let on = Message::ProfileOn {
+        profile,
+        channels: 1,
+    };
+    let get = Message::Generic {
+        sub_id: 0x34,
+        body: vec![9, 0, 0, 1, 0, 1, 0, 0, 0],
+    };
+    let unknown = Message::Generic {
+        sub_id: 0x55,
+        body: vec![],
+    };
+    for (message, expected) in [
+        (Message::ProfileInquiry, (0x20, 0x01, [0; 5])),
+        (on, (0x22, 0x01, [1, 2, 3, 4, 5])),
+        (get, (0x34, 0x01, [9, 0, 0, 0, 0])),
+        (unknown, (0x55, 0x01, [0; 5])),
+    ] {
+        let bytes = from_5(own, &message);
+        a.device.process_message(NOW, 0, &bytes).unwrap();
+        assert_eq!(only_nak(&a), Some(expected));
+    }
+}
+
+#[test]
+fn b4_unreadable_messages_get_a_nak() {
+    let mut a = Station::new(options(1), 1);
+    let endpoint = from_5(a.muid(), &Message::EndpointInquiry { status: 0 });
+    let discovery = from_5(Muid::BROADCAST, &discovery_from(&options(2)));
+    let version_4 = |bytes: &[u8]| {
+        let mut bytes = bytes.to_vec();
+        bytes[4] = 0x12;
+        bytes
+    };
+    let cut = |bytes: &[u8]| bytes[..bytes.len() - 1].to_vec();
+    let (malformed, version) = (MidiCiError::Malformed, MidiCiError::UnsupportedVersion);
+    for (bytes, error, expected) in [
+        (cut(&endpoint), malformed, (0x72, 0x41)),
+        (cut(&discovery), malformed, (0x70, 0x41)),
+        (version_4(&endpoint), version, (0x72, 0x02)),
+        (version_4(&discovery), version, (0x70, 0x02)),
+    ] {
+        assert_eq!(a.device.process_message(NOW, 0, &bytes), Err(error));
+        let (about, status, _) = only_nak(&a).unwrap();
+        assert_eq!((about, status), expected);
+    }
+}
+
+#[test]
+fn b4_naks_and_acks_are_never_answered() {
+    let mut a = Station::new(options(1), 1);
+    let own = a.muid();
+    let nak = syrp_midi_ci::Acknowledgement::new(0x20, 0x41, 0);
+    for message in [Message::Nak(nak.clone()), Message::Ack(nak)] {
+        let whole = from_5(own, &message);
+        a.device.process_message(NOW, 0, &whole).unwrap();
+        let cut = &whole[..whole.len() - 1];
+        assert!(a.device.process_message(NOW, 0, cut).is_err());
+        assert!(a.sent().is_empty());
+    }
+    assert_eq!(a.events.take(), ["nak 5 0x20 0x41"]);
+}
+
+#[test]
+fn b4_nothing_larger_than_the_receiver_takes_is_sent() {
+    let mut b = Station::new(options(2), 2);
+    let info = syrp_midi_ci::DeviceInfo {
+        max_sysex_size: 128,
+        ..a_info()
+    };
+    let inquiry = Message::Discovery {
+        info,
+        output_path_id: 0,
+    };
+    let bytes = from_5(Muid::BROADCAST, &inquiry);
+    b.device.process_message(NOW, 0, &bytes).unwrap();
+    assert!(b.sent().iter().all(|(_, bytes)| bytes.len() + 2 <= 128));
+    assert_eq!(
+        b.device.send_endpoint_inquiry(muid(6), 0),
+        Err(MidiCiError::UnknownDevice)
+    );
+    assert_eq!(
+        b.device.send_endpoint_inquiry(muid(5), 0x80),
+        Err(MidiCiError::ValueOutOfRange)
+    );
+    assert!(b.sent().is_empty());
+}
+
+proptest! {
+    #[test]
+    fn b4_random_payloads_never_panic(
+        messages in prop::collection::vec(
+            (0u8..0x80, 0u8..4, any::<bool>(), prop::collection::vec(0u8..0x80, 0..40)),
+            1..20,
+        ),
+        noise in prop::collection::vec(any::<u8>(), 0..40),
+    ) {
+        let mut a = Station::new(options(1), 1);
+        for (sub_id, version, broadcast, body) in messages {
+            let to = if broadcast { Muid::BROADCAST } else { a.muid() };
+            let mut bytes = from_5(to, &Message::Generic { sub_id, body });
+            bytes[4] = version;
+            let _ = a.device.process_message(NOW, 0, &bytes);
+            // At most a NAK or a reply, and a new discovery.
+            prop_assert!(a.sent().len() <= 2);
+        }
+        let _ = a.device.process_message(NOW, 0, &noise);
+    }
 }
