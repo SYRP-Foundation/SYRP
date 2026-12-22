@@ -58,6 +58,13 @@ pub enum CoreMidiError {
         /// The `OSStatus` CoreMIDI returned.
         status: i32,
     },
+    /// This version of the system has no virtual UMP endpoints (`SYRP-DEVICE-0709`).
+    UmpUnsupported,
+    /// A virtual UMP endpoint's name or details break a documented limit (`SYRP-DEVICE-0710`).
+    InvalidUmpDetails,
+    /// One of the device contract's own errors, with its code: the endpoint was not found or
+    /// has disconnected.
+    Device(DeviceError),
 }
 
 impl CoreMidiError {
@@ -92,6 +99,16 @@ impl CoreMidiError {
                 "SYRP-DEVICE-0708",
                 "CoreMIDI could not create a virtual endpoint",
             ),
+            CoreMidiError::UmpUnsupported => (
+                "SYRP-DEVICE-0709",
+                "this system has no virtual UMP endpoints",
+            ),
+            CoreMidiError::InvalidUmpDetails => (
+                "SYRP-DEVICE-0710",
+                "the UMP endpoint's name or details are out of range",
+            ),
+            // Callers use the inner error's own code and text.
+            CoreMidiError::Device(_) => ("SYRP-DEVICE-0001", "device error"),
         }
     }
 
@@ -114,6 +131,9 @@ impl CoreMidiError {
 
 impl fmt::Display for CoreMidiError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let CoreMidiError::Device(error) = self {
+            return error.fmt(f);
+        }
         f.write_str(self.parts().1)?;
         match self.os_status() {
             Some(status) => write!(f, " (OSStatus {status})"),
@@ -126,7 +146,10 @@ impl std::error::Error for CoreMidiError {}
 
 impl Diagnostic for CoreMidiError {
     fn code(&self) -> ErrorCode {
-        ErrorCode::new(self.parts().0)
+        match self {
+            CoreMidiError::Device(error) => error.code(),
+            _ => ErrorCode::new(self.parts().0),
+        }
     }
 }
 
@@ -140,6 +163,7 @@ impl Diagnostic for CoreMidiError {
 impl From<CoreMidiError> for DeviceError {
     fn from(error: CoreMidiError) -> Self {
         match error {
+            CoreMidiError::Device(error) => error,
             CoreMidiError::Connect {
                 status: UNKNOWN_ENDPOINT | OBJECT_NOT_FOUND,
             }
@@ -150,5 +174,17 @@ impl From<CoreMidiError> for DeviceError {
             | CoreMidiError::Connect { .. } => DeviceError::NotOpen,
             _ => DeviceError::UnsupportedSetup,
         }
+    }
+}
+
+/// ```
+/// use syrp_device_api::DeviceError;
+/// use syrp_midi_coremidi::CoreMidiError;
+/// let error: CoreMidiError = DeviceError::Disconnected.into();
+/// assert_eq!(error, CoreMidiError::Device(DeviceError::Disconnected));
+/// ```
+impl From<DeviceError> for CoreMidiError {
+    fn from(error: DeviceError) -> Self {
+        CoreMidiError::Device(error)
     }
 }

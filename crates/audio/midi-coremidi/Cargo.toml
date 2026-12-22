@@ -20,14 +20,25 @@ syrp-midi = { version = "0.0.1", path = "../../contracts/midi" }
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
 block2 = { version = "0.6.2", default-features = false, features = ["alloc"] }
+objc2 = { version = "0.6.5", default-features = false, features = ["std"] }
 objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFRunLoop", "CFString"] }
 objc2-core-midi = { version = "0.3.2", default-features = false, features = [
   "std",
+  "MIDICIDevice",
+  "MIDIMessages",
   "MIDIServices",
+  "MIDIUMPCI",
+  "MIDIUMPEndpoint",
+  "MIDIUMPEndpointManager",
+  "MIDIUMPFunctionBlock",
+  "MIDIUMPMutableEndpoint",
+  "MIDIUMPMutableFunctionBlock",
   "block2",
   "objc2",
   "objc2-core-foundation",
+  "objc2-foundation",
 ] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSEnumerator", "NSError", "NSString"] }
 
 [dev-dependencies]
 proptest = { version = "1.5", default-features = false, features = ["std"] }

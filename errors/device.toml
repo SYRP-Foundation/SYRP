@@ -97,3 +97,17 @@ title = "CoreMIDI virtual endpoint not created"
 severity = "error"
 cause = "CoreMIDI refused to create a virtual source or destination. The OSStatus is in the message."
 fix = "Look up the OSStatus in Apple's CoreMIDI documentation. If it is -10844 (not permitted) on iOS, enable the audio background mode for the app."
+
+[[error]]
+code = "SYRP-DEVICE-0709"
+title = "Virtual UMP endpoints not supported"
+severity = "error"
+cause = "create_virtual_ump_endpoint needs macOS 15 or iOS 18, whose CoreMIDI added UMP endpoints that applications can create."
+fix = "On older systems, offer a MIDI 1.0 port with create_virtual_input or create_virtual_output instead."
+
+[[error]]
+code = "SYRP-DEVICE-0710"
+title = "UMP endpoint details out of range"
+severity = "error"
+cause = "The endpoint's name, product instance id, device identity or a function block breaks a documented limit."
+fix = "Use a name of 1 to 98 bytes, a product instance id of at most 42 printable ASCII characters, identity bytes below 128, a 14-bit family and model, at most 32 function blocks within groups 0 to 15, and only active blocks when they are static."

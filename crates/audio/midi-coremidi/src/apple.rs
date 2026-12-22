@@ -23,7 +23,11 @@ use syrp_device_api::{
     DeviceChangeNotifier, DeviceError, DeviceId, DeviceInfo, MidiDeviceType, MidiInput,
     MidiInputCallback, MidiOutput,
 };
-use syrp_midi::MidiMessage;
+use syrp_midi::{MidiMessage, UmpPacket};
+
+mod ump;
+
+pub use ump::{UmpInput, UmpInputCallback, UmpOutput, VirtualUmpEndpoint};
 
 use crate::event_list::{EventList, read_event_list};
 use crate::registry::{Direction, Endpoint, reconcile};
@@ -212,6 +216,11 @@ impl Client {
 
     fn find(&self, id: &DeviceId, direction: Direction) -> Option<Endpoint> {
         self.refresh();
+        self.known(id, direction)
+    }
+
+    /// Finds an endpoint of the last listing.
+    fn known(&self, id: &DeviceId, direction: Direction) -> Option<Endpoint> {
         let known = lock(&self.known);
         let mut matching = known.iter().filter(|e| e.direction == direction);
         matching.find(|e| e.info.id() == id).cloned()
@@ -298,6 +307,9 @@ struct Shared {
 impl Shared {
     /// Records `error` for `take_error` and gives the contract's nearest equivalent.
     fn note(&self, error: CoreMidiError) -> DeviceError {
+        if let CoreMidiError::Device(error) = error {
+            return error;
+        }
         *lock(&self.error) = Some(error);
         error.into()
     }
@@ -369,7 +381,8 @@ impl CoreMidiDeviceType {
         callback: Box<dyn MidiInputCallback>,
     ) -> Result<Box<dyn MidiInput>, CoreMidiError> {
         let client = self.client()?;
-        let receiver = Arc::new(Receiver::new(callback, Arc::clone(&self.shared)));
+        let sink = Box::new((UmpDecoder::new(), callback));
+        let receiver = Arc::new(Receiver::new(sink, Arc::clone(&self.shared)));
         let block = receive_block(Arc::clone(&receiver));
         let mut object = 0;
         // SAFETY: `object` is writable for the call. The block matches `MIDIReceiveBlock`, is
@@ -480,48 +493,19 @@ impl MidiDeviceType for CoreMidiDeviceType {
         callback: Box<dyn MidiInputCallback>,
     ) -> Result<Box<dyn MidiInput>, DeviceError> {
         let (client, endpoint) = self.find(id, Direction::Input)?;
-        let receiver = Arc::new(Receiver::new(callback, Arc::clone(&self.shared)));
-        let block = receive_block(Arc::clone(&receiver));
-        let mut port = 0;
-        // SAFETY: `port` is writable for the call. The block matches `MIDIReceiveBlock`, is
-        // safe to run on any thread, and is retained by CoreMIDI, which copies it.
-        let status = unsafe {
-            MIDIInputPortCreateWithProtocol(
-                client.client,
-                &CFString::from_static_str("Syrp input"),
-                MIDIProtocolID::Protocol_1_0,
-                NonNull::from(&mut port),
-                RcBlock::as_ptr(&block),
-            )
-        };
-        check(status, |status| CoreMidiError::PortCreate { status })
+        let sink = Box::new((UmpDecoder::new(), callback));
+        let receiver = Receiver::new(sink, Arc::clone(&self.shared));
+        let port = InputPort::open(client, endpoint, receiver, MIDIProtocolID::Protocol_1_0)
             .map_err(|e| self.shared.note(e))?;
-        Ok(Box::new(InputPort {
-            endpoint,
-            receiver,
-            route: Route::Port(port),
-        }))
+        Ok(Box::new(port))
     }
 
     fn open_output(&self, id: &DeviceId) -> Result<Box<dyn MidiOutput>, DeviceError> {
         let (client, endpoint) = self.find(id, Direction::Output)?;
-        let mut port = 0;
-        // SAFETY: `port` is writable for the call.
-        let status = unsafe {
-            MIDIOutputPortCreate(
-                client.client,
-                &CFString::from_static_str("Syrp output"),
-                NonNull::from(&mut port),
-            )
-        };
-        check(status, |status| CoreMidiError::PortCreate { status })
+        let shared = Arc::clone(&self.shared);
+        let port = OutputPort::open(client, endpoint, MIDIProtocolID::Protocol_1_0, shared)
             .map_err(|e| self.shared.note(e))?;
-        Ok(Box::new(OutputPort {
-            endpoint,
-            route: Route::Port(port),
-            list: EventList::new(MIDIProtocolID::Protocol_1_0.0),
-            shared: Arc::clone(&self.shared),
-        }))
+        Ok(Box::new(port))
     }
 
     fn set_change_notifier(&self, notifier: Option<DeviceChangeNotifier>) {
@@ -535,24 +519,57 @@ impl MidiDeviceType for CoreMidiDeviceType {
     }
 }
 
+/// What an input does with the words it receives.
+trait Sink: Send {
+    /// The input was started again: whatever was unfinished is stale.
+    fn restart(&mut self);
+
+    /// Handles one event packet, delivering only while `running` says so.
+    fn receive(
+        &mut self,
+        words: &[u32],
+        seconds: f64,
+        running: &dyn Fn() -> bool,
+    ) -> Result<(), CoreMidiError>;
+}
+
+impl Sink for (UmpDecoder, Box<dyn MidiInputCallback>) {
+    fn restart(&mut self) {
+        self.0.reset();
+    }
+
+    fn receive(
+        &mut self,
+        words: &[u32],
+        seconds: f64,
+        running: &dyn Fn() -> bool,
+    ) -> Result<(), CoreMidiError> {
+        self.0.feed(words, seconds, |message| {
+            if running() {
+                self.1.message(message);
+            }
+        })
+    }
+}
+
 /// The receiving half of an input, shared with the block CoreMIDI calls.
 struct Receiver {
     running: AtomicBool,
-    /// Set by each start: the decoder must forget what came before.
+    /// Set by each start: the sink must forget what came before.
     restarted: AtomicBool,
     clock: HostClock,
     /// Locked only by CoreMIDI's receive thread, so it never waits.
-    state: Mutex<(UmpDecoder, Box<dyn MidiInputCallback>)>,
+    sink: Mutex<Box<dyn Sink>>,
     shared: Arc<Shared>,
 }
 
 impl Receiver {
-    fn new(callback: Box<dyn MidiInputCallback>, shared: Arc<Shared>) -> Self {
+    fn new(sink: Box<dyn Sink>, shared: Arc<Shared>) -> Self {
         Receiver {
             running: AtomicBool::new(false),
             restarted: AtomicBool::new(false),
             clock: HostClock::system(),
-            state: Mutex::new((UmpDecoder::new(), callback)),
+            sink: Mutex::new(sink),
             shared,
         }
     }
@@ -575,13 +592,13 @@ impl Receiver {
             return;
         }
         // A poisoned lock means the callback panicked before: it gets nothing more.
-        let Ok(mut state) = self.state.lock() else {
+        let Ok(mut sink) = self.sink.lock() else {
             return;
         };
-        let (decoder, callback) = &mut *state;
         if self.restarted.swap(false, Ordering::AcqRel) {
-            decoder.reset();
+            sink.restart();
         }
+        let running = || self.running.load(Ordering::Acquire);
         let mut result = Ok(());
         let packet = |time, words: &[u32]| {
             // Zero means "now" to CoreMIDI.
@@ -590,12 +607,8 @@ impl Receiver {
             } else {
                 time
             };
-            let fed = decoder.feed(words, self.clock.seconds(time), |message| {
-                if self.running.load(Ordering::Acquire) {
-                    callback.message(message);
-                }
-            });
-            result = result.and(fed);
+            let handled = sink.receive(words, self.clock.seconds(time), &running);
+            result = result.and(handled);
         };
         // SAFETY: the caller guarantees a complete, unchanging list, and CoreMIDI's struct is
         // the layout `read_event_list` expects, with 4-byte alignment.
@@ -629,6 +642,8 @@ enum Route {
     Port(MIDIPortRef),
     /// The port is itself a virtual endpoint, owned by this client.
     Virtual(&'static Client),
+    /// As `Virtual`, but someone else disposes of the endpoint.
+    Owned,
 }
 
 impl Route {
@@ -645,6 +660,7 @@ impl Route {
                 unsafe { MIDIEndpointDispose(object) };
                 client.refresh();
             }
+            Route::Owned => {}
         }
     }
 }
@@ -655,14 +671,39 @@ struct InputPort {
     route: Route,
 }
 
-impl MidiInput for InputPort {
-    fn info(&self) -> &DeviceInfo {
-        &self.endpoint.info
+impl InputPort {
+    /// Opens a port on a source. CoreMIDI converts to `protocol` if the source has another.
+    fn open(
+        client: &Client,
+        endpoint: Endpoint,
+        receiver: Receiver,
+        protocol: MIDIProtocolID,
+    ) -> Result<Self, CoreMidiError> {
+        let receiver = Arc::new(receiver);
+        let block = receive_block(Arc::clone(&receiver));
+        let mut port = 0;
+        // SAFETY: `port` is writable for the call. The block matches `MIDIReceiveBlock`, is
+        // safe to run on any thread, and is retained by CoreMIDI, which copies it.
+        let status = unsafe {
+            MIDIInputPortCreateWithProtocol(
+                client.client,
+                &CFString::from_static_str("Syrp input"),
+                protocol,
+                NonNull::from(&mut port),
+                RcBlock::as_ptr(&block),
+            )
+        };
+        check(status, |status| CoreMidiError::PortCreate { status })?;
+        Ok(InputPort {
+            endpoint,
+            receiver,
+            route: Route::Port(port),
+        })
     }
 
-    fn start(&mut self) -> Result<(), DeviceError> {
+    fn connect(&mut self) -> Result<(), CoreMidiError> {
         if self.endpoint.gone.load(Ordering::Acquire) {
-            return Err(DeviceError::Disconnected);
+            return Err(DeviceError::Disconnected.into());
         }
         if self.receiver.running.load(Ordering::Acquire) {
             return Ok(());
@@ -673,13 +714,11 @@ impl MidiInput for InputPort {
         };
         // SAFETY: a null connection context is allowed, and the block ignores it.
         let status = unsafe { MIDIPortConnectSource(port, self.endpoint.object, ptr::null_mut()) };
-        check(status, |status| CoreMidiError::Connect { status }).map_err(|error| {
-            self.receiver.stop();
-            self.receiver.shared.note(error)
-        })
+        check(status, |status| CoreMidiError::Connect { status })
+            .inspect_err(|_| self.receiver.stop())
     }
 
-    fn stop(&mut self) {
+    fn disconnect(&mut self) {
         if self.receiver.running.load(Ordering::Acquire) {
             self.receiver.stop();
             if let Route::Port(port) = self.route {
@@ -687,6 +726,20 @@ impl MidiInput for InputPort {
                 unsafe { MIDIPortDisconnectSource(port, self.endpoint.object) };
             }
         }
+    }
+}
+
+impl MidiInput for InputPort {
+    fn info(&self) -> &DeviceInfo {
+        &self.endpoint.info
+    }
+
+    fn start(&mut self) -> Result<(), DeviceError> {
+        self.connect().map_err(|e| self.receiver.shared.note(e))
+    }
+
+    fn stop(&mut self) {
+        self.disconnect();
     }
 }
 
@@ -705,6 +758,65 @@ struct OutputPort {
 }
 
 impl OutputPort {
+    /// Opens a port on a destination, for lists in `protocol`.
+    fn open(
+        client: &Client,
+        endpoint: Endpoint,
+        protocol: MIDIProtocolID,
+        shared: Arc<Shared>,
+    ) -> Result<Self, CoreMidiError> {
+        let mut port = 0;
+        // SAFETY: `port` is writable for the call.
+        let status = unsafe {
+            MIDIOutputPortCreate(
+                client.client,
+                &CFString::from_static_str("Syrp output"),
+                NonNull::from(&mut port),
+            )
+        };
+        check(status, |status| CoreMidiError::PortCreate { status })?;
+        Ok(OutputPort {
+            endpoint,
+            route: Route::Port(port),
+            list: EventList::new(protocol.0),
+            shared,
+        })
+    }
+
+    /// The time to stamp messages sent now. A destination takes zero as "now"; a virtual
+    /// source must give the real time.
+    fn time(&self) -> Result<u64, CoreMidiError> {
+        match self.route {
+            _ if self.endpoint.gone.load(Ordering::Acquire) => {
+                Err(DeviceError::Disconnected.into())
+            }
+            Route::Port(_) => Ok(0),
+            Route::Virtual(_) | Route::Owned => Ok(mach_absolute_time()),
+        }
+    }
+
+    fn send_packet(&mut self, packet: &UmpPacket) -> Result<(), CoreMidiError> {
+        let time = self.time()?;
+        self.list.clear();
+        self.list.push(packet, time);
+        self.flush()
+    }
+
+    fn send_message(&mut self, message: &MidiMessage) -> Result<(), CoreMidiError> {
+        let time = self.time()?;
+        let mut sent = Ok(());
+        let encoded = encode_message(message, |packet| {
+            // A full list goes out and the packet starts the next one.
+            if sent.is_ok() && !self.list.push(&packet, time) {
+                sent = self.flush();
+                self.list.push(&packet, time);
+            }
+        });
+        let result = encoded.and(sent).and_then(|()| self.flush());
+        self.list.clear();
+        result
+    }
+
     /// Sends and clears the pending list.
     fn flush(&mut self) -> Result<(), CoreMidiError> {
         if self.list.is_empty() {
@@ -716,7 +828,9 @@ impl OutputPort {
         let status = unsafe {
             match self.route {
                 Route::Port(port) => MIDISendEventList(port, self.endpoint.object, list),
-                Route::Virtual(_) => MIDIReceivedEventList(self.endpoint.object, list),
+                Route::Virtual(_) | Route::Owned => {
+                    MIDIReceivedEventList(self.endpoint.object, list)
+                }
             }
         };
         self.list.clear();
@@ -730,25 +844,7 @@ impl MidiOutput for OutputPort {
     }
 
     fn send(&mut self, message: &MidiMessage) -> Result<(), DeviceError> {
-        if self.endpoint.gone.load(Ordering::Acquire) {
-            return Err(DeviceError::Disconnected);
-        }
-        // A destination takes time zero as "now"; a virtual source must stamp its messages.
-        let time = match self.route {
-            Route::Port(_) => 0,
-            Route::Virtual(_) => mach_absolute_time(),
-        };
-        let mut sent = Ok(());
-        let encoded = encode_message(message, |packet| {
-            // A full list goes out and the packet starts the next one.
-            if sent.is_ok() && !self.list.push(&packet, time) {
-                sent = self.flush();
-                self.list.push(&packet, time);
-            }
-        });
-        let result = encoded.and(sent).and_then(|()| self.flush());
-        self.list.clear();
-        result.map_err(|e| self.shared.note(e))
+        self.send_message(message).map_err(|e| self.shared.note(e))
     }
 }
 
