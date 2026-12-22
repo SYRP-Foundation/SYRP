@@ -1,0 +1,1 @@
+{"wp": "WP-1.2-13", "kind": "added", "summary": "syrp-state native persistence, increment 2. Save and load subtrees in a versioned Syrp binary format with read limits for untrusted input. Adds SYRP-STATE-0013 through 0018."}

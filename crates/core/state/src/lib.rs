@@ -25,6 +25,9 @@
 //! [`UndoManager`] transaction, for [`UndoManager::undo`] and [`UndoManager::redo`]; work outside
 //! the store joins a transaction as an [`UndoableAction`].
 //!
+//! A [`sync::Synchroniser`] turns the changes under a node into byte messages for a copy of the
+//! subtree elsewhere, such as in another process.
+//!
 //! ```
 //! use syrp_state::Store;
 //! use syrp_var::{Identifier, Var};
@@ -47,6 +50,7 @@
 //! ```
 
 mod action;
+mod binary;
 mod copy;
 mod delivery;
 mod error;
@@ -54,11 +58,12 @@ mod log;
 mod node;
 pub mod persist;
 mod store;
+pub mod sync;
 mod undo;
 
 pub use action::UndoableAction;
 pub use delivery::Subscription;
-pub use error::{StateError, StateErrorKind};
+pub use error::{StateError, StateErrorKind, StreamError};
 pub use log::{Change, LogCursor, LogRecord};
 pub use node::{NodeKey, NodeRef, Properties};
 pub use store::Store;

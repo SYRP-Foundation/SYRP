@@ -1,0 +1,11 @@
+id = "WP-2.2-11"
+title = "syrp-audio-jack and syrp-audio-pipewire: JACK and PipeWire backends"
+crate = "crates/audio/audio-jack"
+paths = ["crates/audio/audio-pipewire/"]
+depends_on = ["WP-0.2-05", "WP-1.1-06"]
+spec = "work/specs/WP-2.2-11.md"
+risk = ["public-api", "unsafe", "ffi", "rt-safety", "supply-chain", "ci-infra"]
+acceptance = "cargo syrp wp check WP-2.2-11 --json"
+platforms = ["linux"]
+role = "implementer"
+budget = { agent_hours = 48, max_review_rounds = 3, max_restarts = 2 }

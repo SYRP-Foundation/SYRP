@@ -1,0 +1,12 @@
+id = "WP-2.2-01"
+title = "syrp-format-ogg: Ogg Vorbis decoding (lewton) and encoding (vorbis_rs) behind AudioFormat"
+crate = "crates/audio/format-ogg"
+paths = ["parity/scenarios/formats/ogg/"]
+depends_on = ["WP-0.2-04"]
+ledger_rows = ["juce_audio_formats/OggVorbisAudioFormat"]
+spec = "work/specs/WP-2.2-01.md"
+risk = ["public-api", "supply-chain"]
+acceptance = "cargo syrp wp check WP-2.2-01 --json"
+platforms = ["linux", "macos", "windows"]
+role = "implementer"
+budget = { agent_hours = 24, max_review_rounds = 3, max_restarts = 2 }

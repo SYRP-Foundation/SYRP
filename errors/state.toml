@@ -83,3 +83,73 @@ title = "JSON nesting limit exceeded"
 severity = "error"
 cause = "JSON properties exceed the nesting limit or contain a cycle."
 fix = "Remove cycles and leave three levels of the JSON depth limit for the state layout."
+
+[[error]]
+code = "SYRP-STATE-0013"
+title = "Invalid binary state"
+severity = "error"
+cause = "The bytes are not a complete Syrp binary state tree: the magic tag is missing, the data ends early or has extra bytes, or a part of it is malformed."
+fix = "Pass the exact bytes written by persist::to_bytes or persist::write_to, and check that the file or message was not cut short or altered."
+
+[[error]]
+code = "SYRP-STATE-0014"
+title = "Unknown binary state version"
+severity = "error"
+cause = "The data is a Syrp binary state tree in a format version this build does not know."
+fix = "Read it with the Syrp version that wrote it or a newer one."
+
+[[error]]
+code = "SYRP-STATE-0015"
+title = "Read limit exceeded"
+severity = "error"
+cause = "The binary state has more nodes, levels, values or bytes than the ReadLimits passed to the reader allow."
+fix = "If the source is trusted, raise the limit with the ReadLimits::with_max_* methods. Otherwise treat the input as hostile."
+
+[[error]]
+code = "SYRP-STATE-0016"
+title = "Property value nests too deeply"
+severity = "error"
+cause = "An array or object property nests more than persist::MAX_VALUE_DEPTH levels, or an object contains itself."
+fix = "Remove the cycle, or store the nested data as child nodes, whose depth is not limited this way."
+
+[[error]]
+code = "SYRP-STATE-0017"
+title = "Out of memory reading state"
+severity = "error"
+cause = "Memory for a value in the binary state could not be reserved."
+fix = "Free memory, or pass smaller ReadLimits so that large input is refused earlier."
+
+[[error]]
+code = "SYRP-STATE-0018"
+title = "Unsupported binary property value"
+severity = "error"
+cause = "The property holds a kind of Var that version 1 of the binary state format does not define."
+fix = "Convert the property to a supported kind of value, or update Syrp."
+
+[[error]]
+code = "SYRP-STATE-0019"
+title = "Invalid change message"
+severity = "error"
+cause = "The bytes are not a complete Syrp change message: the magic tag is missing, the data ends early or has extra bytes, or a part of it is malformed."
+fix = "Pass each message exactly as the Synchroniser's sink received it, one call per message, and check that the transport keeps message boundaries."
+
+[[error]]
+code = "SYRP-STATE-0020"
+title = "Unknown change message version or kind"
+severity = "error"
+cause = "The message has a format version or a kind of change this build does not know."
+fix = "Use the same Syrp version, or a newer one, on the side that applies the messages."
+
+[[error]]
+code = "SYRP-STATE-0021"
+title = "Change message does not fit the copy"
+severity = "error"
+cause = "The message names a node, by its path from the root, or a child index that the copy does not have, so the copy is out of step with its source."
+fix = "Apply every message, once and in order, to a copy that started from a full sync. To recover, call Synchroniser::send_full_sync on the source."
+
+[[error]]
+code = "SYRP-STATE-0022"
+title = "Full sync for another type of root"
+severity = "error"
+cause = "A full sync replaces a node's properties and children but cannot change its type, and the source's root has a different type from the target root."
+fix = "Create the target root with the same type as the source's root."
