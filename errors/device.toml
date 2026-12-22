@@ -48,3 +48,40 @@ title = "CoreAudio call failed"
 severity = "error"
 cause = "A CoreAudio HAL call returned an error status. The message names the operation and shows the OSStatus, as a four-character code when it is one."
 fix = "Look the status up in Apple's Core Audio documentation. '!obj' and '!dev' mean the device has gone: list the devices again. For other codes, check the device in Audio MIDI Setup and whether another app holds it exclusively."
+
+# 0550-0599: syrp-audio-pipewire.
+
+[[error]]
+code = "SYRP-DEVICE-0550"
+title = "PipeWire not available"
+severity = "error"
+cause = "The PipeWire client library (libpipewire-0.3.so.0) could not be loaded or set up, or the program runs on a platform where Syrp has no PipeWire backend. libpipewire is loaded at run time, so the program itself still works."
+fix = "On Linux install PipeWire's client library (for example the libpipewire-0.3-0 package), or use another audio backend."
+
+[[error]]
+code = "SYRP-DEVICE-0551"
+title = "PipeWire daemon not running"
+severity = "error"
+cause = "libpipewire is installed but no daemon answers, or it closed the connection during setup."
+fix = "Start the user service (systemctl --user start pipewire), check that XDG_RUNTIME_DIR is set, or check the name given to PipeWireOptions::with_remote_name."
+
+[[error]]
+code = "SYRP-DEVICE-0552"
+title = "PipeWire daemon did not answer in time"
+severity = "error"
+cause = "The daemon accepted a request but did not finish it within a few seconds. The message names the step. The daemon may be stopped or overloaded, or the device's driver does not start."
+fix = "Check the daemon's log and pw-top, then open the device again. If the step is starting the graph, check that the device plays with pw-play."
+
+[[error]]
+code = "SYRP-DEVICE-0553"
+title = "PipeWire node refused"
+severity = "error"
+cause = "The application's audio node or one of its ports could not be created, usually because the application's access is restricted or a resource limit is reached."
+fix = "Check the daemon's log and the permissions given to the application (for example by a Flatpak sandbox), then open the device again."
+
+[[error]]
+code = "SYRP-DEVICE-0554"
+title = "PipeWire link failed"
+severity = "error"
+cause = "The application's ports could not be linked to the device's, usually because the device went away during open or is held exclusively."
+fix = "List the devices again and retry. If it keeps failing, check that pw-link can connect a port of the device by hand."

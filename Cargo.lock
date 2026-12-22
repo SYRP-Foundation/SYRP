@@ -1568,6 +1568,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "syrp-audio-pipewire"
+version = "0.0.1"
+dependencies = [
+ "syrp-audio-api",
+ "syrp-device-api",
+ "syrp-error",
+ "syrp-rt",
+]
+
+[[package]]
 name = "syrp-cli"
 version = "0.0.1"
 dependencies = [
