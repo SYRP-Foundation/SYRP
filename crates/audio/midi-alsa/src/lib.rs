@@ -2,12 +2,16 @@
 //! The ALSA MIDI backend for Syrp (master plan §6): MIDI devices on Linux.
 //!
 //! The device type itself arrives with a later increment. This one has [`AlsaMidiError`] and
-//! the conversion between sequencer events and MIDI 1.0 messages.
+//! the parts that need no alsa-lib: event conversion, device ids, and the backend over a mock.
 
 // Only tests use the OS-neutral modules until the Linux part arrives.
+#[cfg(test)]
+mod backend;
 mod error;
 #[cfg(test)]
 mod event;
+#[cfg(test)]
+mod ports;
 #[cfg(test)]
 mod tests;
 

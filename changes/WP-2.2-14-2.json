@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-14", "kind": "added", "summary": "syrp-midi-alsa: device ids, the port list, hot-plug, open and virtual ports over the private sequencer trait, tested with a mock (increment 2: B1-B3 without alsa-lib)."}

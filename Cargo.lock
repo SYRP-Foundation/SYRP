@@ -1717,7 +1717,9 @@ dependencies = [
  "proptest",
  "syrp-device-api",
  "syrp-error",
+ "syrp-loop-api",
  "syrp-midi",
+ "syrp-thread",
 ]
 
 [[package]]
