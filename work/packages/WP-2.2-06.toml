@@ -1,0 +1,12 @@
+id = "WP-2.2-06"
+title = "syrp-devices: AudioDeviceManager, callback mixing, MIDI routing and MidiMessageCollector, AudioSourcePlayer and AudioTransportSource"
+crate = "crates/audio/devices"
+paths = ["parity/scenarios/devices/"]
+depends_on = ["WP-0.2-05", "WP-2.1-01", "WP-2.1-04", "WP-1.1-14", "WP-1.1-15"]
+ledger_rows = ["juce_audio_devices/AudioDeviceManager", "juce_audio_devices/MidiMessageCollector", "juce_audio_devices/AudioSourcePlayer", "juce_audio_devices/AudioTransportSource"]
+spec = "work/specs/WP-2.2-06.md"
+risk = ["public-api", "rt-safety"]
+acceptance = "cargo syrp wp check WP-2.2-06 --json"
+platforms = ["linux", "macos", "windows"]
+role = "implementer"
+budget = { agent_hours = 40, max_review_rounds = 3, max_restarts = 2 }
