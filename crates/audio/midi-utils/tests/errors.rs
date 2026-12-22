@@ -41,7 +41,7 @@ fn b6_dependencies_are_syrp_midi_error_and_rt_only() {
         .unwrap();
     let names: Vec<&str> = deps
         .lines()
-        .filter_map(|l| l.split(' ').next())
+        .filter_map(|l| l.trim().split(' ').next())
         .filter(|n| !n.is_empty())
         .collect();
     assert_eq!(names, ["syrp-error", "syrp-midi", "syrp-rt"]);
