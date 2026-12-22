@@ -358,10 +358,24 @@ pub fn test(root: &Path, krate: Option<&str>) -> Outcome {
                     "SYRP-CLI-0301",
                     format!("tests failed:\n{}", tail(&r.output, 60)),
                 ));
-                out.exit = Some(ExitCode::Failed);
+                out.exit = Some(failed_test_exit(&r.output));
             }
             out
         }
+    }
+}
+
+/// Error codes that crates print when a golden comparison fails. A failed test run whose
+/// output names one of them exits with [`ExitCode::Golden`] instead of [`ExitCode::Failed`].
+/// Add a crate's golden-mismatch code here when it gains golden tests.
+pub const GOLDEN_MISMATCH_CODES: &[&str] = &["SYRP-GFX-0204"];
+
+/// The exit code for a failed `cargo test` run, given its output.
+pub fn failed_test_exit(output: &str) -> ExitCode {
+    if GOLDEN_MISMATCH_CODES.iter().any(|c| output.contains(c)) {
+        ExitCode::Golden
+    } else {
+        ExitCode::Failed
     }
 }
 
@@ -457,6 +471,13 @@ pub fn doctor(root: Option<&Path>) -> Outcome {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn golden_mismatch_output_exits_golden() {
+        let out = "test b6_paths ... FAILED\nSYRP-GFX-0204: golden mismatch for fill_star";
+        assert_eq!(failed_test_exit(out), ExitCode::Golden);
+        assert_eq!(failed_test_exit("test b1 ... FAILED"), ExitCode::Failed);
+    }
+
     use super::*;
 
     #[test]
