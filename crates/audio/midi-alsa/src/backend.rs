@@ -153,6 +153,12 @@ impl<S: Seq> Backend<S> {
         })
     }
 
+    /// Runs `f` on the sequencer client.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub(crate) fn with_seq<R>(&self, f: impl FnOnce(&mut S) -> R) -> R {
+        f(&mut lock(&self.state).seq)
+    }
+
     pub(crate) fn set_notifier(&self, notifier: Option<DeviceChangeNotifier>) {
         *lock(&self.notifier) = notifier;
     }

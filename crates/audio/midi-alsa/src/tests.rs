@@ -6,6 +6,8 @@ use crate::event::{Addr, SeqEvent, encode, kind};
 
 mod backend;
 mod convert;
+#[cfg(target_os = "linux")]
+mod numbers;
 
 const KEYS: Addr = Addr {
     client: 20,
