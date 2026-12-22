@@ -236,10 +236,24 @@ impl Device {
             });
         }
         // The other chunks of a refused request are ignored.
-        let Some(mut incoming) = incoming.filter(|incoming| incoming.kind == kind) else {
+        let Some(mut incoming) = incoming else {
             return;
         };
-        match incoming.request.add(chunk, self.options.max_property_size) {
+        if incoming.kind != kind {
+            let nak = kind.nak(id, nak::OUT_OF_ORDER, 0, chunk.this_chunk);
+            self.send_property_nak(place.0, nak);
+            return;
+        }
+        let most = self.options.max_property_size;
+        let others = self.properties.incoming.values();
+        let others = others.map(|other| other.request.body.len()).sum::<usize>();
+        let body = incoming.request.body.len() + chunk.body.len();
+        if body <= most && body > most.saturating_sub(others) {
+            // It would fit if it were alone, so it can be sent again later.
+            self.answer(from, kind, id, refusal(status::TOO_MANY_REQUESTS));
+            return;
+        }
+        match incoming.request.add(chunk, most) {
             Ok(false) => {
                 incoming.deadline = self.now + TIMEOUT;
                 self.properties.incoming.insert(place, incoming);

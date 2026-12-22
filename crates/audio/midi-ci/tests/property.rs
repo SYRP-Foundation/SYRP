@@ -11,7 +11,7 @@ use syrp_midi_ci::property::{
 };
 use syrp_midi_ci::{
     Acknowledgement, ChannelInGroup, DeviceFeatures, DeviceOptions, Encoding, Header, Message,
-    Muid, PropertyCapabilities, PropertyChunk, RequestId,
+    Muid, Parsed, PropertyCapabilities, PropertyChunk, RequestId,
 };
 
 const NOW: Duration = Duration::ZERO;
@@ -129,6 +129,73 @@ fn b6_requests_beyond_the_limit_are_refused() {
     );
     let done = PropertyChunk::single(ids[0], br#"{"status":201}"#);
     assert_eq!(b.messages()[0].message, Message::PropertySetReply(done));
+}
+
+/// Requests of many devices, known or not, share one limit.
+#[test]
+fn b6_arriving_bodies_share_one_limit_syrp_choice() {
+    let mut second = with_properties(2);
+    second.max_property_size = 1000;
+    let (_, mut b) = pair_with(second);
+    let to = b.muid();
+    let mut send = |from: u32, this_chunk: u16, size: usize| {
+        let header: &[u8] = if this_chunk == 1 {
+            br#"{"resource":"Data"}"#
+        } else {
+            b""
+        };
+        let set = Message::PropertySet(PropertyChunk {
+            total_chunks: 2,
+            this_chunk,
+            body: vec![b' '; size],
+            ..PropertyChunk::single(RequestId::default(), header)
+        });
+        let from = Muid::new(from).unwrap();
+        let mut bytes = Vec::new();
+        let header = Header::new(ChannelInGroup::WHOLE_BLOCK, from, to);
+        set.write(&header, &mut bytes).unwrap();
+        b.device.process_message(NOW, 0, &bytes).unwrap();
+        let status = b.messages().first().map(|sent| match &sent.message {
+            Message::PropertySetReply(chunk) => {
+                PropertyReplyHeader::parse(&chunk.header).unwrap().status
+            }
+            other => panic!("{other:?}"),
+        });
+        (status, b.device.incoming_property_requests())
+    };
+    // 300 bytes each: the fourth does not fit, whoever sends it.
+    for from in 1..=20 {
+        let expected = if from <= 3 {
+            (None, from as usize)
+        } else {
+            (Some(343), 3)
+        };
+        assert_eq!(send(from, 1, 300), expected, "device {from}");
+    }
+    // Later chunks count as well: 100 bytes are left.
+    assert_eq!(send(1, 2, 101), (Some(343), 2));
+    assert_eq!(send(2, 2, 400), (Some(201), 1));
+    // What is too large alone is not worth another try.
+    assert_eq!(send(3, 2, 701), (Some(413), 0));
+    assert_eq!(send(4, 1, 1000), (None, 1));
+}
+
+#[test]
+fn b6_a_request_that_changes_its_kind_gets_a_nak() {
+    let (a, mut b) = pair();
+    let id = RequestId::default();
+    let first = PropertyChunk {
+        total_chunks: 2,
+        ..PropertyChunk::single(id, br#"{"resource":"Data"}"#)
+    };
+    tell(NOW, &a, &mut b, &Message::PropertyGet(first));
+    let second = Message::PropertySet(chunk(id, 2, 2, b""));
+    tell(NOW, &a, &mut b, &second);
+    assert!(matches!(
+        &b.messages()[..],
+        [Parsed { message: Message::Nak(nak), .. }] if nak.original_sub_id == 0x36
+    ));
+    assert_eq!(b.device.incoming_property_requests(), 0);
 }
 
 #[test]

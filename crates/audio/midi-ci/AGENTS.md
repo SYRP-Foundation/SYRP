@@ -99,6 +99,8 @@ Syrp's choices, where the specifications and JUCE's documentation say nothing:
 - A header with a known property of the wrong type is refused, not read with a default.
 - A device receives at most 8 property requests at once from one device by default, 128 from all
   together, and bodies of up to 16 MiB. More requests get status 343, larger bodies 413.
+- The bodies of all requests that are arriving, from every device, are at most 16 MiB together. A
+  chunk that goes over it ends its request with status 343, so the sender can try again.
 - A chunk that belongs to no known request is ignored, because it may be the rest of a refused one.
 - A request that names an unknown encoding gets status 415, a bad header 400, a body that does
   not decode 342.

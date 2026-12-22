@@ -43,7 +43,8 @@ pub struct DeviceOptions {
     /// is 8 (Syrp's choice).
     pub max_property_requests: u8,
     /// The largest property body to receive, in bytes, both as it is sent and decoded. The
-    /// default is 16 MiB (Syrp's choice).
+    /// bodies of all requests that are arriving share this size too, so that other devices
+    /// cannot use up the memory. The default is 16 MiB (Syrp's choice).
     pub max_property_size: usize,
     /// Names this unit, such as its serial number: up to 16 printable ASCII characters. It
     /// should stay the same after a restart. Empty means that there is none to report.
