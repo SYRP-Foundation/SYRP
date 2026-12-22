@@ -18,6 +18,8 @@ juce_core/SocketOptions, juce_core/NamedPipe
 - All OS interface code is in `src/ifaces.rs`: `getifaddrs` on Linux, Android and Apple,
   `GetAdaptersAddresses` on Windows (IPv4 broadcast computed from the on-link prefix).
   Other targets return `NetError::Unsupported`.
+- `SocketOptions` and `Readiness` (`src/options.rs`) exist on every target; keep the method
+  signatures in `src/unsupported.rs` identical to the Unix and Windows types.
 - Socket addresses from the OS are read with `read_unaligned`; every `unsafe` block has a
   `// SAFETY:` comment (clippy `undocumented_unsafe_blocks`).
 - `StreamingSocket` (`src/socket.rs`, socket2) takes `&self` everywhere; blocking waits poll
@@ -30,6 +32,11 @@ juce_core/SocketOptions, juce_core/NamedPipe
   wait loop with `StreamingSocket`. Reads use socket2's vectored receive, so an oversized
   datagram is truncated on every OS. On Unix `bind_to_port` sets `SO_REUSEADDR`, so several
   multicast receivers can share a port.
+- `NamedPipe` (`src/pipe.rs`, with `pipe_unix.rs` and `pipe_windows.rs`): Unix uses two
+  FIFOs in `<temp>/syrp-pipes-<uid>` (mode 0700, checked), each end holding both open
+  `O_RDWR | O_NONBLOCK` so nothing blocks on open and nothing raises `SIGPIPE`; the creator
+  removes them on close. Windows uses an overlapped byte-mode duplex pipe; every wait is a
+  50 ms slice, and cancelled I/O is always waited for before its buffer is released.
 - Errors are `NetError` (`SYRP-NET-*`, `errors/net.toml`); OS failures carry the OS code.
 
 ## Thread affinity
@@ -48,6 +55,8 @@ Tests use loopback only and never a real network. Enumeration tests assert that 
 listed, never a count of other interfaces.
 
 ## Known gaps
-WP-1.1-10 increment 3 (B1-B4). Still to come: `NamedPipe` (B5) and the remaining B6 codes. Socket types are
-absent on targets other than Unix and Windows (socket2 does not build there).
-`errors/net.toml` is not yet in the CLI's embedded catalogue.
+WP-1.1-10 is complete (B1-B6). `DatagramSocket` is IPv4 only. On Unix a peer that goes away
+is not reported to a `NamedPipe`; reads time out instead. On targets other than Unix and
+Windows (socket2 does not build there) `src/unsupported.rs` provides the same socket and pipe
+API with uninhabited types whose constructors return `NetError::Unsupported`; CI does not
+run tests on such a target.

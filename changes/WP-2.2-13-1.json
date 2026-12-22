@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-13", "kind": "added", "summary": "syrp-midi-windows: WinMM short-message packing, SysEx buffer cycle, timestamps and coded errors behind a mockable driver (increment 1: B1)."}

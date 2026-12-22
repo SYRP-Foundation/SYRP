@@ -1,0 +1,1 @@
+{"wp": "WP-3.1-03", "kind": "added", "summary": "syrp-image: ImageCache with an injectable clock and ImageConvolutionKernel with a separable Gaussian blur."}

@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-09", "kind": "added", "summary": "syrp-audio-asio increment 2: the host side that ASIO drivers call. Buffer switches convert and run the callback without allocating or locking, a process-wide claim admits one open device, overloads and resyncs are counted, and change messages wake a watcher thread."}

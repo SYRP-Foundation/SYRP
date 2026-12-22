@@ -1,0 +1,29 @@
+[package]
+name = "syrp-processors"
+description = "Syrp processor runtime: lifecycle and bus layouts for any Processor, typed parameters, smoothing, state and change notification."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "AGPL-3.0-only OR BUSL-1.1"
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[package.metadata.syrp]
+layer = "L3"
+wp = "WP-2.3-02"
+
+[dependencies]
+syrp-audio-api = { version = "0.0.1", path = "../../contracts/audio-api" }
+syrp-audio-basics = { version = "0.0.1", path = "../audio-basics" }
+syrp-error = { version = "0.0.1", path = "../../foundation/error" }
+syrp-plugin-api = { version = "0.0.1", path = "../../contracts/plugin-api" }
+syrp-midi = { version = "0.0.1", path = "../../contracts/midi" }
+syrp-rt = { version = "0.0.1", path = "../../foundation/rt" }
+syrp-simd = { version = "0.0.1", path = "../../foundation/simd" }
+
+[dev-dependencies]
+proptest = { version = "1.5", default-features = false, features = ["std"] }
+
+[lints]
+workspace = true

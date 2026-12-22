@@ -53,6 +53,18 @@ pub enum OpusError {
     },
     /// A size from the input needs more memory than could be reserved (`SYRP-FORMAT-0305`).
     OutOfMemory,
+    /// The `OpusTags` packet's counts or lengths do not fit it (`SYRP-FORMAT-0306`).
+    #[non_exhaustive]
+    BadTags {
+        /// What is wrong.
+        reason: &'static str,
+    },
+    /// libopus failed to encode (`SYRP-FORMAT-0307`).
+    #[non_exhaustive]
+    Encode {
+        /// What failed.
+        reason: &'static str,
+    },
 }
 
 impl fmt::Display for OpusError {
@@ -65,6 +77,8 @@ impl fmt::Display for OpusError {
             Self::BadPages { reason } => write!(f, "bad Ogg pages: {reason}"),
             Self::BadPacket { reason } => write!(f, "bad Opus packet: {reason}"),
             Self::OutOfMemory => f.write_str("not enough memory for a size read from the file"),
+            Self::BadTags { reason } => write!(f, "bad OpusTags: {reason}"),
+            Self::Encode { reason } => write!(f, "Opus encoder: {reason}"),
         }
     }
 }
@@ -94,6 +108,8 @@ impl Diagnostic for OpusError {
             Self::BadPages { .. } => "SYRP-FORMAT-0303",
             Self::BadPacket { .. } => "SYRP-FORMAT-0304",
             Self::OutOfMemory => "SYRP-FORMAT-0305",
+            Self::BadTags { .. } => "SYRP-FORMAT-0306",
+            Self::Encode { .. } => "SYRP-FORMAT-0307",
         })
     }
 }
@@ -103,7 +119,9 @@ impl From<OpusError> for FormatError {
         let reason = format!("{}: {e}", e.code().as_str());
         match e {
             OpusError::Io(io) => FormatError::Io(io),
-            OpusError::Unsupported { .. } => FormatError::unsupported(reason),
+            OpusError::Unsupported { .. } | OpusError::Encode { .. } => {
+                FormatError::unsupported(reason)
+            }
             _ => FormatError::invalid_data(reason),
         }
     }

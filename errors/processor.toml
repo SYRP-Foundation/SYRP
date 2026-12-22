@@ -1,0 +1,50 @@
+# Error catalogue: the processor runtime (syrp-processors). Never renumber.
+
+[[error]]
+code = "SYRP-PROCESSOR-0001"
+title = "Bus layout change while prepared"
+severity = "error"
+cause = "ProcessorRuntime was asked to change its bus layout between prepare and release. The processor sized its memory for the current layout, so the change is refused and the layout stays as it was."
+fix = "Call release, change the layout, then prepare again."
+
+[[error]]
+code = "SYRP-PROCESSOR-0002"
+title = "Bus layout rejected"
+severity = "error"
+cause = "The processor's supports_layout turned down the requested layout, and either proposed no alternative or proposed one it does not accept itself. For try_layouts, no candidate was accepted. The layout stays as it was."
+fix = "Offer a layout the processor supports; Processor::default_layout is the one it prefers. If the processor proposes layouts, check that supports_layout answers Accepted for each layout it proposes."
+
+[[error]]
+code = "SYRP-PROCESSOR-0003"
+title = "Processor not prepared"
+severity = "error"
+cause = "process_f32 or process_f64 was called on a ProcessorRuntime before prepare succeeded, or after release. The audio was not touched."
+fix = "Call prepare and check that it succeeds before starting the audio callback. A failed prepare leaves the runtime released."
+
+[[error]]
+code = "SYRP-PROCESSOR-0004"
+title = "Block precision differs from the prepared one"
+severity = "error"
+cause = "process_f32 was called after preparing for Precision::Double, or process_f64 after preparing for Precision::Single. The audio was not touched."
+fix = "Prepare with the precision of the blocks you pass. A processor without double precision can still be prepared for it; the runtime converts."
+
+[[error]]
+code = "SYRP-PROCESSOR-0005"
+title = "Block has too few channels"
+severity = "error"
+cause = "The audio block has fewer channels than the larger of the bus layout's input and output channel totals. The audio was not touched."
+fix = "Pass a block with at least max(total_input_channels(), total_output_channels()) channels, the inputs first."
+
+[[error]]
+code = "SYRP-PROCESSOR-0006"
+title = "Too many events to split a block"
+severity = "error"
+cause = "A block longer than the prepared maximum has to be split, and its parameter changes or MIDI events do not fit the memory reserved for that in prepare. Nothing is allocated on the audio thread, so the block is refused; the audio was not touched."
+fix = "Prepare with the largest block size the host really uses, so blocks need no splitting. Processors can raise the parameter change limit with PrepareCtx::reserve_param_changes."
+
+[[error]]
+code = "SYRP-PROCESSOR-0007"
+title = "Out of memory preparing the processor"
+severity = "error"
+cause = "prepare could not allocate the runtime's audio memory: the conversion buffer or the buffers for splitting blocks. The runtime stays released."
+fix = "Check the block size and the channel counts, and free memory."

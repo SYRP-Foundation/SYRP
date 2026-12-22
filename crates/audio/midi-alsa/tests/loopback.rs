@@ -11,7 +11,7 @@ use syrp_device_api::{
     MidiInputCallback,
 };
 use syrp_loop_api::{ManualLoop, MessageLoop};
-use syrp_midi::{MidiData, MidiMessage};
+use syrp_midi::{MidiData, MidiMessage, UmpPacket};
 use syrp_midi_alsa::{AlsaMidiDeviceType, AlsaMidiError};
 
 const WAIT: Duration = Duration::from_secs(10);
@@ -176,4 +176,56 @@ fn b5_lab_unplug_while_open() {
     }
     assert_eq!(output.send(&clock), Err(DeviceError::Disconnected));
     assert_eq!(input.start(), Err(DeviceError::Disconnected));
+}
+
+#[test]
+#[ignore = "device-lab"]
+fn b5_lab_midi2_device() {
+    // SYRP_LAB_UMP names an endpoint. If SYRP_LAB_UMP_FROM names one too, what is sent to the
+    // first must come out of the second, as with a cable.
+    let midi = AlsaMidiDeviceType::new("Syrp lab").unwrap();
+    let endpoints = midi.ump_endpoints();
+    println!("{endpoints:#?}");
+    let id = DeviceId::new(std::env::var("SYRP_LAB_UMP").unwrap());
+    let endpoint = endpoints.iter().find(|e| *e.id() == id).unwrap();
+    assert!(!endpoint.name().is_empty());
+    assert!(!endpoint.details().unwrap().function_blocks().is_empty());
+    let mut output = midi.open_ump_output(&id).unwrap();
+    let Ok(from) = std::env::var("SYRP_LAB_UMP_FROM") else {
+        return;
+    };
+    let (tx, rx) = channel();
+    let callback = Box::new(move |p: &UmpPacket, _| {
+        let _ = tx.send(*p);
+    });
+    let from = DeviceId::new(from);
+    let mut input = midi.open_ump_input(&from, callback).unwrap();
+    assert!(matches!(
+        midi.open_ump_input(&from, Box::new(|_, _| {})),
+        Err(AlsaMidiError::UmpOpen { .. })
+    ));
+    input.start().unwrap();
+    let notes: Vec<_> = (0..5000)
+        .map(|i| UmpPacket::midi2_note_on(0, 1, (i % 128) as u8, i as u16, 0, 0).unwrap())
+        .collect();
+    for note in &notes[..300] {
+        output.send(note).unwrap();
+        assert_eq!(rx.recv_timeout(WAIT).unwrap(), *note);
+    }
+    // More than the device's buffer holds. Linux (at least 6.8 to 6.12) may send a packet's
+    // bytes before it has copied them from the program, so that zeros, two no-ops, go out for a
+    // note. Everything else must arrive in order.
+    notes.iter().for_each(|p| output.send(p).unwrap());
+    let mut lost = 0;
+    for note in &notes {
+        let got = rx.recv_timeout(WAIT).unwrap();
+        if got == UmpPacket::noop() {
+            assert_eq!(rx.recv_timeout(WAIT).unwrap(), got);
+            lost += 1;
+        } else {
+            assert_eq!(got, *note);
+        }
+    }
+    println!("{lost} packets were sent as zeros by the kernel");
+    assert!(lost < 50);
 }

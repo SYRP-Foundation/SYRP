@@ -23,7 +23,7 @@ pub(crate) struct Head {
 }
 
 /// (streams, coupled streams) RFC 7845 section 5.1.1.2 fixes for family 1 with 1 to 8 channels.
-const FAMILY1: [(u8, u8); 8] = [
+pub(crate) const FAMILY1: [(u8, u8); 8] = [
     (1, 0),
     (1, 1),
     (2, 1),
@@ -33,6 +33,33 @@ const FAMILY1: [(u8, u8); 8] = [
     (5, 2),
     (5, 3),
 ];
+
+/// For family 1 with `n` channels, where each channel of Vorbis order lands in a
+/// [`ChannelSet`] of the same size (Syrp's canonical speaker order).
+pub(crate) const VORBIS_TO_SYRP: [&[usize]; 8] = [
+    &[0],
+    &[0, 1],
+    &[0, 2, 1],
+    &[0, 1, 2, 3],
+    &[0, 2, 1, 3, 4],
+    &[0, 2, 1, 4, 5, 3],
+    &[0, 2, 1, 4, 5, 6, 3],
+    &[0, 2, 1, 4, 5, 6, 7, 3],
+];
+
+/// The layout Opus family 0 and 1 give `n` channels (1 to 8).
+pub(crate) fn canonical(n: u8) -> ChannelSet {
+    match n {
+        1 => ChannelSet::mono(),
+        2 => ChannelSet::stereo(),
+        3 => ChannelSet::lcr(),
+        4 => ChannelSet::quadraphonic(),
+        5 => ChannelSet::surround_5_0(),
+        6 => ChannelSet::surround_5_1(),
+        7 => ChannelSet::surround_6_1(),
+        _ => ChannelSet::surround_7_1(),
+    }
+}
 
 impl Head {
     /// Parses and checks an `OpusHead` packet.
@@ -104,17 +131,18 @@ impl Head {
     /// The channel layout the decoded audio has.
     pub(crate) fn channel_set(&self) -> ChannelSet {
         if self.family == 255 {
-            return ChannelSet::discrete(u32::from(self.channels));
+            ChannelSet::discrete(u32::from(self.channels))
+        } else {
+            canonical(self.channels)
         }
-        match self.channels {
-            1 => ChannelSet::mono(),
-            2 => ChannelSet::stereo(),
-            3 => ChannelSet::lcr(),
-            4 => ChannelSet::quadraphonic(),
-            5 => ChannelSet::surround_5_0(),
-            6 => ChannelSet::surround_5_1(),
-            7 => ChannelSet::surround_6_1(),
-            _ => ChannelSet::surround_7_1(),
+    }
+
+    /// For each channel of the decoded output, its index in [`channel_set`](Self::channel_set).
+    pub(crate) fn syrp_index(&self) -> Vec<usize> {
+        if self.family == 1 {
+            VORBIS_TO_SYRP[usize::from(self.channels) - 1].to_vec()
+        } else {
+            (0..usize::from(self.channels)).collect()
         }
     }
 }
@@ -142,6 +170,7 @@ mod tests {
         let t = [4, 2, 0, 4, 1, 2, 3, 5];
         let h = Head::parse(&head_bytes(6, 1, &t)).unwrap();
         assert_eq!(h.channel_set(), ChannelSet::surround_5_1());
+        assert_eq!(h.syrp_index(), [0, 2, 1, 4, 5, 3]);
         let h = Head::parse(&head_bytes(3, 255, &[3, 0, 0, 1, 2])).unwrap();
         assert_eq!(h.channel_set(), ChannelSet::discrete(3));
     }

@@ -1,0 +1,24 @@
+[package]
+name = "syrp-audio-jack"
+description = "The Syrp JACK audio backend: JACK clients as audio devices, with libjack loaded at run time."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "AGPL-3.0-only OR BUSL-1.1"
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[package.metadata.syrp]
+layer = "L3"
+wp = "WP-2.2-11"
+
+[dependencies]
+syrp-device-api = { version = "0.0.1", path = "../../contracts/device-api" }
+syrp-error = { version = "0.0.1", path = "../../foundation/error" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libloading = "0.9"
+
+[lints]
+workspace = true
