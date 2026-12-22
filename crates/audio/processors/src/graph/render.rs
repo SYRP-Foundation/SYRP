@@ -5,8 +5,10 @@ use std::fmt;
 use std::sync::Arc;
 
 use syrp_audio_api::{BusLayout, LayoutResponse, ProcessConfig};
-use syrp_plugin_api::{Params, PluginError, PrepareCtx, ProcessIo, Processor, RtCtx};
+use syrp_plugin_api::{Params, PluginError, PrepareCtx, ProcessIo, Processor, RtCtx, Tail};
+use syrp_rt::HandoffReader;
 
+use super::compile::LivePlan;
 use super::model::Shared;
 
 /// The side of a [`ProcessorGraph`](crate::ProcessorGraph) that makes sound, from
@@ -31,12 +33,21 @@ use super::model::Shared;
 /// ```
 pub struct GraphProcessor {
     shared: Arc<Shared>,
+    /// The plans to render, once prepared.
+    plans: Option<HandoffReader<LivePlan>>,
 }
 
 impl GraphProcessor {
+    fn plan(&self) -> Option<&LivePlan> {
+        self.plans.as_ref().map(HandoffReader::current)
+    }
+
     /// The caller has claimed the graph's one processor.
     pub(super) fn new(shared: Arc<Shared>) -> Self {
-        Self { shared }
+        Self {
+            shared,
+            plans: None,
+        }
     }
 }
 
@@ -60,11 +71,31 @@ impl Processor for GraphProcessor {
         true
     }
 
-    fn prepare(&mut self, _: &ProcessConfig, _: &mut PrepareCtx<'_>) -> Result<(), PluginError> {
+    /// Prepares every node and compiles the graph as it is now.
+    fn prepare(
+        &mut self,
+        config: &ProcessConfig,
+        _: &mut PrepareCtx<'_>,
+    ) -> Result<(), PluginError> {
+        self.plans = None;
+        self.plans = Some(self.shared.prepare(config)?);
         Ok(())
     }
 
+    /// The latency of the plan that is playing, 0 before `prepare`.
+    fn latency_samples(&self) -> u32 {
+        self.plan().map_or(0, |live| live.plan.latency_samples())
+    }
+
+    fn tail(&self) -> Tail {
+        self.plan().map_or(Tail::None, |live| live.plan.tail())
+    }
+
     fn process(&mut self, io: &mut ProcessIo<'_>, _: &Params, _: &mut RtCtx<'_>) {
+        if let Some(plans) = &mut self.plans {
+            // A new plan starts with a block, never within one.
+            plans.latest();
+        }
         if let Some(mut audio) = io.audio_f32() {
             audio.fill(0.0);
         } else if let Some(mut audio) = io.audio_f64() {
@@ -75,6 +106,7 @@ impl Processor for GraphProcessor {
 
 impl Drop for GraphProcessor {
     fn drop(&mut self) {
+        self.shared.unprepare();
         self.shared.release_processor();
     }
 }

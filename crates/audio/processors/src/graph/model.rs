@@ -2,21 +2,24 @@
 //! [`ProcessorGraph`]: the nodes and connections, edited on the message thread.
 
 use std::any::Any;
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
-use std::marker::PhantomData;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use syrp_audio_api::BusLayout;
 use syrp_loop_api::MessageThread;
-use syrp_plugin_api::Processor;
+use syrp_plugin_api::{Processor, Tail};
+use syrp_thread::{JobStatus, ThreadPool, ThreadPoolOptions};
 
 use super::cell::{NodeCell, NodeRuntime};
+use super::compile::{CompileTicket, Compiler, Garbage, Job, Snapshot};
 use super::io::default_layout;
 use super::plan::RenderPlan;
 use super::{Connection, GraphError, GraphNode, GraphProcessor, IoNode, NodeId};
-use crate::ProcessorRuntime;
+use crate::{DetailsChange, ProcessorListener, ProcessorNotifier, ProcessorRuntime};
 
 /// A node, with its runtime unless it is an I/O node.
 #[derive(Debug)]
@@ -35,10 +38,8 @@ pub(super) struct Model {
     used: BTreeSet<NodeId>,
     /// Goes up with every edit that calls for a new plan.
     revision: u64,
-    /// The revision of the last plan, 0 before the first one.
-    compiled: u64,
     /// The last plan that was compiled.
-    plan: Option<Arc<RenderPlan>>,
+    pub(super) plan: Option<Arc<RenderPlan>>,
 }
 
 impl Model {
@@ -58,6 +59,25 @@ impl Model {
 
     fn touch(&mut self) {
         self.revision += 1;
+    }
+
+    pub(super) fn snapshot(&self) -> Snapshot {
+        let nodes = self.nodes.values();
+        let legal = |c: &&Connection| self.check_ends(**c).is_ok();
+        Snapshot {
+            revision: self.revision,
+            nodes: nodes
+                .map(|node| (node.info.plan_node(), node.cell.clone()))
+                .collect(),
+            connections: self.connections.iter().filter(legal).copied().collect(),
+        }
+    }
+
+    /// Notes what a node said when it was prepared.
+    pub(super) fn prepared(&mut self, id: NodeId, latency: u32, tail: Tail) {
+        if let Some(node) = self.nodes.get_mut(&id) {
+            node.info.set_timing(latency, tail);
+        }
     }
 
     /// Whether both ends exist and are of one kind.
@@ -115,8 +135,13 @@ impl Model {
 /// What a graph shares with its processor.
 #[derive(Debug)]
 pub(super) struct Shared {
+    /// Locked before `model` where both are needed.
+    compiler: Mutex<Compiler>,
     model: Mutex<Model>,
+    garbage: Mutex<Garbage>,
     has_processor: AtomicBool,
+    /// The revision of the last plan, 0 before the first one.
+    pub(super) compiled: AtomicU64,
 }
 
 impl Shared {
@@ -124,6 +149,16 @@ impl Shared {
     pub(super) fn model(&self) -> MutexGuard<'_, Model> {
         // No edit leaves the model half done when something in it panics.
         self.model.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Waits for a compile to end. Never on the rendering thread.
+    pub(super) fn compiler(&self) -> MutexGuard<'_, Compiler> {
+        self.compiler.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Never on the rendering thread.
+    pub(super) fn garbage(&self) -> MutexGuard<'_, Garbage> {
+        self.garbage.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub(super) fn release_processor(&self) {
@@ -140,6 +175,10 @@ impl Shared {
 /// A connection joins one output channel to one input channel, or the MIDI output of a node to
 /// the MIDI input of another. Outputs may feed several inputs, and what arrives at one input is
 /// added together. Connections never form a cycle.
+///
+/// Edits are not heard until the graph is compiled into a [`RenderPlan`], by
+/// [`compile_async`](Self::compile_async). The first compile happens by itself when the
+/// processor is prepared.
 ///
 /// Dropping the graph leaves its processor as it is; it only cannot be edited any more.
 /// ```
@@ -169,8 +208,25 @@ impl Shared {
 #[doc(alias = "AudioProcessorGraph")]
 pub struct ProcessorGraph {
     shared: Arc<Shared>,
-    /// Edits belong to the message thread, so the graph stays there.
-    _not_send: PhantomData<*const ()>,
+    /// Made for the first compile in the background.
+    pool: Option<ThreadPool>,
+    /// Not `Send`, which keeps the graph on the message thread.
+    watched: BTreeMap<NodeId, Watched>,
+}
+
+/// A processor node's notifier, and what it said last.
+struct Watched {
+    notifier: ProcessorNotifier,
+    news: Rc<Cell<Option<DetailsChange>>>,
+}
+
+/// Leaves changed details for the graph to pick up.
+struct Watch(Rc<Cell<Option<DetailsChange>>>);
+
+impl ProcessorListener for Watch {
+    fn details_changed(&mut self, _: &MessageThread<'_>, change: &DetailsChange) {
+        self.0.set(Some(*change));
+    }
 }
 
 impl ProcessorGraph {
@@ -190,15 +246,18 @@ impl ProcessorGraph {
             connections: BTreeSet::new(),
             used: BTreeSet::new(),
             revision: 1,
-            compiled: 0,
             plan: None,
         };
         Self {
             shared: Arc::new(Shared {
+                compiler: Mutex::new(Compiler::new()),
                 model: Mutex::new(model),
+                garbage: Mutex::default(),
                 has_processor: AtomicBool::new(false),
+                compiled: AtomicU64::new(0),
             }),
-            _not_send: PhantomData,
+            pool: None,
+            watched: BTreeMap::new(),
         }
     }
 
@@ -298,7 +357,7 @@ impl ProcessorGraph {
     /// ```
     pub fn add_with_id(
         &mut self,
-        _: &MessageThread<'_>,
+        mt: &MessageThread<'_>,
         id: NodeId,
         processor: Box<dyn Processor>,
     ) -> Result<(), GraphError> {
@@ -306,14 +365,15 @@ impl ProcessorGraph {
         if self.shared.model().used.contains(&id) {
             return Err(GraphError::NodeIdInUse(id));
         }
-        self.insert(id, Box::new(ProcessorRuntime::from_box(processor)?));
+        self.insert(mt, id, Box::new(ProcessorRuntime::from_box(processor)?));
         Ok(())
     }
 
     /// Adds a runtime made elsewhere, with its name, layout and parameter values. This is the
     /// way to add a processor with [state of its own](ProcessorRuntime::with_state).
     ///
-    /// The graph prepares the runtime itself when needed, whether or not it is prepared now.
+    /// The graph prepares the runtime itself when needed, whether or not it is prepared now. It
+    /// also takes the runtime's [`notifier`](Self::notifier), so drop one you made before.
     /// ```
     /// # syrp_loop_api::ManualLoop::new().with_token(|mt| {
     /// # use syrp_plugin_api::*; use syrp_audio_api::ProcessConfig; struct P; impl Processor for P { fn prepare(&mut self, _: &ProcessConfig, _: &mut PrepareCtx<'_>) -> Result<(), PluginError> { Ok(()) } fn process(&mut self, _: &mut ProcessIo<'_>, _: &Params, _: &mut RtCtx<'_>) {} }
@@ -327,15 +387,20 @@ impl ProcessorGraph {
     /// ```
     pub fn add_runtime<P: Processor + ?Sized>(
         &mut self,
-        _: &MessageThread<'_>,
+        mt: &MessageThread<'_>,
         runtime: ProcessorRuntime<P>,
     ) -> NodeId {
         let id = self.shared.model().unused_id();
-        self.insert(id, Box::new(runtime));
+        self.insert(mt, id, Box::new(runtime));
         id
     }
 
-    fn insert(&mut self, id: NodeId, runtime: Box<dyn NodeRuntime>) {
+    fn insert(&mut self, mt: &MessageThread<'_>, id: NodeId, runtime: Box<dyn NodeRuntime>) {
+        if let Some(notifier) = runtime.notifier(mt) {
+            let news = Rc::new(Cell::new(None));
+            notifier.add_listener(mt, Watch(Rc::clone(&news)));
+            self.watched.insert(id, Watched { notifier, news });
+        }
         let info = GraphNode::new_processor(id, runtime.facts());
         let cell = Arc::new(NodeCell::new(runtime));
         self.shared.model().insert(info, Some(cell));
@@ -359,6 +424,9 @@ impl ProcessorGraph {
     }
 
     /// Removes a node and its connections, and returns whether it was there.
+    ///
+    /// The processor itself is dropped later, on the message thread, once no plan uses it: here
+    /// or by [`dispatch_changes`](Self::dispatch_changes).
     /// ```
     /// # fn f(graph: &mut syrp_processors::ProcessorGraph, mt: &syrp_loop_api::MessageThread<'_>, id: syrp_processors::NodeId) {
     /// assert!(graph.remove(mt, id));
@@ -368,14 +436,17 @@ impl ProcessorGraph {
     #[doc(alias = "removeNode")]
     pub fn remove(&mut self, _: &MessageThread<'_>, id: NodeId) -> bool {
         let mut model = self.shared.model();
-        let removed = model.nodes.remove(&id);
+        let Some(removed) = model.nodes.remove(&id) else {
+            return false;
+        };
         model.connections.retain(|c| !c.touches(id));
-        if removed.is_some() {
-            model.touch();
-        }
-        // The processor's own `drop` must not run under the lock.
+        model.touch();
         drop(model);
-        removed.is_some()
+        self.watched.remove(&id);
+        // A plan may still hold it.
+        self.shared.garbage().removed.extend(removed.cell);
+        self.collect_garbage();
+        true
     }
 
     /// The node with this id.
@@ -455,14 +526,20 @@ impl ProcessorGraph {
     ) -> Option<R> {
         let cell = self.shared.model().nodes.get(&id)?.cell.clone()?;
         let mut runtime = cell.lock();
+        let before = runtime.facts().config;
         let erased: &mut dyn Any = &mut **runtime;
         let result = f(erased.downcast_mut()?);
-        let info = GraphNode::new_processor(id, runtime.facts());
+        let facts = runtime.facts();
+        let (config, info) = (facts.config, GraphNode::new_processor(id, facts));
+        if config.is_none() || config != before {
+            cell.needs_prepare();
+        }
         drop(runtime);
         let mut model = self.shared.model();
         if let Some(node) = model.nodes.get_mut(&id) {
-            let same_plan =
-                info.layout() == node.info.layout() && info.timing() == node.info.timing();
+            let same_plan = config == before
+                && info.layout() == node.info.layout()
+                && info.timing() == node.info.timing();
             node.info = info;
             if !same_plan {
                 model.touch();
@@ -570,7 +647,8 @@ impl ProcessorGraph {
         removed
     }
 
-    /// Whether something has changed since the last plan.
+    /// Whether something has changed since the last plan, so that it takes another compile to
+    /// hear it. An edit during a compile leaves this true.
     /// ```
     /// # syrp_loop_api::ManualLoop::new().with_token(|mt| {
     /// use syrp_processors::{IoNode, ProcessorGraph};
@@ -583,11 +661,55 @@ impl ProcessorGraph {
     /// ```
     #[must_use]
     pub fn needs_compile(&self) -> bool {
-        let model = self.shared.model();
-        model.revision > model.compiled
+        self.shared.model().revision > self.shared.compiled.load(Ordering::Relaxed)
     }
 
-    /// Compiles the graph as it is now into a new [`plan`](Self::plan).
+    /// Compiles the graph as it is now into a new plan, on a thread of its own, and hands the
+    /// plan to the [`GraphProcessor`], which starts it with its next block.
+    ///
+    /// New nodes are prepared on that thread too, so [`Processor::prepare`] runs there and not
+    /// on the message thread. Nodes that are playing already are left alone. If a node cannot be
+    /// prepared, the ticket reports [`GraphError::PrepareFailed`] and the last plan plays on.
+    ///
+    /// While the graph's processor is not prepared, there is no configuration to prepare nodes
+    /// for. The plan then shows how the graph would run, and preparing the processor compiles
+    /// again.
+    ///
+    /// Calls [`dispatch_changes`](Self::dispatch_changes) first.
+    /// ```
+    /// # fn f(graph: &mut syrp_processors::ProcessorGraph, mt: &syrp_loop_api::MessageThread<'_>, wire: syrp_processors::Connection) -> Result<(), syrp_processors::GraphError> {
+    /// graph.connect(mt, wire)?;
+    /// let ticket = graph.compile_async(mt);
+    /// # Ok(()) }
+    /// ```
+    #[doc(alias = "rebuild")]
+    pub fn compile_async(&mut self, mt: &MessageThread<'_>) -> CompileTicket {
+        self.dispatch_changes(mt);
+        let snapshot = self.shared.model().snapshot();
+        let (mut job, ticket) = Job::new(Arc::clone(&self.shared), snapshot);
+        if self.pool.is_none() {
+            let options = ThreadPoolOptions {
+                num_threads: 1,
+                thread_name: "Graph compiler".into(),
+                ..ThreadPoolOptions::default()
+            };
+            self.pool = ThreadPool::new(options).ok();
+        }
+        match &self.pool {
+            Some(pool) => {
+                pool.add_fn(move |_| {
+                    job.run();
+                    JobStatus::Finished
+                });
+            }
+            // Without a thread it has to happen here.
+            None => job.run(),
+        }
+        ticket
+    }
+
+    /// [`compile_async`](Self::compile_async) on this thread, done when it returns. For tests
+    /// and offline rendering.
     /// ```
     /// # syrp_loop_api::ManualLoop::new().with_token(|mt| {
     /// let mut graph = syrp_processors::ProcessorGraph::new(mt);
@@ -596,15 +718,10 @@ impl ProcessorGraph {
     /// assert!(graph.plan().is_some());
     /// # });
     /// ```
-    #[doc(alias = "rebuild")]
-    pub fn compile_now(&mut self, _: &MessageThread<'_>) -> Result<(), GraphError> {
-        let mut model = self.shared.model();
-        let nodes: Vec<_> = model.nodes.values().map(|n| n.info.plan_node()).collect();
-        let legal = |c: &&Connection| model.check_ends(**c).is_ok();
-        let connections: Vec<_> = model.connections.iter().filter(legal).copied().collect();
-        model.plan = Some(Arc::new(RenderPlan::new(&nodes, &connections)));
-        model.compiled = model.revision;
-        Ok(())
+    pub fn compile_now(&mut self, mt: &MessageThread<'_>) -> Result<(), GraphError> {
+        self.dispatch_changes(mt);
+        let snapshot = self.shared.model().snapshot();
+        self.shared.compile(snapshot)
     }
 
     /// The last plan that was compiled.
@@ -627,6 +744,62 @@ impl ProcessorGraph {
     #[must_use]
     pub fn latency_samples(&self) -> u32 {
         self.plan().map_or(0, |plan| plan.latency_samples())
+    }
+
+    /// Does the graph's regular work on the message thread; call it often, for example from a
+    /// timer.
+    ///
+    /// It has each node's [`notifier`](Self::notifier) tell its listeners what changed. A node
+    /// whose latency or tail has changed makes the graph [need a compile](Self::needs_compile).
+    /// Plans and nodes that the audio thread no longer uses are dropped.
+    /// ```
+    /// # fn f(graph: &mut syrp_processors::ProcessorGraph, mt: &syrp_loop_api::MessageThread<'_>) {
+    /// graph.dispatch_changes(mt);
+    /// if graph.needs_compile() { graph.compile_async(mt); }
+    /// # }
+    /// ```
+    pub fn dispatch_changes(&mut self, mt: &MessageThread<'_>) {
+        for (id, watched) in &self.watched {
+            watched.notifier.dispatch_changes(mt);
+            let Some(news) = watched.news.take() else {
+                continue;
+            };
+            let mut model = self.shared.model();
+            if let Some(node) = model.nodes.get_mut(id) {
+                let before = node.info.timing();
+                let (latency, tail): (u32, Tail) = (
+                    news.latency().unwrap_or(before.0),
+                    news.tail().unwrap_or(before.1),
+                );
+                // `prepare` changes them too, but the plan knows about that.
+                if (latency, tail) != before {
+                    node.info.set_timing(latency, tail);
+                    model.touch();
+                }
+            }
+        }
+        self.collect_garbage();
+    }
+
+    fn collect_garbage(&self) {
+        let free = self.shared.garbage().collect();
+        // Outside the lock: this runs the processors' own `drop`.
+        drop(free);
+    }
+
+    /// The notifier of a node's runtime, to add listeners to. The graph dispatches it, in
+    /// [`dispatch_changes`](Self::dispatch_changes).
+    ///
+    /// `None` if there is no such node, for an I/O node, or if the runtime already had a
+    /// notifier when it was added. The graph hears nothing of a changing latency in that case.
+    /// ```
+    /// # fn f(graph: &syrp_processors::ProcessorGraph, mt: &syrp_loop_api::MessageThread<'_>, id: syrp_processors::NodeId, view: impl syrp_processors::ProcessorListener + 'static) {
+    /// if let Some(notifier) = graph.notifier(id) { notifier.add_listener(mt, view); }
+    /// # }
+    /// ```
+    #[must_use]
+    pub fn notifier(&self, id: NodeId) -> Option<&ProcessorNotifier> {
+        Some(&self.watched.get(&id)?.notifier)
     }
 
     /// Every connection, in their sort order.
