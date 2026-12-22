@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
+//! Ogg Vorbis files for Syrp, behind the `syrp-format-api` contract (master plan §4.8).
+//!
+//! [`OggVorbisAudioFormat`] parses Ogg pages itself (RFC 3533) and will hand each audio packet
+//! to `lewton` 0.10 (decoding) and write through `vorbis_rs` (encoding), both kept behind this
+//! crate's own types.
+//!
+//! # This increment
+//! Format description and `can_read` (B1), the page layer (RFC 3533 pages, checksums, packet
+//! assembly) and the error codes `SYRP-FORMAT-0100` to `0109`. The reader (B2), the writer and
+//! the tags follow in later increments of WP-2.2-01; until then `create_reader` and
+//! `create_writer` return an unsupported error.
+//!
+//! ```
+//! use syrp_format_api::AudioFormat;
+//! use syrp_format_ogg::OggVorbisAudioFormat;
+//! let ogg = OggVorbisAudioFormat::new();
+//! assert!(ogg.matches_extension("take.OGG"));
+//! assert!(!ogg.can_read(b"RIFF"));
+//! ```
+
+use syrp_format_api::{
+    AudioFormat, AudioReader, AudioWriter, FormatError, ReadSeek, WriteSeek, WriterOptions,
+};
+
+mod error;
+mod page;
+
+pub use error::OggError;
+
+/// Sample rates the writer will accept, in Hz (Syrp's choice: the public
+/// `OggVorbisAudioFormat` documentation lists none).
+const SAMPLE_RATES: [u32; 9] = [
+    8_000, 11_025, 16_000, 22_050, 32_000, 44_100, 48_000, 88_200, 96_000,
+];
+
+/// Bit depths accepted for the source stream (Syrp's choice: the encoder takes floats).
+const BIT_DEPTHS: [u32; 3] = [16, 24, 32];
+
+/// The Ogg Vorbis lossy audio format: `.ogg` and `.oga` files.
+///
+/// ```
+/// use syrp_format_api::AudioFormat;
+/// use syrp_format_ogg::OggVorbisAudioFormat;
+/// let ogg = OggVorbisAudioFormat::new();
+/// assert_eq!(ogg.name(), "Ogg-Vorbis file");
+/// assert_eq!(ogg.file_extensions(), &["ogg", "oga"]);
+/// ```
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct OggVorbisAudioFormat {
+    _private: (),
+}
+
+impl OggVorbisAudioFormat {
+    /// The Ogg Vorbis format.
+    ///
+    /// ```
+    /// let ogg = syrp_format_ogg::OggVorbisAudioFormat::new();
+    /// # let _ = ogg;
+    /// ```
+    #[must_use]
+    pub const fn new() -> Self {
+        Self { _private: () }
+    }
+}
+
+impl AudioFormat for OggVorbisAudioFormat {
+    fn name(&self) -> &str {
+        "Ogg-Vorbis file"
+    }
+
+    fn file_extensions(&self) -> &[&str] {
+        &["ogg", "oga"]
+    }
+
+    fn sample_rates(&self) -> &[u32] {
+        &SAMPLE_RATES
+    }
+
+    fn bit_depths(&self) -> &[u32] {
+        &BIT_DEPTHS
+    }
+
+    /// True only for a first page that starts a stream (`OggS`, version 0, beginning-of-stream
+    /// flag) whose first packet is a Vorbis identification header (type 1, then `vorbis`).
+    /// Opus, FLAC and any other Ogg payload give false.
+    fn can_read(&self, header: &[u8]) -> bool {
+        let Some(&nsegs) = header.get(26) else {
+            return false;
+        };
+        let body = 27 + usize::from(nsegs);
+        header.starts_with(b"OggS\0")
+            && header[5] & page::FLAG_BOS != 0
+            && header
+                .get(body..body + 7)
+                .is_some_and(|p| p == b"\x01vorbis")
+    }
+
+    fn create_reader(
+        &self,
+        _input: Box<dyn ReadSeek>,
+    ) -> Result<Box<dyn AudioReader>, FormatError> {
+        Err(OggError::unsupported("Ogg Vorbis reading arrives with the next increment").into())
+    }
+
+    fn create_writer(
+        &self,
+        _output: Box<dyn WriteSeek>,
+        options: &WriterOptions,
+    ) -> Result<Box<dyn AudioWriter>, FormatError> {
+        self.check_spec(options.spec())?;
+        Err(FormatError::unsupported(
+            "Ogg Vorbis writing arrives with WP-2.2-01 B4",
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! Standard MIDI Files: [`MidiFile`], in the role of JUCE's `MidiFile`, holds and writes a set
+//! Standard MIDI Files: [`MidiFile`], in the role of JUCE's `MidiFile`, reads and writes a set
 //! of [`MidiMessageSequence`] tracks. The byte layout follows the public Standard MIDI Files
 //! 1.0 specification. Message thread only: everything here allocates.
 //!
+//! Reading keeps every event, including each track's end-of-track event, whose time is the
+//! track's length. SysEx packets (`F0` then `F7` events) are joined into one message at the
+//! first packet's time; an `F7` escape outside a SysEx becomes the message or messages it
+//! carries, and the writer uses that form for system common and real-time messages.
+//!
 //! ```
 //! use syrp_midi::MidiMessage;
-//! use syrp_midi_utils::file::{MidiFile, SmfType};
+//! use syrp_midi_utils::file::{MidiFile, ReadLimits, SmfType};
 //! use syrp_midi_utils::sequence::MidiMessageSequence;
 //! let mut track = MidiMessageSequence::new();
 //! track.add_event(MidiMessage::note_on(1, 60, 100)?, 0.0)?;
@@ -15,23 +20,42 @@
 //! file.add_track(&track);
 //! let mut bytes = Vec::new();
 //! file.write_to(&mut bytes, SmfType::Single)?;
-//! assert_eq!(bytes[..4], *b"MThd");
+//! let (back, kind) = MidiFile::read_from(&mut &bytes[..], true, ReadLimits::default())?;
+//! assert_eq!((back.num_tracks(), kind), (1, SmfType::Single));
+//! assert_eq!(back.last_timestamp(), Some(96.0));
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 //!
 //! # Open questions
 //! JUCE's documentation does not settle these points. Each is Syrp's choice, pinned by a
 //! `..._syrp_choice` test, for the parity harness to compare:
+//! - A file that ends inside a chunk, or before all the tracks its header declares, is an
+//!   error; no partial file is returned.
+//! - An event that runs past its chunk's stated length is an error. A track chunk without an
+//!   end-of-track event is accepted as it is, and bytes after the end-of-track event are
+//!   skipped.
+//! - Reading stops after the declared number of tracks; later bytes stay in the stream.
+//! - Running status after a SysEx or meta event is an error (the specification says those
+//!   events cancel it), as is a SysEx whose last packet lacks its closing `F7` and an escape
+//!   that does not hold whole messages.
+//! - Note offs created for notes left on have velocity 0 and go at the end of their own
+//!   track, before its end-of-track event, by channel and then note.
 //! - The writer rounds timestamps to whole ticks and refuses negative ones. It writes exactly
 //!   one end-of-track event, at the track's latest event time, whatever the sequence holds.
+//! - Without a tempo event a file plays at 120 quarter notes per minute; of several tempo
+//!   events at one tick the last (in track order) wins; a tempo of 0 and tempo events
+//!   without exactly three data bytes are ignored. 29 frames per second is 30000/1001.
 //! - A new file has 480 ticks per quarter note.
 
 mod error;
+mod read;
+mod times;
 mod write;
 
 use crate::sequence::MidiMessageSequence;
 
 pub use error::MidiFileError;
+pub use read::ReadLimits;
 
 /// The three Standard MIDI File types.
 /// ```
@@ -59,6 +83,15 @@ impl SmfType {
             SmfType::Single => 0,
             SmfType::Multi => 1,
             SmfType::Pattern => 2,
+        }
+    }
+
+    fn from_number(number: u16) -> Option<Self> {
+        match number {
+            0 => Some(SmfType::Single),
+            1 => Some(SmfType::Multi),
+            2 => Some(SmfType::Pattern),
+            _ => None,
         }
     }
 }
@@ -105,6 +138,14 @@ impl TimeFormat {
         }
     }
 
+    fn from_header_bytes(bytes: [u8; 2]) -> Result<Self, MidiFileError> {
+        if bytes[0] < 0x80 {
+            Self::musical(u16::from_be_bytes(bytes))
+        } else {
+            Self::smpte(bytes[0].wrapping_neg(), bytes[1])
+        }
+    }
+
     fn musical(ticks: u16) -> Result<Self, MidiFileError> {
         match ticks {
             1..=0x7FFF => Ok(TimeFormat::TicksPerQuarterNote(ticks)),
@@ -124,7 +165,8 @@ impl TimeFormat {
 }
 
 /// A Standard MIDI File in memory: a time format and a list of tracks, in the role of JUCE's
-/// `MidiFile`. Timestamps are in ticks of the [`time_format`](Self::time_format).
+/// `MidiFile`. Timestamps are in ticks of the [`time_format`](Self::time_format) until
+/// [`convert_timestamp_ticks_to_seconds`](Self::convert_timestamp_ticks_to_seconds).
 /// ```
 /// let file = syrp_midi_utils::file::MidiFile::new();
 /// assert_eq!((file.num_tracks(), file.last_timestamp()), (0, None));

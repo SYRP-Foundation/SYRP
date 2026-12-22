@@ -1,0 +1,21 @@
+{
+  "id": "midi/midi_file/write",
+  "title": "Writing tracks and reading the bytes",
+  "juce_tag": "9.0.4",
+  "tolerance": "exact",
+  "wp": "WP-2.1-08",
+  "ledger_rows": ["juce_audio_basics/MidiFile"],
+  "docs": [{"page": "MidiFile", "member": "writeTo", "says": "Writes the tracks as a standard MIDI file of the given type; returns whether it succeeded."}, {"page": "MidiFile", "member": "setSmpteTimeFormat", "says": "Sets an absolute time format from frames per second and ticks per frame."}],
+  "steps": [
+    {"op": "write", "name": "empty_track", "about": "A track with no events.", "type": 1, "time_format": 96, "tracks": [[]]},
+    {"op": "write", "name": "running_status", "about": "Channel messages that share a status, broken by a meta event, a SysEx and a status change.", "type": 1, "time_format": 96, "tracks": [[[0, "903c40"], [0, "904040"], [96, "903c00"], [96, "ff06016d"], [96, "904000"], [192, "f07e01f7"], [192, "904100"], [192, "c005"], [192, "c006"]]]},
+    {"op": "write", "name": "own_end_of_track", "about": "A track that already ends with an end-of-track event later than its last note.", "type": 1, "time_format": 96, "tracks": [[[0, "903c40"], [96, "803c00"], [384, "ff2f00"]]]},
+    {"op": "write", "name": "early_end_of_track", "about": "An end-of-track event before the last note.", "type": 1, "time_format": 96, "tracks": [[[0, "903c40"], [48, "ff2f00"], [96, "803c00"]]]},
+    {"op": "write", "name": "fractional_and_negative_times", "about": "Timestamps between ticks, and one before zero.", "type": 1, "time_format": 96, "tracks": [[[-1, "c001"], [0.4, "c002"], [1.5, "c003"], [2.6, "c004"]]]},
+    {"op": "write", "name": "long_delta_times", "about": "Delta times at each variable-length size.", "type": 1, "time_format": 96, "tracks": [[[127, "c001"], [255, "c001"], [16638, "c001"], [2113790, "c001"]]]},
+    {"op": "write", "name": "type_0_two_tracks", "about": "Two tracks written as type 0.", "type": 0, "time_format": 96, "tracks": [[[0, "c001"]], [[0, "c102"]]]},
+    {"op": "write", "name": "type_2_smpte", "about": "Two patterns with millisecond ticks.", "type": 2, "time_format": -6360, "tracks": [[[0, "c001"]], [[1000, "c102"]]]},
+    {"op": "write", "name": "realtime_message", "about": "A timing clock message in a track.", "type": 1, "time_format": 96, "tracks": [[[0, "f8"], [1, "c001"]]]}
+  ],
+  "notes": "Settles running status, end-of-track handling and the rounding of timestamps in the writer."
+}

@@ -1,0 +1,26 @@
+[package]
+name = "syrp-audio-coreaudio"
+description = "The Syrp CoreAudio backend: macOS audio devices through the audio-object API, behind the syrp-device-api traits."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "AGPL-3.0-only OR BUSL-1.1"
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[package.metadata.syrp]
+layer = "L3"
+wp = "WP-2.2-07"
+
+[dependencies]
+syrp-device-api = { version = "0.0.1", path = "../../contracts/device-api" }
+syrp-error = { version = "0.0.1", path = "../../foundation/error" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-core-audio = { version = "0.3.2", default-features = false, features = ["std", "AudioHardware", "objc2-core-audio-types"] }
+objc2-core-audio-types = { version = "0.3.2", default-features = false, features = ["std", "CoreAudioBaseTypes"] }
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFString"] }
+
+[lints]
+workspace = true

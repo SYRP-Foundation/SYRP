@@ -1,0 +1,21 @@
+{
+  "id": "formats/mp3/read",
+  "title": "MP3 files decode to the same samples, length and metadata",
+  "juce_tag": "9.0.4",
+  "tolerance": "lossy-decode",
+  "exact_fields": ["sample_rate", "channels", "length", "metadata"],
+  "wp": "WP-2.2-02",
+  "ledger_rows": ["juce_audio_formats/MP3AudioFormat"],
+  "docs": [
+    {"page": "MP3AudioFormat", "member": "MP3AudioFormat", "says": "Reads the MP3 audio format; writing is not supported by the class itself."}
+  ],
+  "steps": [
+    {"op": "read", "file": "inputs/stereo44k.mp3", "ranges": [[0, 4000], [1151, 3], [20000, 5000], [-10, 20]]},
+    {"op": "read", "file": "inputs/mono22k.mp3", "ranges": [[0, 3000], [575, 2], [9000, 4000]]},
+    {"op": "read", "file": "inputs/mono8k.mp3", "ranges": [[0, 2000], [4000, 1500]]},
+    {"op": "read", "file": "inputs/tagged_v23.mp3", "ranges": [[0, 1000]]},
+    {"op": "read", "file": "inputs/tagged_v1.mp3", "ranges": [[0, 1000]]},
+    {"op": "read", "file": "inputs/leading_junk.mp3", "ranges": [[0, 1000]]}
+  ],
+  "notes": "Inputs are the three corpus files of syrp-format-mp3 plus three built from them by tests/scenarios.rs: an ID3v2.3 tag (TIT2 Ramp, TPE1 Syrp) before mono22k, an ID3v1 trailer after stereo44k, and 37 zero bytes before mono22k. Samples are compared at the lossy-decode profile; sample rate, channel count, length in frames and metadata values exactly. Syrp does not trim encoder delay and padding, so a length differing by them is a finding for the harness, not a failure to fix here."
+}

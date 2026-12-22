@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "parity/scenarios/midi/midi_file/scenario.schema.json",
+  "title": "MIDI file reading and writing scenario",
+  "description": "Inputs only; expected outputs come solely from harness runs. A read step gives a whole file as hex. The runner reads it with MidiFile::readFrom twice, with createMatchingNoteOffs false and then true, and records for each: whether it succeeded, the file type, getTimeFormat, getLastTimestamp, and every track's events as timestamp and bytes in hex, with the index of each note on's matched note off. After the second read it also records findAllTempoEvents, findAllTimeSigEvents and findAllKeySigEvents, then calls convertTimestampTicksToSeconds and records every timestamp again. A write step builds one MidiMessageSequence per entry of tracks from [timestamp, message bytes in hex] pairs, sets the time format (positive: setTicksPerQuarterNote; negative: setSmpteTimeFormat with the frame rate and ticks per frame that the 16-bit header code holds), calls writeTo with the given type, and records whether it succeeded and the bytes written in hex.",
+  "type": "object",
+  "required": [
+    "id",
+    "title",
+    "juce_tag",
+    "tolerance",
+    "wp",
+    "ledger_rows",
+    "docs",
+    "steps"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "juce_tag": {
+      "const": "9.0.4"
+    },
+    "tolerance": {
+      "const": "exact"
+    },
+    "wp": {
+      "type": "string"
+    },
+    "ledger_rows": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "docs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "page",
+          "member",
+          "says"
+        ]
+      }
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/read"
+          },
+          {
+            "$ref": "#/$defs/write"
+          }
+        ]
+      }
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "$defs": {
+    "read": {
+      "type": "object",
+      "required": [
+        "op",
+        "name",
+        "about",
+        "hex"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "read"
+        },
+        "name": {
+          "type": "string"
+        },
+        "about": {
+          "type": "string"
+        },
+        "hex": {
+          "type": "string",
+          "pattern": "^([0-9a-f]{2})*$"
+        }
+      }
+    },
+    "write": {
+      "type": "object",
+      "required": [
+        "op",
+        "name",
+        "about",
+        "type",
+        "time_format",
+        "tracks"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "write"
+        },
+        "name": {
+          "type": "string"
+        },
+        "about": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            0,
+            1,
+            2
+          ]
+        },
+        "time_format": {
+          "type": "integer",
+          "minimum": -32768,
+          "maximum": 32767
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^([0-9a-f]{2})+$"
+                }
+              ],
+              "minItems": 2,
+              "items": false
+            }
+          }
+        }
+      }
+    }
+  }
+}
