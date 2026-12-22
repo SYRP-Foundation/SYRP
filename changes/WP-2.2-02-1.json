@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-02", "kind": "added", "summary": "syrp-format-mp3: Mp3AudioFormat, a read-only MP3 reader (symphonia Layer III decoding, own frame scan, Xing/Info/VBRI lengths, exact seeking) and error codes SYRP-FORMAT-0200..0206 (increment 1: B1-B2)."}

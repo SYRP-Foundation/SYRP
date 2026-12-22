@@ -27,6 +27,8 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: mdbook
+      - name: System libraries for the Linux audio and MIDI backends
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev
       - run: cargo syrp docs build --json
       - run: cargo doc --workspace --no-deps && cp -r target/doc target/site/api
       - name: Progress page

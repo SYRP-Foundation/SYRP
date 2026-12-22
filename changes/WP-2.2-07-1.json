@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-07", "kind": "added", "summary": "syrp-audio-coreaudio: CoreAudioDeviceType lists macOS devices and the default output by UID behind a mockable HAL seam, with coded errors that keep the OSStatus (increment 1: B1 errors and seam, B2 enumeration)."}
