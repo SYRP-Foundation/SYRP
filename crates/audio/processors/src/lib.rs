@@ -7,6 +7,7 @@
 //! follows the same rules.
 //!
 //! [`ProcessorGraph`] joins several processors by audio and MIDI connections into one.
+//! [`ParamTree`] mirrors a processor's parameters into a state store, for saving and editors.
 //!
 //! ```
 //! use syrp_audio_api::{AudioBlockMut, ProcessConfig};
@@ -37,6 +38,7 @@ mod error;
 mod graph;
 mod layout;
 mod notify;
+mod param_tree;
 mod params;
 mod process;
 mod runtime;
@@ -52,6 +54,7 @@ pub use graph::{
 };
 pub use layout::{BusDirection, BusRef};
 pub use notify::{DetailsChange, ListenerId, ProcessorListener, ProcessorNotifier};
+pub use param_tree::{ParamRef, ParamTree, ParamTreeError, ParamTreeGroup, ParamTreeLayout};
 pub use params::{
     Bool, BoolHandle, BoolParam, Choice, ChoiceHandle, ChoiceParam, Float, FloatHandle, FloatParam,
     Int, IntHandle, IntParam, Param, ParamGroup, ParamGroups, ParamHandle, ParamKind,

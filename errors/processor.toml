@@ -153,3 +153,31 @@ title = "Graph node refused its state"
 severity = "warning"
 cause = "A node of a loaded graph did not accept its saved bus layout or its saved state, for example because an older version of the processor is installed. The node is in the graph with its defaults for what it refused."
 fix = "See the inner error, which the message ends with. Load the graph again once the newer version of the processor is there."
+
+[[error]]
+code = "SYRP-PROCESSOR-0200"
+title = "Unknown parameter id"
+severity = "error"
+cause = "The id that the message names was given to a ParamTree, or is in its ParamTreeLayout, but the processor registered no parameter with it."
+fix = "Check the spelling. Make the layout in one function and register the processor's parameters with ParamTreeLayout::register, so that both always have the same ids."
+
+[[error]]
+code = "SYRP-PROCESSOR-0201"
+title = "Parameter missing from the tree's layout"
+severity = "error"
+cause = "The processor registered the parameter that the message names, but the ParamTreeLayout given to ParamTree::new does not have it. No tree was made."
+fix = "Add the parameter to the layout, or register the processor's parameters with ParamTreeLayout::register from the same layout."
+
+[[error]]
+code = "SYRP-PROCESSOR-0202"
+title = "Parameter described in two ways"
+severity = "error"
+cause = "The ParamTreeLayout given to ParamTree::new and the processor differ in the name, range, default or unit of the parameter that the message names. No tree was made."
+fix = "Make the layout in one function and register the processor's parameters with ParamTreeLayout::register, so that each parameter is described once."
+
+[[error]]
+code = "SYRP-PROCESSOR-0203"
+title = "Invalid id in a tree's layout"
+severity = "error"
+cause = "A ParamTreeLayout has two parameters or two groups with the id that the message names, or a group whose id is empty. No tree was made."
+fix = "Give every parameter, and every group, an id of its own. A parameter and a group may share one."

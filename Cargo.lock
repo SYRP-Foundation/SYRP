@@ -2791,7 +2791,9 @@ dependencies = [
  "syrp-plugin-api",
  "syrp-rt",
  "syrp-simd",
+ "syrp-state",
  "syrp-thread",
+ "syrp-var",
 ]
 
 [[package]]
