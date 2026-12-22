@@ -22,11 +22,14 @@ Plugin wrappers, `ParamTree`, `ProcessorGraph` and hosted plugins drive processo
 | `src/graph/render.rs`, `work.rs`, `delay.rs`; `tests/graph_render.rs` | Rendering, sleep, delay lines (WP-2.3-04 B4, B5, B6) |
 | `src/graph/state.rs`; `tests/graph_state.rs`, `tests/golden/graph/state.hex` | `NodeFactory`, saving and loading (WP-2.3-04 B7) |
 | `src/graph/listen.rs`; `tests/graph_random.rs` | `GraphListener` (WP-2.3-04 B7); random edits, and random graphs against a reference (B8), within 1e-6 of the peak where that is above 1 |
+| `src/param_tree/mod.rs`; `tests/param_tree.rs` | `ParamTree`, `ParamRef` (WP-2.3-03 B1) |
+| `src/param_tree/layout.rs` | `ParamTreeLayout`, `ParamTreeGroup` (WP-2.3-03 B1) |
 | `benches/graph.rs` | Compile and block times of a 200-node graph (WP-2.3-04 B8) |
-| `src/error.rs`, `errors/processor.toml` | `ProcessorError`, `SYRP-PROCESSOR-0001` onwards; `GraphError` from 0100 |
+| `src/error.rs`, `errors/processor.toml` | `ProcessorError`, `SYRP-PROCESSOR-0001` onwards; `GraphError` from 0100; `ParamTreeError` from 0200 |
 
 ## Ledger rows
-All are juce_audio_processors_headless classes.
+All are juce_audio_processors_headless classes, except AudioProcessorValueTreeState, which is in
+juce_audio_processors.
 
 | JUCE | Syrp |
 |---|---|
@@ -38,6 +41,7 @@ All are juce_audio_processors_headless classes.
 | AudioProcessorParameterGroup | `ParamGroups`, `ParamGroup` |
 | AudioProcessorGraph, its Node, Connection and NodeAndChannel | `ProcessorGraph`, `GraphNode`, `Connection`, `NodeChannel` |
 | AudioProcessorGraph::AudioGraphIOProcessor | `IoNode`, `IoKind` |
+| AudioProcessorValueTreeState and its ParameterLayout | `ParamTree`, `ParamTreeLayout` |
 
 ## Invariants
 - `register_params` runs once, in the constructor. `ParamLayout` and `Params` never change
@@ -97,7 +101,7 @@ processing apart. Audio thread, RT-safe: `process_f32`, `process_f64`.
 `set_bypassed` and `BypassSwitch`: any thread, RT-safe.
 `ParamSmoothers`: message thread to build, RT-safe afterwards.
 Message thread: `save_state`, `load_state`, `ProcessorNotifier` (it is not `Send`) and listeners,
-`ProcessorGraph`. Its `GraphProcessor` is `Send` and goes to the audio thread.
+`ProcessorGraph`, `ParamTree` (not `Send`). The `GraphProcessor` of a graph is `Send` and goes to the audio thread.
 
 ## Stability
 experimental
@@ -145,6 +149,7 @@ on the build machine, 0.4 ms to edit, compile and render once, and 0.13 ms for 5
   (`b7_a_node_that_refuses_its_state_stays_with_its_defaults_syrp_choice`).
 - A graph with a processor that has no key cannot be saved, rather than losing it silently.
 - MIDI buffers in a graph hold 1024 events and 16 KiB per block; more events are dropped.
+- The nodes of a `ParamTree` have the types `Param` and `Group`; JUCE's layout is WP-1.2-08's.
 - UMP does not pass through a graph (known gap); nodes and I/O nodes carry `MidiBuffer`s only.
 - If a graph's latency grows after its own runtime was prepared, bypassing the whole graph delays
   by the prepared latency only, until the host prepares it again (known gap).
@@ -156,8 +161,11 @@ on the build machine, 0.4 ms to edit, compile and render once, and 0.13 ms for 5
 - The runtime does not compare bus counts itself: `supports_layout` decides.
 
 ## Known gaps
-- `ParamTree` (WP-2.3-03) adds its own module here. JUCE-compatible
-  state blobs belong to `syrp-plugin`. No behaviour has been compared with JUCE yet.
+- `ParamTree` (WP-2.3-03) is built with the present values but does not follow later changes yet, and
+  has no gestures, saving or attachments. It takes an `Rc<Store>`, not the `&mut Store` of the spec,
+  because it needs the store later; compat types wrap the same `Rc`. A group in a `ParamLayout` is
+  one string, so the grouping of the two layouts is not compared.
+- JUCE-compatible state blobs belong to `syrp-plugin`. No behaviour has been compared with JUCE yet.
 - Contract: `Processor` has no name (the runtime carries one), no programs, no tie to
   `PluginState` (hence `with_state`) and no audio workgroup hook (WP-2.3-11).
 - Contract: `prepare` does not see the `ParamLayout`, so a processor builds its
