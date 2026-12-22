@@ -46,6 +46,7 @@ pub struct DeviceOptions {
     pub function_block: u8,
     /// The UMP group (0 to 15) for messages that do not answer another. It must belong to
     /// the function block.
+    /// The device cannot check that.
     pub group: u8,
 }
 

@@ -234,7 +234,8 @@ impl Message {
     }
 }
 
-/// Reads the fields after the header. `v2` says whether those of version 2 are present.
+/// Reads the fields after the header. `v2` says whether those of version 2 are present. Bytes
+/// that are left over are ignored on purpose: a later version may add fields.
 fn read_body(sub_id: u8, v2: bool, r: &mut Reader<'_>) -> Result<Message, MidiCiError> {
     Ok(match sub_id {
         0x20 => Message::ProfileInquiry,
