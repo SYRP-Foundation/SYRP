@@ -6,13 +6,14 @@ Fonts and text (master plan §4.7, §5.7). WP-3.1-04 covers fonts: JUCE's `Typef
 lookups of `Font` (`FontCollection`), and fallback (`FallbackResolver`). WP-3.1-05 adds
 `FontFeatureSetting` (`FontFeature`), shaping (`shape`), text in both directions broken into
 lines (`ShapedParagraph`, `break_lines`), justification (`Line::glyph_offsets`) and measurement
-(`Font::string_width`, `Font::glyph_positions`). WP-3.1-06 adds `AttributedString`; its layout
-follows.
+(`Font::string_width`, `Font::glyph_positions`). WP-3.1-06 adds `AttributedString` and its
+layout in lines (`TextLayout`); glyph arrangements follow.
 
 ## Ledger rows
 juce_graphics/Typeface, juce_graphics/TypefaceMetrics, juce_graphics/Font,
 juce_graphics/FontOptions, juce_graphics/FontVariableSetting, juce_graphics/FontFeatureSetting,
-juce_graphics/ShapedText, juce_graphics/JustifiedText, juce_graphics/AttributedString
+juce_graphics/ShapedText, juce_graphics/JustifiedText, juce_graphics/AttributedString,
+juce_graphics/TextLayout
 
 ## Invariants
 - A `Typeface` is an immutable shared handle. Equality is identity, never content.
@@ -90,6 +91,10 @@ have no system answer, so tests reach step 3 through `set_script_fallback`.
 - The runs of an `AttributedString` cover its text, differ from their neighbours and end between
   grapheme clusters. Every change of the text goes through `align_runs`, every change of a look
   through `change`: they keep this true.
+- `ShapedParagraph` can hold several fonts (`with_fonts`, crate-private), so that bidi, joining and
+  line breaking see the whole text. Do not lay out runs one by one.
+- `TextLayout` keeps its lines, runs and glyphs in three arrays; the public types are views.
+- Runs in one font are shaped as one and split by colour afterwards.
 
 ## Thread affinity
 Everything is `Send + Sync` and any-thread. A `FontCollection`'s first lookup lists the installed
@@ -153,12 +158,18 @@ Pinned by `*_syrp_choice` tests:
 - every paragraph separator starts a new paragraph for `Direction::Auto`;
 - a range for a font or colour grows to whole grapheme clusters, and what is appended to a cluster
   takes on its look;
-- `AttributedString::set_text` lets the last font and colour go on to the end of a longer text.
+- `AttributedString::set_text` lets the last font and colour go on to the end of a longer text;
+- a change of colour alone moves no glyph, and a ligature has the colour of its first character;
+- a line is as high as the largest ascent and descent of its fonts as given, not of fallback faces;
+  the font of its line break counts only if nothing else is on it. The line gap and the line
+  spacing go between lines, not after the last;
+- `create_with_max_height` keeps whole lines only, but always the first.
 
 ## Known gaps
 - No vertical text, no optical size chosen from the font's size, and no `trak` tracking (Apple's
   system fonts have it). A kerning factor pulls joined letters apart. Shape plans are not cached.
 - Justification widens spaces only: Han and kana text without spaces, and Arabic, are not stretched.
+- `AttributedString` has no language, so fallback for Han text in a `TextLayout` cannot be told one.
 - A line broken at a soft hyphen (`U+00AD`) shows no hyphen.
 - Not covered: named instances, glyph bounds, colour glyph formats and layers (WP-3.1-06),
   hinting (never), WOFF and `.dfont` files.

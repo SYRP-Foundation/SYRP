@@ -28,7 +28,8 @@ use crate::{Direction, Font, ShapedGlyph};
 /// ```
 #[derive(Clone)]
 pub struct ShapedParagraph {
-    pub(crate) font: Font,
+    /// At least one.
+    pub(crate) fonts: Vec<Font>,
     pub(crate) text: Box<str>,
     pub(crate) language: Option<Box<str>>,
     /// In text order, without gaps. Empty when the font has no typeface.
@@ -80,8 +81,21 @@ impl ShapedParagraph {
     /// assert_eq!(text.text(), "Tempo");
     /// ```
     pub fn new(font: &Font, text: &str, direction: Direction, language: Option<&str>) -> Self {
+        let fonts = vec![font.clone()];
+        Self::with_fonts(fonts, &[(text.len(), 0)], text, direction, language)
+    }
+
+    /// Shapes a text in several fonts. `spans` says where each stretch of one font ends, and
+    /// the font's index in `fonts`. They cover the text and end between grapheme clusters.
+    pub(crate) fn with_fonts(
+        fonts: Vec<Font>,
+        spans: &[(usize, usize)],
+        text: &str,
+        direction: Direction,
+        language: Option<&str>,
+    ) -> Self {
         let mut paragraph = ShapedParagraph {
-            font: font.clone(),
+            fonts: Vec::new(),
             text: text.into(),
             language: language.map(Into::into),
             items: Vec::new(),
@@ -92,14 +106,25 @@ impl ShapedParagraph {
         let levels = paragraph.find_levels(direction);
         // Glyphs count their clusters in 32 bits.
         if u32::try_from(text.len()).is_ok() {
-            let mut shaper = Shaper::new(font, text, language);
-            for item in split_by_level(itemise(font, text, None, language, 0), &levels) {
+            let mut items = Vec::new();
+            let mut start = 0;
+            for &(end, font) in spans {
+                for mut item in itemise(&fonts[font], &text[start..end], None, language, 0) {
+                    item.text = start + item.text.start..start + item.text.end;
+                    item.font = font;
+                    items.push(item);
+                }
+                start = end;
+            }
+            let mut shapers = shapers(&fonts, text, language);
+            for item in split_by_level(items, &levels) {
                 let start = paragraph.glyphs.len();
-                shaper.shape(&item, &mut paragraph.glyphs);
+                shapers[item.font].shape(&item, &mut paragraph.glyphs);
                 let glyphs = start..paragraph.glyphs.len();
                 paragraph.items.push(ShapedItem { item, glyphs });
             }
         }
+        paragraph.fonts = fonts;
         paragraph.find_units();
         paragraph
     }
@@ -121,7 +146,7 @@ impl ShapedParagraph {
     /// # }
     /// ```
     pub fn font(&self) -> &Font {
-        &self.font
+        &self.fonts[0]
     }
 
     /// Whether an empty line follows the last unit.
@@ -247,9 +272,19 @@ impl std::fmt::Debug for ShapedParagraph {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ShapedParagraph")
             .field("text", &self.text)
-            .field("font", &self.font)
+            .field("fonts", &self.fonts)
             .finish_non_exhaustive()
     }
+}
+
+/// One shaper for each font.
+pub(crate) fn shapers<'a>(
+    fonts: &'a [Font],
+    text: &'a str,
+    language: Option<&str>,
+) -> Vec<Shaper<'a>> {
+    let shaper = |font| Shaper::new(font, text, language);
+    fonts.iter().map(shaper).collect()
 }
 
 /// Cuts items where the level changes.
@@ -276,7 +311,7 @@ fn split_by_level(items: Vec<Item>, levels: &[(usize, u8)]) -> Vec<Item> {
 }
 
 /// Whether a line ends after `c` in any case.
-fn is_line_break(c: char) -> bool {
+pub(crate) fn is_line_break(c: char) -> bool {
     matches!(c, '\n'..='\r' | '\u{85}' | '\u{2028}' | '\u{2029}')
 }
 

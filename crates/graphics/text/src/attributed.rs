@@ -80,7 +80,8 @@ impl AttributeRun {
     }
 }
 
-/// A text with a font and a colour for each part of it, and the settings to lay it out with.
+/// A text with a font and a colour for each part of it, and the settings to lay it out with
+/// ([`TextLayout`](crate::TextLayout)).
 ///
 /// The [`runs`](Self::runs) always cover the whole text, in order, without gaps or overlaps.
 /// Neighbouring runs differ. A run never ends inside a grapheme cluster (what a reader sees as

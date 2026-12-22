@@ -198,6 +198,8 @@ pub struct ShapedRun {
 /// Neighbouring glyphs of one face and one direction.
 #[derive(Clone, Debug, PartialEq)]
 struct Part {
+    /// Which of the paragraph's fonts it is in.
+    font: usize,
     face: FontMatch,
     rtl: bool,
     text: Range<usize>,
@@ -222,7 +224,8 @@ impl ShapedRun {
         match self.parts.last_mut() {
             // A change of script or of embedding alone is not worth a new run.
             Some(part)
-                if part.face == item.face
+                if part.font == item.font
+                    && part.face == item.face
                     && part.rtl == rtl
                     && (part.text.start == text.end || part.text.end == text.start) =>
             {
@@ -230,6 +233,7 @@ impl ShapedRun {
                 part.text = part.text.start.min(text.start)..part.text.end.max(text.end);
             }
             _ => self.parts.push(Part {
+                font: item.font,
                 face: item.face.clone(),
                 rtl,
                 text,
@@ -301,6 +305,15 @@ pub struct GlyphRun<'a> {
 }
 
 impl<'a> GlyphRun<'a> {
+    /// Which of the paragraph's fonts it is in.
+    pub(crate) fn font(self) -> usize {
+        self.part.font
+    }
+
+    pub(crate) fn face(self) -> &'a FontMatch {
+        &self.part.face
+    }
+
     /// The typeface the glyph numbers belong to.
     /// ```
     /// # fn f(run: syrp_text::GlyphRun<'_>, size: f32) {
@@ -464,6 +477,8 @@ fn shape_run(
 #[derive(Clone)]
 pub(crate) struct Item {
     pub text: Range<usize>,
+    /// Which of the paragraph's fonts it is in.
+    pub font: usize,
     pub face: FontMatch,
     pub script: Option<Script>,
     /// The bidi embedding level: odd for right to left.
@@ -497,6 +512,7 @@ pub(crate) fn itemise(
             if start < end_here {
                 items.push(Item {
                     text: start..end_here,
+                    font: 0,
                     face: face.clone(),
                     script,
                     level,

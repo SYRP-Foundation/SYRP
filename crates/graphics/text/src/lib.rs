@@ -16,7 +16,8 @@
 //! - [`ShapedParagraph`] and [`break_lines`]: text that mixes directions, in lines of a width,
 //!   which [`Line::glyph_offsets`] places left, right, centred or justified;
 //! - [`Font::string_width`]: how wide a text is;
-//! - [`AttributedString`]: a text in several fonts and colours.
+//! - [`AttributedString`]: a text in several fonts and colours, and [`TextLayout`]: its glyphs,
+//!   in lines of a width.
 //!
 //! Tables and outlines are read with `skrifa`, so every renderer that asks a [`Typeface`] for
 //! an outline gets the same path.
@@ -35,6 +36,7 @@ mod error;
 mod fallback;
 mod features;
 mod font;
+mod layout;
 mod lines;
 mod metrics;
 #[cfg(test)]
@@ -53,6 +55,7 @@ pub use error::TextError;
 pub use fallback::FallbackResolver;
 pub use features::FontFeature;
 pub use font::Font;
+pub use layout::{LayoutGlyph, LayoutLine, LayoutRun, TextLayout};
 pub use lines::{Line, break_lines};
 pub use metrics::{TypefaceMetrics, TypefaceMetricsKind};
 pub use options::FontOptions;

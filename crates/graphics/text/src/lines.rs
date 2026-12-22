@@ -6,7 +6,7 @@ use std::ops::Range;
 use syrp_geom::Justification;
 use unicode_bidi::{BidiInfo, Level};
 
-use crate::bidi::{Break, ShapedItem};
+use crate::bidi::{Break, ShapedItem, Unit, shapers};
 use crate::shape::{Item, Shaper};
 use crate::{Direction, ShapedGlyph, ShapedParagraph, ShapedRun};
 
@@ -110,6 +110,14 @@ impl Line {
     #[doc(alias = "JustifiedText")]
     #[doc(alias = "justifyGlyphs")]
     pub fn glyph_offsets(&self, width: f32, justification: Justification) -> Vec<f32> {
+        let pens = self.pens(width, justification);
+        let glyphs = self.shaped.glyphs().iter().zip(pens);
+        glyphs.map(|(glyph, pen)| pen + glyph.offset().x).collect()
+    }
+
+    /// Where the space that each glyph takes starts, and where that of the last one ends, for
+    /// [`glyph_offsets`](Self::glyph_offsets).
+    pub(crate) fn pens(&self, width: f32, justification: Justification) -> Vec<f32> {
         let glyphs = self.shaped.glyphs();
         let rtl = self.shaped.direction() == Direction::RightToLeft;
         let has = |flag| justification.contains(flag);
@@ -154,15 +162,16 @@ impl Line {
         } else {
             start
         };
-        let place = |(index, glyph): (usize, &ShapedGlyph)| {
-            let x = pen + glyph.offset().x;
+        let mut pens = Vec::with_capacity(glyphs.len() + 1);
+        pens.push(pen);
+        for (index, glyph) in glyphs.iter().enumerate() {
             pen += glyph.advance();
             if stretch > 0.0 && is_gap(index) {
                 pen += stretch;
             }
-            x
-        };
-        glyphs.iter().enumerate().map(place).collect()
+            pens.push(pen);
+        }
+        pens
     }
 }
 
@@ -186,13 +195,27 @@ impl Line {
 /// assert_eq!(break_lines(&text, f32::INFINITY).len(), 2);
 /// ```
 pub fn break_lines(paragraph: &ShapedParagraph, max_width: f32) -> Vec<Line> {
+    lines_of(paragraph, max_width, false).collect()
+}
+
+/// The lines of [`break_lines`], made one at a time. With `anywhere`, a line is filled up to the
+/// last character that fits, whatever Unicode's rules say.
+pub(crate) fn lines_of(
+    paragraph: &ShapedParagraph,
+    max_width: f32,
+    anywhere: bool,
+) -> impl Iterator<Item = Line> + '_ {
     // NaN becomes 0 here. The margin is for sums of the same advances in another order.
     let limit = f64::from(max_width.max(0.0)) * (1.0 + 1e-5);
     let mut breaker = Breaker::new(paragraph);
+    breaker.anywhere = anywhere;
     let units = &paragraph.units;
-    let mut lines = Vec::new();
     let mut start = 0;
-    while start < units.len() {
+    let mut empty_line_after = paragraph.ends_with_line_break();
+    std::iter::from_fn(move || {
+        if start == units.len() {
+            return std::mem::take(&mut empty_line_after).then(|| breaker.line(start, start));
+        }
         let mut end = breaker.fill(start, limit);
         let mut line = breaker.line(start, end);
         // Shaping the ends again can have made the line wider.
@@ -200,18 +223,17 @@ pub fn break_lines(paragraph: &ShapedParagraph, max_width: f32) -> Vec<Line> {
             end = breaker.shorter(start, end);
             line = breaker.line(start, end);
         }
-        lines.push(line);
         start = end;
-    }
-    if paragraph.ends_with_line_break() {
-        lines.push(breaker.line(start, start));
-    }
-    lines
+        Some(line)
+    })
 }
 
 struct Breaker<'a> {
     paragraph: &'a ShapedParagraph,
-    shaper: Shaper<'a>,
+    /// One for each font.
+    shapers: Vec<Shaper<'a>>,
+    /// Whether a line may end between any two characters.
+    anywhere: bool,
 }
 
 /// All of a text as one line, whatever line breaks it has.
@@ -221,11 +243,16 @@ pub(crate) fn single_line(paragraph: &ShapedParagraph) -> Line {
 
 impl<'a> Breaker<'a> {
     fn new(paragraph: &'a ShapedParagraph) -> Self {
-        let ShapedParagraph { font, text, .. } = paragraph;
+        let ShapedParagraph { fonts, text, .. } = paragraph;
         Breaker {
-            shaper: Shaper::new(font, text, paragraph.language.as_deref()),
+            shapers: shapers(fonts, text, paragraph.language.as_deref()),
             paragraph,
+            anywhere: false,
         }
+    }
+
+    fn allows(&self, unit: &Unit) -> bool {
+        self.anywhere || unit.before == Break::Allowed
     }
 
     /// The unit that starts the next line, for a line from unit `start`.
@@ -234,10 +261,11 @@ impl<'a> Breaker<'a> {
         let (mut width, mut allowed) = (0.0, None);
         for (index, unit) in units.iter().enumerate().skip(start) {
             if index > start {
-                match unit.before {
-                    Break::Required => return index,
-                    Break::Allowed => allowed = Some(index),
-                    Break::Emergency => {}
+                if unit.before == Break::Required {
+                    return index;
+                }
+                if self.allows(unit) {
+                    allowed = Some(index);
                 }
             }
             width += f64::from(unit.width);
@@ -251,9 +279,7 @@ impl<'a> Breaker<'a> {
     /// The next best end for a line that was to end at unit `end`.
     fn shorter(&self, start: usize, end: usize) -> usize {
         let inside = &self.paragraph.units[start + 1..end];
-        let allowed = inside
-            .iter()
-            .rposition(|unit| unit.before == Break::Allowed);
+        let allowed = inside.iter().rposition(|unit| self.allows(unit));
         allowed.map_or(end - 1, |index| start + 1 + index)
     }
 
@@ -336,7 +362,7 @@ impl<'a> Breaker<'a> {
             return glyphs[a.min(b)..a.max(b)].to_vec();
         }
         let mut glyphs = Vec::new();
-        self.shaper.shape(part, &mut glyphs);
+        self.shapers[part.font].shape(part, &mut glyphs);
         glyphs
     }
 }
