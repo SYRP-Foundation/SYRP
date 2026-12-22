@@ -4,6 +4,8 @@
 use std::ffi::c_void;
 use std::ptr::{self, NonNull};
 
+use objc2_core_foundation::{CFDictionary, CFRetained, CFString};
+
 use super::RATE;
 use objc2_audio_toolbox as at;
 use objc2_core_audio_types as ca;
@@ -130,6 +132,11 @@ fn ok(status: i32) {
 
 /// Encodes `audio` with AudioToolbox and returns the file's bytes.
 pub fn encode(kind: Kind, audio: &[Vec<f32>]) -> Vec<u8> {
+    encode_with(kind, audio, |_| ())
+}
+
+/// As [`encode`], letting `extra` add metadata to the open file before the audio.
+pub fn encode_with(kind: Kind, audio: &[Vec<f32>], extra: impl FnOnce(at::AudioFileID)) -> Vec<u8> {
     let channels = audio.len() as u32;
     let (file_type, mut format) = description(kind, channels);
     let mut client = float(channels, true);
@@ -150,6 +157,7 @@ pub fn encode(kind: Kind, audio: &[Vec<f32>]) -> Vec<u8> {
             at::AudioFileFlags(0),
             NonNull::from(&mut file),
         ));
+        extra(file);
         ok(at::ExtAudioFileWrapAudioFileID(
             file,
             true,
@@ -183,4 +191,84 @@ pub fn encode(kind: Kind, audio: &[Vec<f32>]) -> Vec<u8> {
         ok(at::AudioFileClose(file));
     }
     *bytes
+}
+
+/// Sets an info dictionary, two markers, a looped and a plain region, and a MIDI chunk.
+pub fn add_metadata(file: at::AudioFileID, info: &[(&str, &str)], midi: &[u8]) {
+    let strings = |s: &str| CFString::from_str(s);
+    let keys: Vec<_> = info.iter().map(|(k, _)| strings(k)).collect();
+    let values: Vec<_> = info.iter().map(|(_, v)| strings(v)).collect();
+    let dictionary = CFDictionary::from_slices(
+        &keys.iter().map(|k| &**k).collect::<Vec<&CFString>>(),
+        &values.iter().map(|v| &**v).collect::<Vec<&CFString>>(),
+    );
+    let names = [strings("verse"), strings("chorus"), strings("region")];
+    let marker = |id: i32, frame: f64, name: usize| at::AudioFileMarker {
+        mFramePosition: frame,
+        mName: CFRetained::as_ptr(&names[name]).as_ptr(),
+        mMarkerID: id,
+        mSMPTETime: at::AudioFile_SMPTE_Time {
+            mHours: 0,
+            mMinutes: 0,
+            mSeconds: 0,
+            mFrames: 0,
+            mSubFrameSampleOffset: 0,
+        },
+        mType: at::kAudioFileMarkerType_Generic,
+        mReserved: 0,
+        mChannel: 0,
+    };
+    /// A region with two markers instead of the declared one.
+    #[repr(C)]
+    struct Region(at::AudioFileRegion, at::AudioFileMarker);
+    #[repr(C)]
+    struct List<T, const N: usize>(u32, u32, [T; N]);
+    let region = |id: u32, flags: u32, from: f64, to: f64| {
+        Region(
+            at::AudioFileRegion {
+                mRegionID: id,
+                mName: CFRetained::as_ptr(&names[2]),
+                mFlags: at::AudioFileRegionFlags(flags),
+                mNumberMarkers: 2,
+                mMarkers: [marker(10, from, 2)],
+            },
+            marker(11, to, 2),
+        )
+    };
+    let markers = List(0, 2, [marker(1, 1000.0, 0), marker(2, 2000.0, 1)]);
+    let regions = List(
+        0,
+        2,
+        [region(1, 3, 100.0, 200.0), region(2, 2, 300.0, 400.0)],
+    );
+    set(
+        file,
+        at::kAudioFilePropertyInfoDictionary,
+        &CFRetained::as_ptr(&dictionary),
+    );
+    set(file, at::kAudioFilePropertyMarkerList, &markers);
+    set(file, at::kAudioFilePropertyRegionList, &regions);
+    // SAFETY: an open file and readable bytes.
+    ok(unsafe {
+        at::AudioFileSetUserData(
+            file,
+            u32::from_be_bytes(*b"midi"),
+            0,
+            midi.len() as u32,
+            NonNull::from(midi).cast(),
+        )
+    });
+}
+
+#[track_caller]
+fn set<T>(file: at::AudioFileID, property: u32, value: &T) {
+    // SAFETY: an open file, and `value` is the property's structure, readable for its size.
+    ok(unsafe {
+        at::AudioFileSetProperty(
+            file,
+            property,
+            size_of::<T>() as u32,
+            NonNull::from(value).cast(),
+        )
+    });
 }
