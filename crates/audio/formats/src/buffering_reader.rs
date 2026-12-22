@@ -14,11 +14,11 @@ use crate::FormatsError;
 /// How long the background client sleeps when everything it should hold is loaded. A read
 /// cannot wake it (the thread is only borrowed at construction), so this bounds how late it
 /// notices a jump.
-const IDLE: Duration = Duration::from_millis(5);
+pub(crate) const IDLE: Duration = Duration::from_millis(5);
 
 /// Splits a request to buffer `frames` frames into `(frames per block, blocks)`. One block more
 /// than the request needs is kept, so that many frames fit wherever they start in a block.
-fn block_layout(frames: usize) -> (usize, usize) {
+pub(crate) fn block_layout(frames: usize) -> (usize, usize) {
     let block = (frames / 8).clamp(256, 16_384);
     (block, frames.div_ceil(block) + 1)
 }

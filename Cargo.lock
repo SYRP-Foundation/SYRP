@@ -2159,6 +2159,7 @@ dependencies = [
  "syrp-format-flac",
  "syrp-format-wav",
  "syrp-io",
+ "syrp-rt",
  "syrp-thread",
 ]
 

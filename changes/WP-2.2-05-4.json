@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-05", "kind": "added", "summary": "syrp-formats: BufferingAudioSource streams any positionable source to the audio thread without locks."}
