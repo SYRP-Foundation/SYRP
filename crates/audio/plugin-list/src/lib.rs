@@ -5,9 +5,10 @@
 //! - [`PluginDescription`]: one plugin as a scanner found it, with an identifier string for
 //!   comparisons, a duplicate rule, conversion from the contract's `PluginDescriptor` and an XML form
 //!   ([`PluginDescription::to_xml`]).
+//! - [`KnownPluginList`]: the known plugins and a blacklist, with sorting, a folder tree for
+//!   menus, change callbacks and XML persistence.
 //!
-//! The known-plugin list and the format trait and manager follow in later
-//! increments of WP-2.3-05. Errors are [`PluginListError`], with codes `SYRP-PLUGIN-0100` to
+//! The format trait and manager follow in a later increment of WP-2.3-05. Errors are [`PluginListError`], with codes `SYRP-PLUGIN-0100` to
 //! `0149` (`errors/plugin.toml`).
 //!
 //! ```
@@ -20,8 +21,12 @@
 
 mod description;
 mod error;
+mod list;
+mod tree;
 mod xml;
 
 pub use description::PluginDescription;
 pub use error::PluginListError;
+pub use list::{KnownPluginList, SortMethod};
 pub use syrp_error::Diagnostic;
+pub use tree::PluginTree;
