@@ -1,0 +1,1 @@
+{"wp": "WP-2.1-11", "kind": "added", "summary": "syrp-dsp-filters: FirCoefficients (responses, normalise, group delay) and lane-generic FirFilter (direct form, circular history, live coefficient swaps) (increment 3: B2)."}

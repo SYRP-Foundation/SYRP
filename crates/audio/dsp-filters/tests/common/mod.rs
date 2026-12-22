@@ -5,7 +5,8 @@
 use std::f64::consts::{PI, TAU};
 
 use syrp_audio_api::{AudioBlockMut, ProcessConfig};
-use syrp_dsp_core::{Complex, DspProcessor, DspSample, DspSpec, ProcessContext};
+use syrp_dsp_core::{Complex, DspFloat, DspProcessor, DspSample, DspSpec, ProcessContext};
+use syrp_testkit::NoiseRng;
 
 /// The three sample rates of the `filter` profile (master plan §9.3).
 pub const SAMPLE_RATES: [f64; 3] = [44_100.0, 48_000.0, 96_000.0];
@@ -58,4 +59,36 @@ pub fn run<S: DspSample>(
         ));
         start = end;
     }
+}
+
+/// `len` samples of white noise in `-1..1`.
+pub fn noise<T: DspFloat>(seed: u64, len: usize) -> Vec<T> {
+    let mut rng = NoiseRng::new(seed);
+    (0..len)
+        .map(|_| T::from_f64(rng.next_bipolar(1.0).into()))
+        .collect()
+}
+
+/// B7: `make::<S>()` run over `S::LANES` channels in blocks of `block` must give, bit for bit,
+/// what one scalar filter per channel gives.
+#[track_caller]
+pub fn assert_lanes_match<S, P, Q>(
+    make: impl Fn() -> P,
+    make_scalar: impl Fn() -> Q,
+    seed: u64,
+    block: usize,
+) where
+    S: DspSample<Element: DspFloat>,
+    P: DspProcessor<S>,
+    Q: DspProcessor<S::Element>,
+    S::Element: DspSample<Element = S::Element>,
+{
+    let frames = 300;
+    let mut packed: Vec<S::Element> = noise(seed, S::LANES * frames);
+    let mut scalar = packed.clone();
+    run::<S>(&mut make(), &mut packed, S::LANES, block);
+    for channel in scalar.chunks_mut(frames) {
+        run::<S::Element>(&mut make_scalar(), channel, 1, block);
+    }
+    assert!(packed == scalar, "lanes differ from scalar");
 }

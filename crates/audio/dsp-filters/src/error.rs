@@ -54,6 +54,14 @@ pub enum FilterError {
         /// The samples per channel the filters have.
         max: usize,
     },
+    /// A buffer for taps or filter memory could not be allocated (`SYRP-DSP-0001`).
+    #[non_exhaustive]
+    CannotAllocate {
+        /// What the buffer is for.
+        what: &'static str,
+        /// The number of elements requested.
+        len: usize,
+    },
 }
 
 impl fmt::Display for FilterError {
@@ -80,6 +88,9 @@ impl fmt::Display for FilterError {
                 f,
                 "the coefficients need {size} samples of state per channel, but the running filters reserved {max}"
             ),
+            Self::CannotAllocate { what, len } => {
+                write!(f, "cannot allocate {what} of {len} elements")
+            }
         }
     }
 }
@@ -93,6 +104,7 @@ impl Diagnostic for FilterError {
             Self::InvalidParameter { .. } => ErrorCode::new("SYRP-DSP-0006"),
             Self::InvalidCoefficients { .. } => ErrorCode::new("SYRP-DSP-0007"),
             Self::StateTooLarge { .. } => ErrorCode::new("SYRP-DSP-0008"),
+            Self::CannotAllocate { .. } => ErrorCode::new("SYRP-DSP-0001"),
         }
     }
 }
@@ -104,4 +116,12 @@ pub(crate) fn positive(name: &'static str, value: f64) -> Result<f64, FilterErro
     } else {
         Err(FilterError::InvalidParameter { name, value })
     }
+}
+
+/// An empty vector with room for exactly `len` elements, or `CannotAllocate`.
+pub(crate) fn vec_with_capacity<T>(what: &'static str, len: usize) -> Result<Vec<T>, FilterError> {
+    let mut v = Vec::new();
+    v.try_reserve_exact(len)
+        .map_err(|_| FilterError::CannotAllocate { what, len })?;
+    Ok(v)
 }
