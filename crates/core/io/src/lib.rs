@@ -56,6 +56,7 @@ mod temporary_file;
 mod volume;
 mod zip;
 mod zip_builder;
+mod zip_crc;
 mod zip_extract;
 
 pub use buffered::BufferedInputStream;

@@ -24,6 +24,21 @@ struct Item {
     level: u32,
     name: String,
     time: Time,
+    /// The permission bits of an added file, on Unix.
+    mode: Option<u32>,
+}
+
+/// The permission bits of `file`, where the platform has them.
+#[cfg(unix)]
+fn file_mode(file: &File) -> Result<Option<u32>, IoError> {
+    use std::os::unix::fs::PermissionsExt;
+    let meta = std::fs::metadata(file).map_err(|e| file.at(e))?;
+    Ok(Some(meta.permissions().mode() & 0o777))
+}
+
+#[cfg(not(unix))]
+fn file_mode(_file: &File) -> Result<Option<u32>, IoError> {
+    Ok(None)
 }
 
 /// Counts what passes through to the archive stream.
@@ -114,6 +129,7 @@ fn too_big() -> IoError {
 #[doc(alias = "juce::ZipFile::Builder")]
 pub struct ZipBuilder {
     items: Vec<Item>,
+    omit_permissions: bool,
 }
 
 impl ZipBuilder {
@@ -147,6 +163,18 @@ impl ZipBuilder {
         self.items.is_empty()
     }
 
+    /// Whether [`add_file`](Self::add_file) entries carry the file's Unix permission bits
+    /// (on by default). Turned off, and for stream entries and on other platforms, the archive
+    /// records `0o644`. The setting at the time of writing applies to every entry.
+    ///
+    /// ```
+    /// let mut b = syrp_io::ZipBuilder::new();
+    /// b.store_permissions(false);
+    /// ```
+    pub fn store_permissions(&mut self, store: bool) {
+        self.omit_permissions = !store;
+    }
+
     /// Adds a file, read when the archive is written, under `stored_path` with its current
     /// modification time. Fails now if the file's time cannot be read or the path is not allowed.
     ///
@@ -159,11 +187,13 @@ impl ZipBuilder {
     pub fn add_file(&mut self, file: &File, level: u32, stored_path: &str) -> Result<(), IoError> {
         let name = clean_name(stored_path)?;
         let time = file.last_modification_time()?;
+        let mode = file_mode(file)?;
         self.items.push(Item {
             content: Content::File(file.clone()),
             level,
             name,
             time,
+            mode,
         });
         Ok(())
     }
@@ -192,6 +222,7 @@ impl ZipBuilder {
             level,
             name,
             time,
+            mode: None,
         });
         Ok(())
     }
@@ -218,7 +249,10 @@ impl ZipBuilder {
         let base = out.position();
         let total = self.items.len();
         let mut central = Vec::new();
-        for (i, item) in self.items.into_iter().enumerate() {
+        for (i, mut item) in self.items.into_iter().enumerate() {
+            if self.omit_permissions {
+                item.mode = None;
+            }
             let offset = out.position() - base;
             let record = write_entry(out, item, offset)?;
             central.extend_from_slice(&record);
@@ -253,6 +287,7 @@ fn write_entry(out: &mut dyn OutputStream, item: Item, offset: u64) -> Result<Ve
         level,
         name,
         time,
+        mode,
     } = item;
     let offset32 = u32::try_from(offset).map_err(|_| too_big())?;
     let mut input: Box<dyn InputStream + Send> = match content {
@@ -332,7 +367,7 @@ fn write_entry(out: &mut dyn OutputStream, item: Item, offset: u64) -> Result<Ve
     rec.extend(size.to_le_bytes());
     rec.extend(name_len.to_le_bytes());
     rec.extend([0u8; 8]); // extra, comment, disk, internal attributes
-    rec.extend((0o100_644u32 << 16).to_le_bytes());
+    rec.extend(((0o100_000 | mode.unwrap_or(0o644)) << 16).to_le_bytes());
     rec.extend(offset32.to_le_bytes());
     rec.extend(name.as_bytes());
     Ok(rec)
