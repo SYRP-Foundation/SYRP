@@ -10,10 +10,12 @@ Plugin wrappers, `ParamTree`, `ProcessorGraph` and hosted plugins drive processo
 | `src/runtime.rs`; `tests/runtime.rs` | `ProcessorRuntime`: ownership, lifecycle, parameter access (B1) |
 | `src/layout.rs`; `tests/layout.rs` | Bus layout negotiation, `BusRef` queries (B2) |
 | `src/process.rs`; `tests/process.rs` | `process_f32`, `process_f64`, `EventIo` (B3) |
+| `src/bypass.rs`; `tests/bypass.rs` | `BypassSwitch`, the bypass delay line (B4) |
+| `src/smoothing.rs`; `tests/smoothing.rs` | `ParamSmoothers` (B6) |
 | `src/error.rs`, `errors/processor.toml` | `ProcessorError`, `SYRP-PROCESSOR-0001` onwards |
 
 ## Ledger rows
-juce_audio_processors_headless/AudioProcessor (partly: lifecycle, buses and processing)
+juce_audio_processors_headless/AudioProcessor (partly: lifecycle, buses, processing and bypass)
 
 ## Invariants
 - `register_params` runs once, in the constructor. `ParamLayout` and `Params` never change
@@ -27,6 +29,13 @@ juce_audio_processors_headless/AudioProcessor (partly: lifecycle, buses and proc
   that, each sub-block stores its changes in `Params`, limited to the range, and then runs the
   processor inside `syrp_rt::no_alloc` with denormals flushed.
 - Processors never see a block above the prepared size, nor channels beyond the layout.
+- The bypass delay line is fed on every block, bypassed or not, so bypass can start on any
+  block without a shift in time. It has no memory when the latency is 0 or the processor has a
+  bypass parameter. A latency that grows after `prepare` is limited to the prepared one.
+- With a bypass parameter that parameter is the only bypass state, and `process_bypassed` is
+  never called.
+- `ParamSmoothers` belongs to the processor, not the runtime. A ramp takes its declared time to
+  the nearest sample; the first `update` after `prepare` jumps.
 - Contract errors are wrapped in `ProcessorError::Plugin` and keep their own code.
 - Nothing here names `syrp-ui`; `NodeHandle` and `EditorHost` stay in `syrp-plugin-api`.
 
@@ -34,6 +43,8 @@ juce_audio_processors_headless/AudioProcessor (partly: lifecycle, buses and proc
 Message thread: construction, `prepare`, `release`, layout changes. `ParamHandles` and
 `Params` values: any thread. The runtime is `Send`; `&mut self` keeps `prepare` and
 processing apart. Audio thread, RT-safe: `process_f32`, `process_f64`.
+`set_bypassed` and `BypassSwitch`: any thread, RT-safe.
+`ParamSmoothers`: message thread to build, RT-safe afterwards.
 
 ## Stability
 experimental
@@ -43,7 +54,7 @@ experimental
 cargo syrp test --crate syrp-processors
 cargo syrp wp check WP-2.3-02
 ```
-`tests/process.rs` installs `syrp_rt::GuardedAllocator`: an allocation in a `process` call
+`tests/process.rs`, `tests/bypass.rs` and `tests/smoothing.rs` install `syrp_rt::GuardedAllocator`: an allocation in a `process` call
 aborts the test binary.
 
 ## Open questions (Syrp's choice where JUCE's documentation is silent)
@@ -51,14 +62,20 @@ aborts the test binary.
   stereo (`b2_enable_all_buses_restores_the_last_set_syrp_choice`).
 - `f64` blocks for a single-precision processor are converted, not refused
   (`b3_f64_blocks_are_converted_for_single_precision_processors_syrp_choice`).
+- Bypass switches between two blocks without a fade (`b4_bypass_switches_at_once_syrp_choice`).
+- The runtime delays the matching inputs before `process_bypassed` runs, because it cannot tell
+  whether a processor replaced the contract's default. JUCE leaves this to the processor; one
+  that does it itself calls for `set_delays_bypass(false)`
+  (`b4_processors_can_make_up_for_their_own_latency_syrp_choice`).
 - Splitting a long block needs at most `param_change_capacity()` changes, 1024 events and
   16 KiB of MIDI; more is `SYRP-PROCESSOR-0006`. Loop points and bar lines inside a split block
   are not followed in the play head.
 - The runtime does not compare bus counts itself: `supports_layout` decides.
 
 ## Known gaps
-- To come in WP-2.3-02: bypass (B4; until then only `process` runs), typed parameters and
-  smoothing (B5, B6), state and change notification (B7, B8).
+- To come in WP-2.3-02: typed parameters (B5), state and change notification (B7, B8).
+- Contract: `prepare` does not see the `ParamLayout`, so a processor builds its
+  `ParamSmoothers` in `register_params` and only sets the sample rate in `prepare`.
 - Contract: `PrepareCtx` cannot reserve MIDI capacity, hence the fixed split limits.
 - Contract: `Processor` is not told the agreed layout, only the channel counts in `ProcessIo`.
 - Contract: `BusLayout` cannot say which channels a bus that is off by default would have.

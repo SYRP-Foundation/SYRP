@@ -46,5 +46,5 @@ fix = "Prepare with the largest block size the host really uses, so blocks need 
 code = "SYRP-PROCESSOR-0007"
 title = "Out of memory preparing the processor"
 severity = "error"
-cause = "prepare could not allocate the runtime's audio memory: the conversion buffer or the buffers for splitting blocks. The runtime stays released."
-fix = "Check the block size and the channel counts, and free memory."
+cause = "prepare could not allocate the runtime's audio memory: the bypass delay line, the conversion buffer or the buffers for splitting blocks. The runtime stays released."
+fix = "Check the block size, the channel counts and the latency the processor reports; a corrupt latency_samples value asks for a huge delay line."

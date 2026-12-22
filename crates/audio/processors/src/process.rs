@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
 //! The audio path: checking, splitting and converting blocks, and calling the processor.
 
-use syrp_audio_api::{AudioBlockMut, BusLayout, PlayHeadInfo, ProcessConfig};
+use syrp_audio_api::{AudioBlockMut, BusLayout, PlayHeadInfo, Precision, ProcessConfig};
 use syrp_audio_basics::{AudioBuffer, BufferSample};
 use syrp_midi::{MidiBuffer, MidiData, UmpBuffer};
 use syrp_plugin_api::{
@@ -9,6 +9,7 @@ use syrp_plugin_api::{
 };
 use syrp_simd::DenormalGuard;
 
+use crate::bypass::DelayLine;
 use crate::{ProcessorError, ProcessorRuntime};
 
 /// Events per kind and direction that a block above the prepared size may carry.
@@ -85,11 +86,16 @@ impl<'a> EventIo<'a> {
 /// The two sample types, with what differs between them on the audio path.
 trait Native: BufferSample {
     fn io(audio: AudioBlockMut<'_, Self>, inputs: usize) -> ProcessIo<'_>;
+    fn delay(engine: &mut Lines) -> &mut DelayLine<Self>;
 }
 
 impl Native for f32 {
     fn io(audio: AudioBlockMut<'_, f32>, inputs: usize) -> ProcessIo<'_> {
         ProcessIo::new(audio, inputs)
+    }
+
+    fn delay(lines: &mut Lines) -> &mut DelayLine<f32> {
+        &mut lines.single
     }
 }
 
@@ -97,6 +103,19 @@ impl Native for f64 {
     fn io(audio: AudioBlockMut<'_, f64>, inputs: usize) -> ProcessIo<'_> {
         ProcessIo::new_f64(audio, inputs)
     }
+
+    fn delay(lines: &mut Lines) -> &mut DelayLine<f64> {
+        &mut lines.double
+    }
+}
+
+/// The bypass delay lines; only the one in the processor's precision has any memory.
+#[derive(Debug)]
+struct Lines {
+    single: DelayLine<f32>,
+    double: DelayLine<f64>,
+    /// The longest delay the lines have room for.
+    max_delay: u32,
 }
 
 /// Everything `process` needs besides the processor, allocated in `prepare`.
@@ -106,6 +125,7 @@ pub(crate) struct Engine {
     sample_rate: f64,
     inputs: usize,
     outputs: usize,
+    lines: Lines,
     /// Present when `f64` blocks go through a single-precision processor.
     convert: Option<AudioBuffer<f32>>,
     split: SplitBuffers,
@@ -122,15 +142,23 @@ struct SplitBuffers {
 }
 
 impl Engine {
-    /// `native` is the configuration the processor was prepared with.
+    /// `native` is the configuration the processor was prepared with, `latency` the longest
+    /// delay bypass has to make up for.
     pub(crate) fn new(
         native: &ProcessConfig,
         converts: bool,
         layout: &BusLayout,
+        latency: u32,
         changes: usize,
     ) -> Result<Self, ProcessorError> {
         let (inputs, outputs) = (layout.input_channels(), layout.output_channels());
         let max_block = native.max_block_size();
+        let delay = usize::try_from(latency).map_err(|_| ProcessorError::OutOfMemory)?;
+        let channels = inputs.min(outputs);
+        let (single, double) = match native.precision() {
+            Precision::Double => (0, delay),
+            _ => (delay, 0),
+        };
         let convert = if converts {
             let buffer = AudioBuffer::new(inputs.max(outputs), max_block);
             Some(buffer.map_err(|_| ProcessorError::OutOfMemory)?)
@@ -142,6 +170,11 @@ impl Engine {
             sample_rate: native.sample_rate(),
             inputs,
             outputs,
+            lines: Lines {
+                single: DelayLine::new(channels, single, max_block)?,
+                double: DelayLine::new(channels, double, max_block)?,
+                max_delay: latency,
+            },
             convert,
             split: SplitBuffers {
                 changes: ParamChanges::with_capacity(changes)?,
@@ -239,16 +272,19 @@ fn advance(mut info: PlayHeadInfo, frames: usize, sample_rate: f64) -> PlayHeadI
 /// The processor and what it is called with, whatever the block's sample type.
 struct Call<'r, P: ?Sized> {
     processor: &'r mut P,
+    lines: &'r mut Lines,
     params: &'r Params,
     layout: &'r ParamLayout,
     outputs: usize,
+    /// Whether to run `process_bypassed` in place of `process`.
+    bypassed: bool,
 }
 
 impl<P: Processor + ?Sized> Call<'_, P> {
     /// Runs one block of at most the prepared size.
     fn run<T: Native>(
         &mut self,
-        audio: AudioBlockMut<'_, T>,
+        mut audio: AudioBlockMut<'_, T>,
         inputs: usize,
         events: EventIo<'_>,
         changes: &ParamChanges,
@@ -260,6 +296,11 @@ impl<P: Processor + ?Sized> Call<'_, P> {
                 self.params.set(change.index(), value as f32);
             }
         }
+        // Lossless: at most `max_delay`, which `Engine::new` checked.
+        let delay = self.processor.latency_samples().min(self.lines.max_delay) as usize;
+        let matched = inputs.min(self.outputs);
+        T::delay(self.lines).run(&mut audio, matched, delay, self.bypassed);
+
         let mut io = T::io(audio, inputs).with_param_changes(changes);
         if let Some((input, output)) = events.midi {
             io = io.with_midi(input, output);
@@ -271,7 +312,12 @@ impl<P: Processor + ?Sized> Call<'_, P> {
         if let Some(info) = play_head {
             rt = rt.with_play_head(info);
         }
-        self.processor.process(&mut io, self.params, &mut rt);
+        if self.bypassed {
+            self.processor
+                .process_bypassed(&mut io, self.params, &mut rt);
+        } else {
+            self.processor.process(&mut io, self.params, &mut rt);
+        }
     }
 }
 
@@ -439,9 +485,11 @@ impl<P: Processor + ?Sized> ProcessorRuntime<P> {
         let mut audio = audio.slice_channels_mut(0..engine.inputs.max(engine.outputs));
         let mut call = Call {
             processor: &mut *self.processor,
+            lines: &mut engine.lines,
             params: &self.params,
             layout: &self.param_layout,
             outputs: engine.outputs,
+            bypassed: !self.bypass.has_param() && self.bypass.is_bypassed(),
         };
         // SAFETY: the guard is dropped at the end of this function, on this thread. Nothing in
         // this crate uses a float result as an index or length for an unchecked access. The

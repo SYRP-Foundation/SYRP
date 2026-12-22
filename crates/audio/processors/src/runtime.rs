@@ -9,9 +9,9 @@ use syrp_plugin_api::{
     ParamHandles, ParamLayout, Params, Prepared, Processor, Tail, prepare_processor,
 };
 
-use crate::ProcessorError;
 use crate::layout::LayoutState;
 use crate::process::Engine;
+use crate::{BypassSwitch, ProcessorError};
 
 /// What a successful `prepare` leaves behind until `release`.
 #[derive(Debug)]
@@ -59,6 +59,8 @@ pub struct ProcessorRuntime<P: Processor + ?Sized> {
     pub(crate) param_layout: Arc<ParamLayout>,
     pub(crate) params: Arc<Params>,
     pub(crate) buses: LayoutState,
+    pub(crate) bypass: BypassSwitch,
+    pub(crate) delays_bypass: bool,
     pub(crate) active: Option<Active>,
     pub(crate) processor: Box<P>,
 }
@@ -88,10 +90,13 @@ impl<P: Processor + ?Sized> ProcessorRuntime<P> {
         let mut layout = ParamLayout::new();
         processor.register_params(&mut layout)?;
         let params = Arc::new(Params::new(&layout)?);
+        let bypass = BypassSwitch::new(processor.bypass_param(), &layout, &params);
         Ok(Self {
             param_layout: Arc::new(layout),
             params,
             buses: LayoutState::new(processor.default_layout()),
+            bypass,
+            delays_bypass: true,
             active: None,
             processor,
         })
@@ -108,6 +113,8 @@ impl<P: Processor + ?Sized> ProcessorRuntime<P> {
     /// Fails with whatever [`Processor::prepare`] returns, or with
     /// [`ProcessorError::OutOfMemory`]. After a failure the runtime is released, even if it was
     /// prepared before, because the processor may have changed part of its state.
+    /// That includes running out of memory after the processor itself was prepared: it is then
+    /// not reset, and hears of it only through the next `prepare`.
     /// ```
     /// # use syrp_plugin_api::*; use syrp_audio_api::ProcessConfig; struct P; impl Processor for P { fn prepare(&mut self, _: &ProcessConfig, _: &mut PrepareCtx<'_>) -> Result<(), PluginError> { Ok(()) } fn process(&mut self, _: &mut ProcessIo<'_>, _: &Params, _: &mut RtCtx<'_>) {} }
     /// let mut runtime = syrp_processors::ProcessorRuntime::new(P).unwrap();
@@ -126,11 +133,16 @@ impl<P: Processor + ?Sized> ProcessorRuntime<P> {
             *config
         };
         let prepared = prepare_processor(&mut *self.processor, &native, &self.param_layout)?;
+        let latency = if self.delays_bypass && !self.bypass.has_param() {
+            self.processor.latency_samples()
+        } else {
+            0
+        };
         let changes = prepared.param_change_capacity();
         self.active = Some(Active {
             config: *config,
             prepared,
-            engine: Engine::new(&native, converts, self.layout(), changes)?,
+            engine: Engine::new(&native, converts, self.layout(), latency, changes)?,
         });
         Ok(())
     }
