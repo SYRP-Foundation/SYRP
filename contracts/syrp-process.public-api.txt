@@ -1,0 +1,108 @@
+pub mod syrp_process
+pub use syrp_process::Diagnostic
+pub enum syrp_process::Process
+impl syrp_process::Process
+pub const syrp_process::Process::TERMINATE_EXIT_CODE: u8
+pub fn syrp_process::Process::is_foreground_process() -> bool
+pub fn syrp_process::Process::is_running_under_debugger() -> bool
+pub fn syrp_process::Process::make_foreground_process() -> bool
+pub fn syrp_process::Process::open_document(impl core::convert::AsRef<std::ffi::os_str::OsStr>, &str) -> core::result::Result<(), syrp_process::ProcessError>
+pub fn syrp_process::Process::set_priority(syrp_process::ProcessPriority) -> core::result::Result<(), syrp_process::ProcessError>
+pub fn syrp_process::Process::terminate() -> never
+#[non_exhaustive] pub enum syrp_process::ProcessError
+#[non_exhaustive] pub syrp_process::ProcessError::DocumentNotOpened
+pub syrp_process::ProcessError::DocumentNotOpened::document: alloc::string::String
+pub syrp_process::ProcessError::DocumentNotOpened::message: alloc::string::String
+pub syrp_process::ProcessError::DocumentNotOpened::os_error: core::option::Option<i32>
+#[non_exhaustive] pub syrp_process::ProcessError::KillFailed
+pub syrp_process::ProcessError::KillFailed::message: alloc::string::String
+pub syrp_process::ProcessError::KillFailed::os_error: core::option::Option<i32>
+#[non_exhaustive] pub syrp_process::ProcessError::LibraryNotOpened
+pub syrp_process::ProcessError::LibraryNotOpened::library: alloc::string::String
+pub syrp_process::ProcessError::LibraryNotOpened::message: alloc::string::String
+pub syrp_process::ProcessError::LibraryNotOpened::os_error: core::option::Option<i32>
+#[non_exhaustive] pub syrp_process::ProcessError::LockFailed
+pub syrp_process::ProcessError::LockFailed::message: alloc::string::String
+pub syrp_process::ProcessError::LockFailed::name: alloc::string::String
+pub syrp_process::ProcessError::LockFailed::os_error: core::option::Option<i32>
+#[non_exhaustive] pub syrp_process::ProcessError::LockTimeout
+pub syrp_process::ProcessError::LockTimeout::name: alloc::string::String
+pub syrp_process::ProcessError::NoProgram
+#[non_exhaustive] pub syrp_process::ProcessError::OutputFailed
+pub syrp_process::ProcessError::OutputFailed::message: alloc::string::String
+pub syrp_process::ProcessError::OutputFailed::os_error: core::option::Option<i32>
+#[non_exhaustive] pub syrp_process::ProcessError::PriorityRefused
+pub syrp_process::ProcessError::PriorityRefused::message: alloc::string::String
+pub syrp_process::ProcessError::PriorityRefused::os_error: core::option::Option<i32>
+#[non_exhaustive] pub syrp_process::ProcessError::StartFailed
+pub syrp_process::ProcessError::StartFailed::message: alloc::string::String
+pub syrp_process::ProcessError::StartFailed::os_error: core::option::Option<i32>
+pub syrp_process::ProcessError::StartFailed::program: alloc::string::String
+#[non_exhaustive] pub syrp_process::ProcessError::SymbolNotFound
+pub syrp_process::ProcessError::SymbolNotFound::message: alloc::string::String
+pub syrp_process::ProcessError::SymbolNotFound::os_error: core::option::Option<i32>
+pub syrp_process::ProcessError::SymbolNotFound::symbol: alloc::string::String
+#[non_exhaustive] pub syrp_process::ProcessError::Unsupported
+pub syrp_process::ProcessError::Unsupported::operation: &'static str
+#[non_exhaustive] pub syrp_process::ProcessError::UnterminatedQuote
+pub syrp_process::ProcessError::UnterminatedQuote::position: usize
+impl syrp_process::ProcessError
+pub fn syrp_process::ProcessError::os_error(&self) -> core::option::Option<i32>
+impl core::error::Error for syrp_process::ProcessError
+impl core::fmt::Display for syrp_process::ProcessError
+pub fn syrp_process::ProcessError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_process::ProcessError
+pub fn syrp_process::ProcessError::code(&self) -> syrp_error::ErrorCode
+pub fn syrp_process::ProcessError::hint(&self) -> core::option::Option<alloc::borrow::Cow<'static, str>>
+#[non_exhaustive] pub enum syrp_process::ProcessPriority
+pub syrp_process::ProcessPriority::High
+pub syrp_process::ProcessPriority::Low
+pub syrp_process::ProcessPriority::Normal
+pub syrp_process::ProcessPriority::Realtime
+pub struct syrp_process::ChildProcess
+impl syrp_process::ChildProcess
+pub fn syrp_process::ChildProcess::exit_code(&self) -> core::option::Option<u32>
+pub fn syrp_process::ChildProcess::is_running(&self) -> bool
+pub fn syrp_process::ChildProcess::kill(&self) -> core::result::Result<(), syrp_process::ProcessError>
+pub fn syrp_process::ChildProcess::read_all_process_output(&self) -> core::result::Result<alloc::string::String, syrp_process::ProcessError>
+pub fn syrp_process::ChildProcess::read_process_output(&self, &mut [u8]) -> core::result::Result<usize, syrp_process::ProcessError>
+pub fn syrp_process::ChildProcess::start(&[impl core::convert::AsRef<std::ffi::os_str::OsStr>], syrp_process::Streams) -> core::result::Result<Self, syrp_process::ProcessError>
+pub fn syrp_process::ChildProcess::start_command_line(&str, syrp_process::Streams) -> core::result::Result<Self, syrp_process::ProcessError>
+pub fn syrp_process::ChildProcess::wait_for_process_to_finish(&self, core::option::Option<core::time::Duration>) -> bool
+impl core::fmt::Debug for syrp_process::ChildProcess
+pub fn syrp_process::ChildProcess::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::ops::drop::Drop for syrp_process::ChildProcess
+pub fn syrp_process::ChildProcess::drop(&mut self)
+pub struct syrp_process::DynamicLibrary
+impl syrp_process::DynamicLibrary
+pub fn syrp_process::DynamicLibrary::native_handle(&self) -> *mut core::ffi::c_void
+pub fn syrp_process::DynamicLibrary::open(impl core::convert::AsRef<std::ffi::os_str::OsStr>) -> core::result::Result<Self, syrp_process::ProcessError>
+pub unsafe fn syrp_process::DynamicLibrary::symbol<T: core::marker::Copy>(&self, &str) -> core::result::Result<syrp_process::Symbol<'_, T>, syrp_process::ProcessError>
+impl core::fmt::Debug for syrp_process::DynamicLibrary
+pub fn syrp_process::DynamicLibrary::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for syrp_process::DynamicLibrary
+impl core::marker::Sync for syrp_process::DynamicLibrary
+impl core::ops::drop::Drop for syrp_process::DynamicLibrary
+pub fn syrp_process::DynamicLibrary::drop(&mut self)
+pub struct syrp_process::InterProcessLock
+impl syrp_process::InterProcessLock
+pub fn syrp_process::InterProcessLock::lock(&self, core::option::Option<core::time::Duration>) -> core::result::Result<syrp_process::InterProcessLockGuard<'_>, syrp_process::ProcessError>
+pub fn syrp_process::InterProcessLock::name(&self) -> &str
+pub fn syrp_process::InterProcessLock::new(impl core::convert::Into<alloc::string::String>) -> Self
+impl core::fmt::Debug for syrp_process::InterProcessLock
+pub fn syrp_process::InterProcessLock::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct syrp_process::InterProcessLockGuard<'a>
+impl core::ops::drop::Drop for syrp_process::InterProcessLockGuard<'_>
+pub fn syrp_process::InterProcessLockGuard<'_>::drop(&mut self)
+pub struct syrp_process::Streams
+pub syrp_process::Streams::stderr: bool
+pub syrp_process::Streams::stdout: bool
+impl syrp_process::Streams
+pub const syrp_process::Streams::BOTH: Self
+pub const syrp_process::Streams::NONE: Self
+impl core::default::Default for syrp_process::Streams
+pub fn syrp_process::Streams::default() -> Self
+pub struct syrp_process::Symbol<'lib, T>
+impl<T> core::ops::deref::Deref for syrp_process::Symbol<'_, T>
+pub type syrp_process::Symbol<'_, T>::Target = T
+pub fn syrp_process::Symbol<'_, T>::deref(&self) -> &T
