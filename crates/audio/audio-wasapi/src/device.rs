@@ -9,7 +9,8 @@ use syrp_device_api::{
 };
 
 use crate::caps::Capabilities;
-use crate::endpoint::{Backend, Endpoint, Flow};
+use crate::endpoint::{Backend, Endpoint, Flow, Streaming};
+use crate::session::{Plan, Session};
 use crate::{WasapiError, WasapiErrorKind, WasapiMode};
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -56,14 +57,17 @@ impl<B: Backend> DeviceType<B> {
             Ok((endpoint.info()?, Capabilities::query(&endpoint, mode)?))
         })?;
         Ok(Device {
-            _backend: Arc::clone(&self.backend),
+            backend: Arc::clone(&self.backend),
+            mode,
             info,
             caps,
+            session: None,
+            lost: false,
         })
     }
 }
 
-impl<B: Backend> AudioDeviceType for DeviceType<B> {
+impl<B: Backend<Endpoint: Streaming>> AudioDeviceType for DeviceType<B> {
     fn name(&self) -> &str {
         self.mode.type_name()
     }
@@ -87,18 +91,27 @@ impl<B: Backend> AudioDeviceType for DeviceType<B> {
 
 /// One render or capture endpoint in one mode.
 pub(crate) struct Device<B> {
-    _backend: Arc<B>,
+    backend: Arc<B>,
+    mode: WasapiMode,
     info: DeviceInfo,
     caps: Capabilities,
+    session: Option<Session>,
+    /// A session was lost. The device stays unusable, because what it offers may have changed.
+    lost: bool,
 }
 
-impl<B: Backend> Device<B> {
+impl<B: Backend<Endpoint: Streaming>> Device<B> {
     fn channels(&self, flow: Flow) -> u32 {
         if self.caps.flow == flow {
             u32::from(self.caps.mix.channels).min(ChannelMask::MAX_CHANNELS)
         } else {
             0
         }
+    }
+
+    fn latency(&self, flow: Flow) -> u32 {
+        let open = self.session.as_ref().filter(|_| self.caps.flow == flow);
+        open.map_or(0, Session::latency)
     }
 
     /// Whether `setup` asks only for what the endpoint offers.
@@ -121,13 +134,63 @@ impl<B: Backend> Device<B> {
     }
 
     pub(crate) fn try_open(&mut self, setup: &AudioDeviceSetup) -> Result<(), WasapiError> {
+        self.close();
+        if self.lost {
+            return Err(WasapiError::new(WasapiErrorKind::Invalidated, "open"));
+        }
+        if self.caps.rates.is_empty() {
+            self.reread_exclusive()?;
+        }
         self.check(setup)?;
-        // Streams are B3, the next increment of WP-2.2-08.
-        let kind = WasapiErrorKind::Contract(DeviceError::UnsupportedSetup);
-        Err(WasapiError::new(
-            kind,
-            "open (streams are not implemented yet)",
-        ))
+        let plan = Plan {
+            id: self.info.id().clone(),
+            mode: self.mode,
+            caps: self.caps.clone(),
+            setup: *setup,
+        };
+        let session = Session::open(Arc::clone(&self.backend), plan).map_err(gone)?;
+        self.session = Some(session);
+        Ok(())
+    }
+
+    /// Exclusive mode was unavailable when the device was created. Tries again, and reports
+    /// why if it still is.
+    fn reread_exclusive(&mut self) -> Result<(), WasapiError> {
+        let (id, mode) = (self.info.id(), self.mode);
+        let caps = self.backend.run(|b| {
+            let endpoint = b.endpoint(id)?;
+            let caps = Capabilities::query(&endpoint, mode)?;
+            if caps.rates.is_empty() {
+                endpoint.accepts_exclusive(&caps.mix)?;
+            }
+            Ok(caps)
+        });
+        self.caps = caps.map_err(gone)?;
+        Ok(())
+    }
+
+    pub(crate) fn try_start(
+        &mut self,
+        callback: Box<dyn AudioCallback>,
+    ) -> Result<(), WasapiError> {
+        if self.lost {
+            return Err(WasapiError::new(WasapiErrorKind::Invalidated, "start"));
+        }
+        let kind = WasapiErrorKind::Contract(DeviceError::NotOpen);
+        let session = self.session.as_mut();
+        session
+            .ok_or(WasapiError::new(kind, "start"))?
+            .start(callback)
+    }
+}
+
+/// An endpoint that was there when the device was created and is not now was disconnected.
+fn gone(e: WasapiError) -> WasapiError {
+    match e.kind() {
+        WasapiErrorKind::Contract(DeviceError::NotFound) => {
+            WasapiError::new(WasapiErrorKind::Invalidated, e.operation())
+        }
+        _ => e,
     }
 }
 
@@ -135,7 +198,7 @@ fn channel_names(prefix: &str, count: u32) -> Vec<String> {
     (1..=count).map(|c| format!("{prefix} {c}")).collect()
 }
 
-impl<B: Backend> AudioDevice for Device<B> {
+impl<B: Backend<Endpoint: Streaming>> AudioDevice for Device<B> {
     fn info(&self) -> &DeviceInfo {
         &self.info
     }
@@ -160,33 +223,37 @@ impl<B: Backend> AudioDevice for Device<B> {
         Ok(self.try_open(setup)?)
     }
 
-    fn close(&mut self) {}
-
-    fn current_setup(&self) -> Option<AudioDeviceSetup> {
-        None
+    fn close(&mut self) {
+        if let Some(session) = self.session.take() {
+            self.lost |= session.is_lost();
+        }
     }
 
-    fn start(&mut self, _callback: Box<dyn AudioCallback>) -> Result<(), DeviceError> {
-        Err(DeviceError::NotOpen)
+    fn current_setup(&self) -> Option<AudioDeviceSetup> {
+        self.session.as_ref().map(Session::setup)
+    }
+
+    fn start(&mut self, callback: Box<dyn AudioCallback>) -> Result<(), DeviceError> {
+        Ok(self.try_start(callback)?)
     }
 
     fn stop(&mut self) -> Option<Box<dyn AudioCallback>> {
-        None
+        self.session.as_mut()?.stop()
     }
 
     fn is_running(&self) -> bool {
-        false
+        self.session.as_ref().is_some_and(Session::is_running)
     }
 
     fn input_latency(&self) -> u32 {
-        0
+        self.latency(Flow::Capture)
     }
 
     fn output_latency(&self) -> u32 {
-        0
+        self.latency(Flow::Render)
     }
 
     fn xrun_count(&self) -> Option<u64> {
-        Some(0)
+        Some(self.session.as_ref().map_or(0, Session::xruns))
     }
 }

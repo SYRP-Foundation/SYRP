@@ -150,8 +150,8 @@ impl WasapiDevice {
     /// [`AudioDevice::open`] with the backend's own error.
     ///
     /// # Errors
-    /// `SYRP-DEVICE-0002` for a setup the device does not offer. Until the next increment of
-    /// WP-2.2-08 adds streams, every setup is refused with that code.
+    /// `SYRP-DEVICE-0002` for a setup the device does not offer, `SYRP-DEVICE-0204` if the
+    /// endpoint is gone or was lost while running, otherwise the Windows call that failed.
     /// ```
     /// # use syrp_audio_wasapi::{WasapiDeviceType, WasapiMode};
     /// # use syrp_device_api::AudioDeviceSetup;
@@ -164,6 +164,27 @@ impl WasapiDevice {
     /// ```
     pub fn try_open(&mut self, setup: &AudioDeviceSetup) -> Result<(), WasapiError> {
         self.inner.try_open(setup)
+    }
+
+    /// [`AudioDevice::start`] with the backend's own error.
+    ///
+    /// # Errors
+    /// `SYRP-DEVICE-0003` to `0005` as the contract says, otherwise the Windows call that
+    /// failed.
+    /// ```
+    /// # use syrp_audio_wasapi::{WasapiDeviceType, WasapiMode};
+    /// # use syrp_audio_api::{AudioBlock, AudioBlockMut};
+    /// # use syrp_device_api::DeviceRtCtx;
+    /// let ty = WasapiDeviceType::new(WasapiMode::Shared);
+    /// if let Ok(Some(id)) = ty.try_default_device() {
+    ///     let mut device = ty.create_device(&id)?;
+    ///     let silence = |_: AudioBlock<'_, f32>, _: AudioBlockMut<'_, f32>, _: &mut DeviceRtCtx<'_>| {};
+    ///     assert!(device.try_start(Box::new(silence)).is_err()); // not open
+    /// }
+    /// # Ok::<(), syrp_audio_wasapi::WasapiError>(())
+    /// ```
+    pub fn try_start(&mut self, callback: Box<dyn AudioCallback>) -> Result<(), WasapiError> {
+        self.inner.try_start(callback)
     }
 }
 

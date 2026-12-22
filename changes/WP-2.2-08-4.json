@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-08", "kind": "added", "summary": "syrp-audio-wasapi increment 4: devices open and run in shared, exclusive and shared low-latency mode, on an audio thread registered with MMCSS that owns the event-driven WASAPI stream."}

@@ -101,7 +101,7 @@ fn b1_the_mock_scripts_a_whole_system() {
     let backend = MockBackend {
         endpoints: vec![MockEndpoint::new("mic", Flow::Capture)],
         default_render: None,
-        broken: None,
+        ..MockBackend::default()
     };
     let (found, flow, default) = backend
         .run(|b| {

@@ -13,7 +13,7 @@ juce_audio_devices/AudioIODeviceType, juce_audio_devices/AudioIODevice
 ## Invariants
 - Device logic is written against the private seam in `src/endpoint.rs` (`Backend`,
   `Endpoint`), never against Windows. `src/mock.rs` implements it for tests on every OS.
-- `Backend::run` is the only place seam methods may be called from; the mock asserts it.
+- Seam methods are called on attached threads only (`Backend::attach`); the mock asserts it.
 - Every buffer size a device lists is valid at every rate it lists: the contract's
   `available_buffer_sizes` cannot name a rate.
 - `WasapiError` keeps the `HRESULT` (codes `SYRP-DEVICE-0200` to `0206`, block 0200 to 0299).
@@ -25,16 +25,20 @@ juce_audio_devices/AudioIODeviceType, juce_audio_devices/AudioIODevice
 - Xruns: a render event more than 1.75 periods after the last one (Syrp's threshold), or a
   capture packet flagged as discontinuous, except the first of a stream. Lost frames still
   advance the sample position.
-- Rates and sizes are read once, when a device is created (`src/caps.rs`).
+- Rates and sizes are read once, when a device is created (`src/caps.rs`). A device whose
+  stream was lost while running therefore stays `Disconnected`; create a new one.
 
 - COM objects never leave the thread that made them (`src/com.rs`). Every `unsafe` block has a
   `// SAFETY:` comment.
 
 ## Thread affinity
-Any thread but the audio thread. Queries block the caller while they run.
-COM is initialised (multithreaded apartment) on one kind of thread only: `syrp-wasapi-query`,
-a short-lived thread `ComBackend::run` starts for each group of queries. A caller's thread and
-its apartment are never touched.
+Any thread but the audio thread. Queries, `open`, `start` and `stop` block the caller.
+COM is initialised (multithreaded apartment) only on two kinds of thread the crate starts:
+`syrp-wasapi-query`, a short-lived one per group of queries (`Backend::run`), and
+`syrp-wasapi-audio`, one per open device (`src/session.rs`). A caller's thread and its apartment
+are never touched. The audio thread is registered with MMCSS ("Pro Audio") through
+`syrp-thread` when the device opens. It owns the stream from open to close and waits on a
+channel while no callback runs. `about_to_start` and `stopped` run on the caller's thread.
 
 ## Dependencies
 `windows` 0.62.2 (MIT OR Apache-2.0, Windows only; `syrp-io` uses the same version). The
@@ -60,7 +64,12 @@ Syrp's choices, each pinned by a `..._syrp_choice` test:
   every multiple of 32 frames between the shortest and the longest.
 
 ## Known gaps
-- Streams follow (WP-2.2-08): until then `open` refuses every setup with `SYRP-DEVICE-0002`, and
-  the change notifier is stored but never told anything.
+- Follow in WP-2.2-08: duplex devices, change notifications (the notifier is stored but never
+  told anything), calling `stopped` as soon as a running device is lost (now at `stop`), and
+  the device-lab tests.
+- Low-latency mode at a rate other than the mix rate runs at the engine's default period:
+  Microsoft documents only the event flag for `IAudioClient3` streams, not rate conversion.
+- `available_buffer_sizes` cannot say which sizes fit which rate, so an exclusive stream may
+  run a larger buffer than asked for. `current_setup` has the size in use.
 - Contract gap: `DeviceError` has no variant for a device in use, a refused format or a stopped
   audio service. Trait methods return the nearest variant; inherent methods the `WasapiError`.

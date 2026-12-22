@@ -4,8 +4,8 @@
 
 use syrp_device_api::{DeviceId, DeviceInfo};
 
-use crate::WasapiError;
 use crate::format::WireFormat;
+use crate::{WasapiError, WasapiErrorKind};
 
 /// Which way audio flows through an endpoint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -32,16 +32,35 @@ pub(crate) struct EnginePeriods {
 
 /// The system's audio endpoints.
 ///
-/// Every method but `run` must be called from inside a `run` closure: Windows needs a thread
-/// that has joined a COM apartment.
+/// Every method but `run` must be called on an attached thread, which for Windows is one that
+/// has joined a COM apartment.
 pub(crate) trait Backend: Send + Sync + 'static {
     type Endpoint: Endpoint;
 
-    /// Runs `f` where the other methods, and those of the endpoints, may be called.
+    /// Keeps a thread ready for endpoint calls until dropped.
+    type Attachment;
+
+    /// Readies the current thread. Only for threads this crate started.
+    fn attach(&self) -> Result<Self::Attachment, WasapiError>;
+
+    /// Runs `f` on a short-lived attached thread, so that the caller's thread is left alone.
     fn run<R: Send>(
         &self,
         f: impl FnOnce(&Self) -> Result<R, WasapiError> + Send,
-    ) -> Result<R, WasapiError>;
+    ) -> Result<R, WasapiError> {
+        std::thread::scope(|scope| {
+            let worker = std::thread::Builder::new()
+                .name("syrp-wasapi-query".into())
+                .spawn_scoped(scope, || {
+                    let _attachment = self.attach()?;
+                    f(self)
+                })
+                .map_err(|_| WasapiError::new(WasapiErrorKind::ThreadFailed, "query"))?;
+            worker
+                .join()
+                .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+        })
+    }
 
     /// The active endpoints that flow `flow`.
     fn list(&self, flow: Flow) -> Result<Vec<DeviceInfo>, WasapiError>;

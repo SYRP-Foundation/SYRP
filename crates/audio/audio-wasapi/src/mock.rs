@@ -2,7 +2,7 @@
 //! A scripted backend for tests on every OS.
 
 use std::cell::Cell;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -96,10 +96,12 @@ impl Streaming for MockEndpoint {
     type Stream = MockStream;
 
     fn open(&self, format: &WireFormat, sharing: Sharing) -> Result<MockStream, WasapiError> {
+        self.log.opened.lock().unwrap().push((*format, sharing));
         let capacity = match sharing {
             Sharing::Engine { buffer } => buffer,
             Sharing::LowLatency { period } => period * 2,
-            Sharing::Exclusive { period } => period,
+            // Some hardware wants whole 128-byte units: 32 frames of 16-bit stereo.
+            Sharing::Exclusive { period } => period.next_multiple_of(32),
         };
         Ok(MockStream::new(
             *format,
@@ -111,21 +113,31 @@ impl Streaming for MockEndpoint {
 }
 
 thread_local! {
-    static INSIDE_RUN: Cell<bool> = const { Cell::new(false) };
+    static ATTACHED: Cell<bool> = const { Cell::new(false) };
 }
 
-/// Scripted endpoints. Checks that the device logic makes its calls inside `run`.
+pub(crate) struct Attached;
+
+impl Drop for Attached {
+    fn drop(&mut self) {
+        ATTACHED.set(false);
+    }
+}
+
+/// Scripted endpoints. Checks that the device logic makes its calls on attached threads.
 #[derive(Default)]
 pub(crate) struct MockBackend {
     pub(crate) endpoints: Vec<MockEndpoint>,
     pub(crate) default_render: Option<&'static str>,
     /// When set, every call fails with this `HRESULT`.
     pub(crate) broken: Option<u32>,
+    /// Set to unplug every endpoint.
+    pub(crate) unplugged: Arc<AtomicBool>,
 }
 
 impl MockBackend {
     fn check(&self) -> Result<(), WasapiError> {
-        assert!(INSIDE_RUN.get(), "called outside Backend::run");
+        assert!(ATTACHED.get(), "called on a thread that is not attached");
         match self.broken {
             Some(hr) => Err(WasapiError::from_hresult("mock", hr as i32)),
             None => Ok(()),
@@ -136,14 +148,11 @@ impl MockBackend {
 impl Backend for MockBackend {
     type Endpoint = MockEndpoint;
 
-    fn run<R: Send>(
-        &self,
-        f: impl FnOnce(&Self) -> Result<R, WasapiError> + Send,
-    ) -> Result<R, WasapiError> {
-        INSIDE_RUN.set(true);
-        let result = f(self);
-        INSIDE_RUN.set(false);
-        result
+    type Attachment = Attached;
+
+    fn attach(&self) -> Result<Attached, WasapiError> {
+        ATTACHED.set(true);
+        Ok(Attached)
     }
 
     fn list(&self, flow: Flow) -> Result<Vec<DeviceInfo>, WasapiError> {
@@ -159,7 +168,8 @@ impl Backend for MockBackend {
 
     fn endpoint(&self, id: &DeviceId) -> Result<MockEndpoint, WasapiError> {
         self.check()?;
-        let found = self.endpoints.iter().find(|e| e.id == id.as_str());
+        let here = !self.unplugged.load(Ordering::Relaxed);
+        let found = self.endpoints.iter().find(|e| here && e.id == id.as_str());
         let kind = WasapiErrorKind::Contract(DeviceError::NotFound);
         found.cloned().ok_or(WasapiError::new(kind, "mock"))
     }
@@ -195,6 +205,8 @@ pub(crate) struct Script {
 /// What a stream did, for tests to read.
 #[derive(Debug, Default)]
 pub(crate) struct Log {
+    /// The streams opened, in order.
+    pub(crate) opened: Mutex<Vec<(WireFormat, Sharing)>>,
     /// The bytes written, up to the capacity a test reserves.
     pub(crate) written: Mutex<Vec<u8>>,
     /// Frames the endpoint wanted and did not find.

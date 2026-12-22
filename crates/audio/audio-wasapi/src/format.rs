@@ -87,6 +87,13 @@ pub(crate) fn hns_to_frames(hns: i64, rate: u32) -> u32 {
     u32::try_from(frames / HNS_PER_SECOND).unwrap_or(u32::MAX)
 }
 
+/// Like [`hns_to_frames`], but a started frame counts.
+pub(crate) fn hns_to_frames_up(hns: i64, rate: u32) -> u32 {
+    let hns = u64::try_from(hns).unwrap_or(0);
+    let frames = hns.saturating_mul(u64::from(rate)).div_ceil(HNS_PER_SECOND);
+    u32::try_from(frames).unwrap_or(u32::MAX)
+}
+
 /// The length of `frames` frames in 100 ns units, rounded to the nearest one.
 pub(crate) fn frames_to_hns(frames: u32, rate: u32) -> u64 {
     let rate = u64::from(rate.max(1));

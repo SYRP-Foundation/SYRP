@@ -20,7 +20,7 @@ fn device_type(mode: WasapiMode) -> DeviceType<MockBackend> {
             MockEndpoint::new("speakers", Flow::Render),
         ],
         default_render: Some("speakers"),
-        broken: None,
+        ..MockBackend::default()
     };
     DeviceType::new(backend, mode)
 }

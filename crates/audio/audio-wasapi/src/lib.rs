@@ -7,21 +7,26 @@
 //! compiled there, so its tests run on every OS against a mock endpoint.
 //!
 //! # Threads and COM
-//! COM is never initialised on a caller's thread. Every endpoint query runs on a short-lived
-//! thread of this crate that joins the multithreaded apartment first and leaves it last, so
-//! the types work from any thread, including one that lives in a single-threaded apartment.
+//! COM is never initialised on a caller's thread, so the types work from any thread, including
+//! one that lives in a single-threaded apartment. Two kinds of thread, both started here, join
+//! the multithreaded apartment first and leave it last:
+//! - `syrp-wasapi-query`, a short-lived one for each group of endpoint queries;
+//! - `syrp-wasapi-audio`, one per open device, registered with MMCSS as "Pro Audio". It opens
+//!   the stream, calls the callback between start and stop, and closes the stream.
 //!
 //! ```
 //! use syrp_audio_wasapi::WasapiMode;
 //! assert_eq!(WasapiMode::Exclusive.type_name(), "WASAPI exclusive");
 //! ```
 
-// The processing loop is used by the next increment of WP-2.2-08, which opens streams.
-#![allow(dead_code)]
+// Only the Windows backend uses all of the device logic; elsewhere it is there for its tests.
+#![cfg_attr(not(windows), allow(dead_code))]
 
 mod caps;
 #[cfg(windows)]
 mod com;
+#[cfg(windows)]
+mod com_stream;
 mod convert;
 mod device;
 #[cfg(test)]
@@ -36,6 +41,9 @@ mod format;
 mod mock;
 #[cfg(windows)]
 mod public;
+mod session;
+#[cfg(test)]
+mod session_tests;
 #[cfg(test)]
 mod tests;
 

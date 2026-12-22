@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
 //! The Windows implementation of the endpoint seam: MMDevice and WASAPI through COM.
 //!
-//! COM objects never leave the thread that made them. `ComBackend::run` gives each group of
-//! calls its own thread in the multithreaded apartment, so a caller's apartment is neither
-//! needed nor changed.
+//! COM objects never leave the thread that made them, and only threads this crate started join
+//! the multithreaded apartment, so a caller's apartment is neither needed nor changed.
 
 use std::marker::PhantomData;
 
@@ -29,7 +28,7 @@ use crate::format::{Encoding, WireFormat};
 use crate::{WasapiError, WasapiErrorKind};
 
 /// Names the failed call in an error made from a `windows` one.
-fn failed(operation: &'static str) -> impl Fn(windows::core::Error) -> WasapiError {
+pub(crate) fn failed(operation: &'static str) -> impl Fn(windows::core::Error) -> WasapiError {
     move |e| WasapiError::from_hresult(operation, e.code().0)
 }
 
@@ -39,12 +38,12 @@ fn not_found(operation: &'static str) -> WasapiError {
 
 /// Keeps the current thread in the multithreaded apartment. Not `Send`: the thread that joined
 /// has to be the one that leaves.
-struct Apartment(PhantomData<*const ()>);
+pub(crate) struct Apartment(PhantomData<*const ()>);
 
 impl Apartment {
     fn join() -> Result<Self, WasapiError> {
-        // SAFETY: the reserved argument is absent, as documented. `run` calls this on a thread
-        // it has just started, and a success is balanced by CoUninitialize in `drop`.
+        // SAFETY: the reserved argument is absent, as documented. Only threads this
+        // crate started call this, and a success is balanced by CoUninitialize in `drop`.
         let hr = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
         hr.ok().map_err(failed("CoInitializeEx"))?;
         Ok(Apartment(PhantomData))
@@ -54,14 +53,14 @@ impl Apartment {
 impl Drop for Apartment {
     fn drop(&mut self) {
         // SAFETY: balances the successful CoInitializeEx of `join` on this same thread (the
-        // type is not Send), after every COM object of the `run` closure was released.
+        // type is not Send), after every COM object made on it was released.
         unsafe { CoUninitialize() };
     }
 }
 
 fn enumerator() -> Result<IMMDeviceEnumerator, WasapiError> {
     // SAFETY: the class id is the documented one for the requested interface, there is no
-    // outer object, and callers are inside `run`, so COM is initialised on this thread.
+    // outer object, and callers are on an attached thread, so COM is initialised.
     unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) }
         .map_err(failed("CoCreateInstance(MMDeviceEnumerator)"))
 }
@@ -144,7 +143,7 @@ unsafe fn read_format(format: *const WAVEFORMATEX) -> Option<WireFormat> {
     })
 }
 
-fn write_format(f: &WireFormat) -> WAVEFORMATEXTENSIBLE {
+pub(crate) fn write_format(f: &WireFormat) -> WAVEFORMATEXTENSIBLE {
     let bytes = f.encoding.bytes();
     let align = f.channels.saturating_mul(bytes);
     WAVEFORMATEXTENSIBLE {
@@ -181,22 +180,10 @@ pub(crate) struct ComBackend;
 impl Backend for ComBackend {
     type Endpoint = ComEndpoint;
 
-    fn run<R: Send>(
-        &self,
-        f: impl FnOnce(&Self) -> Result<R, WasapiError> + Send,
-    ) -> Result<R, WasapiError> {
-        std::thread::scope(|scope| {
-            let worker = std::thread::Builder::new()
-                .name("syrp-wasapi-query".into())
-                .spawn_scoped(scope, || {
-                    let _apartment = Apartment::join()?;
-                    f(self)
-                })
-                .map_err(|_| WasapiError::new(WasapiErrorKind::ThreadFailed, "query"))?;
-            worker
-                .join()
-                .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
-        })
+    type Attachment = Apartment;
+
+    fn attach(&self) -> Result<Apartment, WasapiError> {
+        Apartment::join()
     }
 
     fn list(&self, flow: Flow) -> Result<Vec<DeviceInfo>, WasapiError> {
@@ -250,7 +237,7 @@ impl Backend for ComBackend {
 
 /// One active endpoint, with a client that is never initialised and only answers queries.
 pub(crate) struct ComEndpoint {
-    device: IMMDevice,
+    pub(crate) device: IMMDevice,
     client: IAudioClient,
 }
 
