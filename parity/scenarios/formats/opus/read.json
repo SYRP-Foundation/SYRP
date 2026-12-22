@@ -1,0 +1,18 @@
+{
+  "id": "formats/opus/read",
+  "title": "Opus files written by Syrp decode to the same samples, length and metadata",
+  "juce_tag": "9.0.4",
+  "tolerance": "lossy-decode",
+  "exact_fields": ["sample_rate", "channels", "length", "metadata"],
+  "wp": "WP-2.2-03",
+  "ledger_rows": ["juce_audio_formats/OpusAudioFormat"],
+  "docs": [
+    {"page": "OpusAudioFormat", "member": "OpusAudioFormat", "says": "Reads and writes the Opus audio format; Opus always decodes at 48000 Hz."}
+  ],
+  "steps": [
+    {"op": "read", "file": "inputs/mono_q4.opus", "ranges": [[0, 9600], [-10, 20], [9590, 20], [4800, 7]]},
+    {"op": "read", "file": "inputs/stereo_q2_tags.opus", "ranges": [[0, 7200], [7199, 1], [2000, 500]]},
+    {"op": "read", "file": "inputs/six_q7.opus", "ranges": [[0, 4800], [4700, 200]]}
+  ],
+  "notes": "The inputs are produced by Syrp's writer from the tone signal (tests/scenarios.rs in syrp-format-opus regenerates and checks them): mono 9,600 frames at quality 4; stereo 7,200 frames at quality 2 with TITLE=Ramp and ARTIST=Syrp; 5.1 4,800 frames at quality 7. Samples are compared at the lossy-decode profile; sample rate, channel count, length in frames and metadata values exactly."
+}
