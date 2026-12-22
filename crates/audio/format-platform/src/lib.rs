@@ -44,5 +44,5 @@ mod apple;
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use apple::{CoreAudioFormat, CoreAudioReader, StreamKind};
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(any(target_os = "macos", target_os = "ios", windows))]
 pub use error::PlatformError;
