@@ -1,0 +1,338 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
+//! [`Font`]: a typeface at a size, chosen by [`FontOptions`].
+
+use std::fmt;
+use std::sync::{Arc, OnceLock};
+
+use crate::{
+    DefaultFamily, FontCollection, FontMatch, FontOptions, FontVariation, Typeface, TypefaceMetrics,
+};
+
+/// The metrics of a font that found no typeface at all, so that layout still has a line height.
+const NO_TYPEFACE: TypefaceMetrics = TypefaceMetrics::from_em(0.8, 0.2, 0.0);
+
+/// A font to draw text with: [`FontOptions`], and the typeface they lead to.
+///
+/// A `Font` is a small shared value, cheap to clone, and usable from any thread. Its typeface
+/// is looked up the first time it is needed and then kept, so a font does not change when
+/// fonts are installed or registered later.
+///
+/// Two fonts are equal when their options are equal and they use the same [`FontCollection`].
+///
+/// ```no_run
+/// use syrp_text::{Font, FontOptions};
+/// let body = Font::new(FontOptions::new().with_height(16.0));
+/// let strong = body.with_bold(true);
+/// println!("{} pixels above the baseline", strong.ascent());
+/// ```
+#[derive(Clone)]
+pub struct Font(Arc<Inner>);
+
+struct Inner {
+    options: FontOptions,
+    collection: FontCollection,
+    found: OnceLock<Option<FontMatch>>,
+}
+
+impl Font {
+    /// A font from the installed fonts ([`FontCollection::system`]).
+    /// ```
+    /// use syrp_text::{Font, FontOptions};
+    /// assert_eq!(Font::new(FontOptions::new()).options().height(), Some(14.0));
+    /// ```
+    pub fn new(options: FontOptions) -> Self {
+        Self::new_in(options, &FontCollection::system())
+    }
+
+    /// A font from a given collection.
+    /// ```no_run
+    /// use syrp_text::{Font, FontCollection, FontOptions};
+    /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// let fonts = FontCollection::from_fonts([std::fs::read("Inter.ttf")?])?;
+    /// let font = Font::new_in(FontOptions::new().with_name("Inter"), &fonts);
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn new_in(options: FontOptions, collection: &FontCollection) -> Self {
+        Font(Arc::new(Inner {
+            options,
+            collection: collection.clone(),
+            found: OnceLock::new(),
+        }))
+    }
+
+    /// The options this font was made from.
+    /// ```
+    /// # fn f(font: &syrp_text::Font) {
+    /// let underlined = font.options().underline();
+    /// # }
+    /// ```
+    pub fn options(&self) -> &FontOptions {
+        &self.0.options
+    }
+
+    /// The collection this font looks its typeface up in.
+    /// ```
+    /// # fn f(font: &syrp_text::Font) {
+    /// let styles = font.collection().typeface_styles(font.options().name());
+    /// # }
+    /// ```
+    pub fn collection(&self) -> &FontCollection {
+        &self.0.collection
+    }
+
+    /// The font's main typeface. An unknown family gives the default sans-serif one. `None`
+    /// only when the collection has no usable font at all.
+    ///
+    /// The first call can list the installed fonts: see [`FontCollection::preload`].
+    /// ```
+    /// # fn f(font: &syrp_text::Font) {
+    /// let family = font.typeface().map(|face| face.family());
+    /// # }
+    /// ```
+    #[doc(alias = "getTypefacePtr")]
+    pub fn typeface(&self) -> Option<&Typeface> {
+        self.found().map(FontMatch::typeface)
+    }
+
+    /// The settings to draw a variable typeface with: those of the options, or those that give
+    /// the style. Only axes the typeface has, clamped to their range, sorted by tag, and
+    /// without settings that equal the default.
+    /// ```
+    /// # fn f(font: &syrp_text::Font) {
+    /// let is_default_instance = font.variations().is_empty();
+    /// # }
+    /// ```
+    pub fn variations(&self) -> &[FontVariation] {
+        self.found().map_or(&[], FontMatch::variations)
+    }
+
+    /// The typeface's metrics, of the kind the options ask for.
+    /// ```
+    /// # fn f(font: &syrp_text::Font) {
+    /// let line_gap = font.metrics().line_gap() * font.height();
+    /// # }
+    /// ```
+    pub fn metrics(&self) -> TypefaceMetrics {
+        let kind = self.options().metrics_kind();
+        self.typeface()
+            .map_or(NO_TYPEFACE, |face| face.metrics(kind))
+    }
+
+    /// The height in pixels, from the top of the ascent to the bottom of the descent.
+    /// ```
+    /// use syrp_text::{Font, FontOptions};
+    /// assert_eq!(Font::new(FontOptions::new().with_height(20.0)).height(), 20.0);
+    /// ```
+    pub fn height(&self) -> f32 {
+        match self.options().point_height() {
+            Some(points) => {
+                let metrics = self.metrics();
+                points * (metrics.em_ascent() + metrics.em_descent())
+            }
+            None => self.options().height().unwrap_or_default(),
+        }
+    }
+
+    /// The point height: the size of the em square in pixels, which glyph sizes are given in.
+    /// 0 for a height of a typeface that has no height itself.
+    /// ```
+    /// use syrp_text::{Font, FontOptions};
+    /// let font = Font::new(FontOptions::new().with_point_height(20.0));
+    /// assert_eq!(font.height_in_points(), 20.0);
+    /// ```
+    #[doc(alias = "getHeightInPoints")]
+    pub fn height_in_points(&self) -> f32 {
+        match self.options().point_height() {
+            Some(points) => points,
+            None => {
+                let factor = self.metrics().height_to_points();
+                if factor.is_finite() {
+                    self.height() * factor
+                } else {
+                    0.0
+                }
+            }
+        }
+    }
+
+    /// The distance from the baseline to the top of the font, in pixels.
+    /// ```
+    /// # fn f(font: &syrp_text::Font) {
+    /// let baseline_y = 10.0 + font.ascent();
+    /// # }
+    /// ```
+    pub fn ascent(&self) -> f32 {
+        self.height() * self.metrics().ascent()
+    }
+
+    /// The distance from the baseline to the bottom of the font, in pixels: the height less
+    /// the ascent.
+    /// ```
+    /// # fn f(font: &syrp_text::Font) {
+    /// assert_eq!(font.descent(), font.height() - font.ascent());
+    /// # }
+    /// ```
+    pub fn descent(&self) -> f32 {
+        self.height() - self.ascent()
+    }
+
+    /// This font at another height in pixels.
+    /// ```
+    /// use syrp_text::{Font, FontOptions};
+    /// assert_eq!(Font::new(FontOptions::new()).with_height(30.0).height(), 30.0);
+    /// ```
+    #[must_use]
+    pub fn with_height(&self, height: f32) -> Self {
+        self.resized(self.options().clone().with_height(height))
+    }
+
+    /// This font at another point height.
+    /// ```
+    /// use syrp_text::{Font, FontOptions};
+    /// let font = Font::new(FontOptions::new()).with_point_height(30.0);
+    /// assert_eq!(font.height_in_points(), 30.0);
+    /// ```
+    #[must_use]
+    pub fn with_point_height(&self, height: f32) -> Self {
+        self.resized(self.options().clone().with_point_height(height))
+    }
+
+    /// This font in another style of its family.
+    /// ```
+    /// use syrp_text::{Font, FontOptions};
+    /// let light = Font::new(FontOptions::new()).with_style("Light");
+    /// assert_eq!(light.options().style(), "Light");
+    /// ```
+    #[must_use]
+    pub fn with_style(&self, style: &str) -> Self {
+        Self::new_in(self.options().clone().with_style(style), self.collection())
+    }
+
+    /// This font in bold or not, still italic if it was. It becomes one of the four styles
+    /// `Regular`, `Bold`, `Italic` and `Bold Italic`. Without a bold face, the family gives
+    /// its nearest one.
+    /// ```
+    /// use syrp_text::{Font, FontOptions};
+    /// let font = Font::new(FontOptions::new().with_style("Italic")).with_bold(true);
+    /// assert_eq!(font.options().style(), "Bold Italic");
+    /// ```
+    #[doc(alias = "boldened")]
+    #[must_use]
+    pub fn with_bold(&self, bold: bool) -> Self {
+        self.with_style(style_name(bold, self.is_italic()))
+    }
+
+    /// This font in italics or upright, still bold if it was. See
+    /// [`with_bold`](Self::with_bold).
+    /// ```
+    /// use syrp_text::{Font, FontOptions};
+    /// let font = Font::new(FontOptions::new()).with_italic(true);
+    /// assert!(font.is_italic() && !font.is_bold());
+    /// ```
+    #[doc(alias = "italicised")]
+    #[must_use]
+    pub fn with_italic(&self, italic: bool) -> Self {
+        self.with_style(style_name(self.is_bold(), italic))
+    }
+
+    /// Whether the style asked for is bold: its name has the word `bold` in it.
+    /// ```
+    /// use syrp_text::{Font, FontOptions};
+    /// assert!(Font::new(FontOptions::new().with_style("Semi Bold")).is_bold());
+    /// ```
+    pub fn is_bold(&self) -> bool {
+        self.style_has("bold")
+    }
+
+    /// Whether the style asked for is slanted: its name has the word `italic` or `oblique`.
+    /// ```
+    /// use syrp_text::{Font, FontOptions};
+    /// assert!(Font::new(FontOptions::new().with_style("Bold Oblique")).is_italic());
+    /// ```
+    pub fn is_italic(&self) -> bool {
+        self.style_has("italic") || self.style_has("oblique")
+    }
+
+    /// The same font at another size, which keeps a typeface already found.
+    fn resized(&self, options: FontOptions) -> Self {
+        Font(Arc::new(Inner {
+            options,
+            collection: self.0.collection.clone(),
+            found: self.0.found.clone(),
+        }))
+    }
+
+    fn style_has(&self, word: &str) -> bool {
+        self.options().style().to_lowercase().contains(word)
+    }
+
+    fn found(&self) -> Option<&FontMatch> {
+        let find = || {
+            let Inner {
+                options,
+                collection,
+                ..
+            } = &*self.0;
+            let (typeface, style) = match options.typeface() {
+                Some(face) => (Some(FontMatch::new(face.clone(), Vec::new())), ""),
+                // Variations set by hand take the place of the style.
+                None if !options.variations().is_empty() => (None, "Regular"),
+                None => (None, options.style()),
+            };
+            let default = DefaultFamily::SansSerif.placeholder();
+            let found = typeface
+                .or_else(|| collection.find(options.name(), style))
+                .or_else(|| collection.find(default, style))?;
+            if options.variations().is_empty() {
+                return Some(found);
+            }
+            let face = found.typeface();
+            Some(FontMatch::new(
+                face.clone(),
+                face.supported(options.variations()),
+            ))
+        };
+        self.0.found.get_or_init(find).as_ref()
+    }
+}
+
+fn style_name(bold: bool, italic: bool) -> &'static str {
+    match (bold, italic) {
+        (false, false) => "Regular",
+        (true, false) => "Bold",
+        (false, true) => "Italic",
+        (true, true) => "Bold Italic",
+    }
+}
+
+impl From<FontOptions> for Font {
+    fn from(options: FontOptions) -> Self {
+        Font::new(options)
+    }
+}
+
+impl PartialEq for Font {
+    fn eq(&self, other: &Self) -> bool {
+        self.options() == other.options() && self.collection() == other.collection()
+    }
+}
+
+impl Eq for Font {}
+
+impl std::hash::Hash for Font {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.options().hash(state);
+        self.collection().hash(state);
+    }
+}
+
+impl fmt::Debug for Font {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // Shows the typeface only if it has been found, so that printing never lists fonts.
+        f.debug_struct("Font")
+            .field("options", self.options())
+            .field("found", &self.0.found.get())
+            .finish()
+    }
+}

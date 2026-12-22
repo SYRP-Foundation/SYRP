@@ -2,8 +2,8 @@
 
 ## Purpose
 Fonts and text (master plan §4.7, §5.7). WP-3.1-04 covers fonts: JUCE's `Typeface`,
-`TypefaceMetrics`, `FontVariableSetting` (`FontVariation`), the static lookups of `Font`
-(`FontCollection`), and in later increments `FontOptions`, `Font` and fallback. Shaping is WP-3.1-05, layout is WP-3.1-06.
+`TypefaceMetrics`, `FontVariableSetting` (`FontVariation`), `FontOptions`, `Font`, the static
+lookups of `Font` (`FontCollection`), and in a later increment font handles and fallback. Shaping is WP-3.1-05, layout is WP-3.1-06.
 
 ## Ledger rows
 juce_graphics/Typeface, juce_graphics/TypefaceMetrics, juce_graphics/Font,
@@ -22,6 +22,11 @@ juce_graphics/FontOptions, juce_graphics/FontVariableSetting
 - A `FontCollection` hands out one `Typeface` per face (file path or data, and face index) for
   as long as it lives, across rescans. Equal fonts can only get equal handles because of this.
 - No fontique type appears in the public API. Its `SourceId`s change on a rescan: never key on them.
+- `FontOptions` floats are finite and never `-0.0`, so options and fonts can be compared and
+  hashed. Every new option must take part in equality: keep the derives.
+- `Font` finds its typeface once. `resized` may share a found typeface because size never affects
+  the lookup; anything else must make a new `Font`.
+- A typeface comes before name and style; variations set by hand replace the style.
 - Test fonts are built in `tests/common` with `write-fonts`. Commit no font files.
 
 ## Metric rules
@@ -70,6 +75,9 @@ Pinned by `*_syrp_choice` tests:
   unknown style means a regular one;
 - default names are the CSS generic families. Without a system answer, sans-serif is the first
   registered family, else the first by name, and the other defaults are the sans-serif one;
+- defaults JUCE's documentation leaves out: height 14, style `Regular`, no kerning; sizes that
+  are negative or not finite are 0;
+- a font whose collection is empty measures as 0.8 em up and 0.2 em down;
 - `has_glyphs_for` ignores joiners and variation selectors.
 
 ## Known gaps
@@ -77,6 +85,8 @@ Pinned by `*_syrp_choice` tests:
   for the default instance. WP-3.1-05's shaper needs varied advances.
 - Not covered: named instances, glyph bounds, colour glyph formats and layers (WP-3.1-06),
   hinting (never), WOFF and `.dfont` files.
+- `Font` has no ascent and descent overrides, no `setHeightWithoutChangingWidth`, no string form
+  and no Direct2D hinting switch. Font features are WP-3.1-06.
 - No synthetic bold or slant: a family without the style gives its nearest face.
 - A font file cut short by another program while it is mapped can crash the process, as for
   every program that maps font files.
