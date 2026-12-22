@@ -220,6 +220,30 @@ fn b6_a_request_ends_when_the_other_device_says_so() {
     }
 }
 
+/// Both devices have a request with the same id: a gets, b sets.
+#[test]
+fn b6_a_nak_ends_the_request_that_it_is_about() {
+    let (mut a, b) = pair();
+    let (slot, id) = asked(&mut a, &b);
+    let set = PropertyChunk {
+        total_chunks: 2,
+        ..PropertyChunk::single(id, br#"{"resource":"Data"}"#)
+    };
+    let nak = |sub_id, status| {
+        let mut nak = Acknowledgement::new(sub_id, status, 0);
+        nak.details[0] = id.get();
+        Message::Nak(nak)
+    };
+    tell(NOW, &b, &mut a, &Message::PropertySet(set));
+    // b, which answers the get, ends it. Its own request goes on.
+    tell(NOW, &b, &mut a, &nak(0x34, 0x20));
+    assert_eq!(slot.error(), Some(PropertyExchangeError::Terminated));
+    assert_eq!(a.device.incoming_property_requests(), 1);
+    // b gives up its own.
+    tell(NOW, &b, &mut a, &nak(0x36, 0x42));
+    assert_eq!(a.device.incoming_property_requests(), 0);
+}
+
 #[test]
 fn b6_damaged_replies_are_errors() {
     use PropertyExchangeError::{Damaged, TooLarge};

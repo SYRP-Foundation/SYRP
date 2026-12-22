@@ -396,8 +396,8 @@ impl Device {
                 let header = PropertyReplyHeader::parse(&chunk.header);
                 match header.map(|header| header.status) {
                     Ok(100) => self.wait_longer((muid, chunk.request_id), TIMEOUT),
-                    Ok(144) => self.ended((muid, chunk.request_id), Error::Terminated),
-                    Ok(408) => self.ended((muid, chunk.request_id), Error::Timeout),
+                    Ok(144) => self.ended((muid, chunk.request_id), None, Error::Terminated),
+                    Ok(408) => self.ended((muid, chunk.request_id), None, Error::Timeout),
                     _ => {}
                 }
             }
@@ -427,6 +427,9 @@ impl Device {
             return;
         };
         let place = (muid, id);
+        // The sub-id is that of the inquiry, whichever side sends this (M2-103-UM §12), so it
+        // tells the kind of the request, but not whose request it is.
+        let kind = Some(about.original_sub_id & !1);
         match (message, about.status) {
             (Message::Ack(_), 0x10) => {
                 let time = 100 * u64::from(about.status_data);
@@ -437,9 +440,10 @@ impl Device {
             (_, nak::TERMINATED) if about.status_data == 1 => {
                 self.properties.incoming.remove(&place);
             }
-            (_, nak::TERMINATED) => self.ended(place, Error::Terminated),
-            (_, nak::TIMEOUT) => self.ended(place, Error::Timeout),
-            _ => self.ended(place, Error::Refused(about.clone())),
+            // The device that answers it ends it.
+            (_, nak::TERMINATED) => self.own_ended(place, kind, Error::Terminated),
+            (_, nak::TIMEOUT) => self.ended(place, kind, Error::Timeout),
+            _ => self.ended(place, kind, Error::Refused(about.clone())),
         }
     }
 
@@ -450,11 +454,22 @@ impl Device {
     }
 
     /// The other device ended a request: its own, if one is arriving, or else this device's.
-    fn ended(&mut self, place: (Muid, RequestId), error: Error) {
-        if self.properties.incoming.remove(&place).is_some() {
-            return;
+    /// `kind` is the sub-id of the inquiry, if the message says it.
+    fn ended(&mut self, place: (Muid, RequestId), kind: Option<u8>, error: Error) {
+        let incoming = self.properties.incoming.get(&place);
+        if incoming.is_some_and(|incoming| kind.is_none_or(|kind| kind == incoming.kind as u8)) {
+            self.properties.incoming.remove(&place);
+        } else {
+            self.own_ended(place, kind, error);
         }
-        if let Some(outgoing) = self.properties.outgoing.remove(&place) {
+    }
+
+    /// The other device ended a request of this one.
+    fn own_ended(&mut self, place: (Muid, RequestId), kind: Option<u8>, error: Error) {
+        let outgoing = self.properties.outgoing.get(&place);
+        if outgoing.is_some_and(|outgoing| kind.is_none_or(|kind| kind == outgoing.kind as u8))
+            && let Some(outgoing) = self.properties.outgoing.remove(&place)
+        {
             self.finished(outgoing.done, Err(error));
         }
     }
