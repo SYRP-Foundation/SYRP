@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc d154aac017d36ee381d30a0d33f636d50cdd84fd3e0a514c994bddb1a5e00649 # shrinks to which = 2, flips = [(Index(177209098649248655), 116), (Index(6638427386169400057), 115), (Index(7362222052942485130), 196), (Index(17911092785128891308), 242), (Index(18359100148937208429), 162), (Index(14259716703941113368), 230), (Index(9718653723683991186), 184), (Index(8879880972573584503), 115), (Index(17114351768684745203), 71), (Index(11502894312341685726), 43), (Index(8627795764322242287), 149)], cut = Some(Index(13003477735885592109))

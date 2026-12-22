@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! Tests for work/specs/WP-2.1-08.md: B1 (the model), B2 (reading) and B3 (writing).
+//! Tests for work/specs/WP-2.1-08.md, B1 to B6.
 
+use std::alloc::{GlobalAlloc, Layout, System};
+use std::cell::Cell;
 use std::io::{self, Read, Write};
 
+use proptest::prelude::*;
 use syrp_error::Diagnostic;
 use syrp_midi::{MidiData, MidiMessage};
 use syrp_midi_utils::file::{MidiFile, MidiFileError, ReadLimits, SmfType, TimeFormat};
@@ -585,4 +588,361 @@ fn b2_every_error_code_is_catalogued() {
 fn b1_a_new_file_has_480_ticks_per_quarter_note_syrp_choice() {
     let expected = TimeFormat::TicksPerQuarterNote(480);
     assert_eq!(MidiFile::new().time_format(), expected);
+}
+
+fn file_of(tracks: &[MidiMessageSequence]) -> MidiFile {
+    let mut file = MidiFile::new();
+    file.set_ticks_per_quarter_note(100).unwrap();
+    for t in tracks {
+        file.add_track(t);
+    }
+    file
+}
+
+/// A tempo event setting a quarter note to `us` microseconds.
+fn tempo(us: u32) -> Vec<u8> {
+    message::tempo_meta_event(us).unwrap().bytes().to_vec()
+}
+
+fn assert_times(file: &MidiFile, track: usize, expected: &[f64]) {
+    let got: Vec<f64> = file
+        .track(track)
+        .unwrap()
+        .iter()
+        .map(|e| e.time())
+        .collect();
+    assert_eq!(got.len(), expected.len());
+    for (a, b) in got.iter().zip(expected) {
+        assert!((a - b).abs() < 1e-9, "{got:?} is not {expected:?}");
+    }
+}
+
+#[test]
+fn b4_tempo_changes_in_any_track_apply_to_every_track() {
+    let notes: Vec<(f64, &[u8])> = [0.0, 50.0, 100.0, 200.0, 300.0, 400.0]
+        .iter()
+        .map(|t| (*t, &[0xC0, 1][..]))
+        .collect();
+    let mut file = file_of(&[
+        sequence(&notes),
+        sequence(&[(100.0, &tempo(1_000_000))]),
+        sequence(&[(300.0, &tempo(250_000))]),
+    ]);
+    file.convert_timestamp_ticks_to_seconds();
+    // 0.5 s per quarter to tick 100, then 1 s to tick 300, then 0.25 s.
+    assert_times(&file, 0, &[0.0, 0.25, 0.5, 1.5, 2.5, 2.75]);
+    assert_times(&file, 1, &[0.5]);
+    assert_times(&file, 2, &[2.5]);
+    assert!((file.last_timestamp().unwrap() - 2.75).abs() < 1e-9);
+}
+
+#[test]
+fn b4_a_file_without_tempo_events_plays_at_120_bpm_syrp_choice() {
+    let mut on = sequence(&[(100.0, &[0x90, 1, 1]), (200.0, &[0x80, 1, 0])]);
+    on.update_matched_pairs();
+    let mut file = file_of(&[on]);
+    file.convert_timestamp_ticks_to_seconds();
+    assert_times(&file, 0, &[0.5, 1.0]);
+    assert_eq!(file.track(0).unwrap().index_of_matching_key_up(0), Some(1));
+}
+
+#[test]
+fn b4_smpte_files_use_absolute_time_and_ignore_tempo() {
+    let track = sequence(&[(0.0, &tempo(1_000_000)), (1000.0, &[0xC0, 1])]);
+    for (fps, ticks, seconds) in [
+        (25, 40, 1.0),
+        (24, 100, 1000.0 / 2400.0),
+        (30, 80, 1000.0 / 2400.0),
+        (29, 100, 10.0 * 1001.0 / 30_000.0),
+    ] {
+        let mut file = file_of(std::slice::from_ref(&track));
+        file.set_smpte_time_format(fps, ticks).unwrap();
+        file.convert_timestamp_ticks_to_seconds();
+        assert_times(&file, 0, &[0.0, seconds]);
+    }
+}
+
+#[test]
+fn b4_odd_tempo_events_syrp_choice() {
+    // At one tick the last tempo wins; a zero tempo and one of the wrong size are ignored.
+    let mut file = file_of(&[
+        sequence(&[(0.0, &tempo(250_000)), (100.0, &[0xC0, 1])]),
+        sequence(&[
+            (0.0, &tempo(1_000_000)),
+            (0.0, &tempo(0)),
+            (0.0, &[0xFF, 0x51, 2, 1, 1]),
+        ]),
+    ]);
+    file.convert_timestamp_ticks_to_seconds();
+    assert_times(&file, 0, &[0.0, 1.0]);
+}
+
+#[test]
+fn b4_finds_tempo_time_and_key_signature_events_in_every_track() {
+    let time_sig = message::time_signature_meta_event(3, 4).unwrap();
+    let key_sig = message::key_signature_meta_event(-2, true).unwrap();
+    let file = file_of(&[
+        sequence(&[(5.0, &tempo(2)), (6.0, time_sig.bytes()), (7.0, &END)]),
+        sequence(&[(1.0, &tempo(1)), (2.0, key_sig.bytes()), (5.0, &tempo(3))]),
+    ]);
+    // Found events join what the destination already holds.
+    let mut tempos = sequence(&[(3.0, &[0xC0, 1])]);
+    file.find_all_tempo_events(&mut tempos).unwrap();
+    let expected = [
+        (1.0, tempo(1)),
+        (3.0, vec![0xC0, 1]),
+        (5.0, tempo(2)),
+        (5.0, tempo(3)),
+    ];
+    assert_eq!(events(&tempos), expected);
+    let mut found = MidiMessageSequence::new();
+    file.find_all_time_sig_events(&mut found).unwrap();
+    assert_eq!(events(&found), [(6.0, time_sig.bytes().to_vec())]);
+    found.clear();
+    file.find_all_key_sig_events(&mut found).unwrap();
+    assert_eq!(events(&found), [(2.0, key_sig.bytes().to_vec())]);
+}
+
+/// The type 0 example of the Standard MIDI Files 1.0 specification.
+const SPEC_TYPE_0: &[u8] = b"MThd\0\0\0\x06\0\0\0\x01\0\x60MTrk\0\0\0\x3B\
+    \0\xFF\x58\x04\x04\x02\x18\x08\0\xFF\x51\x03\x07\xA1\x20\
+    \0\xC0\x05\0\xC1\x2E\0\xC2\x46\0\x92\x30\x60\0\x3C\x60\
+    \x60\x91\x43\x40\x60\x90\x4C\x20\x81\x40\x82\x30\x40\0\x3C\x40\
+    \0\x81\x43\x40\0\x80\x4C\x40\0\xFF\x2F\0";
+
+/// The specification's type 1 example: the same music in four tracks.
+const SPEC_TYPE_1: &[u8] = b"MThd\0\0\0\x06\0\x01\0\x04\0\x60\
+    MTrk\0\0\0\x14\0\xFF\x58\x04\x04\x02\x18\x08\0\xFF\x51\x03\x07\xA1\x20\x83\0\xFF\x2F\0\
+    MTrk\0\0\0\x10\0\xC0\x05\x81\x40\x90\x4C\x20\x81\x40\x4C\0\0\xFF\x2F\0\
+    MTrk\0\0\0\x0F\0\xC1\x2E\x60\x91\x43\x40\x82\x20\x43\0\0\xFF\x2F\0\
+    MTrk\0\0\0\x15\0\xC2\x46\0\x92\x30\x60\0\x3C\x60\x83\0\x30\0\0\x3C\0\0\xFF\x2F\0";
+
+#[test]
+fn b5_the_specifications_examples_read_and_write_byte_for_byte() {
+    for (bytes, kind, tracks) in [
+        (SPEC_TYPE_0, SmfType::Single, 1),
+        (SPEC_TYPE_1, SmfType::Multi, 4),
+    ] {
+        let (mut file, read_kind) = read(bytes).unwrap();
+        assert_eq!((file.num_tracks(), read_kind), (tracks, kind));
+        assert_eq!(file.last_timestamp(), Some(384.0));
+        let mut out = Vec::new();
+        file.write_to(&mut out, kind).unwrap();
+        assert_eq!(out, bytes);
+        // 384 ticks are four quarter notes of half a second.
+        file.convert_timestamp_ticks_to_seconds();
+        assert_eq!(file.last_timestamp(), Some(2.0));
+    }
+}
+
+#[test]
+fn b5_the_specifications_variable_length_quantities_are_written_exactly() {
+    let table: [(u32, &[u8]); 12] = [
+        (0, &[0]),
+        (0x40, &[0x40]),
+        (0x7F, &[0x7F]),
+        (0x80, &[0x81, 0]),
+        (0x2000, &[0xC0, 0]),
+        (0x3FFF, &[0xFF, 0x7F]),
+        (0x4000, &[0x81, 0x80, 0]),
+        (0x10_0000, &[0xC0, 0x80, 0]),
+        (0x1F_FFFF, &[0xFF, 0xFF, 0x7F]),
+        (0x20_0000, &[0x81, 0x80, 0x80, 0]),
+        (0x800_0000, &[0xC0, 0x80, 0x80, 0]),
+        (0xFFF_FFFF, &[0xFF, 0xFF, 0xFF, 0x7F]),
+    ];
+    for (value, bytes) in table {
+        let track = write_track(&sequence(&[(f64::from(value), &END)])).unwrap();
+        assert_eq!(track, [bytes, &END].concat());
+        assert_eq!(read_track(&track).unwrap()[0].0, f64::from(value));
+    }
+}
+
+/// Any message a track can hold, except the end-of-track event.
+fn any_message() -> impl Strategy<Value = Vec<u8>> {
+    let data = || prop::collection::vec(0_u8..0x80, 0..200);
+    let meta = (0_u8..0x80, prop::collection::vec(any::<u8>(), 0..200))
+        .prop_filter("end of track", |(kind, _)| *kind != 0x2F)
+        .prop_map(|(kind, d)| MidiMessage::meta(kind, &d).unwrap().bytes().to_vec());
+    prop_oneof![
+        // Few statuses, so that running status is common.
+        6 => (0x8E_u8..0x92, 0_u8..0x80, 0_u8..0x80).prop_map(|(s, a, b)| vec![s, a, b]),
+        3 => (0xBF_u8..0xC2, 0_u8..0x80, 0_u8..0x80)
+            .prop_map(|(s, a, b)| if s < 0xC0 { vec![s, a, b] } else { vec![s, a] }),
+        2 => meta,
+        1 => data().prop_map(|d| MidiMessage::sysex(&d).unwrap().bytes().to_vec()),
+        1 => prop::sample::select(vec![vec![0xF1, 5], vec![0xF2, 1, 2], vec![0xF8], vec![0xFF]]),
+    ]
+}
+
+fn any_track() -> impl Strategy<Value = MidiMessageSequence> {
+    let event = (0_u32..100_000, any_message());
+    (prop::collection::vec(event, 0..40), 100_000_u32..200_000).prop_map(|(events, end)| {
+        let mut seq = MidiMessageSequence::new();
+        for (time, bytes) in events {
+            let m = MidiMessage::from_bytes(&bytes).unwrap();
+            seq.add_event(m, f64::from(time)).unwrap();
+        }
+        seq.add_event(message::end_of_track(), f64::from(end))
+            .unwrap();
+        seq
+    })
+}
+
+fn any_file() -> impl Strategy<Value = MidiFile> {
+    prop::collection::vec(any_track(), 0..4).prop_map(|tracks| file_of(&tracks))
+}
+
+fn to_bytes(file: &MidiFile) -> Vec<u8> {
+    let mut out = Vec::new();
+    file.write_to(&mut out, SmfType::Multi).unwrap();
+    out
+}
+
+thread_local! {
+    /// Bytes allocated on this thread and their peak, while `peak_of` runs. Const-initialised
+    /// with no destructor, so the allocator can use it without allocating.
+    static HEAP: Cell<Option<(isize, isize)>> = const { Cell::new(None) };
+}
+
+/// Forwards to `System` and tracks this thread's live bytes.
+struct Counting;
+
+fn note(change: isize) {
+    let _ = HEAP.try_with(|heap| {
+        if let Some((live, peak)) = heap.get() {
+            heap.set(Some((live + change, peak.max(live + change))));
+        }
+    });
+}
+
+// SAFETY: every method forwards to `System` with its arguments unchanged (`realloc` uses the
+// default, which calls these two); `note` only uses a thread-local `Cell` and never allocates.
+unsafe impl GlobalAlloc for Counting {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        note(layout.size().cast_signed());
+        // SAFETY: the caller upholds `GlobalAlloc::alloc`'s contract, passed on unchanged.
+        unsafe { System.alloc(layout) }
+    }
+
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        note(-layout.size().cast_signed());
+        // SAFETY: `ptr` came from `System` through this allocator with `layout`.
+        unsafe { System.dealloc(ptr, layout) }
+    }
+}
+
+#[global_allocator]
+static ALLOC: Counting = Counting;
+
+/// The most heap `f` had in use at once on this thread, in bytes.
+fn peak_of(f: impl FnOnce()) -> usize {
+    HEAP.with(|heap| heap.set(Some((0, 0))));
+    f();
+    let (_, peak) = HEAP.with(|heap| heap.replace(None)).unwrap();
+    peak.unsigned_abs()
+}
+
+/// Reads damaged input under small limits: any result is fine, a panic or a large
+/// allocation is not.
+fn read_within_limits(bytes: &[u8]) {
+    let (max_bytes, max_events) = (4096_u16, 100_u16);
+    let limits = ReadLimits::default()
+        .with_max_bytes(max_bytes.into())
+        .with_max_events(max_events.into());
+    let peak = peak_of(|| {
+        let _ = MidiFile::read_from(&mut &bytes[..], true, limits);
+    });
+    // The chunk, its messages and one merge copy, plus the bookkeeping of each event.
+    let allowed = 4 * usize::from(max_bytes) + 400 * usize::from(max_events) + 4096;
+    assert!(peak <= allowed, "{peak} bytes in use, {allowed} allowed");
+}
+
+proptest! {
+    #[test]
+    fn b5_written_files_read_back_the_same(file in any_file()) {
+        let bytes = to_bytes(&file);
+        let (back, kind) = read(&bytes).unwrap();
+        prop_assert_eq!(kind, SmfType::Multi);
+        prop_assert_eq!(&back, &file);
+        prop_assert_eq!(to_bytes(&back), bytes);
+    }
+
+    #[test]
+    fn b5_damaged_files_never_panic_or_allocate_past_the_limits(
+        file in any_file(),
+        flips in prop::collection::vec((any::<prop::sample::Index>(), any::<u8>()), 1..6),
+        cut in any::<prop::sample::Index>(),
+    ) {
+        let mut bytes = to_bytes(&file);
+        for (at, value) in flips {
+            let at = at.index(bytes.len());
+            bytes[at] = value;
+        }
+        read_within_limits(&bytes);
+        read_within_limits(&bytes[..cut.index(bytes.len())]);
+    }
+
+    #[test]
+    fn b5_random_track_data_never_panics(data in prop::collection::vec(any::<u8>(), 0..300)) {
+        read_within_limits(&smf(0, &[&data]));
+    }
+}
+
+#[test]
+fn b5_declared_lengths_are_not_trusted_for_allocation() {
+    let mut bytes = chunk(b"MThd", &[0, 1, 0xFF, 0xFF, 0, 96]);
+    bytes.extend(b"MTrk\x7F\xFF\xFF\xFF\0\xC0\x01");
+    let limits = ReadLimits::default()
+        .with_max_bytes(u64::MAX)
+        .with_max_tracks(usize::MAX);
+    let peak = peak_of(|| {
+        let result = MidiFile::read_from(&mut &bytes[..], true, limits);
+        assert_eq!(result, Err(MidiFileError::Truncated));
+    });
+    assert!(
+        peak <= 1 << 17,
+        "{peak} bytes in use for a {} byte file",
+        bytes.len()
+    );
+}
+
+/// The value of the string field `name` on a line of a scenario file.
+fn field<'a>(line: &'a str, name: &str) -> Option<&'a str> {
+    let (_, rest) = line.split_once(&format!("\"{name}\": \""))?;
+    rest.split('"').next()
+}
+
+/// The names of the scenario's inputs that Syrp accepts, and how many it rejects.
+fn accepted(scenario: &str) -> (Vec<&str>, usize) {
+    let mut names = Vec::new();
+    let mut rejected = 0;
+    for line in scenario.lines() {
+        let (Some(name), Some(hex)) = (field(line, "name"), field(line, "hex")) else {
+            continue;
+        };
+        let bytes: Vec<u8> = (0..hex.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+            .collect();
+        match read(&bytes) {
+            Ok(_) => names.push(name),
+            Err(_) => rejected += 1,
+        }
+    }
+    (names, rejected)
+}
+
+#[test]
+fn b6_scenario_inputs_are_accepted_and_rejected_as_their_notes_say() {
+    let valid = include_str!("../../../../parity/scenarios/midi/midi_file/read_valid.json");
+    let (names, rejected) = accepted(valid);
+    assert_eq!((names.len(), rejected), (16, 0));
+    let malformed = include_str!("../../../../parity/scenarios/midi/midi_file/read_malformed.json");
+    let expected = [
+        "no_end_of_track",
+        "events_after_end_of_track",
+        "extra_track",
+    ];
+    assert_eq!(accepted(malformed), (expected.to_vec(), 19));
 }

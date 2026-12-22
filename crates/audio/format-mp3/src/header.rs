@@ -160,4 +160,14 @@ mod tests {
         assert!(Header::parse([0xFF, 0xFB, 0x9C, 0]).is_none()); // bad rate
         assert!(Header::parse([0xFE, 0xFB, 0x90, 0]).is_none()); // no sync
     }
+
+    #[test]
+    fn b3_id3v2_length_counts_footer() {
+        let mut t = *b"ID3\x04\x00\x10\x00\x00\x00\x05";
+        assert_eq!(id3v2_len(&t), Some(25));
+        t[5] = 0;
+        assert_eq!(id3v2_len(&t), Some(15));
+        t[6] = 0x80;
+        assert_eq!(id3v2_len(&t), None);
+    }
 }

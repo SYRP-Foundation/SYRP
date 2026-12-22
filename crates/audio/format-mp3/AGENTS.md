@@ -4,14 +4,16 @@
 MP3 files behind the `syrp-format-api` contract: `Mp3AudioFormat` (JUCE's `MP3AudioFormat`),
 read-only. Layer III decoding wraps `symphonia-bundle-mp3` (MPL-2.0, unmodified); the frame
 header parse, frame scan, Xing/Info/VBRI frame counts and random access are this crate's own.
-ID3 metadata (B3) and the structure tests, fuzzing and scenarios (B4-B5) come in later increments.
+Metadata (`id3.rs`) is parsed here too.
 
 Modules: `lib.rs` (format, `can_read`), `header.rs` (frame header, ID3v2 length), `scan.rs`
-(resynchronising frame scan, Xing/Info/VBRI), `reader.rs` (decode, exact seek), `error.rs`
-(`Mp3Error`, `SYRP-FORMAT-0200`..`0206`).
+(resynchronising frame scan, Xing/Info/VBRI), `reader.rs` (decode, exact seek), `id3.rs` (ID3v2/v1/APE), `error.rs`
+(`Mp3Error`, `SYRP-FORMAT-0200`..`0208`).
 
 ## Ledger rows
-juce_audio_formats/MP3AudioFormat (scenarios in a later increment).
+juce_audio_formats/MP3AudioFormat. Scenario: `parity/scenarios/formats/mp3/read.json` (inputs are the corpus plus three variants
+`tests/scenarios.rs` builds; samples at `lossy-decode`, rate, channels, length and metadata `exact`;
+`SYRP_BLESS=1 cargo test -p syrp-format-mp3 --test scenarios` regenerates the inputs).
 
 ## Invariants
 - Samples are `f32` in [-1, 1] straight from the decoder (spec: 32-bit float); `f64` reads widen.
@@ -32,6 +34,16 @@ juce_audio_formats/MP3AudioFormat (scenarios in a later increment).
 - A Xing/Info/VBRI frame is not audio; a declared count above the frames present is clamped.
 - `can_read` on fewer bytes than one frame plus a header decides on the first header alone.
 
+## Metadata
+The public `MP3AudioFormat` docs name no metadata keys, so the map is Syrp's: ID3v2.4/2.3/2.2
+`TIT2`/`TT2` Title, `TPE1`/`TP1` Artist, `TALB`/`TAL` Album, `TCON`/`TCO` Genre,
+`TDRC`/`TYER`/`TYE` Date, `COMM`/`COM` Comment, `TRCK`/`TRK` TrackNumber, `TCOP`/`TCR` Copyright,
+`TSSE`/`TENC`/`TSS`/`TEN` Encoder; `TXXX` becomes `Custom(description)`, other `T***` frames
+`Custom(frame id)`, every other frame `Other(id, data)` unchanged (compressed or encrypted frames
+too). Several NUL-separated values join with `/`. Genre stays as written (no number-to-name table).
+ID3v1 is read only when there is no ID3v2 tag (genre byte as a number, 255 omitted); an APEv2 tag
+is kept whole as `Other("APE", bytes)`. Malformed tags are `0207`; a compressed v2.2 tag is `0208`.
+
 ## Open questions
 Gapless trimming and Layer I/II support: settle against harness runs.
 
@@ -46,6 +58,7 @@ experimental
 ```sh
 cargo syrp test --crate syrp-format-mp3
 ```
+`tests/fuzz.rs` flips and truncates streams under a counting allocator (peak <= 32 x input + 1 MiB).
 `tests/corpus/` holds three ffmpeg/libmp3lame files (see its README); other streams are built
 from the public frame layout in `tests/common/mod.rs`.
 
@@ -54,4 +67,4 @@ from the public frame layout in `tests/common/mod.rs`.
   unmodified. If a fix is needed, carry a fork and say so in the PR.
 
 ## Known gaps
-ID3 metadata (B3), structure and fuzz tests (B4), parity scenarios (B5).
+None for WP-2.2-02. Gapless trimming is an open question (above) for the harness to settle.

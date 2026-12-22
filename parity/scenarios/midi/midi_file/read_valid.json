@@ -1,0 +1,28 @@
+{
+  "id": "midi/midi_file/read_valid",
+  "title": "Reading well-formed files, finding events and converting to seconds",
+  "juce_tag": "9.0.4",
+  "tolerance": "exact",
+  "wp": "WP-2.1-08",
+  "ledger_rows": ["juce_audio_basics/MidiFile"],
+  "docs": [{"page": "MidiFile", "member": "readFrom", "says": "Reads a MIDI file from a stream with timestamps in ticks and reports the file type; optionally adds missing note offs at the end; returns whether it succeeded."}, {"page": "MidiFile", "member": "convertTimestampTicksToSeconds", "says": "Converts all timestamps to seconds with the time format and the tempo and time signature events of the tracks."}, {"page": "MidiFile", "member": "getTimeFormat", "says": "Returns the header's time format code."}, {"page": "MidiFile", "member": "findAllTempoEvents", "says": "Collects the tempo events of all tracks."}],
+  "steps": [
+    {"op": "read", "name": "spec_type_0", "about": "The Standard MIDI Files 1.0 type 0 example.", "hex": "4d546864000000060000000100604d54726b0000003b00ff58040402180800ff510307a12000c00500c12e00c24600923060003c606091434060904c208140823040003c400081434000804c4000ff2f00"},
+    {"op": "read", "name": "spec_type_1", "about": "The Standard MIDI Files 1.0 type 1 example.", "hex": "4d546864000000060001000400604d54726b0000001400ff58040402180800ff510307a1208300ff2f004d54726b0000001000c0058140904c2081404c0000ff2f004d54726b0000000f00c12e609143408220430000ff2f004d54726b0000001500c24600923060003c6083003000003c0000ff2f00"},
+    {"op": "read", "name": "type_2_patterns", "about": "Two patterns with their own tempo.", "hex": "4d546864000000060002000200604d54726b0000001200ff510307a12000903c64603c0000ff2f004d54726b0000001200ff510303d09000903c64603c0000ff2f00"},
+    {"op": "read", "name": "notes_left_on", "about": "Two notes left on, one of them struck twice, before the end-of-track event 96 ticks later.", "hex": "4d546864000000060001000100604d54726b0000000e00914001003c01003c0260ff2f00"},
+    {"op": "read", "name": "notes_left_on_in_a_short_track", "about": "The first track ends before the second: where does its created note off go?", "hex": "4d546864000000060001000200604d54726b0000000800903c0100ff2f004d54726b000000058300ff2f00"},
+    {"op": "read", "name": "tempo_change_mid_file", "about": "Tempo events in track 0 at ticks 0 and 96 apply to the notes of track 1.", "hex": "4d546864000000060001000200604d54726b0000001200ff510307a12060ff51030f424000ff2f004d54726b0000001200903c64603c0000903c64603c0000ff2f00"},
+    {"op": "read", "name": "no_tempo", "about": "No tempo event: the default tempo.", "hex": "4d546864000000060000000100604d54726b0000000b00903c64603c0000ff2f00"},
+    {"op": "read", "name": "two_tempos_at_one_tick", "about": "Tempo events at tick 0 in both tracks.", "hex": "4d546864000000060001000200604d54726b0000001200ff510303d09000903c64603c0000ff2f004d54726b0000000b00ff51030f424000ff2f00"},
+    {"op": "read", "name": "zero_tempo", "about": "A tempo event of 0 microseconds.", "hex": "4d546864000000060000000100604d54726b0000001200ff510300000000903c64603c0000ff2f00"},
+    {"op": "read", "name": "smpte_25_40", "about": "Millisecond ticks.", "hex": "4d5468640000000600010001e7284d54726b0000001200ff51030f424000903c64603c0000ff2f00"},
+    {"op": "read", "name": "smpte_29_100", "about": "29 frames per second: drop-frame rate or 29 exactly?", "hex": "4d5468640000000600010001e3644d54726b000000088a00c00100ff2f00"},
+    {"op": "read", "name": "sysex_one_packet", "about": "A complete SysEx.", "hex": "4d546864000000060000000100604d54726b0000000a00f0037e01f700ff2f00"},
+    {"op": "read", "name": "sysex_three_packets", "about": "The specification's SysEx split over F0 and F7 events.", "hex": "4d546864000000060000000100604d54726b0000001b00f0034312008148f70643120043120064f704431200f700ff2f00"},
+    {"op": "read", "name": "escape_song_select", "about": "An F7 escape holding a Song Select message.", "hex": "4d546864000000060000000100604d54726b0000000900f702f30100ff2f00"},
+    {"op": "read", "name": "unknown_chunk_and_long_header", "about": "A 9-byte header, and unknown chunks before and between tracks.", "hex": "4d5468640000000900010002006001020358464948000000036162634d54726b0000000b00903c64603c0000ff2f0058464b4d00000004616263644d54726b0000000400ff2f00"},
+    {"op": "read", "name": "signatures", "about": "Two time signatures and two key signatures over two tracks.", "hex": "4d546864000000060001000200604d54726b0000001400ff58040302180860ff580406030c0800ff2f004d54726b0000001000ff5902fe0160ff5902030000ff2f00"}
+  ],
+  "notes": "Settles Syrp's choices about created note offs, the default tempo, simultaneous and zero tempos and the 29 frames per second rate."
+}

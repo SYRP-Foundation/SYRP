@@ -174,7 +174,20 @@ impl RealtimeOptions {
         self.work
     }
 
-    pub(crate) fn check(&self) -> Result<(), ThreadError> {
+    /// Checks that the options are consistent: a set period and work time are non-zero, and
+    /// the work time is no longer than the period. Returns `SYRP-THREAD-0006` otherwise.
+    /// [`ThreadBuilder::spawn`](crate::ThreadBuilder::spawn) and [`promote_current_thread`]
+    /// run the same check.
+    ///
+    /// ```
+    /// use std::time::Duration;
+    /// use syrp_thread::{Diagnostic, RealtimeOptions};
+    /// let ms = Duration::from_millis;
+    /// assert!(RealtimeOptions::new().check().is_ok());
+    /// let bad = RealtimeOptions::new().with_processing_period(ms(1)).with_expected_work_time(ms(2));
+    /// assert_eq!(bad.check().unwrap_err().code().as_str(), "SYRP-THREAD-0006");
+    /// ```
+    pub fn check(&self) -> Result<(), ThreadError> {
         let bad = |reason| Err(ThreadError::InvalidRealtimeOptions { reason });
         match (self.period, self.work) {
             (Some(p), _) if p.is_zero() => bad("the processing period is zero"),
@@ -213,6 +226,60 @@ impl SchedulingStatus {
             Ok(_) => Self::Granted,
             Err(os_error) => Self::Refused { os_error },
         }
+    }
+}
+
+/// Moves the calling thread into realtime scheduling, mapped as the module table describes,
+/// and returns a guard that puts it back when dropped.
+///
+/// Returns `SYRP-THREAD-0006` when the options fail [`RealtimeOptions::check`], and
+/// `SYRP-THREAD-0003` when the OS refuses, which is common without the privileges listed in
+/// the module docs. A refusal leaves the thread at its ordinary priority. This is the call
+/// [`ThreadBuilder::realtime`](crate::ThreadBuilder::realtime) makes on the new
+/// thread; use it for threads this crate did not spawn, such as an audio device callback.
+///
+/// The guard is not `Send`: it must be dropped on the thread it promoted. On Linux and macOS
+/// dropping it does nothing (the policy lasts until the thread ends or is changed again); on
+/// Windows it leaves the MMCSS task.
+///
+/// ```
+/// use syrp_thread::{RealtimeOptions, promote_current_thread};
+/// std::thread::spawn(|| {
+///     match promote_current_thread(&RealtimeOptions::new().with_priority(8)) {
+///         Ok(_guard) => { /* realtime until _guard drops */ }
+///         Err(e) => eprintln!("running at normal priority: {e}"),
+///     }
+/// }).join().unwrap();
+/// ```
+#[doc(alias = "setRealtimePriority")]
+pub fn promote_current_thread(options: &RealtimeOptions) -> Result<RealtimeGuard, ThreadError> {
+    options.check()?;
+    let token = os::enter_realtime(options).map_err(ThreadError::priority)?;
+    Ok(RealtimeGuard {
+        _token: token,
+        _not_send: std::marker::PhantomData,
+    })
+}
+
+/// Keeps the calling thread in realtime scheduling; see [`promote_current_thread`].
+///
+/// ```
+/// use syrp_thread::{RealtimeOptions, promote_current_thread};
+/// std::thread::spawn(|| {
+///     if let Ok(guard) = promote_current_thread(&RealtimeOptions::new()) {
+///         drop(guard); // reverts here on Windows
+///     }
+/// }).join().unwrap();
+/// ```
+#[must_use = "dropping the guard reverts the promotion on Windows"]
+pub struct RealtimeGuard {
+    _token: os::RealtimeToken,
+    _not_send: std::marker::PhantomData<*const ()>,
+}
+
+impl std::fmt::Debug for RealtimeGuard {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RealtimeGuard").finish_non_exhaustive()
     }
 }
 
