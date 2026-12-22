@@ -40,6 +40,10 @@ pub syrp_thread::SchedulingStatus::Granted
 pub syrp_thread::SchedulingStatus::NotRequested
 #[non_exhaustive] pub syrp_thread::SchedulingStatus::Refused
 pub syrp_thread::SchedulingStatus::Refused::os_error: core::option::Option<i32>
+#[non_exhaustive] pub enum syrp_thread::Slice
+pub syrp_thread::Slice::After(core::time::Duration)
+pub syrp_thread::Slice::Again
+pub syrp_thread::Slice::Done
 #[non_exhaustive] pub enum syrp_thread::Stopped
 pub syrp_thread::Stopped::Finished
 pub syrp_thread::Stopped::Panicked
@@ -67,6 +71,17 @@ pub fn syrp_thread::ThreadError::fmt(&self, &mut core::fmt::Formatter<'_>) -> co
 impl syrp_error::Diagnostic for syrp_thread::ThreadError
 pub fn syrp_thread::ThreadError::code(&self) -> syrp_error::ErrorCode
 pub fn syrp_thread::ThreadError::hint(&self) -> core::option::Option<alloc::borrow::Cow<'static, str>>
+pub struct syrp_thread::ClientId(_)
+pub struct syrp_thread::HighResolutionTimer
+impl syrp_thread::HighResolutionTimer
+pub fn syrp_thread::HighResolutionTimer::interval(&self) -> core::time::Duration
+pub fn syrp_thread::HighResolutionTimer::is_running(&self) -> bool
+pub fn syrp_thread::HighResolutionTimer::set_interval(&self, core::time::Duration)
+pub fn syrp_thread::HighResolutionTimer::start(core::time::Duration, impl core::ops::function::FnMut() + core::marker::Send + 'static) -> Self
+pub fn syrp_thread::HighResolutionTimer::stop(&self)
+pub fn syrp_thread::HighResolutionTimer::try_start(core::time::Duration, impl core::ops::function::FnMut() + core::marker::Send + 'static) -> core::result::Result<Self, syrp_thread::ThreadError>
+impl core::ops::drop::Drop for syrp_thread::HighResolutionTimer
+pub fn syrp_thread::HighResolutionTimer::drop(&mut self)
 pub struct syrp_thread::JobContext
 impl syrp_thread::JobContext
 pub fn syrp_thread::JobContext::should_exit(&self) -> bool
@@ -151,6 +166,21 @@ pub syrp_thread::ThreadPoolOptions::stack_size: core::option::Option<usize>
 pub syrp_thread::ThreadPoolOptions::thread_name: alloc::string::String
 impl core::default::Default for syrp_thread::ThreadPoolOptions
 pub fn syrp_thread::ThreadPoolOptions::default() -> Self
+pub struct syrp_thread::TimeSliceThread
+impl syrp_thread::TimeSliceThread
+pub fn syrp_thread::TimeSliceThread::add_client(&self, syrp_thread::BoxedClient, core::time::Duration) -> syrp_thread::ClientId
+pub fn syrp_thread::TimeSliceThread::client_ids(&self) -> alloc::vec::Vec<syrp_thread::ClientId>
+pub fn syrp_thread::TimeSliceThread::is_running(&self) -> bool
+pub fn syrp_thread::TimeSliceThread::move_to_front(&self, syrp_thread::ClientId) -> bool
+pub fn syrp_thread::TimeSliceThread::new(impl core::convert::Into<alloc::string::String>) -> Self
+pub fn syrp_thread::TimeSliceThread::num_clients(&self) -> usize
+pub fn syrp_thread::TimeSliceThread::remove_client(&self, syrp_thread::ClientId) -> core::option::Option<syrp_thread::BoxedClient>
+pub fn syrp_thread::TimeSliceThread::start(&self, syrp_thread::priority::Priority) -> core::result::Result<(), syrp_thread::ThreadError>
+pub fn syrp_thread::TimeSliceThread::stop(&self, core::time::Duration) -> core::result::Result<(), syrp_thread::ThreadError>
+impl core::fmt::Debug for syrp_thread::TimeSliceThread
+pub fn syrp_thread::TimeSliceThread::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::ops::drop::Drop for syrp_thread::TimeSliceThread
+pub fn syrp_thread::TimeSliceThread::drop(&mut self)
 pub struct syrp_thread::WaitableEvent
 impl syrp_thread::WaitableEvent
 pub fn syrp_thread::WaitableEvent::new(bool) -> Self
@@ -164,9 +194,14 @@ pub const syrp_thread::MAX_REALTIME_PRIORITY: u8
 pub trait syrp_thread::ThreadPoolJob: core::marker::Send + 'static
 pub fn syrp_thread::ThreadPoolJob::name(&self) -> &str
 pub fn syrp_thread::ThreadPoolJob::run_job(&mut self, &syrp_thread::JobContext) -> syrp_thread::JobStatus
+pub trait syrp_thread::TimeSliceClient
+pub fn syrp_thread::TimeSliceClient::use_time_slice(&mut self) -> syrp_thread::Slice
+impl<F: core::ops::function::FnMut() -> syrp_thread::Slice> syrp_thread::TimeSliceClient for F
+pub fn F::use_time_slice(&mut self) -> syrp_thread::Slice
 pub fn syrp_thread::current_thread_id() -> std::thread::id::ThreadId
 pub fn syrp_thread::current_thread_name() -> core::option::Option<alloc::string::String>
 pub fn syrp_thread::set_current_thread_affinity_mask(u64) -> core::result::Result<(), syrp_thread::ThreadError>
 pub fn syrp_thread::set_current_thread_priority(syrp_thread::priority::Priority) -> core::result::Result<(), syrp_thread::ThreadError>
 pub fn syrp_thread::sleep(core::time::Duration)
 pub fn syrp_thread::yield_now()
+pub type syrp_thread::BoxedClient = alloc::boxed::Box<(dyn syrp_thread::TimeSliceClient + core::marker::Send)>
