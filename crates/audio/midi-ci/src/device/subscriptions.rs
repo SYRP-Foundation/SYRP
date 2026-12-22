@@ -22,6 +22,8 @@ const RETRY_AFTER: Duration = Duration::from_secs(1);
 const MAX_ATTEMPTS: u32 = 3;
 /// How many subscriptions of other devices there can be (Syrp's choice).
 const MAX_SUBSCRIBERS: usize = 1024;
+/// How many of them one device can have, so that it leaves room for others (Syrp's choice).
+const MAX_SUBSCRIBERS_EACH: usize = 128;
 /// How many updates can wait for one subscriber before the subscription counts as broken
 /// (Syrp's choice).
 const MAX_WAITING: usize = 1024;
@@ -428,7 +430,9 @@ impl Device {
                 false => status::UNAVAILABLE,
             });
         }
-        if self.subscriptions.theirs.len() >= MAX_SUBSCRIBERS {
+        let theirs = &self.subscriptions.theirs;
+        let same = theirs.values().filter(|t| t.about.muid == muid).count();
+        if theirs.len() >= MAX_SUBSCRIBERS || same >= MAX_SUBSCRIBERS_EACH {
             return PropertyReply::with_status(status::TOO_MANY_REQUESTS);
         }
         let delegate = &mut self.properties.delegate;

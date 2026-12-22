@@ -330,6 +330,29 @@ fn b7_only_known_devices_have_subscriptions_syrp_choice() {
 }
 
 #[test]
+fn b7_one_device_has_128_subscriptions_syrp_choice() {
+    let (mut pair, _) = Pair::subscribed();
+    for _ in 0..200 {
+        let start = PropertyChunk::single(
+            RequestId::default(),
+            br#"{"command":"start","resource":"Mode"}"#,
+        );
+        tell(
+            NOW,
+            &pair.a,
+            &mut pair.b,
+            &Message::PropertySubscribe(start),
+        );
+    }
+    assert_eq!(pair.b.device.subscribers().count(), 128);
+    let sent = pair.b.messages();
+    let Message::PropertySubscribeReply(last) = &sent[199].message else {
+        panic!("{:?}", sent[199])
+    };
+    assert_eq!(last.header, br#"{"status":343}"#);
+}
+
+#[test]
 fn b7_messages_about_unknown_subscriptions_are_refused_syrp_choice() {
     let (mut pair, _) = Pair::subscribed();
     let id = RequestId::new(9).unwrap();

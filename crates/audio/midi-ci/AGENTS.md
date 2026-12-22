@@ -125,7 +125,8 @@ Syrp's choices, where the specifications and JUCE's documentation say nothing:
   without a message.
 - A subscriber gets its next update when it has confirmed the last one, so that a repeated one
   cannot arrive out of order. At most 1024 updates wait for one subscriber.
-- At most 1024 subscriptions of other devices exist at once. More get status 343.
+- At most 1024 subscriptions of other devices exist at once, 128 of each device. More get
+  status 343.
 - A device refuses subscriptions with status 405 unless its delegate accepts them. A
   subscription message with an unknown id gets status 404.
 - Subscriptions survive a new discovery, but end 3 s after it if the other device did not answer.
@@ -142,6 +143,9 @@ Flow control is not supported: a request that asks for it gets status 406.
 
 All chunks of a message are handed to the `Output` at once, and the 3 s for the reply start then.
 On a slow connection, such as a MIDI cable, a large `set` can time out before it has arrived.
+
+An end of a subscription that does not say who ended it is ambiguous when both devices subscribe
+to each other under the same id. The subscription of the sender then ends.
 
 Process inquiry is only messages: a device refuses it with a NAK.
 
