@@ -1631,6 +1631,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "syrp-format-ogg"
+version = "0.0.1"
+dependencies = [
+ "proptest",
+ "syrp-error",
+ "syrp-format-api",
+]
+
+[[package]]
 name = "syrp-format-wav"
 version = "0.0.1"
 dependencies = [
