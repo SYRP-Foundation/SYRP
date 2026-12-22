@@ -10,6 +10,7 @@ use syrp_plugin_api::{
 use syrp_simd::DenormalGuard;
 
 use crate::bypass::DelayLine;
+use crate::notify::ChangeFlags;
 use crate::{ProcessorError, ProcessorRuntime};
 
 /// Events per kind and direction that a block above the prepared size may carry.
@@ -275,6 +276,7 @@ struct Call<'r, P: ?Sized> {
     lines: &'r mut Lines,
     params: &'r Params,
     layout: &'r ParamLayout,
+    changes: &'r ChangeFlags,
     outputs: usize,
     /// Whether to run `process_bypassed` in place of `process`.
     bypassed: bool,
@@ -293,7 +295,8 @@ impl<P: Processor + ?Sized> Call<'_, P> {
         for change in changes.iter() {
             if let Some(spec) = self.layout.spec(change.index()) {
                 let value = spec.range().snap(f64::from(change.value()));
-                self.params.set(change.index(), value as f32);
+                self.changes
+                    .store(self.params, change.index(), value as f32);
             }
         }
         // Lossless: at most `max_delay`, which `Engine::new` checked.
@@ -488,6 +491,7 @@ impl<P: Processor + ?Sized> ProcessorRuntime<P> {
             lines: &mut engine.lines,
             params: &self.params,
             layout: &self.param_layout,
+            changes: &self.changes,
             outputs: engine.outputs,
             bypassed: !self.bypass.has_param() && self.bypass.is_bypassed(),
         };
@@ -505,7 +509,9 @@ impl<P: Processor + ?Sized> ProcessorRuntime<P> {
                     changes,
                     play_head,
                 };
-                return run(&mut call, engine.convert.as_mut(), sub);
+                run(&mut call, engine.convert.as_mut(), sub);
+                call.changes.publish(&*call.processor);
+                return;
             }
             for start in (0..frames).step_by(engine.max_block) {
                 let end = frames.min(start + engine.max_block);
@@ -531,6 +537,7 @@ impl<P: Processor + ?Sized> ProcessorRuntime<P> {
                 run(&mut call, engine.convert.as_mut(), sub);
                 split.store(start as u32, &mut events);
             }
+            call.changes.publish(&*call.processor);
         });
         Ok(())
     }

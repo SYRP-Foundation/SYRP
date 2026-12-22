@@ -6,6 +6,7 @@ use std::ops::Range;
 use syrp_audio_api::{Bus, BusLayout, ChannelSet, LayoutResponse};
 use syrp_plugin_api::Processor;
 
+use crate::notify::Details;
 use crate::{ProcessorError, ProcessorRuntime};
 
 /// Which side of a processor a bus is on.
@@ -199,7 +200,7 @@ impl<P: Processor + ?Sized> ProcessorRuntime<P> {
     pub fn set_layout(&mut self, layout: &BusLayout) -> Result<BusLayout, ProcessorError> {
         self.check_layout_can_change()?;
         let agreed = self.negotiate(layout)?;
-        self.buses.apply(agreed.clone());
+        self.apply_layout(agreed.clone());
         Ok(agreed)
     }
 
@@ -222,7 +223,7 @@ impl<P: Processor + ?Sized> ProcessorRuntime<P> {
             .iter()
             .find(|layout| self.accepts(layout))
             .ok_or(ProcessorError::LayoutRejected)?;
-        self.buses.apply(accepted.clone());
+        self.apply_layout(accepted.clone());
         Ok(accepted.clone())
     }
 
@@ -246,8 +247,16 @@ impl<P: Processor + ?Sized> ProcessorRuntime<P> {
         if !is_all_enabled(&agreed) {
             return Err(ProcessorError::LayoutRejected);
         }
-        self.buses.apply(agreed.clone());
+        self.apply_layout(agreed.clone());
         Ok(agreed)
+    }
+
+    /// Makes `layout` current and tells listeners if it is a different one.
+    fn apply_layout(&mut self, layout: BusLayout) {
+        if layout != self.buses.current {
+            self.changes.flag_details(Details::LAYOUT);
+        }
+        self.buses.apply(layout);
     }
 
     /// How many buses the layout has in `direction`, disabled ones included.
