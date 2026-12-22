@@ -59,4 +59,4 @@ WP-1.1-10 is complete (B1-B6). `DatagramSocket` is IPv4 only. On Unix a peer tha
 is not reported to a `NamedPipe`; reads time out instead. On targets other than Unix and
 Windows (socket2 does not build there) `src/unsupported.rs` provides the same socket and pipe
 API with uninhabited types whose constructors return `NetError::Unsupported`; CI does not
-run tests on such a target. `errors/net.toml` is not yet in the CLI's embedded catalogue.
+run tests on such a target.
