@@ -10,6 +10,7 @@ gives the roles of the types. The crate works on whole SysEx payloads and owns n
 |---|---|
 | `src/encoding.rs`; `tests/encoding.rs` | Number fields, message text, `Encoding` (B2) |
 | `src/message/address.rs` | `Muid`, `ChannelInGroup`, `ChannelAddress`, `Header` (B1) |
+| `src/message/mod.rs`, `src/message/codec.rs`; `tests/message.rs` | `Message` and its field types; `parse` and `write` (B1) |
 | `src/error.rs`, `errors/midici.toml` | `MidiCiError`, `SYRP-MIDICI-0001` onwards |
 
 ## Ledger rows
@@ -19,9 +20,16 @@ gives the roles of the types. The crate works on whole SysEx payloads and owns n
 | `midi_ci::ChannelAddress` | `ChannelAddress`, with `ChannelInGroup` |
 | `midi_ci::Encodings`, `midi_ci::EncodingUtils` | `Encoding` and the functions in `encoding` |
 | `midi_ci::Message::Header` | `Header` |
+| `midi_ci::Message::Parsed`, `midi_ci::Message::Generic` | `Parsed`, `Message::Generic` |
+| `midi_ci::Parser` | `Message::parse` |
+| `midi_ci::DeviceFeatures` | `DeviceFeatures` |
 
 ## Invariants
 - A `Muid` is below 2^28. `generate` never returns a reserved value or the broadcast one.
+- `parse(write(m)) == m` for every message of version 2 and later. `write` checks every field
+  and leaves its output unchanged on an error.
+- Messages of version 1 parse with defaults for the fields version 2 added. Bytes after the
+  last known field are ignored. An unknown sub-id is `Message::Generic`, never an error.
 - Everything an encoder returns is 7-bit. `Encoding::decode` refuses every input that `encode`
   cannot produce, and never returns more than the caller's limit.
 
@@ -41,8 +49,9 @@ cargo syrp wp check WP-2.3-01
 ## Open questions
 Syrp's choices, where the specifications and JUCE's documentation say nothing:
 - Text from an ACK or NAK is read leniently: unknown escapes stay as written.
+- A message of format version 0 is refused as an unsupported version.
 
 ## Known gaps
-In progress: the messages (B1), the device (B3 to B5), property exchange (B6, B7) and the
+In progress: the property exchange and process inquiry messages (generic for now), the device (B3 to B5), property exchange (B6, B7) and the
 loopback tests (B8) come in later increments of WP-2.3-01. No behaviour has been compared with
 JUCE by a parity scenario.

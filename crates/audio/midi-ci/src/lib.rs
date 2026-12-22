@@ -7,14 +7,16 @@
 //! SysEx payloads and never touches a port, so it is deterministic and needs no hardware.
 //! It follows the public MIDI-CI 1.2 specification (M2-101-UM).
 //!
-//! - [`message`]: [`Muid`] and the other parts of a message [`Header`].
+//! - [`message`]: [`Message`], the MIDI-CI messages, with their parser and writer.
 //! - [`encoding`]: the 7-bit encodings that message fields and property bodies use.
 //!
 //! ```
-//! use syrp_midi_ci::Encoding;
-//! let sent = Encoding::Mcoded7.encode(&[0xF0, 0x01])?;
-//! assert!(sent.iter().all(|&byte| byte < 0x80));
-//! assert_eq!(Encoding::Mcoded7.decode(&sent, 1024)?, [0xF0, 0x01]);
+//! use syrp_midi_ci::{ChannelInGroup, Header, Message, Muid};
+//! let header = Header::new(ChannelInGroup::WHOLE_BLOCK, Muid::new(1)?, Muid::BROADCAST);
+//! let mut bytes = Vec::new();
+//! Message::InvalidateMuid { target: Muid::new(2)? }.write(&header, &mut bytes)?;
+//! assert_eq!(bytes[..5], [0x7E, 0x7F, 0x0D, 0x7E, 0x02]);
+//! assert_eq!(Message::parse(&bytes)?.header, header);
 //! # Ok::<(), syrp_midi_ci::MidiCiError>(())
 //! ```
 
@@ -24,4 +26,7 @@ pub mod message;
 
 pub use encoding::Encoding;
 pub use error::MidiCiError;
-pub use message::{ChannelAddress, ChannelInGroup, Header, Muid};
+pub use message::{
+    Acknowledgement, ChannelAddress, ChannelInGroup, DeviceFeatures, DeviceIdentity, DeviceInfo,
+    Header, Message, Muid, Parsed, Profile,
+};
