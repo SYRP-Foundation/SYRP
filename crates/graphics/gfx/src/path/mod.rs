@@ -16,6 +16,7 @@ use core::ops::BitOr;
 use syrp_geom::{AffineTransform, Coord, Justification, Line, Point, Rect};
 use syrp_gfx_api::{Path, PathView};
 
+pub(crate) use flatten::line_count;
 pub use flatten::{FlatSegment, PathFlattener, TOLERANCE_FOR_MEASUREMENT, TOLERANCE_FOR_TESTING};
 pub use query::{NearestPoint, PathQuery};
 

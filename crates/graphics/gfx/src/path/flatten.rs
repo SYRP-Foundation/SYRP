@@ -6,6 +6,8 @@ use core::iter::FusedIterator;
 use syrp_geom::{AffineTransform, Line, Point};
 use syrp_gfx_api::{PathVerb, PathView};
 
+use super::segments::Segment;
+
 /// The default flattening error for hit tests such as
 /// [`contains`](super::PathQuery::contains), in user units. JUCE's documentation names this
 /// constant but not its value; a quarter of a unit is Syrp's choice.
@@ -214,14 +216,21 @@ impl<'a> PathFlattener<'a> {
         self.curve = more.then_some(curve);
         self.emit(end, false, more)
     }
+}
 
-    /// Cutting a degree-`n` curve into `k` equal steps of `t` leaves an error of at most
-    /// `n (n - 1) m / (8 k^2)`, where `m` is the largest second difference of its control points.
-    fn lines_for(&self, degree: f64, second_difference: f64) -> u32 {
-        let n = (degree * (degree - 1.0) * second_difference / (8.0 * self.tolerance)).sqrt();
-        // A NaN becomes 0 in the cast, then 1.
-        (n.ceil() as u32).clamp(1, MAX_LINES_PER_CURVE)
-    }
+/// How many equal steps of `t` keep the lines within `tolerance` of `segment`.
+///
+/// Cutting a degree-`n` curve into `k` steps leaves an error of at most `n (n - 1) m / (8 k^2)`,
+/// where `m` is the largest second difference of its control points.
+pub(crate) fn line_count(from: Point<f64>, segment: Segment, tolerance: f64) -> u32 {
+    let second = |a: Point<f64>, b: Point<f64>, c: Point<f64>| length(a - b * 2.0 + c);
+    let bend = match segment {
+        Segment::Line(_) => return 1,
+        Segment::Quad(c, end) => 2.0 * second(from, c, end),
+        Segment::Cubic(a, b, end) => 6.0 * second(from, a, b).max(second(a, b, end)),
+    };
+    // A NaN becomes 0 in the cast, then 1.
+    ((bend / (8.0 * tolerance)).sqrt().ceil() as u32).clamp(1, MAX_LINES_PER_CURVE)
 }
 
 fn length(p: Point<f64>) -> f64 {
@@ -259,7 +268,7 @@ impl Iterator for PathFlattener<'_> {
                         c: [from, (c - from) * 2.0, bend, zero],
                         end,
                         done: 0,
-                        count: self.lines_for(2.0, length(bend)),
+                        count: line_count(from, Segment::Quad(c, end), self.tolerance),
                     }
                 }
                 PathVerb::CubicTo => {
@@ -270,7 +279,7 @@ impl Iterator for PathFlattener<'_> {
                         c: [from, (c1 - from) * 3.0, d1 * 3.0, d2 - d1],
                         end,
                         done: 0,
-                        count: self.lines_for(3.0, length(d1).max(length(d2))),
+                        count: line_count(from, Segment::Cubic(c1, c2, end), self.tolerance),
                     }
                 }
             };
