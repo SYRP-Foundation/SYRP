@@ -1923,6 +1923,7 @@ dependencies = [
  "jpeg-encoder",
  "png",
  "proptest",
+ "serde_json",
  "syrp-error",
  "syrp-geom",
  "syrp-gfx-api",
