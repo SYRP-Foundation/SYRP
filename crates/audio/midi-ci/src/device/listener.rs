@@ -69,6 +69,21 @@ pub trait DeviceListener: Send + Sync {
     /// is 0 for off, and 1 for a whole group or block.
     #[doc(alias = "profileEnablementChanged")]
     fn profile_enablement_changed(&self, _muid: Muid, _at: ProfileAtAddress, _channels: u16) {}
+    /// A device answered
+    /// [`send_profile_details_inquiry`](super::Device::send_profile_details_inquiry).
+    #[doc(alias = "profileDetailsReceived")]
+    fn profile_details_received(
+        &self,
+        _muid: Muid,
+        _at: ProfileAtAddress,
+        _target: u8,
+        _data: &[u8],
+    ) {
+    }
+    /// A device sent data for one of this device's profiles, or from one of its own. The
+    /// profile's specification says how to tell which.
+    #[doc(alias = "profileSpecificDataReceived")]
+    fn profile_data_received(&self, _muid: Muid, _at: ProfileAtAddress, _data: &[u8]) {}
     /// A device refused or could not read a message.
     #[doc(alias = "messageNotAcknowledged")]
     fn nak_received(&self, _muid: Muid, _nak: &Acknowledgement) {}

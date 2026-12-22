@@ -56,6 +56,15 @@ impl DeviceListener for Events {
     fn profile_enablement_changed(&self, _: Muid, at: ProfileAtAddress, channels: u16) {
         self.push(format!("profile {} on {channels}", at.profile.0[0]));
     }
+    fn profile_details_received(&self, _: Muid, at: ProfileAtAddress, target: u8, data: &[u8]) {
+        self.push(format!(
+            "profile {} detail {target} {data:?}",
+            at.profile.0[0]
+        ));
+    }
+    fn profile_data_received(&self, _: Muid, at: ProfileAtAddress, data: &[u8]) {
+        self.push(format!("profile {} data {data:?}", at.profile.0[0]));
+    }
     fn nak_received(&self, muid: Muid, nak: &Acknowledgement) {
         let (about, status) = (nak.original_sub_id, nak.status);
         self.push(format!("nak {} {about:#x} {status:#x}", muid.get()));

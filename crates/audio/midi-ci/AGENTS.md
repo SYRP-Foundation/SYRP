@@ -13,6 +13,7 @@ gives the roles of the types. The crate works on whole SysEx payloads and owns n
 | `src/message/mod.rs`, `src/message/codec.rs`; `tests/message.rs` | `Message` and its field types; `parse` and `write` (B1) |
 | `src/device/`; `tests/device.rs`, `tests/common/` | `Device`, `DeviceOptions`, `DeviceListener`, `Output`: discovery (B3) and NAK answers (B4) |
 | `src/profile.rs`, `src/device/profiles.rs`; `tests/profile.rs` | `ProfileHost`, `ProfileStates`, `ProfileDelegate` and the profile calls of `Device` (B5) |
+| `src/property/header.rs`; `tests/property_header.rs` | The JSON headers of property exchange (start of B6) |
 | `src/error.rs`, `errors/midici.toml` | `MidiCiError`, `SYRP-MIDICI-0001` onwards |
 
 ## Ledger rows
@@ -33,6 +34,8 @@ gives the roles of the types. The crate works on whole SysEx payloads and owns n
 | `midi_ci::ProfileDelegate` | `ProfileDelegate`; it returns the decision, and the device sends the report |
 | `midi_ci::BlockProfileStates`, `midi_ci::GroupProfileStates` | `ProfileStates`, one map by address |
 | `midi_ci::ChannelProfileStates` | `ChannelProfileStates` |
+| `midi_ci::PropertyRequestHeader`, `midi_ci::PropertyReplyHeader`, `midi_ci::PropertySubscriptionHeader` | the same names in `property`; unknown properties go to `extended` |
+| `midi_ci::Pagination`, `midi_ci::PropertySubscriptionCommand` | `Pagination`, `SubscriptionCommand` |
 | `midi_ci::DeviceMessageHandler` | `Output` for sending, `Device::process_message` for receiving |
 
 ## Invariants
@@ -84,7 +87,10 @@ Syrp's choices, where the specifications and JUCE's documentation say nothing:
   (M2-101-UM §7.4 only says "should" from then on). Turning one on or off is always reported.
 - A reply to a profile inquiry has no channel counts, so an active profile counts as 1 channel
   unless an earlier report said more.
-- Without a delegate, every request to turn a profile on or off is granted.
+- Without a delegate, every request to turn a profile on or off is granted, and one for details
+  is refused with a NAK of status 0x00.
+- Profile specific data always goes to the listeners, whether or not the profile is known.
+- A header with a known property of the wrong type is refused, not read with a default.
 
 ## Known gaps
 A device that sees discoveries from 1024 invented MUIDs has no room for real devices until its
@@ -94,5 +100,5 @@ Profiles that use the same channels at the same time are not detected.
 
 Process inquiry is only messages: a device refuses it with a NAK.
 
-In progress: profile details and profile specific data (rest of B5), property exchange (B6, B7) and the loopback tests (B8) come in later
+In progress: property exchange (B6, B7) and the loopback tests (B8) come in later
 increments of WP-2.3-01. No behaviour has been compared with JUCE by a parity scenario.
