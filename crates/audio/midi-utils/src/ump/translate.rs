@@ -142,7 +142,6 @@ impl ChannelState {
 /// assert_eq!(out, [UmpPacket::midi2_channel_voice(0, 0x2, 1, 0, 2 << 25)?]);
 /// # Ok::<(), syrp_midi::MidiError>(())
 /// ```
-#[doc(alias = "Midi1ToMidi2DefaultTranslator")]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Midi1ToMidi2Translator {
     channels: [[ChannelState; 16]; 16],
@@ -192,7 +191,6 @@ impl Midi1ToMidi2Translator {
     /// });
     /// # Ok::<(), syrp_midi::MidiError>(())
     /// ```
-    #[doc(alias = "dispatch")]
     pub fn translate(&mut self, packet: UmpPacket, mut emit: impl FnMut(UmpPacket)) {
         let (UmpMessageType::Midi1ChannelVoice, Some(opcode), Some(group), Some(channel)) = (
             packet.message_type(),
@@ -345,7 +343,6 @@ fn control_change(
 /// assert_eq!(out, [0x20B0_0001, 0x20B0_2002, 0x20C0_0700]);
 /// # Ok::<(), syrp_midi::MidiError>(())
 /// ```
-#[doc(alias = "midi2ToMidi1DefaultTranslation")]
 pub fn midi2_to_midi1(packet: UmpPacket, mut emit: impl FnMut(UmpPacket)) {
     let (Some(opcode), Some(group), Some(channel), Some(index), Some(value)) = (
         packet.opcode(),
