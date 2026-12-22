@@ -39,6 +39,12 @@ pub struct DeviceOptions {
     /// The largest SysEx message the device sends, whatever the receiver could take. At least
     /// 512. The default is 4096 (Syrp's choice).
     pub max_send_size: u32,
+    /// How many property requests of one device can be arriving at once, 1 to 127. The default
+    /// is 8 (Syrp's choice).
+    pub max_property_requests: u8,
+    /// The largest property body to receive, in bytes, both as it is sent and decoded. The
+    /// default is 16 MiB (Syrp's choice).
+    pub max_property_size: usize,
     /// Names this unit, such as its serial number: up to 16 printable ASCII characters. It
     /// should stay the same after a restart. Empty means that there is none to report.
     pub product_instance_id: String,
@@ -57,6 +63,8 @@ impl Default for DeviceOptions {
             features: DeviceFeatures::default(),
             max_sysex_size: 4096,
             max_send_size: 4096,
+            max_property_requests: 8,
+            max_property_size: 16 << 20,
             product_instance_id: String::new(),
             function_block: NO_FUNCTION_BLOCK,
             group: 0,
@@ -82,6 +90,7 @@ impl DeviceOptions {
         };
         let good = (least..1 << 28).contains(&self.max_sysex_size)
             && self.max_send_size >= MIN_INITIATOR_SYSEX_SIZE
+            && (1..=127).contains(&self.max_property_requests)
             && id.len() <= 16
             && id.iter().all(|byte| (32..=126).contains(byte))
             && matches!(self.function_block, 0..=31 | NO_FUNCTION_BLOCK)

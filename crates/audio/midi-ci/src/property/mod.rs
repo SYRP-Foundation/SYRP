@@ -2,8 +2,13 @@
 //! Property exchange: reading, writing and watching the resources of another device, as JSON
 //! or other data (M2-103-UM, Common Rules for Property Exchange 1.2).
 
+mod chunks;
+mod exchange;
 mod header;
 
+pub(crate) use chunks::{Assembly, Broken, split};
+pub(crate) use exchange::NoProperties;
+pub use exchange::{PropertyDelegate, PropertyReply};
 pub use header::{
     Extended, Pagination, PropertyReplyHeader, PropertyRequestHeader, PropertySubscriptionHeader,
     SubscriptionCommand,
