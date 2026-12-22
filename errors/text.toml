@@ -28,3 +28,10 @@ title = "Font is missing a required table"
 severity = "error"
 cause = "The font file is well formed but has no table that Syrp needs from every font: cmap, head, hhea, hmtx or maxp."
 fix = "Use a complete font. A font subset for embedding in a document often drops cmap; build the subset again with its character map kept."
+
+[[error]]
+code = "SYRP-TEXT-0005"
+title = "Glyph outline could not be read"
+severity = "error"
+cause = "The font holds an outline for this glyph, but its data is damaged or uses a construct that cannot be evaluated."
+fix = "Check the font with a font validator and replace it. Glyphs that are only blank do not cause this error."

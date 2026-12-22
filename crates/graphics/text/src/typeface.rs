@@ -7,12 +7,18 @@ use std::sync::Arc;
 
 use skrifa::charmap::MappingIndex;
 use skrifa::instance::{LocationRef, Size};
+use skrifa::outline::{DrawSettings, OutlinePen, pen::PathStyle};
 use skrifa::raw::types::Tag;
 use skrifa::raw::{FileRef, ReadError, TableProvider};
 use skrifa::string::StringId;
 use skrifa::{FontRef, MetadataProvider};
+use syrp_gfx_api::Path;
 
-use crate::{FontTag, TextError};
+use crate::metrics::MetricsTable;
+use crate::variation::axes_of;
+use crate::{
+    FontTag, FontVariation, TextError, TypefaceMetrics, TypefaceMetricsKind, VariationAxis,
+};
 
 /// The number of a glyph in its typeface. Glyph 0 is the missing-glyph shape.
 ///
@@ -58,14 +64,17 @@ impl GlyphId {
 /// the same bytes twice gives two typefaces that are not equal.
 ///
 /// Sizes here are em sizes ("point heights"): the size of the font's em square in pixels.
+/// Glyphs are never hinted.
 ///
 /// ```no_run
-/// use syrp_text::Typeface;
+/// use syrp_text::{Typeface, TypefaceMetricsKind};
 /// # fn main() -> Result<(), syrp_text::TextError> {
 /// let face = Typeface::from_path("Inter.ttf", 0)?;
 /// if let Some(glyph) = face.glyph_for_char('A') {
+///     let path = face.glyph_outline(glyph, 16.0, &[]);
 ///     let width = face.glyph_advance(glyph, 16.0);
 /// }
+/// let ascent = face.metrics(TypefaceMetricsKind::Portable).em_ascent() * 16.0;
 /// # Ok(())
 /// # }
 /// ```
@@ -78,7 +87,10 @@ struct Inner {
     family: String,
     style: String,
     units_per_em: u16,
+    glyph_count: u32,
     charmap: MappingIndex,
+    metrics: MetricsTable,
+    axes: Box<[VariationAxis]>,
 }
 
 impl Typeface {
@@ -119,10 +131,10 @@ impl Typeface {
             let reason = format!("{units_per_em} units per em is outside 16 to 16384");
             return Err(TextError::Malformed { reason });
         }
-        font.maxp().map_err(read_error)?;
+        let glyph_count = font.maxp().map_err(read_error)?.num_glyphs().into();
         font.hmtx().map_err(read_error)?;
         font.cmap().map_err(read_error)?;
-        font.hhea().map_err(read_error)?;
+        let metrics = MetricsTable::read(&font, units_per_em).map_err(read_error)?;
 
         let name = |ids: [StringId; 2]| ids.into_iter().find_map(|id| name_string(&font, id));
         let family = name([StringId::TYPOGRAPHIC_FAMILY_NAME, StringId::FAMILY_NAME]);
@@ -135,7 +147,10 @@ impl Typeface {
             family: family.unwrap_or_default(),
             style: style.unwrap_or_else(|| "Regular".to_owned()),
             units_per_em,
+            glyph_count,
             charmap: MappingIndex::new(&font),
+            metrics,
+            axes: axes_of(&font),
             data: Box::new(data),
         })))
     }
@@ -265,6 +280,98 @@ impl Typeface {
             .map_or(0.0, |advance| advance * scale)
     }
 
+    /// The outline of `glyph` at an em size of `size`, unhinted, with y pointing down and the
+    /// baseline at y = 0. Fill it with the non-zero rule, a new path's default.
+    ///
+    /// The path is empty for a blank glyph such as a space, a glyph the font does not have, a
+    /// size that is not positive and finite, and a damaged outline. Use
+    /// [`try_glyph_outline`](Self::try_glyph_outline) to tell the last case apart.
+    /// ```
+    /// use syrp_text::{FontTag, FontVariation, GlyphId};
+    /// # fn f(face: &syrp_text::Typeface) {
+    /// let bold = FontVariation::new(FontTag::new(b"wght"), 700.0);
+    /// let path = face.glyph_outline(GlyphId::new(36), 24.0, &[bold]);
+    /// # }
+    /// ```
+    #[doc(alias = "getOutlineForGlyph")]
+    pub fn glyph_outline(&self, glyph: GlyphId, size: f32, variations: &[FontVariation]) -> Path {
+        self.try_glyph_outline(glyph, size, variations)
+            .unwrap_or_default()
+    }
+
+    /// Like [`glyph_outline`](Self::glyph_outline), but an outline that is known to be damaged is an error.
+    ///
+    /// # Errors
+    /// [`TextError::BadOutline`].
+    /// ```
+    /// # fn f(face: &syrp_text::Typeface) -> Result<(), syrp_text::TextError> {
+    /// let path = face.try_glyph_outline(syrp_text::GlyphId::new(36), 24.0, &[])?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn try_glyph_outline(
+        &self,
+        glyph: GlyphId,
+        size: f32,
+        variations: &[FontVariation],
+    ) -> Result<Path, TextError> {
+        let mut path = Path::new();
+        let (Some(scale), Some(font)) = (self.scale(size), self.font()) else {
+            return Ok(path);
+        };
+        let outlines = font.outline_glyphs();
+        // A bitmap-only font has no outline format.
+        if glyph.0 >= self.0.glyph_count || outlines.format().is_none() {
+            return Ok(path);
+        }
+        let bad = |reason: String| TextError::BadOutline { glyph, reason };
+        let outline = outlines
+            .get(skrifa::GlyphId::new(glyph.0))
+            .ok_or_else(|| bad("the glyph's data is damaged".to_owned()))?;
+        let location = font.axes().location(
+            (variations.iter())
+                .filter(|v| !v.value().is_nan())
+                .map(|v| (v.tag().raw(), v.value())),
+        );
+        // Drawn in font units and scaled here, so an outline is exactly linear in its size. This
+        // path style works in floating point, so a variation can move a point by part of a unit.
+        let settings = DrawSettings::unhinted(Size::unscaled(), &location)
+            .with_path_style(PathStyle::HarfBuzz);
+        let mut pen = PathPen {
+            path: &mut path,
+            scale,
+        };
+        outline
+            .draw(settings, &mut pen)
+            .map_err(|error| bad(error.to_string()))?;
+        Ok(path)
+    }
+
+    /// The axes of a variable font, sorted by tag. Empty for any other font.
+    /// ```
+    /// # fn f(face: &syrp_text::Typeface) {
+    /// let is_variable = !face.variation_axes().is_empty();
+    /// # }
+    /// ```
+    #[doc(alias = "getSupportedVariables")]
+    pub fn variation_axes(&self) -> &[VariationAxis] {
+        &self.0.axes
+    }
+
+    /// The font's ascent, descent and line gap, with a variable font's axes at their
+    /// defaults. [`TypefaceMetricsKind`] says which of the font's values are used.
+    /// ```
+    /// use syrp_text::TypefaceMetricsKind;
+    /// # fn f(face: &syrp_text::Typeface) {
+    /// let metrics = face.metrics(TypefaceMetricsKind::Portable);
+    /// let line_height = (metrics.em_ascent() + metrics.em_descent()) * 16.0;
+    /// # }
+    /// ```
+    #[doc(alias = "getMetrics")]
+    pub fn metrics(&self, kind: TypefaceMetricsKind) -> TypefaceMetrics {
+        self.0.metrics.get(kind, cfg!(windows))
+    }
+
     /// The parsed font. `from_bytes` has parsed the same bytes, so this is `Some` unless the
     /// caller's `AsRef` returns different bytes from call to call.
     fn font(&self) -> Option<FontRef<'_>> {
@@ -308,7 +415,7 @@ fn is_joiner_or_selector(c: char) -> bool {
 }
 
 /// The name with this id, in English if the font has it. `None` when absent or blank.
-fn name_string(font: &FontRef<'_>, id: StringId) -> Option<String> {
+pub(crate) fn name_string(font: &FontRef<'_>, id: StringId) -> Option<String> {
     let name = font.localized_strings(id).english_or_first()?.to_string();
     let name = name.trim();
     (!name.is_empty()).then(|| name.to_owned())
@@ -322,5 +429,44 @@ fn read_error(error: ReadError) -> TextError {
         other => TextError::Malformed {
             reason: other.to_string(),
         },
+    }
+}
+
+/// Writes skrifa's y-up font units into a y-down path.
+struct PathPen<'a> {
+    path: &'a mut Path,
+    scale: f32,
+}
+
+impl PathPen<'_> {
+    fn at(&self, x: f32, y: f32) -> (f32, f32) {
+        // `0.0 - y` keeps the baseline at +0.0, which hashes like any other zero.
+        (x * self.scale, (0.0 - y) * self.scale)
+    }
+}
+
+impl OutlinePen for PathPen<'_> {
+    fn move_to(&mut self, x: f32, y: f32) {
+        let (x, y) = self.at(x, y);
+        self.path.move_to(x, y);
+    }
+
+    fn line_to(&mut self, x: f32, y: f32) {
+        let (x, y) = self.at(x, y);
+        self.path.line_to(x, y);
+    }
+
+    fn quad_to(&mut self, cx: f32, cy: f32, x: f32, y: f32) {
+        let ((cx, cy), (x, y)) = (self.at(cx, cy), self.at(x, y));
+        self.path.quad_to(cx, cy, x, y);
+    }
+
+    fn curve_to(&mut self, ax: f32, ay: f32, bx: f32, by: f32, x: f32, y: f32) {
+        let ((ax, ay), (bx, by), (x, y)) = (self.at(ax, ay), self.at(bx, by), self.at(x, y));
+        self.path.cubic_to(ax, ay, bx, by, x, y);
+    }
+
+    fn close(&mut self) {
+        self.path.close();
     }
 }
