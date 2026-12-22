@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-06", "kind": "added", "summary": "syrp-devices: AudioDeviceManager opens MIDI inputs and a default output, routes messages to callbacks, and follows hot-plugging."}

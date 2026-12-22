@@ -14,6 +14,7 @@ changing the type and `initialise` (B1); (3) callback mixing, meters, CPU use an
 | `src/setup.rs` | `DeviceSetup`: the contract's setup plus the device, with open fields; `resolve` fills them in |
 | `src/wildcard.rs` | Device name patterns for `initialise` |
 | `src/mixer.rs` | `Mixer` (message thread) and `Engine` (the one callback the device gets) (B2) |
+| `src/midi.rs` | `Midi` state, `Forwarder` (the callback of each open input) and the manager's MIDI methods (B3) |
 | `src/monitor.rs` | `Monitor` (CPU use, overruns, levels), `LevelMeter` and the test sound (B2) |
 | `src/error.rs` | `DevicesError` (`SYRP-DEVICE-0600`..`0602`; `0600`..`0649` are reserved here) |
 
@@ -30,6 +31,8 @@ juce_audio_devices/AudioSourcePlayer, juce_audio_devices/AudioTransportSource
 - A registered callback belongs to whoever set its `Slot::busy`. The audio thread tries once per
   block and otherwise leaves the callback out; the message thread waits. A removed callback is
   thus taken out synchronously, while the list that named it retires through the `Collector`.
+- MIDI callbacks run under the lock on `Routes`, on the backends' MIDI threads. Never open, stop or
+  drop a port while holding it.
 - Every start gets a new `Engine`, because a device drops the callback of a failed start.
 
 ## Open questions (Syrp's choices, compare with the harness)
@@ -47,11 +50,14 @@ JUCE's documentation is silent on all of these.
   at once and falls with the same time constant.
 - The test sound is 0.5 s of 440 Hz at 0.25, faded over 10 ms at both ends
   (`b2_the_test_sound_is_a_short_beep_syrp_choice`). JUCE's documentation only says "a beep".
+- An enabled MIDI input or selected output that is missing or fails to open stays wanted, and is
+  opened when a port appears (`b3_wanted_ports_open_when_they_appear_syrp_choice`).
 - Change messages are also sent when the list of devices changes.
 
 ## Thread affinity
 `AudioDeviceManager` lives on the message thread and is `!Send`. Registered callbacks run on the
-device's audio thread; their `about_to_start` and `stopped` run on the message thread.
+device's audio thread; their `about_to_start` and `stopped` run on the message thread. MIDI input
+callbacks run on the backend's MIDI thread, one at a time across all inputs.
 
 ## Stability
 experimental
@@ -66,5 +72,5 @@ cargo syrp wp check WP-2.2-06
 ## Known gaps
 - One device serves input and output, because the contract's `AudioDevice` does. JUCE can name a
   separate input device.
-- Later increments of this WP: MIDI, saved state, the player and the transport.
+- Later increments of this WP: `MidiMessageCollector`, saved state, the player and the transport.
 - `AudioWorkgroup` access is Wave 2.3's.

@@ -2238,6 +2238,7 @@ dependencies = [
  "syrp-error",
  "syrp-events",
  "syrp-loop-api",
+ "syrp-midi",
  "syrp-rt",
 ]
 
