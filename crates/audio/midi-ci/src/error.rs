@@ -28,6 +28,9 @@ pub enum MidiCiError {
     InvalidEncoding,
     /// Decoded data larger than the caller's limit (`SYRP-MIDICI-0007`).
     TooLarge,
+    /// A message larger than the receiver accepts, or than the options allow to send
+    /// (`SYRP-MIDICI-0008`).
+    MessageTooLarge,
 }
 
 impl fmt::Display for MidiCiError {
@@ -40,6 +43,7 @@ impl fmt::Display for MidiCiError {
             MidiCiError::UnsupportedEncoding => "unsupported property encoding",
             MidiCiError::InvalidEncoding => "invalid data for the property encoding",
             MidiCiError::TooLarge => "decoded property data exceeds the size limit",
+            MidiCiError::MessageTooLarge => "MIDI-CI message too large for the receiver",
         })
     }
 }
@@ -56,6 +60,7 @@ impl Diagnostic for MidiCiError {
             MidiCiError::UnsupportedEncoding => "SYRP-MIDICI-0005",
             MidiCiError::InvalidEncoding => "SYRP-MIDICI-0006",
             MidiCiError::TooLarge => "SYRP-MIDICI-0007",
+            MidiCiError::MessageTooLarge => "SYRP-MIDICI-0008",
         })
     }
 }

@@ -7,6 +7,7 @@
 //! SysEx payloads and never touches a port, so it is deterministic and needs no hardware.
 //! It follows the public MIDI-CI 1.2 specification (M2-101-UM).
 //!
+//! - [`device`]: [`Device`], which finds other devices and answers them.
 //! - [`message`]: [`Message`], the MIDI-CI messages, with their parser and writer.
 //! - [`encoding`]: the 7-bit encodings that message fields and property bodies use.
 //!
@@ -20,10 +21,12 @@
 //! # Ok::<(), syrp_midi_ci::MidiCiError>(())
 //! ```
 
+pub mod device;
 pub mod encoding;
 mod error;
 pub mod message;
 
+pub use device::{Device, DeviceListener, DeviceOptions, DiscoveredDevice, Output};
 pub use encoding::Encoding;
 pub use error::MidiCiError;
 pub use message::{

@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
+//! What a [`Device`](super::Device) calls: [`Output`] and [`DeviceListener`].
+
+use super::DiscoveredDevice;
+use crate::Muid;
+
+/// Takes the messages a [`Device`](super::Device) sends. Closures taking the same arguments
+/// are outputs too.
+/// ```
+/// use syrp_midi_ci::Output;
+/// let mut cable = Vec::new();
+/// let mut output = |_group: u8, payload: &[u8]| cable = payload.to_vec();
+/// output.send(0, &[0x7E, 0x7F, 0x0D]);
+/// assert_eq!(cable, [0x7E, 0x7F, 0x0D]);
+/// ```
+pub trait Output: Send {
+    /// Sends one whole SysEx payload, without `0xF0` and `0xF7`, on a UMP group (0 to 15).
+    /// It must not wait for an answer.
+    /// ```
+    /// struct Null;
+    /// impl syrp_midi_ci::Output for Null {
+    ///     fn send(&mut self, _group: u8, _payload: &[u8]) {}
+    /// }
+    /// ```
+    fn send(&mut self, group: u8, payload: &[u8]);
+}
+
+impl<F: FnMut(u8, &[u8]) + Send> Output for F {
+    fn send(&mut self, group: u8, payload: &[u8]) {
+        self(group, payload);
+    }
+}
+
+/// Hears what a [`Device`](super::Device) learns. Every method does nothing by default. They
+/// run on the thread that called the device, before that call returns.
+/// ```
+/// use syrp_midi_ci::{DeviceListener, DiscoveredDevice};
+/// struct Log;
+/// impl DeviceListener for Log {
+///     fn device_added(&self, device: &DiscoveredDevice) { println!("{:?}", device.muid); }
+/// }
+/// ```
+#[doc(alias = "midi_ci::DeviceListener")]
+pub trait DeviceListener: Send + Sync {
+    /// Another device was found.
+    #[doc(alias = "deviceAdded")]
+    fn device_added(&self, _device: &DiscoveredDevice) {}
+    /// A device's MUID is no longer valid, or a new discovery started. Forget what you
+    /// stored about it.
+    #[doc(alias = "deviceRemoved")]
+    fn device_removed(&self, _muid: Muid) {}
+    /// A device declared other features or limits than before.
+    fn device_changed(&self, _device: &DiscoveredDevice) {}
+    /// This device has a new MUID, because the old one was in use twice or was invalidated.
+    fn muid_changed(&self, _muid: Muid) {}
+}
