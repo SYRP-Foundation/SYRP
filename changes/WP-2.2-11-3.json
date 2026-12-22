@@ -1,0 +1,1 @@
+{"wp":"WP-2.2-11","kind":"added","summary":"syrp-audio-jack: JACK clients as audio devices, with a lock-free process path, xrun counts, latency and a clean stop when the server goes away."}

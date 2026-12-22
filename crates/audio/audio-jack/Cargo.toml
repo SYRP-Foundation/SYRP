@@ -14,6 +14,7 @@ layer = "L3"
 wp = "WP-2.2-11"
 
 [dependencies]
+syrp-audio-api = { version = "0.0.1", path = "../../contracts/audio-api" }
 syrp-device-api = { version = "0.0.1", path = "../../contracts/device-api" }
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
 

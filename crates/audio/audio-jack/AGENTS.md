@@ -2,9 +2,8 @@
 
 ## Purpose
 The JACK audio backend (master plan §6), covering the JACK device type behind JUCE's
-`AudioIODeviceType::createAudioIODeviceType_JACK`. So far: `JackError`,
-`JackDeviceType` with a server's ports and connections, the private server seam, the libjack
-binding and a mock server.
+`AudioIODeviceType::createAudioIODeviceType_JACK`. So far: everything but change
+notifications.
 
 ## Ledger rows
 juce_audio_devices/AudioIODeviceType (JACK part)
@@ -18,6 +17,9 @@ juce_audio_devices/AudioIODeviceType (JACK part)
   opens anything once the server is gone, and refuses a second server (`SYRP-DEVICE-0506`).
 - Closing a client waits for a running process callback and ends every callback before their
   argument is freed, because closing may cancel JACK's audio thread.
+- `DeviceId` is `jack:<client name>`. Our own clients are never listed.
+- `Engine` hands the callback over with one atomic state. The audio thread never waits: when it
+  cannot claim the slot it plays silence. `stopped` after a loss runs on the `syrp-jack` thread.
 - `ClientEvents` implementations only touch atomics, except in `process`, which is real-time safe.
 
 ## Thread affinity
@@ -42,5 +44,5 @@ workspace would need the JACK headers.
 ## Known gaps
 - `DeviceError` has no room for backend codes, so contract trait methods will return the nearest
   variant; inherent methods return `JackError`.
-- The device listing, devices and playback (B2), change notifications (B3), and tests against a real server (B6) come in the next increments of WP-2.2-11.
+- Change notifications (B3) and tests against a real server (B6) come in the last JACK increment.
   JACK MIDI is not covered.

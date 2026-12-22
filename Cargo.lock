@@ -1518,6 +1518,7 @@ name = "syrp-audio-jack"
 version = "0.0.1"
 dependencies = [
  "libloading",
+ "syrp-audio-api",
  "syrp-device-api",
  "syrp-error",
  "syrp-rt",
