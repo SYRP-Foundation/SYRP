@@ -1,0 +1,123 @@
+{
+  "id": "formats/ogg/write",
+  "title": "Ogg Vorbis written by the reference at each quality decodes alike in both implementations",
+  "juce_tag": "9.0.4",
+  "tolerance": "lossy-decode",
+  "wp": "WP-2.2-01",
+  "ledger_rows": [
+    "juce_audio_formats/OggVorbisAudioFormat"
+  ],
+  "docs": [
+    {
+      "page": "OggVorbisAudioFormat",
+      "member": "OggVorbisAudioFormat",
+      "says": "Reads and writes the Ogg-Vorbis audio format."
+    },
+    {
+      "page": "OggVorbisAudioFormat",
+      "member": "getQualityOptions",
+      "says": "Returns a list of different qualities that can be used when writing; the index is passed to createWriterFor."
+    }
+  ],
+  "steps": [
+    {
+      "op": "write",
+      "sample_rate": 44100,
+      "channels": 2,
+      "frames": 5000,
+      "quality": 0
+    },
+    {
+      "op": "write",
+      "sample_rate": 44100,
+      "channels": 2,
+      "frames": 5000,
+      "quality": 1
+    },
+    {
+      "op": "write",
+      "sample_rate": 44100,
+      "channels": 2,
+      "frames": 5000,
+      "quality": 2
+    },
+    {
+      "op": "write",
+      "sample_rate": 44100,
+      "channels": 2,
+      "frames": 5000,
+      "quality": 3
+    },
+    {
+      "op": "write",
+      "sample_rate": 44100,
+      "channels": 2,
+      "frames": 5000,
+      "quality": 4
+    },
+    {
+      "op": "write",
+      "sample_rate": 44100,
+      "channels": 2,
+      "frames": 5000,
+      "quality": 5
+    },
+    {
+      "op": "write",
+      "sample_rate": 44100,
+      "channels": 2,
+      "frames": 5000,
+      "quality": 6
+    },
+    {
+      "op": "write",
+      "sample_rate": 44100,
+      "channels": 2,
+      "frames": 5000,
+      "quality": 7
+    },
+    {
+      "op": "write",
+      "sample_rate": 44100,
+      "channels": 2,
+      "frames": 5000,
+      "quality": 8
+    },
+    {
+      "op": "write",
+      "sample_rate": 44100,
+      "channels": 2,
+      "frames": 5000,
+      "quality": 9
+    },
+    {
+      "op": "write",
+      "sample_rate": 44100,
+      "channels": 2,
+      "frames": 5000,
+      "quality": 10
+    },
+    {
+      "op": "write",
+      "sample_rate": 44100,
+      "channels": 2,
+      "frames": 5000,
+      "quality": 11
+    },
+    {
+      "op": "write",
+      "sample_rate": 48000,
+      "channels": 1,
+      "frames": 1,
+      "quality": 5
+    },
+    {
+      "op": "write",
+      "sample_rate": 32000,
+      "channels": 6,
+      "frames": 4097,
+      "quality": 5
+    }
+  ],
+  "notes": "Quality indices 0 to 11 are Syrp's list (OggVorbisAudioFormat::quality_options); the documentation names none, so the harness records which indices the reference accepts and which it does not."
+}

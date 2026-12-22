@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "parity/scenarios/formats/ogg/scenario.schema.json",
+  "title": "Ogg Vorbis reading and writing scenario",
+  "description": "Inputs only; expected outputs come solely from harness runs. The test signal has, at frame i of channel c (both from 0), the 32-bit float 0.5 * sin(2 * pi * 1000 * (c + 1) * i / sample_rate). A `read` step opens a file under this directory with OggVorbisAudioFormat and records its sample rate, channel count, length in frames and metadata values, then the samples of each range (start frame, frame count) as floats, channel after channel, zero outside the file. A `write` step has the reference implementation encode the signal at the given rate, channel count and quality index (its own quality list), then has both implementations decode that file and record the same things as `read` for the whole file. Lengths and tags are compared exactly and decoded samples at the `lossy-decode` profile (max abs difference 1e-4 between the two decoders), never encoded bytes, because two encoders choose different packets. A quality index the reference does not list is recorded as unsupported.",
+  "type": "object",
+  "required": [
+    "id",
+    "title",
+    "juce_tag",
+    "tolerance",
+    "wp",
+    "ledger_rows",
+    "docs",
+    "steps"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "juce_tag": {
+      "const": "9.0.4"
+    },
+    "tolerance": {
+      "const": "lossy-decode"
+    },
+    "wp": {
+      "type": "string"
+    },
+    "ledger_rows": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "docs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "page",
+          "member",
+          "says"
+        ]
+      }
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/read"
+          },
+          {
+            "$ref": "#/$defs/write"
+          }
+        ]
+      }
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "$defs": {
+    "read": {
+      "type": "object",
+      "required": [
+        "op",
+        "file",
+        "ranges"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "read"
+        },
+        "file": {
+          "type": "string",
+          "pattern": "^inputs/[a-z0-9_]+\\.ogg$"
+        },
+        "ranges": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer",
+                "minimum": 1
+              }
+            ],
+            "items": false
+          }
+        }
+      }
+    },
+    "write": {
+      "type": "object",
+      "required": [
+        "op",
+        "sample_rate",
+        "channels",
+        "frames",
+        "quality"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "write"
+        },
+        "sample_rate": {
+          "type": "integer"
+        },
+        "channels": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        },
+        "frames": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "quality": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

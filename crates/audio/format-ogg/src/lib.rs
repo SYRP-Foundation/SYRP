@@ -55,6 +55,7 @@ use syrp_format_api::{
 mod error;
 mod page;
 mod reader;
+mod setup_check;
 mod tags;
 mod writer;
 
@@ -99,6 +100,26 @@ impl OggVorbisAudioFormat {
     /// They are libvorbis's variable-bit-rate qualities -1 to 10 with their usual bit rate for
     /// 44.1 kHz stereo; `None` picks index 5 (quality 4). The list, its order and the default
     /// are Syrp's choice: the public `OggVorbisAudioFormat` documentation gives none.
+    ///
+    /// Signal-to-noise ratio of a decoded 1 s mono 44.1 kHz stream against its source, measured
+    /// on Linux x86-64 (`tests/quality.rs` asserts these, 1 dB lower, on every platform). The
+    /// sine is 1 kHz at amplitude 0.5; the noise burst is white noise after 4,000 silent frames,
+    /// which a perceptual codec does not try to reproduce sample by sample.
+    ///
+    /// | Index | Quality | Sine (dB) | Noise burst (dB) |
+    /// |---|---|---|---|
+    /// | 0 | -1 | 28.7 | 1.8 |
+    /// | 1 | 0 | 31.7 | 2.4 |
+    /// | 2 | 1 | 34.9 | 3.3 |
+    /// | 3 | 2 | 36.5 | 4.0 |
+    /// | 4 | 3 | 36.3 | 4.4 |
+    /// | 5 (default) | 4 | 38.6 | 5.0 |
+    /// | 6 | 5 | 41.1 | 6.6 |
+    /// | 7 | 6 | 41.3 | 13.2 |
+    /// | 8 | 7 | 41.1 | 14.2 |
+    /// | 9 | 8 | 41.0 | 15.9 |
+    /// | 10 | 9 | 41.1 | 19.3 |
+    /// | 11 | 10 | 39.9 | 29.4 |
     ///
     /// ```
     /// use syrp_audio_api::ChannelSet;
