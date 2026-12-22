@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-14", "kind": "added", "summary": "syrp-midi-alsa: create_virtual_ump_endpoint, a MIDI 2.0 endpoint other programs can connect to, with a loopback test (increment 6, final: B4, B5)."}

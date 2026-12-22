@@ -3,8 +3,8 @@
 ## Purpose
 The Linux MIDI backend (master plan §6, `juce_audio_devices`): `AlsaMidiDeviceType` implements
 `MidiDeviceType` over one ALSA sequencer client, with virtual ports (JUCE's `createNewDevice` of
-MidiInput and MidiOutput), and MIDI 2.0: `ump_endpoints`, `open_ump_input` and
-`open_ump_output`, with the type names of `syrp-midi-coremidi`. The parts without alsa-lib build and are tested on every OS.
+MidiInput and MidiOutput), and MIDI 2.0: `ump_endpoints`, `open_ump_input`, `open_ump_output` and
+`create_virtual_ump_endpoint`, with the type names of `syrp-midi-coremidi`. The parts without alsa-lib build and are tested on every OS.
 
 ## Ledger rows
 juce_audio_devices/MidiInput, juce_audio_devices/MidiOutput
@@ -22,11 +22,12 @@ juce_audio_devices/MidiInput, juce_audio_devices/MidiOutput
 
 - UMP functions are looked up at run time (`linux/api.rs`), never linked, so that programs start
   with any alsa-lib.
-- UMP packets are never translated.
+- UMP packets are never translated. A virtual endpoint turns the sequencer's own conversion off;
+  events from programs without UMP become MIDI 1.0 packets.
 
 ## Thread affinity
 Any thread but the audio thread. Callbacks run on a `syrp-midi-alsa` thread: one for the device type, one
-for each UMP input. `send`
+for each UMP input and virtual endpoint. `send`
 locks, sleeps 1 ms per KiB of a long SysEx, and waits up to 2 s for a full receiver.
 
 ## Stability
@@ -38,7 +39,8 @@ cargo syrp test --crate syrp-midi-alsa
 SYRP_REQUIRE_ALSA_SEQ=1 cargo test -p syrp-midi-alsa --test loopback   # needs /dev/snd/seq
 SYRP_LAB_MIDI=<device id> cargo test -p syrp-midi-alsa --test loopback -- --ignored <name>
 ```
-`SYRP_LAB_UMP` and `SYRP_LAB_UMP_FROM` name endpoints for `b5_lab_midi2_device`; a USB gadget
+`SYRP_REQUIRE_ALSA_UMP=1` makes the test of virtual UMP endpoints (a unit test) fail rather than
+skip. `SYRP_LAB_UMP` and `SYRP_LAB_UMP_FROM` name endpoints for `b5_lab_midi2_device`; a USB gadget
 (`usb_f_midi2` on `dummy_hcd`) serves as both. Without `/dev/snd/seq` the loopback tests skip with a message. `modprobe snd-seq` creates it. For
 the lab cable test without a cable, use `snd-seq-dummy`'s port
 `alsa-seq:Midi Through/Midi Through Port-0`. Building on Linux needs alsa-lib's headers
@@ -50,7 +52,8 @@ the lab cable test without a cable, use `snd-seq-dummy`'s port
 - `libc` (MIT OR Apache-2.0): `poll` and the monotonic clock.
 
 ## Minimum versions for MIDI 2.0
-Kernel devices: alsa-lib 1.2.10 (1.2.13 for more than one per sound card). The alsa-lib numbers are its symbol
+Kernel devices: alsa-lib 1.2.10 (1.2.13 for more than one per sound card). Virtual endpoints:
+alsa-lib 1.2.13 and a kernel with `CONFIG_SND_SEQ_UMP`. The alsa-lib numbers are its symbol
 versions. Tested on Linux 6.8 with alsa-lib 1.2.11 and 1.2.14; the plan's kernel 6.5 is not tested.
 
 ## Open questions
@@ -63,8 +66,8 @@ Syrp's choices, where JUCE's documentation is silent:
 - An incoming SysEx is at most 16 MiB.
 
 ## Known gaps
-- Virtual UMP endpoints are the last increment of WP-2.2-14.
-- UMP endpoints coming and going are not announced: list them again.
+- UMP endpoints coming and going are not announced: list them again. Other programs' virtual
+  endpoints are not listed; they can connect to ours.
 - The kernel (seen on 6.8) may send zeros for a packet written while its buffer drains: it counts
   the bytes before it has copied them. Bursts to a kernel UMP device lost up to 6 in 5,000 so.
 - The UMP description types are copies of those in the other MIDI backends (a contract gap).
