@@ -2,8 +2,10 @@
 
 ## Purpose
 Layer L3 (WP-2.2-05, master plan §5.2): turns codecs into something an app plays. Covers JUCE's
-`AudioFormatManager`, `AudioSubsectionReader` and `BufferingAudioReader`. Delivered in stacked
-increments: (1) B1 manager; (2) B2 reader wrappers; (3) B3 sources; (4) B4 memory-mapped reader;
+`AudioFormatManager`, `AudioSubsectionReader`, `BufferingAudioReader`,
+`MemoryMappedAudioFormatReader` and `AudioFormatReaderSource`. Delivered in stacked
+increments: (1) B1 manager; (2) B2 reader wrappers; (3) B4 memory-mapped reader and
+`ReaderSource`; (4) `BufferingAudioSource` (rest of B3);
 (5) B5–B6 sampler and parity scenarios.
 
 | Path | What |
@@ -11,11 +13,14 @@ increments: (1) B1 manager; (2) B2 reader wrappers; (3) B3 sources; (4) B4 memor
 | `src/manager.rs` | `AudioFormatManager` (B1): registration, sniffing, `Loan` (gives the stream back when a format refuses it) |
 | `src/subsection.rs` | `SubsectionReader` (B2) |
 | `src/buffering_reader.rs` | `BufferingReader` (B2): direct-mapped block cache filled by a `TimeSliceClient` |
-| `src/error.rs` | `FormatsError` (`SYRP-FORMAT-0500`..`0503`; `0500`..`0549` are reserved here) |
+| `src/mapped.rs` | `MemoryMappedReader` (B4) over `syrp_io::MemoryMappedFile` |
+| `src/reader_source.rs` | `ReaderSource` (B3) |
+| `src/error.rs` | `FormatsError` (`SYRP-FORMAT-0500`..`0505`; `0500`..`0549` are reserved here) |
 
 ## Ledger rows
 juce_audio_formats/AudioFormatManager, juce_audio_formats/AudioSubsectionReader,
-juce_audio_formats/BufferingAudioReader
+juce_audio_formats/BufferingAudioReader, juce_audio_formats/MemoryMappedAudioFormatReader,
+juce_audio_formats/AudioFormatReaderSource
 
 ## Invariants
 - The only codecs this crate knows are WAV, AIFF and FLAC, each behind a default feature. Others
@@ -43,9 +48,16 @@ juce_audio_formats/BufferingAudioReader
   (`b2_a_read_that_times_out_is_silent_and_counted_syrp_choice`).
 - An error of the wrapped reader is returned once by the first read that needs the block, then
   the block is loaded again.
+- `ReaderSource` copies the file's last channel into extra output channels
+  (`b3_reader_source_copies_the_last_channel_into_extra_ones_syrp_choice`), and stops its position
+  at the end when not looping, as `MemoryAudioSource` does.
+- `MemoryMappedReader` differs in mechanism: JUCE asks the format for a dedicated reader
+  (`createMemoryMappedReader`), and the contract has no such hook, so any format reads the mapped
+  bytes as a stream. The whole file is mapped at once, and the section only says which frames may
+  be read. Opening is `unsafe`, as `MemoryMappedFile::open` is: nobody may change the file.
 
 ## Thread affinity
-Any thread. Readers do I/O or take locks, so none is for the audio thread.
+Any thread but the audio thread: everything here does I/O or takes locks.
 
 ## Stability
 experimental
@@ -60,5 +72,5 @@ cargo syrp wp check WP-2.2-05
 ## Known gaps
 - The background client polls every 5 ms when idle, because a read cannot wake it; a jump is
   noticed up to that much later.
-- Later increments of this WP: `ReaderSource`, `BufferingAudioSource`, `MemoryMappedReader`, the
-  sampler and the parity scenarios. `AudioTransportSource` is WP-2.2-06.
+- Later increments of this WP: `BufferingAudioSource`, the sampler and the parity
+  scenarios. `AudioTransportSource` is WP-2.2-06.

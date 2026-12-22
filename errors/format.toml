@@ -295,6 +295,20 @@ cause = "The channel count times the number of frames to buffer needs more memor
 fix = "Ask for fewer frames; a few seconds of audio is usually enough."
 
 [[error]]
+code = "SYRP-FORMAT-0504"
+title = "Audio file cannot be mapped into memory"
+severity = "error"
+cause = "The operating system refused to open or map the file given to MemoryMappedReader::open, or its path cannot be made absolute."
+fix = "Check that the file exists and is readable, and that a 32-bit process has enough address space for it; the wrapped error names the cause."
+
+[[error]]
+code = "SYRP-FORMAT-0505"
+title = "Frames outside the mapped section were read"
+severity = "error"
+cause = "A MemoryMappedReader was asked for frames of the file that lie outside the section last passed to map_section, or before any section was mapped."
+fix = "Call MemoryMappedReader::map_entire_file, or map_section with a range that covers the read."
+
+[[error]]
 code = "SYRP-FORMAT-0306"
 title = "OpusTags packet is malformed"
 severity = "error"
