@@ -97,3 +97,17 @@ title = "Image is not premultiplied"
 severity = "error"
 cause = "ImageStore::insert was given a pixel with a red, green or blue value above its alpha, which premultiplied RGBA cannot have. The buffer most likely holds straight alpha."
 fix = "Multiply each colour channel by alpha / 255 before inserting the image."
+
+[[error]]
+code = "SYRP-GFX-0204"
+title = "Render does not match its golden image"
+severity = "error"
+cause = "More pixels than the tolerance allows differ between a render and the PNG file stored for it. The message names the picture of the differences that was written; the render itself is beside it."
+fix = "Look at the .diff.png and .actual.png files. If the change is unintended, fix the drawing. If it is intended, run the test with SYRP_UPDATE_GOLDENS=1 and have the changed goldens reviewed."
+
+[[error]]
+code = "SYRP-GFX-0205"
+title = "Golden image file cannot be used"
+severity = "error"
+cause = "A golden file is missing, is not an 8-bit RGBA PNG, or a golden or diff file could not be written."
+fix = "For a new golden, run the test with SYRP_UPDATE_GOLDENS=1 and commit the file. Otherwise check the path and restore the file from version control."
