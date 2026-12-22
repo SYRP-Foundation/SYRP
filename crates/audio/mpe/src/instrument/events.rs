@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
+//! The MIDI events that [`MpeInstrument`] follows.
+
+use syrp_midi::{MidiData, MidiMessageKind};
+
+use super::listener::Event;
+use super::{Entry, MpeInstrument, index};
+use crate::{MpeError, MpeKeyState, MpeNote, MpeValue};
+
+const ALL_SOUND_OFF: u8 = 120;
+const ALL_NOTES_OFF: u8 = 123;
+
+impl MpeInstrument {
+    /// Follows one MIDI message: notes, and the RPNs that
+    /// [`MpeZoneLayout::process_next_midi_event`](crate::MpeZoneLayout::process_next_midi_event)
+    /// reads. A note on with velocity 0 is a note off with release velocity 64. Controllers 120
+    /// (all sound off) and 123 (all notes off) act on a zone from its master channel, or on
+    /// their channel in legacy mode (Syrp's choice). Everything else is ignored.
+    ///
+    /// When RPN 6 changes the zones, notes end only on the channels that changed zone or role
+    /// (MPE specification). The only error is
+    /// [`MpeError::NoteTableFull`], which drops the new note.
+    /// ```
+    /// use syrp_midi::MidiMessage;
+    /// let mut instrument = syrp_mpe::MpeInstrument::new();
+    /// for (controller, value) in [(101, 0), (100, 6), (6, 15)] {
+    ///     let message = MidiMessage::controller(1, controller, value).unwrap();
+    ///     instrument.process_next_midi_event(&message)?;
+    /// }
+    /// assert!(instrument.is_member_channel(16));
+    /// # Ok::<(), syrp_mpe::MpeError>(())
+    /// ```
+    #[doc(alias = "processNextMidiEvent")]
+    pub fn process_next_midi_event(&mut self, message: &impl MidiData) -> Result<(), MpeError> {
+        let Some(channel) = message.channel() else {
+            return Ok(());
+        };
+        match (message.kind(), message.bytes()) {
+            (MidiMessageKind::NoteOn, &[_, note, velocity]) => {
+                self.note_on(channel, note, MpeValue::from_7bit(velocity)?)
+            }
+            (MidiMessageKind::NoteOff, &[status, note, velocity]) => {
+                let velocity = if status & 0xF0 == 0x90 { 64 } else { velocity };
+                self.note_off(channel, note, MpeValue::from_7bit(velocity)?)
+            }
+            (MidiMessageKind::Controller, &[_, ALL_SOUND_OFF, _]) => {
+                self.for_controlled_notes(channel, Self::release);
+                Ok(())
+            }
+            (MidiMessageKind::Controller, &[_, ALL_NOTES_OFF, _]) => {
+                self.for_controlled_notes(channel, |this, i| {
+                    this.key_up(i, MpeValue::centre_value());
+                });
+                Ok(())
+            }
+            (MidiMessageKind::Controller, _) => {
+                self.follow_layout(message);
+                Ok(())
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// Starts a note, if notes can play on `channel`. Fails with
+    /// [`MpeError::ValueOutOfRange`] for a bad channel or note number and
+    /// [`MpeError::NoteTableFull`] when the table has no room; the note is then dropped.
+    /// ```
+    /// use syrp_mpe::{MpeInstrument, MpeValue};
+    /// let mut instrument = MpeInstrument::new(); // no zones yet
+    /// instrument.note_on(2, 60, MpeValue::max_value())?;
+    /// assert_eq!(instrument.num_playing_notes(), 0);
+    /// # Ok::<(), syrp_mpe::MpeError>(())
+    /// ```
+    #[doc(alias = "noteOn")]
+    pub fn note_on(&mut self, channel: u8, note: u8, velocity: MpeValue) -> Result<(), MpeError> {
+        let state = self.channels[index(channel)?];
+        let mut note = MpeNote::new(0, channel, note, velocity)?
+            .with_pitchbend(state.pitchbend)
+            .with_pressure(state.pressure)
+            .with_initial_timbre(state.timbre);
+        let Some(control) = self.control_channel(channel) else {
+            return Ok(());
+        };
+        if let Some(i) = self.position(channel, note.initial_note) {
+            self.release(i);
+        }
+        if self.notes.len() >= self.capacity {
+            return Err(MpeError::NoteTableFull);
+        }
+        let sustain = self.channels[usize::from(control - 1)].sustain;
+        note.note_id = self.next_id();
+        note.key_state = MpeKeyState::from_parts(true, sustain);
+        note.total_pitchbend_semitones = self.total_pitchbend(&note);
+        self.notes.push(Entry {
+            note,
+            sustain,
+            sostenuto: false,
+        });
+        self.report(Event::Added, &note);
+        Ok(())
+    }
+
+    /// Releases the key of a note. The note ends. Does nothing when
+    /// that key is not down. A bad channel or note number is
+    /// [`MpeError::ValueOutOfRange`].
+    /// ```
+    /// use syrp_mpe::{MpeInstrument, MpeValue};
+    /// let mut instrument = MpeInstrument::new();
+    /// instrument.set_legacy_mode_enabled(1..=16, 2)?;
+    /// instrument.note_on(1, 60, MpeValue::max_value())?;
+    /// instrument.note_off(1, 60, MpeValue::min_value())?;
+    /// assert_eq!(instrument.num_playing_notes(), 0);
+    /// # Ok::<(), syrp_mpe::MpeError>(())
+    /// ```
+    #[doc(alias = "noteOff")]
+    pub fn note_off(&mut self, channel: u8, note: u8, velocity: MpeValue) -> Result<(), MpeError> {
+        index(channel)?;
+        if note > 127 {
+            return Err(MpeError::ValueOutOfRange);
+        }
+        if let Some(i) = self.position(channel, note) {
+            self.key_up(i, velocity);
+        }
+        Ok(())
+    }
+}
