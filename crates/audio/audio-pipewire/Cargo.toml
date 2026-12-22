@@ -18,6 +18,9 @@ syrp-audio-api = { version = "0.0.1", path = "../../contracts/audio-api" }
 syrp-device-api = { version = "0.0.1", path = "../../contracts/device-api" }
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+libloading = "0.9"
+
 [dev-dependencies]
 syrp-rt = { version = "0.0.1", path = "../../foundation/rt" }
 

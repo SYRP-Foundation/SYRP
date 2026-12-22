@@ -2,8 +2,8 @@
 //!
 //! Audio sinks and sources of a PipeWire daemon become audio devices behind
 //! [`syrp_device_api::AudioDeviceType`]. JUCE has no PipeWire device type; this backend is
-//! Syrp's own. This first part has the errors, the model of the daemon's graph and the process
-//! engine; the binding to libpipewire and the public device type follow.
+//! Syrp's own. So far it has the errors, the model of the daemon's graph, the process
+//! engine and the binding to libpipewire; the public device type follows.
 //!
 //! ```
 //! use syrp_audio_pipewire::PipeWireError;
@@ -17,6 +17,9 @@ mod error;
 mod graph;
 #[allow(dead_code, reason = "the device type that uses it follows")]
 mod seam;
+#[cfg(target_os = "linux")]
+#[allow(dead_code, reason = "the device type that uses it follows")]
+mod sys;
 
 #[cfg(test)]
 mod tests;

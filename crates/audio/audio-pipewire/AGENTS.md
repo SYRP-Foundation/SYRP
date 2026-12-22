@@ -41,12 +41,18 @@ experimental
 ```sh
 cargo syrp test --crate syrp-audio-pipewire
 ```
-The device type, the libpipewire binding and the daemon tests follow in later increments.
+The device type and the daemon tests follow in later increments.
+
+## Third-party crates
+`libloading` 0.9 (ISC, maintained, no build script), Linux only. It opens
+`libpipewire-0.3.so.0` (MIT) on first use and never unloads it. The spec's candidate
+`pipewire` crate needs the PipeWire headers, pkg-config and libclang on every build machine,
+and links the library, so programs would not start without it.
 
 ## Open questions
 - Latency is reported as one buffer plus the driver's delay, because the clock gives no more.
   The device-lab test decides.
 
 ## Known gaps
-- `sys`, `device_type`, `device` and `mock`, named above, are not here yet.
+- `device_type`, `device` and `mock`, named above, are not here yet.
 - PipeWire MIDI is not covered.
