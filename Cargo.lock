@@ -2025,6 +2025,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "syrp-processors"
+version = "0.0.1"
+dependencies = [
+ "proptest",
+ "syrp-audio-api",
+ "syrp-error",
+ "syrp-plugin-api",
+]
+
+[[package]]
 name = "syrp-progress"
 version = "0.0.1"
 dependencies = [

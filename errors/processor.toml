@@ -1,0 +1,15 @@
+# Error catalogue: the processor runtime (syrp-processors). Never renumber.
+
+[[error]]
+code = "SYRP-PROCESSOR-0001"
+title = "Bus layout change while prepared"
+severity = "error"
+cause = "ProcessorRuntime was asked to change its bus layout between prepare and release. The processor sized its memory for the current layout, so the change is refused and the layout stays as it was."
+fix = "Call release, change the layout, then prepare again."
+
+[[error]]
+code = "SYRP-PROCESSOR-0002"
+title = "Bus layout rejected"
+severity = "error"
+cause = "The processor's supports_layout turned down the requested layout, and either proposed no alternative or proposed one it does not accept itself. For try_layouts, no candidate was accepted. The layout stays as it was."
+fix = "Offer a layout the processor supports; Processor::default_layout is the one it prefers. If the processor proposes layouts, check that supports_layout answers Accepted for each layout it proposes."
