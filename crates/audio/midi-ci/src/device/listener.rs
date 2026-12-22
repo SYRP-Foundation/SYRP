@@ -2,7 +2,8 @@
 //! What a [`Device`](super::Device) calls: [`Output`] and [`DeviceListener`].
 
 use super::DiscoveredDevice;
-use crate::{Acknowledgement, Muid};
+use crate::profile::ProfileAtAddress;
+use crate::{Acknowledgement, ChannelAddress, Muid};
 
 /// Takes the messages a [`Device`](super::Device) sends. Closures taking the same arguments
 /// are outputs too.
@@ -57,6 +58,17 @@ pub trait DeviceListener: Send + Sync {
     /// The device does not store the answer.
     #[doc(alias = "endpointReceived")]
     fn endpoint_received(&self, _muid: Muid, _status: u8, _data: &[u8]) {}
+    /// A device answered [`send_profile_inquiry`](super::Device::send_profile_inquiry).
+    /// [`remote_profiles`](super::Device::remote_profiles) has its profiles.
+    #[doc(alias = "profileStateReceived")]
+    fn profiles_received(&self, _muid: Muid, _address: ChannelAddress) {}
+    /// A device added a profile, or removed it.
+    #[doc(alias = "profilePresenceChanged")]
+    fn profile_presence_changed(&self, _muid: Muid, _at: ProfileAtAddress, _exists: bool) {}
+    /// A device turned one of its profiles on or off, or answered such a request. `channels`
+    /// is 0 for off, and 1 for a whole group or block.
+    #[doc(alias = "profileEnablementChanged")]
+    fn profile_enablement_changed(&self, _muid: Muid, _at: ProfileAtAddress, _channels: u16) {}
     /// A device refused or could not read a message.
     #[doc(alias = "messageNotAcknowledged")]
     fn nak_received(&self, _muid: Muid, _nak: &Acknowledgement) {}

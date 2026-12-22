@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
 //! Devices on one shared connection, with scripted time.
+#![allow(dead_code, reason = "each test file uses only a part")]
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use syrp_maths::Random;
+use syrp_midi_ci::profile::ProfileAtAddress;
 use syrp_midi_ci::{
-    Acknowledgement, Device, DeviceIdentity, DeviceListener, DeviceOptions, DiscoveredDevice,
-    Message, Muid, Parsed,
+    Acknowledgement, ChannelAddress, Device, DeviceIdentity, DeviceListener, DeviceOptions,
+    DiscoveredDevice, Message, Muid, Parsed,
 };
 
 /// What a device sent: the group and the payload.
@@ -43,6 +45,16 @@ impl DeviceListener for Events {
     fn endpoint_received(&self, muid: Muid, status: u8, data: &[u8]) {
         let text = String::from_utf8_lossy(data);
         self.push(format!("endpoint {} {status} {text}", muid.get()));
+    }
+    fn profiles_received(&self, muid: Muid, address: ChannelAddress) {
+        let place = address.channel().device_id();
+        self.push(format!("profiles {} {place:#x}", muid.get()));
+    }
+    fn profile_presence_changed(&self, _: Muid, at: ProfileAtAddress, exists: bool) {
+        self.push(format!("profile {} exists {exists}", at.profile.0[0]));
+    }
+    fn profile_enablement_changed(&self, _: Muid, at: ProfileAtAddress, channels: u16) {
+        self.push(format!("profile {} on {channels}", at.profile.0[0]));
     }
     fn nak_received(&self, muid: Muid, nak: &Acknowledgement) {
         let (about, status) = (nak.original_sub_id, nak.status);

@@ -33,6 +33,10 @@ pub enum MidiCiError {
     MessageTooLarge,
     /// No device with this MUID was discovered (`SYRP-MIDICI-0009`).
     UnknownDevice,
+    /// The device options do not list this feature (`SYRP-MIDICI-0010`).
+    FeatureDisabled,
+    /// This device has no such profile at that address (`SYRP-MIDICI-0011`).
+    UnknownProfile,
 }
 
 impl fmt::Display for MidiCiError {
@@ -46,6 +50,8 @@ impl fmt::Display for MidiCiError {
             MidiCiError::InvalidEncoding => "invalid data for the property encoding",
             MidiCiError::TooLarge => "decoded property data exceeds the size limit",
             MidiCiError::MessageTooLarge => "MIDI-CI message too large for the receiver",
+            MidiCiError::FeatureDisabled => "the MIDI-CI device options leave this feature out",
+            MidiCiError::UnknownProfile => "the device has no such profile at this address",
             MidiCiError::UnknownDevice => "no MIDI-CI device with this MUID is known",
         })
     }
@@ -64,6 +70,8 @@ impl Diagnostic for MidiCiError {
             MidiCiError::InvalidEncoding => "SYRP-MIDICI-0006",
             MidiCiError::TooLarge => "SYRP-MIDICI-0007",
             MidiCiError::MessageTooLarge => "SYRP-MIDICI-0008",
+            MidiCiError::FeatureDisabled => "SYRP-MIDICI-0010",
+            MidiCiError::UnknownProfile => "SYRP-MIDICI-0011",
             MidiCiError::UnknownDevice => "SYRP-MIDICI-0009",
         })
     }

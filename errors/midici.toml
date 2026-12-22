@@ -62,3 +62,17 @@ title = "Unknown MIDI-CI device"
 severity = "error"
 cause = "No device with this MUID is in the table of discovered devices. It never answered a discovery, it invalidated its MUID, or a newer discovery cleared the table."
 fix = "Call send_discovery and use the MUIDs that DeviceListener::device_added reports. Drop a MUID when device_removed reports it."
+
+[[error]]
+code = "SYRP-MIDICI-0010"
+title = "MIDI-CI feature not enabled"
+severity = "error"
+cause = "The call needs a message category that DeviceOptions::features does not list. Other devices only use the features a device declares when they discover it."
+fix = "Add the feature, such as DeviceFeatures::PROFILES, to DeviceOptions::features before making the Device."
+
+[[error]]
+code = "SYRP-MIDICI-0011"
+title = "Unknown profile"
+severity = "error"
+cause = "The profile was not added at this address. The same profile on another channel, group or on the whole block is a different one."
+fix = "Call Device::add_profile with the same ProfileAtAddress first."
