@@ -2,11 +2,11 @@
 
 ## Purpose
 Layer L3: the filters of JUCE's `juce_dsp` (master plan §4.9; WP-2.1-11) on `syrp-dsp-core`'s
-processor model. Done: IIR coefficients, designs and filter (B1).
+processor model. Done: IIR (B1) and FIR (B2) coefficients and filters.
 
 ## Ledger rows
 juce_dsp/dsp::IIR::Coefficients, juce_dsp/dsp::IIR::ArrayCoefficients,
-juce_dsp/dsp::IIR::Filter
+juce_dsp/dsp::IIR::Filter, juce_dsp/dsp::FIR::Coefficients, juce_dsp/dsp::FIR::Filter
 
 ## Invariants
 - ADR 0003: no public fields; filters are generic over `S: DspSample`, one channel per lane.
@@ -18,6 +18,10 @@ juce_dsp/dsp::IIR::Filter
   `IirFilter` keeps its state inline, so a published order change never allocates.
 - `CoefficientsPublisher` gives each filter its own `syrp_rt::RtHandoff` of an `Arc`. The
   audio thread swaps with one atomic operation; the publisher frees what was replaced.
+- `FirFilter` reserves history for `max_state_size` taps when built; the publisher rejects a
+  longer set (`SYRP-DSP-0008`), so a swap never allocates. The history is stored twice so the
+  dot product reads one contiguous window; eight partial sums keep it vectorisable and
+  independent of the lane count.
 - `process` copies a non-replacing input to the output and works in place; channels beyond
   `LANES` are not filtered (use `ProcessorDuplicator`). Bypassed filters output their input
   and keep their state running.
@@ -30,11 +34,14 @@ against JUCE's documentation pages. For the parity harness to confirm:
   layout is `b` then `a` scaled to `a0 = 1` (`b1_design_conventions_syrp_choice`).
 - The set of designs and their arguments; `phase_for_frequency` in radians, negative for lag.
 - Bypassed behaviour, and the 1e-20 threshold of `snap_to_zero`.
+- FIR: `normalise` divides by the sum of the squared taps (not its root); the filter reports
+  latency 0 and the taps report `order / 2` when linear phase
+  (`b2_normalise_and_latency_syrp_choice`).
 
 ## Thread affinity
 Any thread. RT-safe: `process`, `process_sample`, `reset`, `snap_to_zero`,
-`update_coefficients`, `CoefficientsSource::{current, latest}`, every `make_*` design and all
-accessors. Not RT-safe: building a filter or source, `CoefficientsPublisher` methods, and
+`update_coefficients`, `CoefficientsSource::{current, latest}`, every `make_*` design,
+`set_coefficients` with an existing source that fits, and all accessors. Not RT-safe: building a filter or source, `CoefficientsPublisher` methods, and
 dropping any of them.
 
 ## Stability
@@ -49,5 +56,5 @@ Responses are checked with the `filter` profile (±0.01 dB, ±0.1°, 20 Hz to 20
 sample rates). RT tests install `syrp_rt::GuardedAllocator`.
 
 ## Known gaps
-FIR (B2), `FilterDesign` (B3), TPT and state-variable filters (B4), Linkwitz-Riley, ladder and
+`FilterDesign` (B3), TPT and state-variable filters (B4), Linkwitz-Riley, ladder and
 ballistics (B5) and `DelayLine` (B6) arrive in later increments of WP-2.1-11.
