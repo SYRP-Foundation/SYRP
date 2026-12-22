@@ -38,6 +38,18 @@ pub enum StateErrorKind {
     BinaryJsonValue,
     /// `SYRP-STATE-0012`: JSON properties exceed the nesting limit or contain a cycle.
     JsonTooDeep,
+    /// `SYRP-STATE-0013`: corrupt or truncated binary state.
+    InvalidBinary,
+    /// `SYRP-STATE-0014`: unknown version of the binary state format.
+    UnsupportedBinaryVersion,
+    /// `SYRP-STATE-0015`: binary state exceeds the read limits.
+    ReadLimitExceeded,
+    /// `SYRP-STATE-0016`: a property value nests too deeply or contains itself.
+    ValueTooDeep,
+    /// `SYRP-STATE-0017`: not enough memory to read binary state.
+    OutOfMemory,
+    /// `SYRP-STATE-0018`: the binary format cannot represent this kind of value.
+    UnsupportedBinaryValue,
 }
 
 impl StateErrorKind {
@@ -62,6 +74,12 @@ impl StateErrorKind {
             Self::InvalidJsonTree => "SYRP-STATE-0010",
             Self::BinaryJsonValue => "SYRP-STATE-0011",
             Self::JsonTooDeep => "SYRP-STATE-0012",
+            Self::InvalidBinary => "SYRP-STATE-0013",
+            Self::UnsupportedBinaryVersion => "SYRP-STATE-0014",
+            Self::ReadLimitExceeded => "SYRP-STATE-0015",
+            Self::ValueTooDeep => "SYRP-STATE-0016",
+            Self::OutOfMemory => "SYRP-STATE-0017",
+            Self::UnsupportedBinaryValue => "SYRP-STATE-0018",
         })
     }
 
@@ -79,6 +97,12 @@ impl StateErrorKind {
             Self::InvalidJsonTree => "invalid state tree in JSON",
             Self::BinaryJsonValue => "JSON cannot represent a binary property",
             Self::JsonTooDeep => "JSON properties exceed the nesting limit or contain a cycle",
+            Self::InvalidBinary => "corrupt or truncated binary state",
+            Self::UnsupportedBinaryVersion => "unknown version of the binary state format",
+            Self::ReadLimitExceeded => "binary state exceeds the read limits",
+            Self::ValueTooDeep => "a property value nests too deeply or contains itself",
+            Self::OutOfMemory => "not enough memory to read binary state",
+            Self::UnsupportedBinaryValue => "the binary format cannot represent this kind of value",
         }
     }
 }
