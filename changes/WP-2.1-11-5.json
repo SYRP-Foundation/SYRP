@@ -1,0 +1,1 @@
+{"wp": "WP-2.1-11", "kind": "added", "summary": "syrp-dsp-filters: FilterDesign IIR methods (Butterworth, Chebyshev I and II, elliptic) and the half-band polyphase all-pass design (increment 5: B3 IIR)."}
