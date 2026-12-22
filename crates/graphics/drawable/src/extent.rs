@@ -24,6 +24,16 @@ impl Extent {
         };
     }
 
+    /// What both cover. Boxes that only touch still share an edge.
+    pub(crate) fn intersect(self, other: Self) -> Self {
+        let (Some(a), Some(b)) = (self.0, other.0) else {
+            return Self(None);
+        };
+        let [l, t] = [a[0].max(b[0]), a[1].max(b[1])];
+        let [r, bottom] = [a[2].min(b[2]), a[3].min(b[3])];
+        Self((l <= r && t <= bottom).then_some([l, t, r, bottom]))
+    }
+
     pub(crate) fn rect(self) -> Option<Rect<f32>> {
         self.0.map(|[l, t, r, b]| Rect::from_ltrb(l, t, r, b))
     }

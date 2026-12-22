@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! [`DrawablePath`] and how it is painted: [`ShapeStyle`].
+//! The two shapes, [`DrawablePath`] and [`DrawableRectangle`], and what they share:
+//! [`ShapeStyle`].
 
-use syrp_geom::AffineTransform;
-use syrp_gfx::{FillType, Graphics, PathQuery, TOLERANCE_FOR_MEASUREMENT, colours, stroke_to_path};
-use syrp_gfx_api::{Path, Stroke};
+use syrp_geom::{AffineTransform, Parallelogram, Point, Rect};
+use syrp_gfx::{
+    FillType, Graphics, PathExt, PathQuery, RectCorners, TOLERANCE_FOR_MEASUREMENT, colours,
+    stroke_to_path,
+};
+use syrp_gfx_api::{Colour, Path, Stroke};
 
 use crate::DrawableError;
 use crate::extent::Extent;
+use crate::image::onto;
 
 /// How a shape is painted: a fill, and a stroke drawn over it.
 ///
@@ -124,6 +129,18 @@ impl ShapeStyle {
     pub(crate) fn visible_stroke(&self) -> Option<(&Stroke, &FillType)> {
         let (stroke, fill) = self.stroke.as_ref()?;
         (stroke.as_view().width() > 0.0 && !fill.is_invisible()).then_some((stroke, fill))
+    }
+
+    pub(crate) fn replace_colour(&mut self, from: Colour, to: Colour) -> bool {
+        let mut found = false;
+        let stroke = self.stroke.as_mut().map(|(_, fill)| fill);
+        for fill in [Some(&mut self.fill), stroke].into_iter().flatten() {
+            if fill.colour() == Some(from) {
+                *fill = FillType::from_colour(to).with_opacity(fill.opacity());
+                found = true;
+            }
+        }
+        found
     }
 
     pub(crate) fn draw(
@@ -273,5 +290,144 @@ impl DrawablePath {
     pub fn with_style(mut self, style: ShapeStyle) -> Self {
         self.style = style;
         self
+    }
+}
+
+/// A rectangle, or any parallelogram, with corners that can be rounded.
+/// ```
+/// use syrp_drawable::DrawableRectangle;
+/// use syrp_geom::{Point, Rect};
+/// let button = DrawableRectangle::new(Rect::new(0.0, 0.0, 40.0, 20.0))
+///     .with_corner_size(Point::new(4.0, 4.0));
+/// assert_eq!(button.corner_size().x, 4.0);
+/// ```
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct DrawableRectangle {
+    rectangle: Parallelogram<f32>,
+    corner_size: Point<f32>,
+    style: ShapeStyle,
+}
+
+impl DrawableRectangle {
+    /// A rectangle (a `Rect` or a [`Parallelogram`]) with square corners, filled with opaque
+    /// black.
+    /// ```
+    /// use syrp_drawable::DrawableRectangle;
+    /// use syrp_geom::{Parallelogram, Point};
+    /// let slanted =
+    ///     Parallelogram::new(Point::new(2.0, 0.0), Point::new(12.0, 0.0), Point::new(0.0, 5.0));
+    /// assert_eq!(DrawableRectangle::new(slanted).rectangle(), slanted);
+    /// ```
+    pub fn new(rectangle: impl Into<Parallelogram<f32>>) -> Self {
+        Self {
+            rectangle: rectangle.into(),
+            ..Self::default()
+        }
+    }
+
+    /// The corners.
+    /// ```
+    /// assert_eq!(syrp_drawable::DrawableRectangle::default().rectangle().width(), 0.0);
+    /// ```
+    #[doc(alias = "getRectangle")]
+    pub fn rectangle(&self) -> Parallelogram<f32> {
+        self.rectangle
+    }
+
+    /// Moves the corners.
+    /// ```
+    /// use syrp_geom::Rect;
+    /// let mut shape = syrp_drawable::DrawableRectangle::default();
+    /// shape.set_rectangle(Rect::new(0.0, 0.0, 3.0, 4.0));
+    /// assert_eq!(shape.rectangle().height(), 4.0);
+    /// ```
+    #[doc(alias = "setRectangle")]
+    pub fn set_rectangle(&mut self, rectangle: impl Into<Parallelogram<f32>>) {
+        self.rectangle = rectangle.into();
+    }
+
+    /// The radii of the corners, along the top edge (`x`) and the left edge (`y`).
+    /// ```
+    /// assert_eq!(syrp_drawable::DrawableRectangle::default().corner_size().y, 0.0);
+    /// ```
+    #[doc(alias = "getCornerSize")]
+    pub fn corner_size(&self) -> Point<f32> {
+        self.corner_size
+    }
+
+    /// Rounds the corners by `x` along the top edge and `y` along the left one, each limited to
+    /// half the edge. If either is not above 0, the corners are square.
+    /// ```
+    /// use syrp_geom::{Point, Rect};
+    /// let mut shape = syrp_drawable::DrawableRectangle::new(Rect::new(0.0, 0.0, 9.0, 9.0));
+    /// shape.set_corner_size(Point::new(2.0, 1.0));
+    /// assert_eq!(shape.corner_size(), Point::new(2.0, 1.0));
+    /// ```
+    #[doc(alias = "setCornerSize")]
+    pub fn set_corner_size(&mut self, size: Point<f32>) {
+        self.corner_size = size;
+    }
+
+    /// The same rectangle with [corners of this size](DrawableRectangle::set_corner_size).
+    /// ```
+    /// use syrp_drawable::DrawableRectangle;
+    /// use syrp_geom::Point;
+    /// let shape = DrawableRectangle::default().with_corner_size(Point::new(2.0, 2.0));
+    /// assert_eq!(shape.corner_size().x, 2.0);
+    /// ```
+    #[must_use]
+    pub fn with_corner_size(mut self, size: Point<f32>) -> Self {
+        self.corner_size = size;
+        self
+    }
+
+    /// The fill and stroke.
+    /// ```
+    /// assert!(syrp_drawable::DrawableRectangle::default().style().stroke().is_none());
+    /// ```
+    pub fn style(&self) -> &ShapeStyle {
+        &self.style
+    }
+
+    /// The fill and stroke, to change.
+    /// ```
+    /// let mut shape = syrp_drawable::DrawableRectangle::default();
+    /// shape.style_mut().set_stroke(None);
+    /// ```
+    pub fn style_mut(&mut self) -> &mut ShapeStyle {
+        &mut self.style
+    }
+
+    /// The same rectangle painted with `style`.
+    /// ```
+    /// use syrp_drawable::{DrawableRectangle, ShapeStyle};
+    /// let shape = DrawableRectangle::default().with_style(ShapeStyle::default());
+    /// assert_eq!(shape, DrawableRectangle::default());
+    /// ```
+    #[must_use]
+    pub fn with_style(mut self, style: ShapeStyle) -> Self {
+        self.style = style;
+        self
+    }
+
+    /// The outline: closed, and clockwise from the top left corner unless the parallelogram is
+    /// mirrored.
+    /// ```
+    /// use syrp_drawable::DrawableRectangle;
+    /// use syrp_geom::Rect;
+    /// let area = Rect::new(1.0, 2.0, 3.0, 4.0);
+    /// assert_eq!(DrawableRectangle::new(area).to_path().bounds(), Some(area));
+    /// ```
+    pub fn to_path(&self) -> Path {
+        let (r, size) = (&self.rectangle, self.corner_size);
+        let mut path = Path::new();
+        let flat = Rect::new(0.0, 0.0, r.width() as f32, r.height() as f32);
+        if size.x > 0.0 && size.y > 0.0 && !flat.is_empty() {
+            path.add_rounded_rectangle_corners(flat, size.x, size.y, RectCorners::ALL);
+            path.apply_transform(&onto(flat, r));
+        } else {
+            path.add_quadrilateral(r.top_left, r.top_right, r.bottom_right(), r.bottom_left);
+        }
+        path
     }
 }

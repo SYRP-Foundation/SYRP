@@ -2,22 +2,22 @@
 //! Drawables for Syrp (master plan §4.6 and §5.2): pictures made of shapes and images, kept as a
 //! tree of plain values that draws itself through a [`Graphics`](syrp_gfx::Graphics).
 //!
-//! - [`Drawable`]: one node, with a name, transform and opacity;
-//! - its kinds: [`DrawableComposite`] (a group) and [`DrawablePath`];
-//! - [`ShapeStyle`]: the fill and stroke of a shape.
+//! - [`Drawable`]: one node, with a name, transform, opacity and clip path;
+//! - its four kinds: [`DrawableComposite`] (a group), [`DrawablePath`], [`DrawableRectangle`] and
+//!   [`DrawableImage`];
+//! - [`ShapeStyle`]: the fill and stroke of the two shapes.
 //!
 //! A drawable is not a user interface component and needs no message thread.
 //!
 //! ```
-//! use syrp_drawable::{Drawable, DrawableComposite, DrawablePath, ShapeStyle};
+//! use syrp_drawable::{Drawable, DrawableComposite, DrawableRectangle, ShapeStyle};
 //! use syrp_geom::{AffineTransform, Rect};
-//! use syrp_gfx::{FillType, Graphics, PathExt, colours};
-//! use syrp_gfx_api::{DisplayList, Path, Stroke};
+//! use syrp_gfx::{FillType, Graphics, colours};
+//! use syrp_gfx_api::{DisplayList, Stroke};
 //! let red = ShapeStyle::filled(FillType::from_colour(colours::RED))
 //!     .with_stroke(Stroke::new(2.0), FillType::from_colour(colours::BLACK));
-//! let mut square = Path::new();
-//! square.add_rectangle(Rect::new(0.0, 0.0, 10.0, 10.0));
-//! let icon = DrawableComposite::new().with_child(DrawablePath::new(square).with_style(red));
+//! let icon = DrawableComposite::new()
+//!     .with_child(DrawableRectangle::new(Rect::new(0.0, 0.0, 10.0, 10.0)).with_style(red));
 //! let icon = Drawable::from(icon).with_name("icon");
 //! assert_eq!(icon.bounds(), Some(Rect::new(-1.0, -1.0, 12.0, 12.0)));
 //!
@@ -29,9 +29,11 @@
 
 mod error;
 mod extent;
+mod image;
 mod shape;
 mod tree;
 
 pub use error::DrawableError;
-pub use shape::{DrawablePath, ShapeStyle};
+pub use image::DrawableImage;
+pub use shape::{DrawablePath, DrawableRectangle, ShapeStyle};
 pub use tree::{Drawable, DrawableComposite, DrawableKind};

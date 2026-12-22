@@ -1,6 +1,6 @@
 [package]
 name = "syrp-drawable"
-description = "Syrp drawables: a headless tree of shapes that draws through syrp-gfx."
+description = "Syrp drawables: a headless tree of shapes and images that draws through syrp-gfx."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -18,6 +18,10 @@ syrp-error = { version = "0.0.1", path = "../../foundation/error" }
 syrp-geom = { version = "0.0.1", path = "../../foundation/geom" }
 syrp-gfx = { version = "0.0.1", path = "../gfx" }
 syrp-gfx-api = { version = "0.0.1", path = "../../contracts/gfx-api" }
+syrp-image = { version = "0.0.1", path = "../image" }
+
+[dev-dependencies]
+syrp-render-cpu = { version = "0.0.1", path = "../render-cpu" }
 
 [lints]
 workspace = true
