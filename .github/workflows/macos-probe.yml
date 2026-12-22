@@ -1,0 +1,14 @@
+name: macos-probe
+on:
+  push:
+    branches: [claude/project-thread-ok8jf1]
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-14, macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - run: uname -a; sw_vers; sysctl -n machdep.cpu.brand_string; rustc --version || true
