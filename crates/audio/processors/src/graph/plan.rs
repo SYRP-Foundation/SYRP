@@ -25,7 +25,7 @@ impl PlanNode {
         self.inputs.max(self.outputs)
     }
 
-    fn is_io(&self, kind: IoKind) -> bool {
+    pub(super) fn is_io(&self, kind: IoKind) -> bool {
         self.io.is_some_and(|io| io.kind() == kind)
     }
 
@@ -68,6 +68,8 @@ pub(super) struct PlannedNode {
     /// Its MIDI buffers, where something is connected.
     pub(super) midi_in: Option<usize>,
     pub(super) midi_out: Option<usize>,
+    /// Whether any audio is connected to it.
+    pub(super) has_audio_in: bool,
 }
 
 impl PlannedNode {
@@ -360,6 +362,7 @@ impl RenderPlan {
                     first,
                     midi_in,
                     midi_out,
+                    has_audio_in: !audio_wires.is_empty(),
                 });
             }
             // Only now, so that no slot changes hands within a level.
