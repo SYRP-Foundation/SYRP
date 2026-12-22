@@ -1,0 +1,20 @@
+[package]
+name = "syrp-gfx"
+description = "Syrp 2D graphics: colours, named colours, gradients and fill types over the syrp-gfx-api contract."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "AGPL-3.0-only OR BUSL-1.1"
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[package.metadata.syrp]
+layer = "L3"
+wp = "WP-3.1-02"
+
+[dependencies]
+syrp-gfx-api = { version = "0.0.1", path = "../../contracts/gfx-api" }
+
+[lints]
+workspace = true

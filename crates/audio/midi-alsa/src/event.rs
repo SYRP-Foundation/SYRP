@@ -2,7 +2,7 @@
 //! MIDI 1.0 messages to and from ALSA sequencer events.
 //!
 //! Written from the event layout in alsa-lib's public documentation, so that it runs and is
-//! tested on every OS.
+//! tested on every OS. A test on Linux compares the numbers with alsa-lib's own.
 
 use syrp_midi::MidiMessage;
 

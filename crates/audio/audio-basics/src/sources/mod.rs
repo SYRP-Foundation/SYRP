@@ -2,7 +2,8 @@
 //! Pull-based audio sources (WP-2.1-04), in the role of JUCE's `AudioSource` family.
 //!
 //! An [`AudioSource`] fills the active region of an [`AudioSourceChannelInfo`] each time it is
-//! asked.
+//! asked. Sources compose: [`ChannelRemappingAudioSource`], [`IirFilterAudioSource`] and
+//! [`ReverbAudioSource`] each own an input source and change what it produces.
 //!
 //! Setters take `&mut self`. To steer a source that already plays on the audio thread, wrap it
 //! in your own source and apply values from [`syrp_rt::RtHandoff`] or an atomic at the start of
@@ -20,15 +21,74 @@
 //! # Ok::<(), syrp_audio_basics::BufferError>(())
 //! ```
 
+use core::fmt;
 use core::ops::Range;
 
 use syrp_audio_api::AudioBlockMut;
+use syrp_error::{Diagnostic, ErrorCode};
 
+mod iir;
 mod memory;
+mod remap;
+mod reverb;
 mod tone;
 
+pub use iir::IirFilterAudioSource;
 pub use memory::MemoryAudioSource;
+pub use remap::ChannelRemappingAudioSource;
+pub use reverb::ReverbAudioSource;
 pub use tone::{DEFAULT_AMPLITUDE, DEFAULT_FREQUENCY, ToneGeneratorAudioSource};
+
+/// The most channels a source keeps state or scratch space for.
+///
+/// ```
+/// assert_eq!(syrp_audio_basics::sources::MAX_CHANNELS, 256);
+/// ```
+pub const MAX_CHANNELS: usize = 256;
+
+/// Scratch buffers hold at most this many frames; longer blocks are processed in pieces.
+const MAX_CHUNK: usize = 8192;
+
+/// Errors from configuring a source, catalogued in `errors/audio.toml`.
+///
+/// ```
+/// use syrp_audio_basics::sources::{ChannelRemappingAudioSource, ToneGeneratorAudioSource};
+/// use syrp_error::Diagnostic;
+/// let mut source = ChannelRemappingAudioSource::new(ToneGeneratorAudioSource::new());
+/// let error = source.set_number_of_channels_to_produce(257).unwrap_err();
+/// assert_eq!(error.code().as_str(), "SYRP-AUDIO-0016");
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
+pub enum SourceError {
+    /// More than [`MAX_CHANNELS`] channels were asked for (`SYRP-AUDIO-0016`).
+    #[non_exhaustive]
+    TooManyChannels {
+        /// The requested channel count.
+        channels: usize,
+    },
+}
+
+impl fmt::Display for SourceError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::TooManyChannels { channels } => write!(
+                f,
+                "an audio source cannot process {channels} channels (the limit is {MAX_CHANNELS})"
+            ),
+        }
+    }
+}
+
+impl core::error::Error for SourceError {}
+
+impl Diagnostic for SourceError {
+    fn code(&self) -> ErrorCode {
+        ErrorCode::new(match self {
+            Self::TooManyChannels { .. } => "SYRP-AUDIO-0016",
+        })
+    }
+}
 
 /// The block an [`AudioSource`] is asked to fill: a mutable view plus the active region, a
 /// range of frames. Only the active region may be read or written, and only it is reachable
