@@ -8,6 +8,7 @@
 //! - [`DeviceSetup`] names a device and how to open it.
 //! - [`AudioSourcePlayer`] is a callback that plays an
 //!   [`AudioSource`](syrp_audio_basics::sources::AudioSource).
+//! - [`AudioTransportSource`] starts, stops and seeks a source, such as an audio file's.
 //! - [`MidiMessageCollector`] turns the messages of MIDI inputs into blocks for the audio thread.
 //!
 //! The crate knows only the traits of [`syrp_device_api`]. The app, or the `syrp` facade,
@@ -49,6 +50,7 @@ mod monitor;
 mod player;
 mod saved;
 mod setup;
+mod transport;
 mod wildcard;
 
 pub use collector::{MidiCollectorReader, MidiMessageCollector};
@@ -59,3 +61,4 @@ pub use mixer::CallbackId;
 pub use monitor::LevelMeter;
 pub use player::{AudioSourcePlayer, PlayerHandle};
 pub use setup::DeviceSetup;
+pub use transport::{AudioTransportSource, TransportHandle};

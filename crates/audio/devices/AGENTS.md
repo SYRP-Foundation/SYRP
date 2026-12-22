@@ -14,8 +14,9 @@ changing the type and `initialise` (B1); (3) callback mixing, meters, CPU use an
 | `src/setup.rs` | `DeviceSetup`: the contract's setup plus the device, with open fields; `resolve` fills them in |
 | `src/wildcard.rs` | Device name patterns for `initialise` |
 | `src/collector.rs` | `MidiMessageCollector` (any thread) and `MidiCollectorReader` (audio thread) (B4) |
-| `src/exclusive.rs` | `Exclusive` (a lock the audio thread only tries) and `Swap`, used by the mixer and the player; the crate's only `unsafe` |
+| `src/exclusive.rs` | `Exclusive` (a lock the audio thread only tries) and `Swap`, used by the mixer, the player and the transport; the crate's only `unsafe` |
 | `src/player.rs` | `AudioSourcePlayer` (the callback) and `PlayerHandle` (any other thread) (B6) |
+| `src/transport.rs` | `AudioTransportSource` (audio thread) and `TransportHandle` (message thread) (B6). A `Deck` per source |
 | `src/mixer.rs` | `Mixer` (message thread) and `Engine` (the one callback the device gets) (B2) |
 | `src/midi.rs` | `Midi` state, `Forwarder` (the callback of each open input) and the manager's MIDI methods (B3) |
 | `src/monitor.rs` | `Monitor` (CPU use, overruns, levels), `LevelMeter` and the test sound (B2) |
@@ -67,6 +68,14 @@ JUCE's documentation is silent on all of these.
 - `AudioSourcePlayer` hands its source the device's input in the block to fill
   (`b6_a_source_can_process_the_input_syrp_choice`), and gives a replaced source back released. A
   gain change moves linearly over one block, and not at all while nothing plays.
+- Transport: `stop` fades out over up to 256 frames, by which the position moves on
+  (`b6_stopping_fades_out_syrp_choice`). The stream has finished at the end of the block that
+  reaches its length. Starting again at the end finishes again; the position is not reset. As a
+  `PositionableAudioSource` it counts output frames. It goes on playing after a device restart.
+- Transport: JUCE's read-ahead arguments are replaced by composition. The caller wraps the source
+  in `syrp_formats::BufferingAudioSource` first, which keeps this crate off `syrp-formats`.
+- Transport: the end of the stream reaches the listeners through a timer that runs while it plays,
+  every 20 ms, because posting a message is not RT-safe. So `start` takes the loop.
 - Collector: a block covers its own length of time up to now. If more has passed since the last
   block, it covers all of it from the first waiting message, compressed
   (`b4_a_backlog_is_compressed_into_the_block_syrp_choice`). A full queue drops the newest message
@@ -80,6 +89,7 @@ JUCE's documentation is silent on all of these.
 `AudioDeviceManager` lives on the message thread and is `!Send`. Registered callbacks run on the
 device's audio thread; their `about_to_start` and `stopped` run on the message thread. MIDI input
 callbacks run on the backend's MIDI thread, one at a time across all inputs.
+`TransportHandle` lives on the message thread too; `PlayerHandle` is for all but the audio thread.
 `MidiCollectorReader` is RT-safe; `MidiMessageCollector` locks and is for all other threads.
 
 ## Stability
@@ -95,5 +105,5 @@ cargo syrp wp check WP-2.2-06
 ## Known gaps
 - One device serves input and output, because the contract's `AudioDevice` does. JUCE can name a
   separate input device.
-- Later increments of this WP: the transport and the parity scenarios.
+- Later increment of this WP: the parity scenarios.
 - `AudioWorkgroup` access is Wave 2.3's.
