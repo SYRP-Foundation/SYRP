@@ -3,15 +3,17 @@
 ## Purpose
 Ogg Vorbis files behind the `syrp-format-api` contract: `OggVorbisAudioFormat` (JUCE's
 `OggVorbisAudioFormat`). Ogg pages are parsed here from RFC 3533; audio packets are decoded
-by `lewton` 0.10. Writing through `vorbis_rs` and the Vorbis comment tags come in later
-increments of WP-2.2-01. Opus, FLAC in Ogg and the format manager are out of scope.
+by `lewton` 0.10; writing goes through `vorbis_rs` (libvorbis). Vorbis comments are read and
+written as `Tag`s. Opus, FLAC in Ogg and the format manager are out of scope.
 
 | Module | What |
 |---|---|
 | `lib.rs` | `OggVorbisAudioFormat`: name, extensions, writable rates and depths, `can_read` |
 | `page.rs` | Page headers, resynchronisation, checksums, packet assembly |
 | `reader.rs` | `OggReader`: headers, length by bisection, granule-aligned decoding |
-| `error.rs` | `OggError` (`SYRP-FORMAT-0100` to `0109`), converts to `FormatError` |
+| `writer.rs` | `OggWriter`: float blocks to `vorbis_rs` in 4,096-frame chunks, VBR quality, tags |
+| `tags.rs` | Vorbis comment names to and from `Tag` |
+| `error.rs` | `OggError` (`SYRP-FORMAT-0100` to `0111`), converts to `FormatError` |
 
 ## Ledger rows
 juce_audio_formats/OggVorbisAudioFormat (scenarios arrive with B6).
@@ -25,6 +27,24 @@ juce_audio_formats/OggVorbisAudioFormat (scenarios arrive with B6).
   `(long - short) / 4` frames at a page end; `OggReader::pending` accounts for it exactly.
 - A page is checksum-checked before use; page sequence gaps are `0107`.
 - Sizes are checked against the input length before allocating; growth uses `try_reserve`.
+
+## Metadata keys (for WP-1.9's compat layer)
+Every key the `OggVorbisAudioFormat` documentation names, and the contract item that carries it:
+
+| JUCE key | Contract item | Vorbis field |
+|---|---|---|
+| `id3title` | `Tag::Title` | `TITLE` |
+| `id3artist` | `Tag::Artist` | `ARTIST` |
+| `id3album` | `Tag::Album` | `ALBUM` |
+| `id3comment` | `Tag::Comment` | `COMMENT` (`DESCRIPTION` is read as `Comment` too) |
+| `id3date` | `Tag::Date` | `DATE` |
+| `id3genre` | `Tag::Genre` | `GENRE` |
+| `id3trackNumber` | `Tag::TrackNumber` | `TRACKNUMBER` |
+| `encoderName` | `Tag::Encoder` | `ENCODER` |
+
+`Tag::Copyright` (`COPYRIGHT`) has no JUCE key; Syrp adds it. The vendor string is
+`MetadataItem::Other("vendor", bytes)`, first in the list when reading (Syrp's choice); writing
+leaves the vendor to libvorbis. Metadata other than tags is not written.
 
 ## Thread affinity
 `OggVorbisAudioFormat` is `Send + Sync` and stateless. Readers are `Send`, used by one
@@ -41,7 +61,8 @@ Test streams come from `vorbis_rs` (dev-dependency) or RFC 3533's page layout.
 
 ## Dependencies
 - `lewton` 0.10.2, MIT OR Apache-2.0 (decoding), default features off.
-- `vorbis_rs` 0.5.6 (dev-dependency for test streams; the encoder in B4), BSD-3-Clause.
+- `vorbis_rs` 0.5.6, BSD-3-Clause (encoding); builds libvorbis (aoTuV/Lancer) and libogg from C
+  sources through BSD-3-Clause `-sys` crates, so a C compiler is needed on every CI OS.
 
 ## Open questions (Syrp's choices, for the parity harness)
 - `name()` is `"Ogg-Vorbis file"`; writable rates, bit depths (16, 24, 32) and the quality list
@@ -51,6 +72,6 @@ Test streams come from `vorbis_rs` (dev-dependency) or RFC 3533's page layout.
 - Chained streams: only the first logical stream is read (`b2_chained_streams_read_the_first_only_syrp_choice`).
 
 ## Known gaps
-- Metadata (B3), writing (B4), property tests with SNR figures (B5) and parity scenarios (B6).
+- Property tests with SNR figures (B5) and parity scenarios (B6).
 - A page whose granule position is -1 (a packet spanning the whole page) is not used as a
   seek start; the bisection skips it.

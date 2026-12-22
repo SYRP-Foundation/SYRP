@@ -14,8 +14,20 @@
 //!   bisecting the file, so opening costs a few page reads. A last page without the
 //!   end-of-stream flag still gives the length; none at all is `SYRP-FORMAT-0105`.
 //! - Chained streams: only the first logical stream is read (Syrp's choice).
-//! - Malformed input is a coded error in `SYRP-FORMAT-0100` to `0109`, never a panic. Each page
+//! - Malformed input is a coded error in `SYRP-FORMAT-0100` to `0111`, never a panic. Each page
 //!   is checksum-checked, and buffers grow only with bytes the input holds (`try_reserve`).
+//!
+//! - Metadata: Vorbis comment fields become [`Tag`](syrp_format_api::Tag)s in file order (names
+//!   compared case-insensitively, others kept as written); the vendor string is
+//!   `MetadataItem::Other("vendor", bytes)`, first.
+//!
+//! # Writing
+//! Float blocks of 1 to 8 channels (canonical order, reordered to Vorbis's) go to libvorbis in
+//! 4,096-frame chunks at a VBR quality from [`quality_options`](OggVorbisAudioFormat::quality_options),
+//! so memory stays at the encoder's own buffering. Tags are written as the comment header;
+//! `finish` flushes the last packet and the end-of-stream page. The stream serial is fixed, so
+//! equal input gives equal bytes. Unsupported rates or channel counts are refused by
+//! `check_spec` before any byte is written.
 //!
 //! # Random access and its cost
 //! Forward reads decode every packet once. A read that starts after the decoded page by less than
@@ -36,12 +48,15 @@
 //! ```
 
 use syrp_format_api::{
-    AudioFormat, AudioReader, AudioWriter, FormatError, ReadSeek, WriteSeek, WriterOptions,
+    AudioFormat, AudioReader, AudioSpec, AudioWriter, FormatError, ReadSeek, WriteSeek,
+    WriterOptions,
 };
 
 mod error;
 mod page;
 mod reader;
+mod tags;
+mod writer;
 
 pub use error::OggError;
 
@@ -78,6 +93,44 @@ impl OggVorbisAudioFormat {
     #[must_use]
     pub const fn new() -> Self {
         Self { _private: () }
+    }
+
+    /// The encoder qualities [`WriterOptions::with_quality`] picks from, by index, lowest first.
+    /// They are libvorbis's variable-bit-rate qualities -1 to 10 with their usual bit rate for
+    /// 44.1 kHz stereo; `None` picks index 5 (quality 4). The list, its order and the default
+    /// are Syrp's choice: the public `OggVorbisAudioFormat` documentation gives none.
+    ///
+    /// ```
+    /// use syrp_audio_api::ChannelSet;
+    /// use syrp_format_api::{AudioFormat, AudioSpec, SampleKind, WriterOptions};
+    /// use syrp_format_ogg::OggVorbisAudioFormat;
+    /// let qualities = OggVorbisAudioFormat::quality_options();
+    /// assert_eq!(qualities.len(), 12);
+    /// let spec = AudioSpec::new(44_100.0, ChannelSet::stereo(), 32, SampleKind::Float)?;
+    /// let out = Box::new(std::io::Cursor::new(Vec::new()));
+    /// let ogg = OggVorbisAudioFormat::new();
+    /// assert!(ogg.create_writer(out, &WriterOptions::new(spec).with_quality(11)).is_ok());
+    /// let out = Box::new(std::io::Cursor::new(Vec::new()));
+    /// assert!(ogg.create_writer(out, &WriterOptions::new(spec).with_quality(12)).is_err());
+    /// # Ok::<(), syrp_format_api::FormatError>(())
+    /// ```
+    #[doc(alias = "getQualityOptions")]
+    #[must_use]
+    pub const fn quality_options() -> &'static [&'static str] {
+        &[
+            "-1 (about 45 kbps)",
+            "0 (about 64 kbps)",
+            "1 (about 80 kbps)",
+            "2 (about 96 kbps)",
+            "3 (about 112 kbps)",
+            "4 (about 128 kbps, default)",
+            "5 (about 160 kbps)",
+            "6 (about 192 kbps)",
+            "7 (about 224 kbps)",
+            "8 (about 256 kbps)",
+            "9 (about 320 kbps)",
+            "10 (about 500 kbps)",
+        ]
     }
 }
 
@@ -119,13 +172,29 @@ impl AudioFormat for OggVorbisAudioFormat {
 
     fn create_writer(
         &self,
-        _output: Box<dyn WriteSeek>,
+        output: Box<dyn WriteSeek>,
         options: &WriterOptions,
     ) -> Result<Box<dyn AudioWriter>, FormatError> {
         self.check_spec(options.spec())?;
-        Err(FormatError::unsupported(
-            "Ogg Vorbis writing arrives with WP-2.2-01 B4",
-        ))
+        Ok(Box::new(writer::OggWriter::create(output, options)?))
+    }
+
+    /// Like the default, plus: the format takes 1 to 8 channels (Vorbis I defines no layout
+    /// beyond 8; Syrp's choice).
+    fn check_spec(&self, spec: &AudioSpec) -> Result<(), FormatError> {
+        let unsupported = if spec.channel_count() > 8 {
+            "more than 8 channels"
+        } else if !SAMPLE_RATES
+            .iter()
+            .any(|&r| f64::from(r) == spec.sample_rate())
+        {
+            "this sample rate"
+        } else if !BIT_DEPTHS.contains(&spec.bits_per_sample()) {
+            "this bit depth"
+        } else {
+            return Ok(());
+        };
+        Err(OggError::unsupported(unsupported).into())
     }
 }
 

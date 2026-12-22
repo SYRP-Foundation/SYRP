@@ -57,6 +57,10 @@ pub enum OggError {
     BadPacket,
     /// A size from the input needs more memory than could be reserved (`SYRP-FORMAT-0109`).
     OutOfMemory,
+    /// The writer's quality index is not in the quality list (`SYRP-FORMAT-0110`).
+    BadQuality,
+    /// The Vorbis encoder or the output sink failed (`SYRP-FORMAT-0111`).
+    Encode,
 }
 
 impl OggError {
@@ -83,6 +87,8 @@ impl fmt::Display for OggError {
             Self::LostPage => f.write_str("a page is missing from the stream"),
             Self::BadPacket => f.write_str("an audio packet cannot be decoded"),
             Self::OutOfMemory => f.write_str("not enough memory for a size read from the file"),
+            Self::BadQuality => f.write_str("the quality index is not in the quality list"),
+            Self::Encode => f.write_str("the Vorbis encoder or its output failed"),
         }
     }
 }
@@ -121,6 +127,8 @@ impl Diagnostic for OggError {
             Self::LostPage => "SYRP-FORMAT-0107",
             Self::BadPacket => "SYRP-FORMAT-0108",
             Self::OutOfMemory => "SYRP-FORMAT-0109",
+            Self::BadQuality => "SYRP-FORMAT-0110",
+            Self::Encode => "SYRP-FORMAT-0111",
         })
     }
 }
@@ -130,7 +138,7 @@ impl From<OggError> for FormatError {
         let reason = format!("{}: {e}", e.code().as_str());
         match e {
             OggError::Io(io) => FormatError::Io(io),
-            OggError::Unsupported { .. } => FormatError::unsupported(reason),
+            OggError::Unsupported { .. } | OggError::BadQuality => FormatError::unsupported(reason),
             _ => FormatError::invalid_data(reason),
         }
     }

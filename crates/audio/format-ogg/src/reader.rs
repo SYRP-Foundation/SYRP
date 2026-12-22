@@ -7,13 +7,17 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use lewton::audio::{PreviousWindowRight, get_decoded_sample_count, read_audio_packet_generic};
 use lewton::header::{
-    HeaderReadError, IdentHeader, SetupHeader, read_header_ident, read_header_setup,
+    HeaderReadError, IdentHeader, SetupHeader, read_header_comment, read_header_ident,
+    read_header_setup,
 };
 use syrp_audio_api::{ChannelSet, Speaker};
-use syrp_format_api::{AnyBlockMut, AudioReader, AudioSpec, Metadata, ReadSeek, SampleKind};
+use syrp_format_api::{
+    AnyBlockMut, AudioReader, AudioSpec, Metadata, MetadataItem, ReadSeek, SampleKind,
+};
 
 use crate::error::OggError;
 use crate::page::{Assembler, FLAG_BOS, FLAG_EOS, Page, PageHead, find_page, head_at, read_page};
+use crate::tags::tag_for;
 
 /// A forward gap of fewer frames than this is decoded through; a larger one seeks.
 const FORWARD_WINDOW: u64 = 1 << 16;
@@ -44,7 +48,7 @@ fn bisect(
 }
 
 /// Vorbis I's channel order for 1 to 8 channels, by speaker (its section 4.3.9).
-fn vorbis_order(n: usize) -> Option<(ChannelSet, &'static [Speaker])> {
+pub(crate) fn vorbis_order(n: usize) -> Option<(ChannelSet, &'static [Speaker])> {
     use Speaker::{
         Centre as C, CentreSurround as Cs, Left as L, LeftRearSurround as Lr, LeftSurround as Ls,
         Lfe, Right as R, RightRearSurround as Rr, RightSurround as Rs,
@@ -138,8 +142,16 @@ impl OggReader {
         }
         let ident = read_header_ident(&packets[0])
             .map_err(|e| header_error(&e, "identification header"))?;
-        if !packets[1].starts_with(b"\x03vorbis") {
-            return Err(OggError::header("comment header"));
+        // Fields keep file order; the vendor string comes first (Syrp's choice).
+        let comments =
+            read_header_comment(&packets[1]).map_err(|_| OggError::header("comment header"))?;
+        let mut metadata = Metadata::default();
+        metadata.push(MetadataItem::Other(
+            "vendor".into(),
+            comments.vendor.into_bytes(),
+        ));
+        for (name, value) in comments.comment_list {
+            metadata.push(MetadataItem::Tag(tag_for(&name), value));
         }
         let setup = guarded(|| {
             read_header_setup(
@@ -178,7 +190,7 @@ impl OggReader {
             ident,
             setup,
             spec,
-            metadata: Metadata::default(),
+            metadata,
             source_of,
             g0: 0,
             length: 0,
