@@ -99,10 +99,10 @@ fn b4_wav_and_mp3_tags_are_reported() {
         assert!(missing.is_empty(), "missing {missing:?} in {m:?}");
     };
     let mut wav = wav16(&tone16(1, 5000));
-    wav.extend(b"LIST\x20\0\0\0INFOINAM\x06\0\0\0Tones\0ICOP\x06\0\0\0No one");
+    wav.extend(b"LIST\x20\0\0\0INFOINAM\x06\0\0\0Tones\0ICOP\x06\0\0\0Joe S\0");
     let riff = (wav.len() - 8) as u32;
     wav[4..8].copy_from_slice(&riff.to_le_bytes());
-    let tags = [(Tag::Title, "Tones"), (Tag::Copyright, "No one")];
+    let tags = [(Tag::Title, "Tones"), (Tag::Copyright, "Joe S")];
     expect(&open(wav), &tags);
 
     let tags = [
