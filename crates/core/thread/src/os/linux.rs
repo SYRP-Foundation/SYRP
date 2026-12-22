@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! Linux and Android: nice values, `SCHED_FIFO` and `sched_setaffinity`.
+//! Linux and Android: nice values, `SCHED_FIFO`, `sched_setaffinity`, and absolute
+//! `clock_nanosleep` waits for the high-resolution timer.
+
+use std::time::Instant;
 
 use super::last_error;
 use crate::{Priority, RealtimeOptions, ThreadError};
@@ -66,5 +69,52 @@ pub(crate) fn set_affinity(mask: u64) -> Result<(), ThreadError> {
         Err(ThreadError::AffinityRefused {
             os_error: last_error(),
         })
+    }
+}
+
+/// Precise waits for [`HighResolutionTimer`](crate::HighResolutionTimer):
+/// `clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME)`, which the kernel serves from its
+/// high-resolution timers.
+pub(crate) struct PreciseSleeper;
+
+impl PreciseSleeper {
+    pub(crate) fn new() -> Self {
+        Self
+    }
+
+    /// Blocks the calling thread until `deadline`, or returns at once if it has passed.
+    // `time_t` and `c_long` are already `i64` on 64-bit Linux but 32-bit on some Android ABIs.
+    #[allow(clippy::useless_conversion)]
+    pub(crate) fn sleep_until(&mut self, deadline: Instant) {
+        let Some(left) = deadline.checked_duration_since(Instant::now()) else {
+            return;
+        };
+        // SAFETY: timespec is plain integer data, for which all-zero bytes are valid.
+        let mut target: libc::timespec = unsafe { std::mem::zeroed() };
+        // SAFETY: `target` is a valid, aligned, writable timespec that outlives the call, and
+        // CLOCK_MONOTONIC is always available on Linux.
+        if unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut target) } != 0 {
+            std::thread::sleep(left);
+            return;
+        }
+        let nanos = i64::from(target.tv_nsec) + i64::from(left.subsec_nanos());
+        let secs = i64::try_from(left.as_secs()).unwrap_or(i64::MAX / 2);
+        target.tv_sec = (i64::from(target.tv_sec) + secs + nanos / 1_000_000_000) as _;
+        target.tv_nsec = (nanos % 1_000_000_000) as _;
+        loop {
+            // SAFETY: `target` is a valid, normalised timespec that outlives the call; with
+            // TIMER_ABSTIME the remaining-time pointer is unused and may be null.
+            let r = unsafe {
+                libc::clock_nanosleep(
+                    libc::CLOCK_MONOTONIC,
+                    libc::TIMER_ABSTIME,
+                    &target,
+                    std::ptr::null_mut(),
+                )
+            };
+            if r != libc::EINTR {
+                break;
+            }
+        }
     }
 }

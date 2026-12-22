@@ -501,6 +501,15 @@ impl ThreadHandle {
     }
 }
 
+impl ThreadHandle {
+    /// Raises the exit signal and lets the thread go without waiting for it. Used when the
+    /// owner is dropped on the thread itself, where waiting would wait for ever.
+    pub(crate) fn detach(mut self) {
+        self.signal_thread_should_exit();
+        drop(self.join.take());
+    }
+}
+
 impl Drop for ThreadHandle {
     fn drop(&mut self) {
         if let Some(join) = self.join.take() {
