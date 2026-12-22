@@ -18,6 +18,7 @@
 mod bitmap;
 mod cache;
 mod codec;
+mod effects;
 mod error;
 mod gif;
 mod image;
@@ -32,6 +33,7 @@ mod webp;
 pub use bitmap::{BitmapAccess, BitmapData};
 pub use cache::{Clock, ImageCache, ManualClock, SystemClock};
 pub use codec::{ImageFormat, find_format_for, load_from_bytes, load_from_path, load_from_reader};
+pub use effects::{DropShadow, DropShadowEffect, GlowEffect, ImageEffectFilter};
 pub use error::ImageError;
 pub use gif::GifFormat;
 pub use image::Image;
