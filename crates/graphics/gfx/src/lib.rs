@@ -29,6 +29,6 @@ pub use colour::{ColourError, ColourExt, colour_from_name};
 pub use fill::FillType;
 pub use gradient::ColourGradient;
 pub use path::{
-    FlatSegment, PathExt, PathFlattener, PathQuery, RectCorners, TOLERANCE_FOR_MEASUREMENT,
-    TOLERANCE_FOR_TESTING,
+    FlatSegment, NearestPoint, PathExt, PathFlattener, PathQuery, RectCorners,
+    TOLERANCE_FOR_MEASUREMENT, TOLERANCE_FOR_TESTING,
 };
