@@ -113,6 +113,8 @@ impl<P: Processor + ?Sized> ProcessorRuntime<P> {
     /// Fails with whatever [`Processor::prepare`] returns, or with
     /// [`ProcessorError::OutOfMemory`]. After a failure the runtime is released, even if it was
     /// prepared before, because the processor may have changed part of its state.
+    /// That includes running out of memory after the processor itself was prepared: it is then
+    /// not reset, and hears of it only through the next `prepare`.
     /// ```
     /// # use syrp_plugin_api::*; use syrp_audio_api::ProcessConfig; struct P; impl Processor for P { fn prepare(&mut self, _: &ProcessConfig, _: &mut PrepareCtx<'_>) -> Result<(), PluginError> { Ok(()) } fn process(&mut self, _: &mut ProcessIo<'_>, _: &Params, _: &mut RtCtx<'_>) {} }
     /// let mut runtime = syrp_processors::ProcessorRuntime::new(P).unwrap();
