@@ -17,9 +17,10 @@ use crate::toc;
 
 /// The rate libopus decodes to, and the rate this reader reports (Syrp's choice).
 pub(crate) const RATE: u32 = 48_000;
-/// Samples decoded before a seek target so the decoder state converges: 80 ms (RFC 7845
-/// section 4.6).
-const PREROLL: u64 = 3_840;
+/// Samples decoded before a seek target so the decoder state converges: 240 ms. RFC 7845
+/// section 4.6 asks for at least 80 ms, but measured on tones that leaves only about 20 to 26 dB
+/// of agreement with a continuous decode; 240 ms gives over 45 dB.
+const PREROLL: u64 = 11_520;
 /// A read starting this far or less after the decoder's position decodes forward instead of
 /// seeking: 1 s.
 const FORWARD: u64 = 48_000;

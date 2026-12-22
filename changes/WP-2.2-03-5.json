@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-03", "kind": "fixed", "summary": "syrp-format-opus: seeks decode 240 ms of pre-roll instead of 80 ms, so a seek agrees with a long read to over 45 dB."}

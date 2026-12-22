@@ -40,7 +40,7 @@ channels, length and metadata exact.
 ## Invariants
 - Granule positions are the coordinate: the first sample of the first audio packet is at the
   start offset, output starts `pre_skip` after it. A seek lands on a page boundary that starts
-  with a whole packet at least 80 ms (3,840 samples) before the target; a read within 1 s after
+  with a whole packet at least 240 ms (11,520 samples; RFC 7845 asks for 80 ms, which measured only 20 to 26 dB against a long read) before the target; a read within 1 s after
   the decoder position decodes forward instead of seeking.
 - A page-sequence gap is concealed by libopus for up to 120 ms, then silence; the position comes
   from the next page's granule, so the length never changes.
