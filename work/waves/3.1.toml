@@ -20,6 +20,6 @@ title = "Graphics foundations, first slice: syrp-gfx colours, fills, paths, stro
 # dumps and decoded pixels.
 enabled = true
 packages = [
-  "WP-3.1-01", "WP-3.1-02", "WP-3.1-03", "WP-3.1-04", "WP-3.1-05", "WP-3.1-06", "WP-3.1-07", "WP-3.1-09", "WP-3.1-10", "WP-3.1-11",
+  "WP-3.1-01", "WP-3.1-02", "WP-3.1-03", "WP-3.1-04", "WP-3.1-05", "WP-3.1-06", "WP-3.1-07", "WP-3.1-08", "WP-3.1-09", "WP-3.1-10", "WP-3.1-11",
   "WP-3.1-12", "WP-3.1-13",
 ]
