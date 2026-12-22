@@ -49,6 +49,15 @@ jobs:
         env:
           DEBIAN_FRONTEND: noninteractive
         run: sudo -E apt-get update && sudo -E apt-get install -y --no-install-recommends libasound2-dev jackd2 pipewire pipewire-bin
+      - name: ALSA sequencer for the MIDI loopback tests, if the runner's kernel has it
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y --no-install-recommends "linux-modules-extra-$(uname -r)" || true
+          if sudo modprobe -a snd-seq snd-seq-dummy && sudo chmod a+rw /dev/snd/seq; then
+            echo "SYRP_REQUIRE_ALSA_SEQ=1" >> "$GITHUB_ENV"
+          else
+            echo "::notice::no ALSA sequencer on this kernel; the loopback tests skip"
+          fi
       - run: cargo syrp test --json
 
   docs:
