@@ -13,6 +13,10 @@ publish.workspace = true
 layer = "L3"
 wp = "WP-3.1-07"
 
+[lib]
+# Its unit test runner does not take criterion's arguments.
+bench = false
+
 [dependencies]
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
 syrp-geom = { version = "0.0.1", path = "../../foundation/geom" }
@@ -31,7 +35,15 @@ golden = ["dep:png"]
 # Itself, with the feature on, so that a plain `cargo test` runs the golden suite.
 syrp-render-cpu = { version = "0.0.1", path = ".", features = ["golden"] }
 serde_json = { workspace = true }
+# BSD-3-Clause. The cross-check renderer of the tests, never a backend.
+tiny-skia = { version = "0.12.0", default-features = false, features = ["std", "simd"] }
+# Apache-2.0 OR MIT.
+criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
 proptest = { version = "1.5", default-features = false, features = ["std"] }
+
+[[bench]]
+name = "scenes"
+harness = false
 
 [lints]
 workspace = true
