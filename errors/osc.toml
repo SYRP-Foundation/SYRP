@@ -13,24 +13,3 @@ title = "Invalid OSC address pattern"
 severity = "error"
 cause = "OscAddressPattern::new was given text that does not start with `/`, holds a space, `#` or a non-printable or non-ASCII character, or has a malformed [] set or {} group."
 fix = "Close every [ and {, keep sets non-empty and ranges ascending, put commas only inside {}, and do not nest or span `/`."
-
-[[error]]
-code = "SYRP-OSC-0003"
-title = "Malformed OSC packet"
-severity = "error"
-cause = "OscPacket::decode was given bytes that are not an OSC 1.0 message or bundle with the supported types i, f, s, b and r."
-fix = "Check that the peer sends OSC 1.0 with a type tag string, one packet per datagram."
-
-[[error]]
-code = "SYRP-OSC-0004"
-title = "OSC value cannot be encoded"
-severity = "error"
-cause = "A string holds a NUL character, a blob or bundle element is larger than 2 GiB, or bundles are nested more than 32 deep."
-fix = "Send binary data as a blob and keep bundles shallow."
-
-[[error]]
-code = "SYRP-OSC-0005"
-title = "Out of memory handling an OSC packet"
-severity = "error"
-cause = "Memory for an OSC packet could not be reserved."
-fix = "Send smaller packets or free memory."

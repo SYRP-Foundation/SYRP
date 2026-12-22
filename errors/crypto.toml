@@ -4,7 +4,7 @@
 code = "SYRP-CRYPTO-0001"
 title = "Could not read the data to hash"
 severity = "error"
-cause = "Md5, Sha256 or Whirlpool was hashing an input stream or file, and it could not be opened or read. No partial hash is returned. The error's source() is the underlying SYRP-IO error."
+cause = "Md5, Sha256 or Whirlpool was hashing an input stream and a read failed. No partial hash is returned. The error's source() is the underlying SYRP-IO error."
 fix = "Fix the cause named by source(), then hash again from the start: rewind the stream or open a new one, because some of it may already have been consumed."
 
 [[error]]
@@ -27,17 +27,3 @@ title = "Out of memory for an encrypted buffer"
 severity = "error"
 cause = "BlowFish::encrypt could not grow the buffer by the 1 to 8 bytes of padding it adds. The buffer is left unchanged."
 fix = "Free memory, or reserve 8 spare bytes in the Vec before filling it so encryption does not need to reallocate."
-
-[[error]]
-code = "SYRP-CRYPTO-0005"
-title = "Text is not an RSA key"
-severity = "error"
-cause = "RsaKey::from_string was given text that is not two hexadecimal numbers joined by one comma (exponent, then modulus), or whose exponent is 0 or modulus is below 2. Spaces, line breaks, signs and 0x prefixes are rejected."
-fix = "Pass exactly the text RsaKey's to_string() produced, with surrounding whitespace trimmed."
-
-[[error]]
-code = "SYRP-CRYPTO-0006"
-title = "RSA needs a valid key and a non-negative value"
-severity = "error"
-cause = "RsaKey::apply_to_value was called on a default (empty) key, or with a negative value. The value is left unchanged."
-fix = "Load the key with RsaKey::from_string or make one with create_key_pair, and pass a value of zero or more (BigInteger::from_le_bytes never gives a negative one)."

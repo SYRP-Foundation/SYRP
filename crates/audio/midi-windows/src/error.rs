@@ -12,6 +12,7 @@ const MMSYSERR_ALLOCATED: u32 = 4;
 const MMSYSERR_NOMEM: u32 = 7;
 const MMSYSERR_INVALFLAG: u32 = 10;
 const MMSYSERR_INVALPARAM: u32 = 11;
+const MIDIERR_NOTREADY: u32 = 67;
 
 /// What went wrong in a Windows MIDI backend, catalogued in `errors/device.toml`.
 ///
@@ -86,14 +87,14 @@ impl Diagnostic for WindowsMidiError {
 }
 
 impl From<WindowsMidiError> for DeviceError {
-    /// The nearest contract error. A port another program holds exclusively is
+    /// The nearest contract error. A port that is busy or held by another program is
     /// `AlreadyRunning`; a WinMM failure with no closer match is `Disconnected`.
     fn from(e: WindowsMidiError) -> Self {
         match e {
             WindowsMidiError::PortNotFound => Self::NotFound,
             WindowsMidiError::WinMm { mmresult, .. } => match mmresult {
                 MMSYSERR_BADDEVICEID => Self::NotFound,
-                MMSYSERR_ALLOCATED => Self::AlreadyRunning,
+                MMSYSERR_ALLOCATED | MIDIERR_NOTREADY => Self::AlreadyRunning,
                 MMSYSERR_NOMEM | MMSYSERR_INVALFLAG | MMSYSERR_INVALPARAM => Self::UnsupportedSetup,
                 _ => Self::Disconnected,
             },
