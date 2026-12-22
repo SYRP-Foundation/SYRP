@@ -16,6 +16,13 @@ wp = "WP-2.1-11"
 [dependencies]
 syrp-dsp-core = { version = "0.0.1", path = "../dsp-core" }
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
+syrp-rt = { version = "0.0.1", path = "../../foundation/rt" }
+syrp-simd = { version = "0.0.1", path = "../../foundation/simd" }
+
+[dev-dependencies]
+proptest = { version = "1.5", default-features = false, features = ["std"] }
+syrp-audio-api = { version = "0.0.1", path = "../../contracts/audio-api" }
+syrp-testkit = { version = "0.0.1", path = "../../tooling/testkit" }
 
 [lints]
 workspace = true

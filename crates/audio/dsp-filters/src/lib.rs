@@ -2,20 +2,37 @@
 //! Syrp DSP filters (master plan §4.9, layer L3): the filters of JUCE's `juce_dsp`, rebuilt
 //! from the public DSP literature on `syrp-dsp-core`'s processor model.
 //!
-//! - IIR designs: [`IirCoefficients`] and [`ArrayCoefficients`] (the bilinear-transform
-//!   designs of R. Bristow-Johnson's *Audio EQ Cookbook*), with their frequency responses.
+//! - IIR: [`IirCoefficients`] and [`ArrayCoefficients`] (the bilinear-transform designs of
+//!   R. Bristow-Johnson's *Audio EQ Cookbook*), run by [`IirFilter`].
+//! - [`CoefficientsPublisher`] swaps the coefficients of running filters from another thread
+//!   without locking or freeing on the audio thread.
+//!
+//! Every filter is generic over a [`DspSample`](syrp_dsp_core::DspSample) (ADR 0003 D5):
+//! `IirFilter<f32>` filters one channel and `IirFilter<F32x8>` eight at once, with identical
+//! results per channel.
 //!
 //! ```
-//! use syrp_dsp_filters::{BUTTERWORTH_Q, IirCoefficients};
-//! let c = IirCoefficients::<f32>::make_low_pass(48_000.0, 1_000.0, BUTTERWORTH_Q)?;
-//! assert!(c.magnitude_for_frequency(100.0, 48_000.0) > 0.99);
-//! assert!(c.magnitude_for_frequency(10_000.0, 48_000.0) < 0.01);
-//! # Ok::<(), syrp_dsp_filters::FilterError>(())
+//! use syrp_audio_api::{AudioBlockMut, ProcessConfig};
+//! use syrp_dsp_core::{DspProcessor, DspSpec, ProcessContext};
+//! use syrp_dsp_filters::{BUTTERWORTH_Q, IirCoefficients, IirFilter};
+//! use syrp_simd::F32x4;
+//!
+//! // One stereo low-pass: two of the four lanes carry a channel.
+//! let coefficients = IirCoefficients::make_low_pass(48_000.0, 1_000.0, BUTTERWORTH_Q)?;
+//! let mut filter = IirFilter::<F32x4>::new(coefficients);
+//! filter.prepare(&DspSpec::new(ProcessConfig::new(48_000.0, 64)?, 2))?;
+//! let mut data = [1.0_f32; 2 * 64];
+//! filter.process(&mut ProcessContext::replacing(AudioBlockMut::new(&mut data, 2, 64, 64)?));
+//! assert!(data[0] < 0.01 && data[63] > 0.9); // the step response has nearly settled
+//! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
 mod error;
 mod iir;
+mod lanes;
 mod response;
+mod shared;
 
 pub use error::FilterError;
-pub use iir::{ArrayCoefficients, BUTTERWORTH_Q, IirCoefficients};
+pub use iir::{ArrayCoefficients, BUTTERWORTH_Q, IirCoefficients, IirFilter};
+pub use shared::{Coefficients, CoefficientsPublisher, CoefficientsSource};

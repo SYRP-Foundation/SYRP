@@ -48,3 +48,10 @@ title = "Unusable IIR coefficients"
 severity = "error"
 cause = "IirCoefficients::new was given an empty numerator or denominator, more than IirCoefficients::MAX_ORDER + 1 coefficients on one side, a first denominator coefficient of zero, or a value that is not finite after dividing by it."
 fix = "Give b0, b1, ... and a0, a1, ... with a non-zero a0. Split a high-order filter into a cascade of second-order sections, which is also far more accurate."
+
+[[error]]
+code = "SYRP-DSP-0008"
+title = "Published coefficients need too much filter memory"
+severity = "error"
+cause = "CoefficientsPublisher::publish got a set (usually an FIR with more taps) that needs more state than the running filters reserved, and the audio thread cannot allocate."
+fix = "Create the publisher with CoefficientsPublisher::with_max_state_size and the largest number of taps you will ever publish."

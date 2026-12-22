@@ -140,6 +140,21 @@ fn b1_design_conventions_syrp_choice() {
 }
 
 #[test]
+fn b1_array_forms_equal_the_single_calls_and_order_is_reported() {
+    let c = IirCoefficients::<f32>::make_low_shelf(48_000.0, 200.0, 0.9, 0.5).unwrap();
+    assert_eq!(c.order(), 2);
+    let frequencies: Vec<f64> = audio_band().collect();
+    let mut magnitudes = vec![0.0; frequencies.len()];
+    let mut phases = magnitudes.clone();
+    c.magnitudes_for_frequencies(&frequencies, &mut magnitudes, 48_000.0);
+    c.phases_for_frequencies(&frequencies, &mut phases, 48_000.0);
+    for ((&f, m), p) in frequencies.iter().zip(magnitudes).zip(phases) {
+        assert_eq!(m, c.magnitude_for_frequency(f, 48_000.0));
+        assert_eq!(p, c.phase_for_frequency(f, 48_000.0));
+    }
+}
+
+#[test]
 fn b1_invalid_designs_are_coded_errors() {
     type I = IirCoefficients<f32>;
     let code = |r: Result<I, FilterError>| {

@@ -1,0 +1,1 @@
+{"wp": "WP-2.1-11", "kind": "added", "summary": "syrp-dsp-filters: lane-generic IirFilter (transposed direct form II) and CoefficientsPublisher, which swaps the coefficients of running filters without locks or frees on the audio thread (increment 2: B1 filter)."}
