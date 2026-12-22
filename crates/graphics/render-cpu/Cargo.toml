@@ -1,0 +1,25 @@
+[package]
+name = "syrp-render-cpu"
+description = "Deterministic CPU renderer: plays a syrp-gfx-api DisplayList into a pixel buffer with vello_cpu."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "AGPL-3.0-only OR BUSL-1.1"
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[package.metadata.syrp]
+layer = "L3"
+wp = "WP-3.1-07"
+
+[dependencies]
+syrp-error = { version = "0.0.1", path = "../../foundation/error" }
+syrp-geom = { version = "0.0.1", path = "../../foundation/geom" }
+syrp-gfx-api = { version = "0.0.1", path = "../../contracts/gfx-api" }
+# Apache-2.0 OR MIT. Pinned exactly: another version may move pixels, so an upgrade regenerates
+# every golden in its own PR.
+vello_cpu = { version = "=0.3.0", default-features = false, features = ["std", "u8_pipeline", "multithreading"] }
+
+[lints]
+workspace = true

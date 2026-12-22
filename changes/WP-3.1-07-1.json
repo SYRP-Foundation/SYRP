@@ -1,0 +1,1 @@
+{"wp": "WP-3.1-07", "kind": "added", "summary": "syrp-render-cpu: CpuRenderer plays a DisplayList into premultiplied RGBA8 pixels with vello_cpu: solid fills, transforms, clips and blend layers, in a deterministic or a fast multi-threaded mode."}
