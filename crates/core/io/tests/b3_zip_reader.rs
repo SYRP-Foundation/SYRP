@@ -4,7 +4,10 @@ mod zip_support;
 
 use proptest::prelude::*;
 use syrp_error::Diagnostic;
-use syrp_io::{File, InputStream, IoErrorKind, MemoryInputStream, SpecialLocation, ZipFile};
+use syrp_io::{
+    File, InputStream, IoErrorKind, MemoryInputStream, SpecialLocation, ZipBuilder, ZipFile,
+};
+use syrp_sys::Time;
 use zip_support::{Raw, build};
 
 fn open(bytes: Vec<u8>) -> ZipFile {
@@ -165,6 +168,28 @@ fn b3_entry_streams_over_one_shared_stream_interleave_safely() {
     assert_eq!(b.read_u8().unwrap(), b'B');
     assert_eq!(a.read_entire_stream_as_string().unwrap(), "AAA");
     assert_eq!(b.read_entire_stream_as_string().unwrap(), "BBB");
+}
+
+#[test]
+fn b3_reads_deflate_entries_and_seeks_back() {
+    let mut builder = ZipBuilder::new();
+    let data = b"deflate me ".repeat(300);
+    builder
+        .add_entry(
+            Box::new(MemoryInputStream::from_vec(data.clone())),
+            9,
+            "d.txt",
+            Time::now(),
+        )
+        .unwrap();
+    let mut out = syrp_io::MemoryOutputStream::new();
+    builder.write_to_stream(&mut out, None).unwrap();
+    let zip = open(out.data().to_vec());
+    let mut s = zip.create_stream_for_entry(0).unwrap();
+    assert_eq!(s.total_length(), Some(data.len() as u64));
+    s.set_position(100).unwrap();
+    s.set_position(3).unwrap();
+    assert_eq!(s.read_u8().unwrap(), data[3]);
 }
 
 proptest! {
