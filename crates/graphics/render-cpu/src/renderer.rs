@@ -10,6 +10,8 @@ use vello_cpu::{
 };
 
 use crate::error::CpuRenderError;
+use crate::glyphs::{CACHED_OUTLINES, GlyphCache, GlyphOutlines};
+use crate::images::ImageStore;
 use crate::lower::Lowering;
 
 /// The longest side the backend can address: it counts pixels in `u16`, in blocks of 128.
@@ -121,19 +123,27 @@ impl RenderStats {
 /// ```
 #[doc(alias = "LowLevelGraphicsSoftwareRenderer")]
 #[doc(alias = "LowLevelGraphicsContext")]
-#[derive(Default)]
 pub struct CpuRenderer {
     mode: RenderMode,
     /// Kept between renders for its buffers and threads.
     ctx: Option<RenderContext>,
     resources: Resources,
+    images: ImageStore,
+    glyphs: GlyphCache,
 }
 
 impl fmt::Debug for CpuRenderer {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("CpuRenderer")
             .field("mode", &self.mode)
+            .field("images", &self.images)
             .finish_non_exhaustive()
+    }
+}
+
+impl Default for CpuRenderer {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -144,7 +154,7 @@ impl CpuRenderer {
     /// assert_eq!(CpuRenderer::new().mode(), RenderMode::Deterministic);
     /// ```
     pub fn new() -> Self {
-        Self::default()
+        Self::with_mode(RenderMode::Deterministic)
     }
 
     /// A renderer in `mode`. Worker threads start with the first render.
@@ -155,8 +165,57 @@ impl CpuRenderer {
     pub fn with_mode(mode: RenderMode) -> Self {
         Self {
             mode,
-            ..Self::default()
+            ctx: None,
+            resources: Resources::new(),
+            images: ImageStore::new(),
+            glyphs: GlyphCache::new(None, CACHED_OUTLINES),
         }
+    }
+
+    /// The images this renderer resolves handles with.
+    /// ```
+    /// let missing = syrp_gfx_api::ImageHandle::from_raw(1);
+    /// assert!(!syrp_render_cpu::CpuRenderer::new().images().contains(missing));
+    /// ```
+    pub fn images(&self) -> &ImageStore {
+        &self.images
+    }
+
+    /// The images, to add and remove some.
+    /// ```
+    /// use syrp_geom::{Rect, RectanglePlacement};
+    /// use syrp_gfx_api::{DisplayList, ImageHandle, RenderTarget, ResamplingQuality};
+    /// use syrp_render_cpu::{CpuRenderError, CpuRenderer};
+    /// let image = ImageHandle::from_raw(1);
+    /// let mut renderer = CpuRenderer::new();
+    /// renderer.images_mut().insert(image, 1, 1, &[9, 8, 7, 255])?;
+    /// let mut list = DisplayList::new();
+    /// let (fit, quality) = (RectanglePlacement::STRETCH_TO_FIT, ResamplingQuality::Low);
+    /// list.draw_image(image, Rect::new(0, 0, 2, 1), fit, quality);
+    /// let mut target = RenderTarget::with_pixels(2, 1, 1.0)?;
+    /// renderer.render_with_stats(&list, &mut target)?;
+    /// assert_eq!(target.pixels().unwrap(), &[9, 8, 7, 255, 9, 8, 7, 255]);
+    /// # Ok::<(), CpuRenderError>(())
+    /// ```
+    pub fn images_mut(&mut self) -> &mut ImageStore {
+        &mut self.images
+    }
+
+    /// Sets where glyph outlines come from, and forgets the ones kept from an earlier source.
+    /// A new renderer has no source, so it knows no font.
+    /// ```
+    /// use syrp_gfx_api::{FontHandle, Path};
+    /// use syrp_render_cpu::{CpuRenderer, GlyphOutlines};
+    /// struct Blank;
+    /// impl GlyphOutlines for Blank {
+    ///     fn outline(&mut self, _: FontHandle, _: u32, _: f32) -> Option<Path> {
+    ///         Some(Path::new())
+    ///     }
+    /// }
+    /// CpuRenderer::new().set_glyph_outlines(Blank);
+    /// ```
+    pub fn set_glyph_outlines(&mut self, source: impl GlyphOutlines + 'static) {
+        self.glyphs = GlyphCache::new(Some(Box::new(source)), CACHED_OUTLINES);
     }
 
     /// The mode this renderer was made with.
@@ -207,7 +266,8 @@ impl CpuRenderer {
             None => RenderContext::new_with(w, h, self.mode.settings()),
         };
         let root = AffineTransform::scale(scale, scale);
-        let (ops, skipped_ops) = Lowering::new(&mut ctx, root).play(list.ops())?;
+        let (ops, skipped_ops) =
+            Lowering::new(&mut ctx, root, &self.images, &mut self.glyphs).play(list.ops())?;
         ctx.flush();
         let out = PixmapMut::new(w, h, pixels).ok_or(RenderError::InvalidTarget)?;
         let settings = RasterizerSettings {

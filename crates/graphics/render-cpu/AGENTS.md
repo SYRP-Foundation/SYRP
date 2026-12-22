@@ -11,6 +11,8 @@ renders use it.
 |---|---|
 | `renderer` | `CpuRenderer`, `RenderMode`, `RenderStats`; owns the backend context it reuses |
 | `lower` | One walk over the ops: scopes, transforms, strokes, and the guards for unusable numbers |
+| `images` | `ImageStore`: checked, premultiplied pixels by `ImageHandle` |
+| `glyphs` | `GlyphOutlines`, the trait fonts come in by, and the LRU cache in front of it |
 | `convert` | Contract types to `kurbo`/`peniko` types; what a degenerate gradient paints |
 | `error` | `CpuRenderError` (`SYRP-GFX-0200` to `0249`) and its mapping onto `RenderError` |
 
@@ -49,12 +51,23 @@ Each is pinned by a `*_syrp_choice` test.
 - Shapes and transforms that are not finite, and transforms that flatten everything, draw nothing;
   as clips they hide everything.
 - An unmatched `Pop` is ignored.
-- A stroke that needs more than 200,000 dashes (fewer when it is wide) is drawn solid. Curves with
+- A stroke that needs more than 30,000 dashes and gaps (fewer when it is wide) is drawn solid. Curves with
   an end or control point more than 1,000,000 pixels out are drawn as lines, and strokes are at most that wide.
+- Image quality: `Low` is nearest neighbour, `Medium` bilinear, `High` the backend's bicubic. An
+  image that lands exactly on whole pixels is copied, whatever the quality.
+- With `FILL_DESTINATION` the image is cut at the destination rectangle.
+- Clip masks are sampled bilinearly; outside the mask image nothing shows. A layer under a mask is
+  masked once, as a whole.
+- The clip masks of one render have a budget: 2^29 bytes, at one byte per target pixel and mask, and
+  2^27 pixels covered by mask images. At 1920 x 1080 that is 258 small masks or 64 that cover the
+  target. 16 masks always fit. The backend keeps masks until the render ends, so closed ones count
+  too. A mask over that budget hides everything in its scope.
+- Glyphs are filled one by one, unhinted and at fractional positions, so translucent glyphs that
+  overlap add up. The brush spans the whole run.
 
 ## Known gaps
-- Images, clip masks (B3) and glyphs (B4) are the next increment: until then no handle resolves, so
-  those ops fail with `UnknownImage` or `UnknownFont`.
+- `syrp-text` has no `GlyphOutlines` adapter yet; it goes where the two crates meet.
+- Images shrunk to less than half their size alias.
 - B5 (gradient and clip-edge settings), B6 (goldens) and B7 (cross-check, bench) follow.
 - A side may be at most 65,408 pixels, the backend's limit; render larger images in tiles.
 - Filters such as drop shadow and glow are not in the frozen display-list contract yet.
