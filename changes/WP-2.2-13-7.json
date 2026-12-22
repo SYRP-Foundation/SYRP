@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-13", "kind": "added", "summary": "syrp-midi-windows: MidiServicesDeviceType, MIDI 1.0 ports through Windows MIDI Services on Windows 11 25H2 and later, with a runtime check (increment 7: B3 driver)."}

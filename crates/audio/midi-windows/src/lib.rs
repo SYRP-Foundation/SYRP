@@ -2,9 +2,17 @@
 //! Syrp's Windows MIDI backends (master plan §6), implementing the MIDI traits of
 //! `syrp-device-api`.
 //!
-//! `WinMmDeviceType` (Windows only) drives MIDI 1.0 ports through WinMM. The port logic
-//! (short-message packing, the SysEx buffer cycle, timestamps, naming and hot-plug) is plain
-//! Rust behind a private driver trait, so it builds and is tested on every OS; on Linux and
+//! Two device types, on Windows only:
+//!
+//! - `MidiServicesDeviceType` uses Windows MIDI Services (Windows 11 25H2 or later). Prefer it
+//!   when its `is_available` returns true: several apps can share a port, a port can be used
+//!   from its own callback, and timestamps are finer.
+//! - `WinMmDeviceType` uses WinMM, which every version of Windows has.
+//!
+//! Offer the ports of one of them, not of both, as most devices appear in each.
+//!
+//! The port logic (packing, the SysEx buffer cycle, timestamps, naming and hot-plug) is plain
+//! Rust behind private driver traits, so it builds and is tested on every OS; on Linux and
 //! macOS the only public item is [`WindowsMidiError`].
 //!
 //! ```
@@ -18,17 +26,15 @@
 mod backend;
 mod codec;
 mod driver;
-#[allow(dead_code)] // as for `ump`
 mod endpoints;
 mod error;
 mod input;
 #[cfg(windows)]
 mod midi2;
+#[cfg(windows)]
+mod midi_services;
 mod ports;
-#[allow(dead_code)] // as for `ump`
 mod services;
-// Nothing uses these two until the Windows MIDI Services driver lands (WP-2.2-13, B3).
-#[allow(dead_code)]
 mod ump;
 #[cfg(windows)]
 mod winmm;
@@ -39,5 +45,7 @@ mod mock;
 mod tests;
 
 pub use error::WindowsMidiError;
+#[cfg(windows)]
+pub use midi_services::MidiServicesDeviceType;
 #[cfg(windows)]
 pub use winmm::WinMmDeviceType;

@@ -1,6 +1,6 @@
 [package]
 name = "syrp-midi-windows"
-description = "Syrp's Windows MIDI backends: WinMM ports with persistent ids, pooled SysEx buffers and hot-plug notifications."
+description = "Syrp's Windows MIDI backends: WinMM and Windows MIDI Services ports with persistent ids, pooled SysEx buffers and hot-plug notifications."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -20,17 +20,21 @@ syrp-midi = { version = "0.0.1", path = "../../contracts/midi" }
 
 [target.'cfg(windows)'.dependencies]
 windows-core = "0.62.2"
+windows-link = "0.2.1"
 
 [target.'cfg(windows)'.dependencies.windows-sys]
 version = "0.61.2"
 features = [
+  "Wdk_System_SystemServices",
   "Win32_Devices_DeviceAndDriverInstallation",
   "Win32_Foundation",
   "Win32_Media",
   "Win32_Media_Audio",
   "Win32_Media_Multimedia",
   "Win32_Security",
+  "Win32_System_Com",
   "Win32_System_Performance",
+  "Win32_System_SystemInformation",
   "Win32_System_Threading",
 ]
 

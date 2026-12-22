@@ -1730,6 +1730,7 @@ dependencies = [
  "syrp-loop-api",
  "syrp-midi",
  "windows-core",
+ "windows-link",
  "windows-sys",
 ]
 
