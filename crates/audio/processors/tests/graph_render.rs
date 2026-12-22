@@ -13,7 +13,8 @@ use syrp_plugin_api::{
     ParamChanges, Params, PluginError, PrepareCtx, ProcessIo, Processor, RtCtx, Tail,
 };
 use syrp_processors::{
-    Connection, EventIo, GraphProcessor, IoNode, NodeId, ProcessorGraph, ProcessorRuntime,
+    Connection, EventIo, GraphProcessor, IoNode, NodeId, ProcessorError, ProcessorGraph,
+    ProcessorRuntime,
 };
 
 #[global_allocator]
@@ -133,10 +134,6 @@ impl Setup<'_, '_> {
         let config = ProcessConfig::new(48_000.0, BLOCK).unwrap();
         let config = config.with_precision(precision);
         self.host.prepare(&config).unwrap();
-    }
-
-    fn compile(&mut self) {
-        self.graph.compile_now(self.mt).unwrap();
     }
 
     /// Renders `input` on both channels, the second one negated, in blocks of different
@@ -264,17 +261,34 @@ fn b5_a_new_plan_starts_with_a_block_and_delays_go_on() {
         let extra = s.unit(Unit::new(10.0, 0));
         s.wire(slow, extra);
         s.wire(extra, s.output);
-        s.compile();
+        s.graph.compile_now(s.mt).unwrap();
         let second = s.play(&input[100..200]);
         let expected: Vec<_> = (100..200).map(|at| 12.0 * delayed(at)).collect();
         assert_eq!(second, expected);
 
         s.graph.remove(s.mt, extra);
-        s.compile();
+        s.graph.compile_now(s.mt).unwrap();
         let third = s.play(&input[200..]);
         let expected: Vec<_> = (200..300).map(|at| 2.0 * delayed(at)).collect();
         assert_eq!(third, expected);
         s.graph.dispatch_changes(s.mt);
+    });
+}
+
+#[test]
+fn b5_a_nonsense_latency_is_an_error() {
+    setup(|s| {
+        let mut unit = Unit::new(1.0, 0);
+        unit.latency = 1 << 25;
+        let mut runtime = ProcessorRuntime::new(unit).unwrap();
+        // The runtime's own delay line for bypass is not what this is about.
+        runtime.set_delays_bypass(false);
+        let node = s.graph.add_runtime(s.mt, runtime);
+        s.chain(&[node]);
+        s.chain(&[]);
+        let config = ProcessConfig::new(48_000.0, BLOCK).unwrap();
+        let error = ProcessorError::Plugin(PluginError::AllocationFailed);
+        assert_eq!(s.host.prepare(&config), Err(error));
     });
 }
 
@@ -300,13 +314,6 @@ fn b5_missing_host_channels_are_silent_and_extra_ones_dropped() {
             .unwrap();
         assert_eq!(data, [2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0]);
     });
-}
-
-fn events(buffer: &MidiBuffer) -> Vec<(u32, Vec<u8>)> {
-    buffer
-        .iter()
-        .map(|e| (e.sample_offset(), e.bytes().to_vec()))
-        .collect()
 }
 
 #[test]
@@ -337,7 +344,8 @@ fn b5_midi_is_merged_in_time_order_and_delayed_like_audio() {
                 .process_f32(audio, 2, io, &ParamChanges::new(), None)
                 .unwrap();
             let start = block * BLOCK as u32;
-            heard.extend(events(&output).into_iter().map(|(at, e)| (start + at, e)));
+            let events = output.iter();
+            heard.extend(events.map(|e| (start + e.sample_offset(), e.bytes().to_vec())));
         }
         let (on, off) = (vec![0x90, 60, 100], vec![0x80, 60, 0]);
         let expected = [(3, on.clone()), (30, off.clone()), (43, on), (70, off)];
@@ -378,19 +386,14 @@ fn b5_nodes_sleep_once_input_latency_and_tail_are_over_syrp_choice() {
 #[test]
 fn b5_nodes_that_may_sound_by_themselves_never_sleep_syrp_choice() {
     setup(|s| {
-        let mut endless = Unit::new(1.0, 0);
-        endless.tail = Tail::Infinite;
-        let calls = [
-            Arc::clone(&endless.calls),
-            Arc::default(),
-            Arc::default(),
-            Arc::default(),
-        ];
-        let endless = s.unit(endless);
-        let mut nodes = vec![endless];
-        for calls in &calls[1..] {
+        let calls: [Arc<AtomicU32>; 4] = Default::default();
+        let mut nodes = Vec::new();
+        for calls in &calls {
             let mut unit = Unit::new(1.0, 0);
             unit.calls = Arc::clone(calls);
+            if nodes.is_empty() {
+                unit.tail = Tail::Infinite;
+            }
             nodes.push(s.unit(unit));
         }
         // One without audio input, one that hears MIDI too, and one that can sleep.

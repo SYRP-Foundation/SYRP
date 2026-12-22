@@ -17,6 +17,9 @@ use super::plan::Delay;
 const EVENTS: usize = 1024;
 const EVENT_BYTES: usize = 16 * 1024;
 
+/// The longest audio delay in samples, some minutes. More is a node that reports nonsense.
+const MAX_DELAY: usize = 1 << 24;
+
 pub(super) fn midi_buffer() -> MidiBuffer {
     MidiBuffer::with_capacity(EVENTS, EVENT_BYTES)
 }
@@ -46,7 +49,10 @@ pub(super) struct AudioDelay<T> {
 
 impl<T: BufferSample + AddAssign> AudioDelay<T> {
     fn new(samples: u32) -> Result<Self, GraphError> {
-        let len = usize::try_from(samples).map_err(|_| GraphError::OutOfMemory)?;
+        let len = usize::try_from(samples)
+            .ok()
+            .filter(|len| *len <= MAX_DELAY);
+        let len = len.ok_or(GraphError::OutOfMemory)?;
         let mut ring = Vec::new();
         ring.try_reserve_exact(len)
             .map_err(|_| GraphError::OutOfMemory)?;
