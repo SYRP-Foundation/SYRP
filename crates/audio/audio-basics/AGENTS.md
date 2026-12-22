@@ -5,7 +5,8 @@ Layer L3 audio basics (master plan §5.2, ADR 0003). `AudioBuffer<T>` is the own
 buffer for `f32`/`f64` (JUCE's `AudioBuffer`); it lends `syrp-audio-api` views. `vector_ops`
 covers JUCE's `FloatVectorOperations`. `control` holds control-rate DSP and `voice` the
 `VoicePool`. `convert` covers JUCE's `AudioData`: packed sample formats to and from planar
-blocks, and interleaving. `iir` designs and runs second-order filters. `channel_set` adds the parts of JUCE's `AudioChannelSet` that the
+blocks, and interleaving. `iir` designs and runs second-order filters, and `reverb` is a stereo
+room reverb. `channel_set` adds the parts of JUCE's `AudioChannelSet` that the
 frozen `syrp-audio-api` `ChannelSet` lacks, as free functions.
 
 Module and bench owners:
@@ -16,14 +17,14 @@ Module and bench owners:
 | `src/control/`, `benches/control.rs` (stub until it lands) | WP-2.1-03 |
 | `src/voice/`, `benches/voice_pool.rs` (stub until it lands) | WP-2.1-05 |
 | `src/convert/`, `src/channel_set.rs`, `tests/convert*.rs`, `tests/channel_set.rs`, `benches/convert.rs` | WP-2.1-02 |
-| `src/interpolators.rs`, `src/iir.rs` and their `tests/` files | WP-2.1-16 |
+| `src/interpolators.rs`, `src/iir.rs`, `src/reverb.rs` and their `tests/` files | WP-2.1-16 |
 
 WP-2.1-03 and WP-2.1-05 add their own `tests/control.rs` and `tests/voice_pool.rs`.
 
 ## Ledger rows
 juce_audio_basics/GenericInterpolator, juce_audio_basics/Interpolators (WP-2.1-16 B1–B2).
 juce_audio_basics/IIRCoefficients, juce_audio_basics/IIRFilter, juce_audio_basics/IIRFilterBase,
-juce_audio_basics/SingleThreadedIIRFilter (WP-2.1-16 B3).
+juce_audio_basics/SingleThreadedIIRFilter, juce_audio_basics/Reverb (WP-2.1-16 B3–B4).
 juce_audio_basics/AudioBuffer, juce_audio_basics/FloatVectorOperations (WP-2.1-01).
 juce_audio_basics/AudioData (WP-2.1-02).
 
@@ -35,6 +36,9 @@ juce_audio_basics/AudioData (WP-2.1-02).
   is a coefficient-independent linear map of the plain form's, so live coefficient changes match
   the plain form too. Keep the differences in `f64` until `Taps::new` narrows them: that is what
   keeps `f32` filters of a few hertz stable. An inactive filter holds pass-through taps.
+- `Reverb` keeps all 24 delay lines in one `Vec`, sized only by `new`/`set_sample_rate`. It
+  processes line by line in chunks of 64 frames; the output does not depend on block sizes. A
+  frozen comb recirculates its samples bit for bit.
 - ADR 0003 D2: one `syrp_simd::AlignedBuf` allocation per buffer; every channel starts on a
   64-byte boundary; the stride is `frames` rounded up to 64 bytes (at least 64 bytes), so
   `as_block()`/`as_block_mut()` are always SIMD-aligned. Samples past `frames()` are padding.
@@ -68,14 +72,18 @@ juce_audio_basics/AudioData (WP-2.1-02).
   coefficients; `IirFilter::set_coefficients` takes `&mut self`. Publish coefficients through
   `syrp_rt::RtHandoff` (example in the `iir` module docs). `SingleThreadedIIRFilter` and
   `IIRFilterBase` map to the same type.
-- Deliberate divergence: filter designs return coded errors
-  (`SYRP-AUDIO-0011`..`0014`) for invalid arguments.
-- Design source for the harness: the Audio EQ Cookbook for `iir` (`filter` profile).
+- Deliberate divergence: filter designs and reverb sample rates return coded errors
+  (`SYRP-AUDIO-0003`, `0011`..`0015`) for invalid arguments.
+- Design sources for the harness: the Audio EQ Cookbook for `iir` (`filter` profile), and public
+  descriptions of Freeverb for `reverb` (`algorithmic` profile).
 
 ## Open questions
 JUCE's documentation does not state these, so they are Syrp's choice, to confirm by black-box runs:
 - `iir`: the default `Q` is `1/sqrt(2)`; the band-pass has 0 dB peak gain; shelves use `Q` as the
   cookbook does.
+- `reverb`: wet and dry levels use Freeverb's scales (3 and 2); delays scale with the sample
+  rate but the damping coefficient does not; changes ramp over 10 ms; mono equals the left side
+  of a centred stereo signal at full width.
 
 For the differential harness: the `AudioData` documentation describes scaling by
 `2^(bits-1)` and clipping, but not these parts, which are Syrp's choice (tests named
@@ -96,10 +104,11 @@ For the differential harness: the `AudioData` documentation describes scaling by
 Any thread. RT-safe: `channels`, `frames`, `channel`, `channel_mut`, `as_block`,
 `as_block_mut`, B3/B4 operations and `vector_ops` (after one `Level::detect()`), and
 `set_size`/`make_copy_of` with `avoid_reallocating` when the new shape
-fits, designing and running IIR filters, and
+fits, designing and running IIR filters, `Reverb` parameters, reset and processing, and
 everything in `convert` (no allocation, locks or I/O). `channel_set`: any thread;
 `wave_channel_mask`, `from_wave_channel_mask` and `canonical_for_count` are RT-safe, the
-string and `Vec` helpers allocate. `AudioBuffer` implements `syrp_rt::RtSafe` for those methods. Not RT-safe: `new`, `clone`, dropping a buffer, and resizes that reallocate.
+string and `Vec` helpers allocate. `AudioBuffer` implements `syrp_rt::RtSafe` for those methods. Not RT-safe: `Reverb::new`,
+`Reverb::set_sample_rate` and dropping a `Reverb`; `AudioBuffer`'s `new`, `clone`, dropping a buffer, and resizes that reallocate.
 
 ## Stability
 experimental
@@ -107,7 +116,7 @@ experimental
 ## How to test
 ```sh
 cargo syrp test --crate syrp-audio-basics
-cargo test -p syrp-audio-basics --test interpolators --test iir
+cargo test -p syrp-audio-basics --test interpolators --test iir --test reverb
 PROPTEST_CASES=5000 cargo test -p syrp-audio-basics --test buffer
 cargo syrp wp check WP-2.1-01
 cargo test -p syrp-audio-basics --test convert   # includes exhaustive Int16/Int24 sweeps (~10 s debug)
@@ -120,7 +129,7 @@ Tests install `syrp_rt::GuardedAllocator` so `no_alloc` proves allocation-free p
 
 ## Known gaps
 `IirFilter` applies one response to every lane. `f32` filters within a few hertz of half the
-sample rate lose precision; use `f64`. WP-2.1-16 B4 still needs the reverb. Windowed sinc uses a fixed bandwidth
+sample rate lose precision; use `f64`. `Reverb` is scalar `f32` and has no benchmark. Windowed sinc uses a fixed bandwidth
 and requires separate anti-alias filtering for downsampling.
 `channel_set` covers only the contract's layouts (mono to 7.1.4 and discrete): ambisonic and
 larger layouts (7.1.6, 9.1.6, Atmos beds) need new `Speaker`/`ChannelSet` variants, which is a
