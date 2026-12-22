@@ -25,6 +25,7 @@
 mod collection;
 mod error;
 mod fallback;
+mod features;
 mod font;
 mod metrics;
 #[cfg(test)]
@@ -38,6 +39,7 @@ mod variation;
 pub use collection::{DefaultFamily, FontCollection, FontMatch};
 pub use error::TextError;
 pub use fallback::FallbackResolver;
+pub use features::FontFeature;
 pub use font::Font;
 pub use metrics::{TypefaceMetrics, TypefaceMetricsKind};
 pub use options::FontOptions;

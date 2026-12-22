@@ -3,12 +3,12 @@
 ## Purpose
 Fonts and text (master plan §4.7, §5.7). WP-3.1-04 covers fonts: JUCE's `Typeface`,
 `TypefaceMetrics`, `FontVariableSetting` (`FontVariation`), `FontOptions`, `Font`, the static
-lookups of `Font` (`FontCollection`), and fallback (`FallbackResolver`). Shaping is WP-3.1-05,
-layout is WP-3.1-06.
+lookups of `Font` (`FontCollection`), and fallback (`FallbackResolver`). WP-3.1-05 adds
+`FontFeatureSetting` (`FontFeature`) and is building shaping; layout is WP-3.1-06.
 
 ## Ledger rows
 juce_graphics/Typeface, juce_graphics/TypefaceMetrics, juce_graphics/Font,
-juce_graphics/FontOptions, juce_graphics/FontVariableSetting
+juce_graphics/FontOptions, juce_graphics/FontVariableSetting, juce_graphics/FontFeatureSetting
 
 ## Invariants
 - A `Typeface` is an immutable shared handle. Equality is identity, never content.
@@ -28,6 +28,8 @@ juce_graphics/FontOptions, juce_graphics/FontVariableSetting
 - `Font` finds its typeface once. `resized` may share a found typeface because size never affects
   the lookup; anything else must make a new `Font`.
 - A typeface comes before name and style; variations set by hand replace the style.
+- `Font::metrics` and the fallback faces apply the font's variations. `Typeface` answers for the
+  default instance unless a method takes variations (`glyph_advance_at`, `metrics_at`).
 - `FontRegistry` handles are typeface plus normalised variations (`Typeface::supported`), never size.
 - Test fonts are built in `tests/common` with `write-fonts`. Commit no font files.
 
@@ -43,6 +45,9 @@ The first source in the row whose ascent and descent are not both 0 is used.
 Microsoft's OpenType recommendations document the GDI (win, external leading) and Macintosh
 (`hhea`) sources. JUCE's documentation names no tables for either kind.
 
+In a variable font, `MVAR` moves typo (`hasc`, `hdsc`, `hlgp`) and win (`hcla`, `hcld`), as
+OpenType says. `hhea` has no tags of its own: Syrp moves it with the typo ones.
+
 ## Fallback order
 `FallbackResolver` gives each grapheme cluster to the first face that has all its visible characters:
 
@@ -52,6 +57,9 @@ Microsoft's OpenType recommendations document the GDI (win, external leading) an
    fontique's answer from the system. The `DefaultFamily::Emoji` family comes before these for a
    cluster shown as emoji (`U+FE0F`, or emoji by default and no `U+FE0E`), else after them;
 4. the font's own typeface, for its missing-glyph box.
+
+A fallback face gets the settings that make up the style, then the font's own variations for the
+axes it has. Variations set by hand replace the style here too.
 
 With fallback disabled everything stays on the font's own typeface, as JUCE documents. Test fonts
 have no system answer, so tests reach step 3 through `set_script_fallback`.
@@ -67,7 +75,7 @@ experimental
 ## How to test
 ```sh
 cargo syrp test --crate syrp-text
-cargo syrp wp check WP-3.1-04
+cargo syrp wp check WP-3.1-05
 ```
 
 ## Third-party crates
@@ -102,14 +110,13 @@ Pinned by `*_syrp_choice` tests:
 - line breaks and other invisible characters stay in the run before them.
 
 ## Known gaps
-- Advances and metrics ignore variations (`HVAR`, `MVAR`): `glyph_advance` and `metrics` answer
-  for the default instance. WP-3.1-05's shaper needs varied advances.
+- Font features are only stored until WP-3.1-05's shaper lands.
 - Not covered: named instances, glyph bounds, colour glyph formats and layers (WP-3.1-06),
   hinting (never), WOFF and `.dfont` files.
 - `Font` has no ascent and descent overrides, no `setHeightWithoutChangingWidth`, no string form
-  and no Direct2D hinting switch. Font features are WP-3.1-06.
-- Fallback faces come without variations, so a variable fallback family draws its default
-  instance even for bold text. The system names one family per script: characters that it lacks
+  and no Direct2D hinting switch.
+- A fallback family of static faces ignores a weight set as a variation: it gives its regular
+  face. The system names one family per script: characters that it lacks
   are not searched for in every other installed font. Han text without a locale uses the
   system's default for Han, even next to kana.
 - No synthetic bold or slant: a family without the style gives its nearest face.

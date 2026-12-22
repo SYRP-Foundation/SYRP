@@ -25,7 +25,7 @@ const NO_TYPO: Os2Values = Os2Values {
 /// Portable, legacy on Windows and legacy elsewhere, as (ascent, descent, gap) in font units.
 fn rules(hhea: (i16, i16, i16), os2: Option<Os2Values>) -> [(f32, f32, f32); 3] {
     let data = font(hhea, os2).build();
-    let table = MetricsTable::read(&FontRef::new(&data).unwrap(), 1000).unwrap();
+    let table = MetricsTable::read(&FontRef::new(&data).unwrap(), 1000, &[]).unwrap();
     let units = |m: TypefaceMetrics| {
         let unit = |em: f32| (em * 1000.0).round();
         (
@@ -50,7 +50,7 @@ fn font(hhea: (i16, i16, i16), os2: Option<Os2Values>) -> TestFont {
 #[test]
 fn b2_portable_is_the_same_on_every_system() {
     let data = font(HHEA, Some(OS2)).build();
-    let table = MetricsTable::read(&FontRef::new(&data).unwrap(), 1000).unwrap();
+    let table = MetricsTable::read(&FontRef::new(&data).unwrap(), 1000, &[]).unwrap();
     let kind = TypefaceMetricsKind::Portable;
     assert_eq!(table.get(kind, true), table.get(kind, false));
     let face = Typeface::from_bytes(data, 0).unwrap();

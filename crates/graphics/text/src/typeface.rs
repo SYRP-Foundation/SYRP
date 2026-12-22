@@ -6,7 +6,7 @@ use std::path::Path as FilePath;
 use std::sync::Arc;
 
 use skrifa::charmap::MappingIndex;
-use skrifa::instance::{LocationRef, Size};
+use skrifa::instance::{Location, Size};
 use skrifa::outline::{DrawSettings, OutlinePen, pen::PathStyle};
 use skrifa::raw::types::Tag;
 use skrifa::raw::{FileRef, ReadError, TableProvider};
@@ -132,7 +132,7 @@ impl Typeface {
         let glyph_count = font.maxp().map_err(read_error)?.num_glyphs().into();
         font.hmtx().map_err(read_error)?;
         font.cmap().map_err(read_error)?;
-        let metrics = MetricsTable::read(&font, units_per_em).map_err(read_error)?;
+        let metrics = MetricsTable::read(&font, units_per_em, &[]).map_err(read_error)?;
 
         let name = |ids: [StringId; 2]| ids.into_iter().find_map(|id| name_string(&font, id));
         let family = name([StringId::TYPOGRAPHIC_FAMILY_NAME, StringId::FAMILY_NAME]);
@@ -309,10 +309,23 @@ impl Typeface {
     /// # }
     /// ```
     pub fn glyph_advance(&self, glyph: GlyphId, size: f32) -> f32 {
+        self.glyph_advance_at(glyph, size, &[])
+    }
+
+    /// Like [`glyph_advance`](Self::glyph_advance), for a variable font with these settings.
+    /// Other axes keep their defaults. A setting moves an advance by whole font units.
+    /// ```
+    /// use syrp_text::{FontTag, FontVariation, GlyphId};
+    /// # fn f(face: &syrp_text::Typeface) {
+    /// let bold = FontVariation::new(FontTag::new(b"wght"), 700.0);
+    /// let width = face.glyph_advance_at(GlyphId::new(36), 24.0, &[bold]);
+    /// # }
+    /// ```
+    pub fn glyph_advance_at(&self, glyph: GlyphId, size: f32, variations: &[FontVariation]) -> f32 {
         let (Some(scale), Some(font)) = (self.scale(size), self.font()) else {
             return 0.0;
         };
-        font.glyph_metrics(Size::unscaled(), LocationRef::default())
+        font.glyph_metrics(Size::unscaled(), &location(&font, variations))
             .advance_width(skrifa::GlyphId::new(glyph.0))
             .map_or(0.0, |advance| advance * scale)
     }
@@ -365,11 +378,7 @@ impl Typeface {
         let outline = outlines
             .get(skrifa::GlyphId::new(glyph.0))
             .ok_or_else(|| bad("the glyph's data is damaged".to_owned()))?;
-        let location = font.axes().location(
-            (variations.iter())
-                .filter(|v| !v.value().is_nan())
-                .map(|v| (v.tag().raw(), v.value())),
-        );
+        let location = location(&font, variations);
         // Drawn in font units and scaled here, so an outline is exactly linear in its size. This
         // path style works in floating point, so a variation can move a point by part of a unit.
         let settings = DrawSettings::unhinted(Size::unscaled(), &location)
@@ -407,6 +416,29 @@ impl Typeface {
     #[doc(alias = "getMetrics")]
     pub fn metrics(&self, kind: TypefaceMetricsKind) -> TypefaceMetrics {
         self.0.metrics.get(kind, cfg!(windows))
+    }
+
+    /// Like [`metrics`](Self::metrics), for a variable font with these settings. Other axes
+    /// keep their defaults. Most variable fonts have the same metrics at every setting.
+    /// ```
+    /// use syrp_text::{FontTag, FontVariation, TypefaceMetricsKind};
+    /// # fn f(face: &syrp_text::Typeface) {
+    /// let caption = FontVariation::new(FontTag::new(b"opsz"), 8.0);
+    /// let metrics = face.metrics_at(TypefaceMetricsKind::Portable, &[caption]);
+    /// # }
+    /// ```
+    pub fn metrics_at(
+        &self,
+        kind: TypefaceMetricsKind,
+        variations: &[FontVariation],
+    ) -> TypefaceMetrics {
+        let varied = || {
+            let font = self.font().filter(|_| !variations.is_empty())?;
+            let location = location(&font, variations);
+            MetricsTable::read(&font, self.0.units_per_em, location.coords()).ok()
+        };
+        let table = varied().unwrap_or(self.0.metrics);
+        table.get(kind, cfg!(windows))
     }
 
     /// The named instances of a variable font: name, and settings sorted by tag.
@@ -467,6 +499,13 @@ impl fmt::Debug for Typeface {
             .field("face_index", &self.0.face_index)
             .finish_non_exhaustive()
     }
+}
+
+/// Where the settings put the font in its design space.
+fn location(font: &FontRef<'_>, variations: &[FontVariation]) -> Location {
+    let settings = variations.iter().filter(|v| !v.value().is_nan());
+    font.axes()
+        .location(settings.map(|v| (v.tag().raw(), v.value())))
 }
 
 /// Characters that only choose how their neighbours are drawn.
