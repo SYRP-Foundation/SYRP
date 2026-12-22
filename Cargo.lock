@@ -1830,6 +1830,8 @@ dependencies = [
  "syrp-error",
  "syrp-format-api",
  "syrp-format-wav",
+ "windows",
+ "windows-core",
 ]
 
 [[package]]

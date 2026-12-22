@@ -7,6 +7,8 @@ use syrp_format_api::{AudioFormat, AudioReader, AudioSpec, SampleKind, WriterOpt
 
 #[cfg(target_os = "macos")]
 pub mod apple;
+#[cfg(windows)]
+pub mod windows;
 
 pub const RATE: f64 = 48_000.0;
 

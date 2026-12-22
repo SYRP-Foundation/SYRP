@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-04", "kind": "added", "summary": "syrp-format-platform: WindowsMediaAudioFormat reads audio files through Media Foundation, loaded at run time, with frame-exact seeks (increment 4: B4)."}
