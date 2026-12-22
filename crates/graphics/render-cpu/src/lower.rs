@@ -35,6 +35,39 @@ const MAX_CURVE_PIXELS: f64 = 1.0e6;
 /// Strokes are drawn at most this wide, for the same reason: round caps and joins are curves.
 const MAX_STROKE_PIXELS: f64 = 1.0e6;
 
+/// What the image masks of one render may cost. The backend keeps every mask that something was
+/// drawn under until the render ends, so closed masks count as much as open ones.
+struct MaskBudget {
+    /// The pixels of all masks, each as large as the target: a byte of memory each.
+    held: u64,
+    /// The pixels that the mask images cover: the time to draw them.
+    drawn: u64,
+}
+
+impl MaskBudget {
+    /// So many masks fit however large the target is: together four times its own memory.
+    const MIN_MASKS: u64 = 16;
+
+    /// 512 MiB, and a few seconds, or more for a target so large that it needs more itself.
+    fn new(target_pixels: u64) -> Self {
+        let least = target_pixels * Self::MIN_MASKS;
+        Self {
+            held: least.max(1 << 29),
+            drawn: least.max(1 << 27),
+        }
+    }
+
+    /// Takes a mask out of the budget; false, and nothing taken, if it does not fit.
+    fn take(&mut self, held: u64, drawn: u64) -> bool {
+        let fits = held <= self.held && drawn <= self.drawn;
+        if fits {
+            self.held -= held;
+            self.drawn -= drawn;
+        }
+        fits
+    }
+}
+
 /// What the innermost open `Push*` op has to undo when it is popped.
 enum Scope {
     Transform(AffineTransform),
@@ -59,6 +92,7 @@ pub(crate) struct Lowering<'a> {
     glyphs: &'a mut GlyphCache,
     /// The product of the open image masks, in physical pixels.
     mask: Option<Mask>,
+    mask_budget: MaskBudget,
     /// Draws masks; made for the first one.
     mask_ctx: Option<RenderContext>,
 }
@@ -96,6 +130,8 @@ impl<'a> Lowering<'a> {
         images: &'a ImageStore,
         glyphs: &'a mut GlyphCache,
     ) -> Self {
+        let pixels = u64::from(ctx.width()) * u64::from(ctx.height());
+        let mask_budget = MaskBudget::new(pixels);
         Self {
             ctx,
             path: BezPath::new(),
@@ -106,6 +142,7 @@ impl<'a> Lowering<'a> {
             images,
             glyphs,
             mask: None,
+            mask_budget,
             mask_ctx: None,
         }
     }
@@ -290,34 +327,46 @@ impl<'a> Lowering<'a> {
     /// `transform`. Outside the image nothing shows.
     fn push_mask(&mut self, pixmap: &Arc<Pixmap>, transform: &AffineTransform) {
         let placed = transform.followed_by(&self.transform);
-        let paint = image_paint(pixmap, ResamplingQuality::Medium);
-        let Some(paint) = paint.filter(|_| usable(&placed)) else {
+        let paint = image_paint(pixmap, ResamplingQuality::Medium).filter(|_| usable(&placed));
+        let (w, h) = (self.ctx.width(), self.ctx.height());
+        // The part of the target that the image reaches. Only that part is drawn.
+        let (iw, ih) = (f64::from(pixmap.width()), f64::from(pixmap.height()));
+        let image = kurbo::Rect::new(0.0, 0.0, iw, ih);
+        let placed = convert::affine(&placed);
+        let area = placed.transform_rect_bbox(image).expand();
+        let (x0, x1) = (area.x0.max(0.0) as u16, area.x1.min(w.into()) as u16);
+        let (y0, y1) = (area.y0.max(0.0) as u16, area.y1.min(h.into()) as u16);
+        let pixels = |w: u16, h: u16| u64::from(w) * u64::from(h);
+        let fits = |budget: &mut MaskBudget| budget.take(pixels(w, h), pixels(x1 - x0, y1 - y0));
+        let shows = paint.is_some() && x0 < x1 && y0 < y1;
+        let (Some(paint), true) = (paint, shows && fits(&mut self.mask_budget)) else {
             self.clip_everything();
             self.scopes.push(Scope::Clip);
             return;
         };
-        let (w, h) = (self.ctx.width(), self.ctx.height());
+
+        let (aw, ah) = (x1 - x0, y1 - y0);
         let ctx = self.mask_ctx.get_or_insert_with(|| {
             let settings = RenderSettings {
                 num_threads: 0,
                 ..*self.ctx.render_settings()
             };
-            RenderContext::new_with(w, h, settings)
+            RenderContext::new_with(aw, ah, settings)
         });
-        ctx.reset();
-        ctx.set_transform(convert::affine(&placed));
+        ctx.reset_and_resize(aw, ah);
+        ctx.set_transform(placed.then_translate((-f64::from(x0), -f64::from(y0)).into()));
         ctx.set_paint(paint);
-        let (iw, ih) = (f64::from(pixmap.width()), f64::from(pixmap.height()));
-        ctx.fill_rect(&kurbo::Rect::new(0.0, 0.0, iw, ih));
-        let mut drawn = Pixmap::new(w, h);
+        ctx.fill_rect(&image);
+        let mut drawn = Pixmap::new(aw, ah);
         ctx.render(&mut drawn, &mut Resources::new());
 
-        let mut alpha: Vec<u8> = drawn.data().iter().map(|p| p.a).collect();
-        if let Some(outer) = &self.mask {
-            for (i, a) in alpha.iter_mut().enumerate() {
-                let (x, y) = (i % usize::from(w), i / usize::from(w));
-                let product = u16::from(*a) * u16::from(outer.sample(x as u16, y as u16));
-                *a = ((product + 127) / 255) as u8;
+        let mut alpha = vec![0; usize::from(w) * usize::from(h)];
+        let rows = alpha.chunks_exact_mut(w.into()).zip(0..).skip(y0.into());
+        for ((row, y), drawn) in rows.zip(drawn.data().chunks_exact(aw.into())) {
+            let row = row[x0.into()..x1.into()].iter_mut().zip(x0..);
+            for ((a, x), drawn) in row.zip(drawn) {
+                let outer = self.mask.as_ref().map_or(255, |m| m.sample(x, y));
+                *a = ((u16::from(drawn.a) * u16::from(outer) + 127) / 255) as u8;
             }
         }
         let outer = self.mask.replace(Mask::from_parts(alpha, w, h));
@@ -515,5 +564,21 @@ mod tests {
         ] {
             assert!((stretch(&t) - want).abs() < 1.0e-9, "{t:?}");
         }
+    }
+
+    #[test]
+    fn b3_the_mask_budget_limits_memory_and_drawing() {
+        let full_hd = 1920 * 1080;
+        let count = |mut budget: MaskBudget, held, drawn| {
+            (0..100_000)
+                .take_while(|_| budget.take(held, drawn))
+                .count()
+        };
+        // Small masks run out of memory first, large ones out of time.
+        assert_eq!(count(MaskBudget::new(full_hd), full_hd, 100), 258);
+        assert_eq!(count(MaskBudget::new(full_hd), full_hd, full_hd), 64);
+        // The largest target there can be still gets some.
+        let largest = 65_408 * 65_408;
+        assert_eq!(count(MaskBudget::new(largest), largest, largest), 16);
     }
 }

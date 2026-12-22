@@ -233,3 +233,46 @@ fn b3_a_rendered_target_can_be_an_image() {
     let mut store = ImageStore::new();
     store.insert(IMAGE, 3, 3, first.pixels().unwrap()).unwrap();
 }
+
+#[test]
+fn b3_thousands_of_masks_stay_cheap_and_then_hide_everything_syrp_choice() {
+    // Without a limit these would hold 6 GB. Closed masks count too: the backend keeps them.
+    for nested in [true, false] {
+        let start = std::time::Instant::now();
+        let t = with_image((1, 1), &[R], (1920, 1080), |l| {
+            for i in 0..3_000 {
+                l.push_clip_mask(IMAGE, AffineTransform::scale(1920.0, 1.0));
+                l.fill_rect(Rect::new(i, 0, 1, 1), RED);
+                if !nested {
+                    l.pop();
+                }
+            }
+            l.pop_all();
+            l.fill_rect(Rect::new(0, 1, 1, 1), BLUE);
+        });
+        assert!(start.elapsed().as_secs() < 20, "took {:?}", start.elapsed());
+        assert_eq!((px(&t, 0, 0), px(&t, 257, 0)), (R, R));
+        assert_eq!(px(&t, 258, 0), CLEAR);
+        assert_eq!(px(&t, 0, 1), [0, 0, 255, 255], "drawing goes on outside");
+    }
+}
+
+#[test]
+fn b3_a_mask_that_reaches_over_the_edges_lines_up() {
+    let half = [0, 0, 0, 128];
+    let t = with_image((4, 1), &[half, R, half, CLEAR], (4, 4), |l| {
+        l.push_clip_mask(IMAGE, AffineTransform::new(1.0, 0.0, 2.0, 0.0, 9.0, -3.0));
+        l.fill_rect(Rect::new(0, 0, 4, 4), RED);
+        l.pop();
+        l.push_clip_mask(IMAGE, AffineTransform::translation(-1.0, 3.0));
+        l.fill_rect(Rect::new(0, 0, 4, 4), BLUE);
+        l.pop();
+        l.push_clip_mask(IMAGE, AffineTransform::translation(0.0, 4.0));
+        l.fill_rect(Rect::new(0, 0, 4, 4), BLUE);
+    });
+    near(&t, 2, 1, [128, 0, 0, 128], 1);
+    assert_eq!((px(&t, 1, 1), px(&t, 3, 1)), (CLEAR, R));
+    near(&t, 1, 3, [0, 0, 128, 128], 1);
+    assert_eq!(px(&t, 2, 2), px(&t, 2, 1));
+    assert_eq!(px(&t, 0, 3), [0, 0, 255, 255]);
+}

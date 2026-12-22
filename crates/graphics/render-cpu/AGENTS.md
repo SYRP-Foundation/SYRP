@@ -58,13 +58,17 @@ Each is pinned by a `*_syrp_choice` test.
 - With `FILL_DESTINATION` the image is cut at the destination rectangle.
 - Clip masks are sampled bilinearly; outside the mask image nothing shows. A layer under a mask is
   masked once, as a whole.
+- The clip masks of one render have a budget: 2^29 bytes, at one byte per target pixel and mask, and
+  2^27 pixels covered by mask images. At 1920 x 1080 that is 258 small masks or 64 that cover the
+  target. 16 masks always fit. The backend keeps masks until the render ends, so closed ones count
+  too. A mask
+  over that budget hides everything in its scope.
 - Glyphs are filled one by one, unhinted and at fractional positions, so translucent glyphs that
   overlap add up. The brush spans the whole run.
 
 ## Known gaps
 - `syrp-text` has no `GlyphOutlines` adapter yet; it goes where the two crates meet.
 - Images shrunk to less than half their size alias: the backend has no smaller versions to read.
-- Every open image mask holds one byte per target pixel, so very deep nesting costs memory.
 - B5 (gradient and clip-edge settings), B6 (goldens) and B7 (cross-check, bench) follow.
 - A side may be at most 65,408 pixels, the backend's limit; render larger images in tiles.
 - Filters such as drop shadow and glow are not in the frozen display-list contract yet.
