@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-06", "kind": "added", "summary": "syrp-devices: AudioDeviceManager opens, changes, closes and restarts an audio device from any registered backend."}

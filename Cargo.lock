@@ -2019,6 +2019,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "syrp-devices"
+version = "0.0.1"
+dependencies = [
+ "syrp-audio-api",
+ "syrp-device-api",
+ "syrp-error",
+ "syrp-events",
+ "syrp-loop-api",
+]
+
+[[package]]
 name = "syrp-docgen"
 version = "0.0.1"
 dependencies = [
