@@ -2,8 +2,8 @@
 //! The Linux ALSA audio backend (master plan §6), implementing the `syrp-device-api` traits
 //! over the system's alsa-lib.
 //!
-//! - [`AlsaDeviceType`] lists sound-card devices and system-wide PCM plugins and creates
-//!   [`AlsaDevice`]s. Reporting cards that come and go follows (see `AGENTS.md`).
+//! - [`AlsaDeviceType`] lists sound-card devices and system-wide PCM plugins, creates
+//!   [`AlsaDevice`]s, and reports cards that come and go.
 //! - [`AlsaDevice`] negotiates a setup, then runs the callback on its own real-time thread and
 //!   recovers from xruns and suspends.
 //! - [`AlsaError`] keeps the errno that the contract's `DeviceError` has no room for.
@@ -24,6 +24,7 @@ mod fifo;
 mod list;
 mod negotiate;
 mod pcm;
+mod watch;
 
 #[cfg(target_os = "linux")]
 mod linux;
