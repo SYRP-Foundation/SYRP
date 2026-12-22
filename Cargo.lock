@@ -1711,6 +1711,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "syrp-midi-alsa"
+version = "0.0.1"
+dependencies = [
+ "proptest",
+ "syrp-device-api",
+ "syrp-error",
+ "syrp-midi",
+]
+
+[[package]]
 name = "syrp-midi-utils"
 version = "0.0.1"
 dependencies = [
