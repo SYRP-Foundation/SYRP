@@ -20,5 +20,5 @@ title = "Processors and hosting, first slice: the processor runtime with typed p
 # 13 owns SYRP-PLUGIN-0150..0199 (errors/plugin.toml).
 enabled = true
 packages = [
-  "WP-2.3-01", "WP-2.3-02", "WP-2.3-04", "WP-2.3-05", "WP-2.3-11", "WP-2.3-13",
+  "WP-2.3-01", "WP-2.3-02", "WP-2.3-03", "WP-2.3-04", "WP-2.3-05", "WP-2.3-11", "WP-2.3-13",
 ]

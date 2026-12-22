@@ -13,6 +13,10 @@ publish.workspace = true
 layer = "L3"
 wp = "WP-3.1-07"
 
+[lib]
+# Its unit test runner does not take criterion's arguments.
+bench = false
+
 [dependencies]
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
 syrp-geom = { version = "0.0.1", path = "../../foundation/geom" }
@@ -20,10 +24,26 @@ syrp-gfx-api = { version = "0.0.1", path = "../../contracts/gfx-api" }
 # Apache-2.0 OR MIT. Pinned exactly: another version may move pixels, so an upgrade regenerates
 # every golden in its own PR.
 vello_cpu = { version = "=0.3.0", default-features = false, features = ["std", "u8_pipeline", "multithreading"] }
+# MIT OR Apache-2.0. Golden files; only with the `golden` feature.
+png = { version = "0.18.1", optional = true }
+
+[features]
+# The `golden` module: compares renders with stored PNG files. For tests and tools.
+golden = ["dep:png"]
 
 [dev-dependencies]
+# Itself, with the feature on, so that a plain `cargo test` runs the golden suite.
+syrp-render-cpu = { version = "0.0.1", path = ".", features = ["golden"] }
 serde_json = { workspace = true }
+# BSD-3-Clause. The cross-check renderer of the tests, never a backend.
+tiny-skia = { version = "0.12.0", default-features = false, features = ["std", "simd"] }
+# Apache-2.0 OR MIT.
+criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
 proptest = { version = "1.5", default-features = false, features = ["std"] }
+
+[[bench]]
+name = "scenes"
+harness = false
 
 [lints]
 workspace = true

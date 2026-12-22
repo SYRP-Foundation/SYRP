@@ -6,9 +6,10 @@ use std::sync::{Arc, OnceLock};
 
 use syrp_gfx_api::FontHandle;
 
+use crate::lines::single_line;
 use crate::{
-    DefaultFamily, FontCollection, FontMatch, FontOptions, FontRegistry, FontVariation, Typeface,
-    TypefaceMetrics,
+    DefaultFamily, Direction, FontCollection, FontMatch, FontOptions, FontRegistry, FontVariation,
+    Line, ShapedGlyph, ShapedParagraph, Typeface, TypefaceMetrics,
 };
 
 /// The metrics of a font that found no typeface at all, so that layout still has a line height.
@@ -35,6 +36,7 @@ struct Inner {
     options: FontOptions,
     collection: FontCollection,
     found: OnceLock<Option<FontMatch>>,
+    metrics: OnceLock<TypefaceMetrics>,
 }
 
 impl Font {
@@ -61,6 +63,7 @@ impl Font {
             options,
             collection: collection.clone(),
             found: OnceLock::new(),
+            metrics: OnceLock::new(),
         }))
     }
 
@@ -110,7 +113,8 @@ impl Font {
         self.found().map_or(&[], FontMatch::variations)
     }
 
-    /// The typeface's metrics, of the kind the options ask for.
+    /// The typeface's metrics, of the kind the options ask for, with the
+    /// [`variations`](Self::variations) applied.
     /// ```
     /// # fn f(font: &syrp_text::Font) {
     /// let line_gap = font.metrics().line_gap() * font.height();
@@ -118,8 +122,8 @@ impl Font {
     /// ```
     pub fn metrics(&self) -> TypefaceMetrics {
         let kind = self.options().metrics_kind();
-        self.typeface()
-            .map_or(NO_TYPEFACE, |face| face.metrics(kind))
+        let metrics = |found: &FontMatch| found.typeface().metrics_at(kind, found.variations());
+        *(self.0.metrics).get_or_init(|| self.found().map_or(NO_TYPEFACE, metrics))
     }
 
     /// The height in pixels, from the top of the ascent to the bottom of the descent.
@@ -276,12 +280,56 @@ impl Font {
         }
     }
 
+    /// The width of `text` on one line in pixels: the sum of its glyphs' advances, after
+    /// shaping and fallback. Spaces at either end count, and line breaks take no space.
+    ///
+    /// To lay the text out as well, make a [`ShapedParagraph`], which shapes it only once.
+    /// ```
+    /// use syrp_text::{Font, FontOptions};
+    /// let font = Font::new(FontOptions::new());
+    /// assert_eq!(font.string_width(""), 0.0);
+    /// ```
+    #[doc(alias = "getStringWidth")]
+    #[doc(alias = "getStringWidthFloat")]
+    pub fn string_width(&self, text: &str) -> f32 {
+        self.line_of(text).shaped().width()
+    }
+
+    /// The glyphs of `text` on one line, from left to right, each with the x to draw it at. The
+    /// text starts at 0 and is [`string_width`](Self::string_width) wide.
+    ///
+    /// Glyph numbers belong to the font's own typeface only while that has all of the text. With
+    /// fallback, use [`ShapedParagraph`] and [`Line::shaped`], which tell the typefaces apart.
+    /// ```no_run
+    /// use syrp_text::{Font, FontOptions};
+    /// let font = Font::new(FontOptions::new());
+    /// for (glyph, x) in font.glyph_positions("Tempo") {
+    ///     println!("byte {} is drawn at {x}", glyph.cluster());
+    /// }
+    /// ```
+    #[doc(alias = "getGlyphPositions")]
+    pub fn glyph_positions(&self, text: &str) -> Vec<(ShapedGlyph, f32)> {
+        let line = self.line_of(text);
+        let mut pen = 0.0;
+        let place = |glyph: &ShapedGlyph| {
+            let x = pen + glyph.offset().x;
+            pen += glyph.advance();
+            (*glyph, x)
+        };
+        line.shaped().glyphs().iter().map(place).collect()
+    }
+
+    fn line_of(&self, text: &str) -> Line {
+        single_line(&ShapedParagraph::new(self, text, Direction::Auto, None))
+    }
+
     /// The same font at another size, which keeps a typeface already found.
     fn resized(&self, options: FontOptions) -> Self {
         Font(Arc::new(Inner {
             options,
             collection: self.0.collection.clone(),
             found: self.0.found.clone(),
+            metrics: self.0.metrics.clone(),
         }))
     }
 
@@ -289,15 +337,29 @@ impl Font {
     pub(crate) fn fallback_style(&self) -> &str {
         match self.options().typeface() {
             Some(face) => face.style(),
+            // As for the font's own typeface.
+            None if !self.options().variations().is_empty() => "Regular",
             None => self.options().style(),
         }
+    }
+
+    /// A fallback face with this font's own settings on top of those that make up the style.
+    pub(crate) fn varied(&self, found: FontMatch) -> FontMatch {
+        let requested = self.options().variations();
+        if requested.is_empty() {
+            return found;
+        }
+        // The last setting of an axis counts.
+        let settings = [found.variations(), requested].concat();
+        let settings = found.typeface().supported(&settings);
+        FontMatch::new(found.typeface().clone(), settings)
     }
 
     fn style_has(&self, word: &str) -> bool {
         self.options().style().to_lowercase().contains(word)
     }
 
-    fn found(&self) -> Option<&FontMatch> {
+    pub(crate) fn found(&self) -> Option<&FontMatch> {
         let find = || {
             let Inner {
                 options,

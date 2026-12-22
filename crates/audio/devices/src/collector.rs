@@ -153,6 +153,9 @@ impl MidiMessageCollector {
 
     /// Adds a message for the next block and returns whether there was room. If not, the message
     /// is dropped, and those already waiting stay. Any thread but the audio thread.
+    ///
+    /// A message without bytes has nothing to deliver: it returns `true` and never arrives.
+    ///
     /// ```
     /// use syrp_midi::MidiMessage;
     /// let (collector, _reader) = syrp_devices::MidiMessageCollector::new();
@@ -264,7 +267,8 @@ impl MidiCollectorReader {
     /// before the first block; without it, the rate is 44.1 kHz. RT-safe.
     ///
     /// # Panics
-    /// If `sample_rate` is not above 0 and finite.
+    /// If `sample_rate` is not above 0 and finite. A panic on the audio thread is fatal to the
+    /// stream, so check a rate that does not come from an open device before it gets there.
     /// ```
     /// use syrp_midi::{MidiBuffer, MidiMessage};
     /// let (collector, mut reader) = syrp_devices::MidiMessageCollector::new();

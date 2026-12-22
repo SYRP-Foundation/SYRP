@@ -21,10 +21,23 @@ pub(crate) struct Node {
     pub(crate) node_type: Identifier,
     /// Sorted by identifier, no duplicates.
     pub(crate) props: Vec<(Identifier, Var)>,
+    /// For each entry of `props`, a number that grows with every property added to the node, so
+    /// the order of adding is known. Only `juce_compat` reads it.
+    pub(crate) added: Vec<u64>,
+    pub(crate) next_added: u64,
     pub(crate) children: Vec<NodeKey>,
     pub(crate) parent: Option<NodeKey>,
     /// Handles + subscriptions + parent link + undelivered records naming the node.
     pub(crate) refs: u32,
+}
+
+impl Node {
+    /// Inserts a property at the index that keeps `props` sorted.
+    fn insert_prop(&mut self, at: usize, id: Identifier, value: Var) {
+        self.props.insert(at, (id, value));
+        self.added.insert(at, self.next_added);
+        self.next_added += 1;
+    }
 }
 
 /// The shared interior of a [`Store`]. No borrow of it is held while a [`NodeRef`] is dropped.
@@ -147,13 +160,13 @@ impl Inner {
     #[inline]
     fn set_prop(&mut self, node: NodeKey, id: Identifier, value: Var) -> bool {
         let at = self.find_prop(node, id);
-        let props = &mut self.node_mut(node).props;
+        let slot = self.node_mut(node);
         let new = value.clone();
         let old = match at {
-            Ok(i) if props[i].1.eq_same_type(&value) => return false,
-            Ok(i) => Some(std::mem::replace(&mut props[i].1, value)),
+            Ok(i) if slot.props[i].1.eq_same_type(&value) => return false,
+            Ok(i) => Some(std::mem::replace(&mut slot.props[i].1, value)),
             Err(i) => {
-                props.insert(i, (id, value));
+                slot.insert_prop(i, id, value);
                 None
             }
         };
@@ -164,7 +177,9 @@ impl Inner {
     /// Removes a property, if present, logs it and returns the old value.
     fn remove_prop(&mut self, node: NodeKey, id: Identifier) -> Option<Var> {
         let at = self.find_prop(node, id).ok()?;
-        let old = self.node_mut(node).props.remove(at).1;
+        let slot = self.node_mut(node);
+        slot.added.remove(at);
+        let old = slot.props.remove(at).1;
         self.push(Change::PropertyRemoved {
             node,
             id,
@@ -278,6 +293,8 @@ impl Store {
         let key = self.inner.borrow_mut().nodes.insert(Node {
             node_type,
             props: Vec::new(),
+            added: Vec::new(),
+            next_added: 0,
             children: Vec::new(),
             parent: None,
             refs: 1,
@@ -597,6 +614,7 @@ impl Store {
         let mut inner = self.inner.borrow_mut();
         let source = inner.node_mut(from.key);
         let props = std::mem::take(&mut source.props);
+        source.added.clear();
         let children = std::mem::take(&mut source.children);
         let old: Vec<_> = inner.node(target).props.iter().map(|p| p.0).collect();
         for id in old {
@@ -728,7 +746,9 @@ impl Store {
     ) -> Result<(), StateError> {
         let key = self.own(node)?;
         let mut inner = self.inner.borrow_mut();
-        for (id, old) in std::mem::take(&mut inner.node_mut(key).props) {
+        let slot = inner.node_mut(key);
+        slot.added.clear();
+        for (id, old) in std::mem::take(&mut slot.props) {
             inner.push(Change::PropertyRemoved { node: key, id, old });
         }
         drop(inner);

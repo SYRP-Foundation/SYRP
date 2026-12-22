@@ -1,5 +1,5 @@
-//! The three layouts of a settings file, tabled in the [`PropertiesFile`](crate::PropertiesFile)
-//! documentation.
+//! Syrp's three layouts of a settings file, tabled in the
+//! [`PropertiesFile`](crate::PropertiesFile) documentation. JUCE's are in `juce_properties.rs`.
 
 use std::io::{Read, Write};
 
@@ -10,6 +10,8 @@ use syrp_io::{
 use syrp_var::{TextFormat, XmlDocument};
 
 use crate::binary::{Reader, put_blob, put_count, reserved};
+#[cfg(feature = "juce-compat")]
+use crate::juce_properties;
 use crate::persist::ReadLimits;
 use crate::property_set::{Pairs, check_keys, pairs_from_xml, pairs_to_xml};
 use crate::{StateError, StateErrorKind, StorageFormat, StreamError};
@@ -19,12 +21,12 @@ const VERSION: u16 = 1;
 const GZIP_MAGIC: [u8; 2] = [0x1f, 0x8b];
 const ROOT_TAG: &str = "properties";
 
-const INVALID: StateError = StateError::new(StateErrorKind::InvalidProperties);
+pub(crate) const INVALID: StateError = StateError::new(StateErrorKind::InvalidProperties);
 
 /// The longest file that is read, before and after decompression.
 pub(crate) const MAX_BYTES: usize = ReadLimits::new().max_bytes();
 
-fn too_long(len: usize) -> Result<(), StateError> {
+pub(crate) fn too_long(len: usize) -> Result<(), StateError> {
     if len > MAX_BYTES {
         return Err(StateError::new(StateErrorKind::ReadLimitExceeded));
     }
@@ -53,6 +55,16 @@ pub(crate) fn encode(pairs: &Pairs, format: StorageFormat) -> Result<Vec<u8>, St
             gzip.write_all(&bytes).map_err(IoError::from)?;
             Ok(gzip.finish()?.data().to_vec())
         }
+        #[cfg(feature = "juce-compat")]
+        StorageFormat::JuceXml => {
+            let bytes = juce_properties::encode_xml(pairs)?;
+            too_long(bytes.len())?;
+            Ok(bytes)
+        }
+        #[cfg(feature = "juce-compat")]
+        StorageFormat::JuceBinary => Ok(juce_properties::encode_binary(pairs)?),
+        #[cfg(feature = "juce-compat")]
+        StorageFormat::JuceCompressedBinary => juce_properties::encode_compressed(pairs),
     }
 }
 
@@ -71,6 +83,10 @@ fn encode_binary(pairs: &Pairs) -> Vec<u8> {
 /// Reads any of the layouts, told apart by their first bytes. The keys are not empty and differ.
 pub(crate) fn decode(bytes: &[u8]) -> Result<Pairs, StateError> {
     too_long(bytes.len())?;
+    #[cfg(feature = "juce-compat")]
+    if let Some(pairs) = juce_properties::decode_binary(bytes) {
+        return pairs;
+    }
     let pairs = if bytes.starts_with(&GZIP_MAGIC) {
         let source = MemoryInputStream::new(bytes);
         let gzip = GzipDecompressorInputStream::new(source, GzipFormat::Gzip);
@@ -84,6 +100,10 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<Pairs, StateError> {
         decode_binary(bytes)?
     } else {
         let xml = XmlDocument::parse_bytes(bytes).map_err(|_| INVALID)?;
+        #[cfg(feature = "juce-compat")]
+        if let Some(pairs) = juce_properties::decode_xml(&xml) {
+            return Ok(pairs);
+        }
         if !xml.has_tag_name(ROOT_TAG) {
             return Err(INVALID);
         }

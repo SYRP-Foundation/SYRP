@@ -4,6 +4,8 @@
 mod listener;
 mod options;
 mod profiles;
+mod properties;
+mod subscriptions;
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -15,11 +17,14 @@ use syrp_maths::Random;
 pub use listener::{DeviceListener, Output};
 pub use options::DeviceOptions;
 use options::{MIN_INITIATOR_SYSEX_SIZE, MIN_SYSEX_SIZE};
+use properties::Properties;
+use subscriptions::Subscriptions;
 
 use crate::message::split;
 use crate::profile::{ProfileHost, ProfileStates};
 use crate::{
-    Acknowledgement, ChannelAddress, ChannelInGroup, DeviceInfo, Header, Message, MidiCiError, Muid,
+    Acknowledgement, ChannelAddress, ChannelInGroup, DeviceInfo, Header, Message, MidiCiError,
+    Muid, PropertyCapabilities,
 };
 
 /// How long to wait for replies to a discovery (M2-101-UM §5.5.5).
@@ -38,7 +43,10 @@ mod nak {
     pub const NOT_SUPPORTED: u8 = 0x01;
     pub const VERSION_NOT_SUPPORTED: u8 = 0x02;
     pub const PROFILE_NOT_SUPPORTED: u8 = 0x04;
+    pub const TERMINATED: u8 = 0x20;
+    pub const OUT_OF_ORDER: u8 = 0x21;
     pub const MALFORMED: u8 = 0x41;
+    pub const TIMEOUT: u8 = 0x42;
 }
 
 /// Another MIDI-CI device, as it declared itself.
@@ -68,6 +76,9 @@ struct Known {
     device: DiscoveredDevice,
     replies: u32,
     profiles: ProfileStates,
+    /// Its property exchange limits, and whether this device has asked for them.
+    properties: Option<PropertyCapabilities>,
+    properties_asked: bool,
 }
 
 /// A MIDI-CI device: it finds other devices, answers their inquiries and keeps its MUID
@@ -104,6 +115,8 @@ pub struct Device {
     now: Duration,
     known: BTreeMap<Muid, Known>,
     profiles: ProfileHost,
+    properties: Properties,
+    subscriptions: Subscriptions,
     /// When the discoveries that may still be answered were sent.
     discoveries: Vec<Duration>,
     /// How many answers one device may send: one to each of `discoveries` at the last one.
@@ -161,6 +174,8 @@ impl Device {
             now: Duration::ZERO,
             known: BTreeMap::new(),
             profiles: ProfileHost::new(),
+            properties: Properties::new(),
+            subscriptions: Subscriptions::default(),
             discoveries: Vec::new(),
             expected_replies: 1,
             lost_muids: (0, Duration::ZERO),
@@ -282,7 +297,7 @@ impl Device {
     ///
     /// [`MidiCiError::UnknownDevice`] when no such device was found.
     /// ```
-    /// use syrp_midi_ci::{Device, DeviceOptions, MidiCiError, Muid};
+    /// use syrp_midi_ci::{Device, DeviceOptions, MidiCiError, Muid, PropertyCapabilities};
     /// let mut device = Device::new(DeviceOptions::default(), |_: u8, _: &[u8]| {})?;
     /// let result = device.send_endpoint_inquiry(Muid::new(1)?, 0);
     /// assert_eq!(result, Err(MidiCiError::UnknownDevice));
@@ -309,6 +324,7 @@ impl Device {
         let now = self.now;
         self.discoveries
             .retain(|&sent| now - sent < DISCOVERY_TIMEOUT);
+        self.tick_properties();
     }
 
     /// Handles one received SysEx payload, with or without its `0xF0` and `0xF7`, that
@@ -422,11 +438,15 @@ impl Device {
             Message::EndpointReply { status, data } => {
                 self.notify(|l| l.endpoint_received(muid, status, &data));
             }
-            Message::Nak(nak) => self.notify(|l| l.nak_received(muid, &nak)),
-            // Nothing waits for an ACK yet.
-            Message::Ack(_) => {}
+            Message::Nak(ref nak) => {
+                self.notify(|l| l.nak_received(muid, nak));
+                self.property_acknowledged(from, &message);
+            }
+            Message::Ack(_) => self.property_acknowledged(from, &message),
             message => {
-                if self.handle_profile_message(from, message).is_some() {
+                let left = self.handle_profile_message(from, message);
+                let left = left.and_then(|message| self.handle_property_message(from, message));
+                if left.is_some() {
                     self.send_nak(from, nak::NOT_SUPPORTED);
                 }
             }
@@ -446,13 +466,14 @@ impl Device {
         let Some(known) = self.known.get_mut(&muid) else {
             if self.known.len() < MAX_DEVICES {
                 let replies = u32::from(reply);
-                let profiles = ProfileStates::default();
                 self.known.insert(
                     muid,
                     Known {
                         device,
                         replies,
-                        profiles,
+                        profiles: ProfileStates::default(),
+                        properties: None,
+                        properties_asked: false,
                     },
                 );
                 self.notify(|l| l.device_added(&device));
@@ -479,6 +500,7 @@ impl Device {
     }
 
     fn forget(&mut self, muid: Muid) {
+        self.lose_properties(Some(muid));
         if self.known.remove(&muid).is_some() {
             self.notify(|l| l.device_removed(muid));
         }
@@ -503,6 +525,7 @@ impl Device {
     /// too often. On a connection that returns this device's own messages, every discovery
     /// looks like a collision, and this ends the loop.
     fn change_muid(&mut self) {
+        self.lose_properties(None);
         let old = self.muid;
         while self.muid == old || self.known.contains_key(&self.muid) {
             self.muid = Muid::generate(&mut self.random);

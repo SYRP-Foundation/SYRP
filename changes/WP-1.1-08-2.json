@@ -1,0 +1,1 @@
+{"wp": "WP-1.1-08", "kind": "added", "summary": "syrp-process: InterProcessLock (flock on Unix, named mutex on Windows, released when the holder dies) and DynamicLibrary with typed Symbol lookup."}

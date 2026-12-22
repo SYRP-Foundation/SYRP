@@ -104,3 +104,80 @@ title = "The graph's processor exists already"
 severity = "error"
 cause = "create_processor was called while the GraphProcessor from an earlier call still exists. Two of them would run the same nodes at once."
 fix = "Drop the earlier GraphProcessor, or the ProcessorRuntime that owns it, before making a new one."
+
+[[error]]
+code = "SYRP-PROCESSOR-0107"
+title = "Graph node could not be prepared"
+severity = "error"
+cause = "While a graph was compiled, one of its nodes failed to prepare for the graph's sample rate, block size and precision. The error names the node and holds what its runtime reported. The last plan stays in use, and the graph still needs a compile."
+fix = "Look up the inner error's code. Fix or remove the node, then compile again."
+
+[[error]]
+code = "SYRP-PROCESSOR-0108"
+title = "Graph compile cancelled"
+severity = "warning"
+cause = "The ProcessorGraph was dropped while a compile was still waiting for its turn, so it never ran. The graph's processor keeps the plan it has."
+fix = "Wait for the ticket before dropping the graph if the last edits have to be heard."
+
+[[error]]
+code = "SYRP-PROCESSOR-0109"
+title = "Graph plan out of memory"
+severity = "error"
+cause = "The buffers and delay lines of a ProcessorGraph's new plan do not fit in memory, or a delay would be longer than 16,777,216 samples. The graph's processor keeps the plan it has. A node that reports a far too large latency is the likeliest reason, because the paths beside it are delayed by as much."
+fix = "Check what the nodes return from latency_samples, and prepare the graph with a smaller block size if there are very many nodes."
+
+[[error]]
+code = "SYRP-PROCESSOR-0110"
+title = "Graph node without a key"
+severity = "error"
+cause = "A ProcessorGraph was saved while one of its processors had no key. The key is what the NodeFactory is given to make the processor again, so without one the saved graph could not be loaded."
+fix = "Add the node with ProcessorGraph::add_from_factory, or give it a key with set_node_key."
+
+[[error]]
+code = "SYRP-PROCESSOR-0111"
+title = "Unknown graph node key"
+severity = "error"
+cause = "The graph's NodeFactory returned no node for the key of the node that the message names, or the graph has no factory. When a state is loaded, that node and its connections are left out and the rest is there."
+fix = "Set a factory with ProcessorGraph::set_factory that knows every key the application ever saved, and tell the user which plugin or effect is missing."
+
+[[error]]
+code = "SYRP-PROCESSOR-0112"
+title = "Graph node could not be made"
+severity = "error"
+cause = "The graph's NodeFactory knows the key but failed to make the node. When a state is loaded, that node and its connections are left out and the rest is there."
+fix = "See the inner error, which the message ends with."
+
+[[error]]
+code = "SYRP-PROCESSOR-0113"
+title = "Graph node refused its state"
+severity = "warning"
+cause = "A node of a loaded graph did not accept its saved bus layout or its saved state, for example because an older version of the processor is installed. The node is in the graph with its defaults for what it refused."
+fix = "See the inner error, which the message ends with. Load the graph again once the newer version of the processor is there."
+
+[[error]]
+code = "SYRP-PROCESSOR-0200"
+title = "Unknown parameter id"
+severity = "error"
+cause = "The id that the message names was given to a ParamTree, or is in its ParamTreeLayout, but the processor registered no parameter with it."
+fix = "Check the spelling. Make the layout in one function and register the processor's parameters with ParamTreeLayout::register, so that both always have the same ids."
+
+[[error]]
+code = "SYRP-PROCESSOR-0201"
+title = "Parameter missing from the tree's layout"
+severity = "error"
+cause = "The processor registered the parameter that the message names, but the ParamTreeLayout given to ParamTree::new does not have it. No tree was made."
+fix = "Add the parameter to the layout, or register the processor's parameters with ParamTreeLayout::register from the same layout."
+
+[[error]]
+code = "SYRP-PROCESSOR-0202"
+title = "Parameter described in two ways"
+severity = "error"
+cause = "The ParamTreeLayout given to ParamTree::new and the processor differ in the name, range, default or unit of the parameter that the message names. No tree was made."
+fix = "Make the layout in one function and register the processor's parameters with ParamTreeLayout::register, so that each parameter is described once."
+
+[[error]]
+code = "SYRP-PROCESSOR-0203"
+title = "Invalid id in a tree's layout"
+severity = "error"
+cause = "A ParamTreeLayout has two parameters or two groups with the id that the message names, or a group whose id is empty. No tree was made."
+fix = "Give every parameter, and every group, an id of its own. A parameter and a group may share one."

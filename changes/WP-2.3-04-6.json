@@ -1,0 +1,1 @@
+{"wp": "WP-2.3-04", "kind": "added", "summary": "syrp-processors: GraphListener hears edits and compiles; random graphs are tested against a reference, and a benchmark times a 200-node graph."}

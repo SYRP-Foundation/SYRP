@@ -1,0 +1,29 @@
+{
+  "id": "devices/state_xml/written",
+  "title": "The XML written for default, temporary and chosen settings",
+  "juce_tag": "9.0.4",
+  "tolerance": "exact",
+  "wp": "WP-2.2-06",
+  "ledger_rows": ["juce_audio_devices/AudioDeviceManager"],
+  "docs": [
+    {
+      "page": "AudioDeviceManager",
+      "member": "createStateXml",
+      "says": "Stores the current device, sample rate, block size and more, for initialise; can be null if nothing was explicitly changed."
+    },
+    {
+      "page": "AudioDeviceManager",
+      "member": "initialise",
+      "says": "Opens a default device or one previously saved as XML; on failure a default device is used if asked for."
+    }
+  ],
+  "steps": [
+    {"op": "devices", "list": [{"name": "Built-in", "inputs": 2, "outputs": 2}, {"name": "USB", "inputs": 8, "outputs": 8}]},
+    {"op": "initialise", "inputs": 2, "outputs": 2, "saved": false, "select_default": true},
+    {"op": "setup", "device": "USB", "rate": 96000, "buffer": 64, "inputs": "0011", "outputs": "11", "chosen": false},
+    {"op": "setup", "device": "USB", "rate": 96000, "buffer": 64, "inputs": "0011", "outputs": "11", "chosen": true},
+    {"op": "setup", "device": "Built-in", "rate": 44100, "buffer": 512, "inputs": "11", "outputs": "11", "chosen": false},
+    {"op": "setup", "device": "Built-in", "rate": 44100, "buffer": 512, "inputs": "11", "outputs": "11", "chosen": true}
+  ],
+  "notes": "The element and attribute names are what a reader for JUCE's saved settings needs. Syrp's own format differs."
+}

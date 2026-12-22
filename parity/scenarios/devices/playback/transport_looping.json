@@ -1,0 +1,17 @@
+{
+  "id": "devices/playback/transport_looping",
+  "title": "A looping source",
+  "juce_tag": "9.0.4",
+  "tolerance": "f32-arith",
+  "wp": "WP-2.2-06",
+  "ledger_rows": ["juce_audio_devices/AudioTransportSource"],
+  "docs": [{"page": "AudioTransportSource", "member": "isLooping", "says": "Implements the PositionableAudioSource method."}],
+  "steps": [
+    {"op": "source", "frames": 100, "correct_for": 0, "looping": true},
+    {"op": "prepare", "block": 64, "rate": 1000},
+    {"op": "start"},
+    {"op": "render", "frames": 64, "blocks": 4},
+    {"op": "set_position", "seconds": 0.09},
+    {"op": "render", "frames": 64, "blocks": 1}
+  ]
+}

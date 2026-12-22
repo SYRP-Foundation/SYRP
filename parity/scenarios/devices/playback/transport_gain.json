@@ -1,0 +1,20 @@
+{
+  "id": "devices/playback/transport_gain",
+  "title": "The shape of a gain change",
+  "juce_tag": "9.0.4",
+  "tolerance": "f32-arith",
+  "wp": "WP-2.2-06",
+  "ledger_rows": ["juce_audio_devices/AudioTransportSource"],
+  "docs": [{"page": "AudioTransportSource", "member": "setGain", "says": "Changes the gain to apply to the output."}],
+  "steps": [
+    {"op": "source", "frames": 2000, "correct_for": 0, "looping": false},
+    {"op": "prepare", "block": 64, "rate": 1000},
+    {"op": "set_gain", "gain": 0.5},
+    {"op": "start"},
+    {"op": "render", "frames": 64, "blocks": 1},
+    {"op": "set_gain", "gain": 1.5},
+    {"op": "render", "frames": 64, "blocks": 2},
+    {"op": "set_gain", "gain": 0},
+    {"op": "render", "frames": 64, "blocks": 2}
+  ]
+}

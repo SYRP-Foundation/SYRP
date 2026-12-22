@@ -1,0 +1,30 @@
+{
+  "id": "devices/midi_collector/backlog",
+  "title": "More time between two calls than the block lasts",
+  "juce_tag": "9.0.4",
+  "tolerance": "timing",
+  "wp": "WP-2.2-06",
+  "ledger_rows": ["juce_audio_devices/MidiMessageCollector"],
+  "docs": [
+    {
+      "page": "MidiMessageCollector",
+      "member": "removeNextBlockOfMessages",
+      "says": "Removes all pending messages as a buffer, with offsets that fit the number of samples."
+    },
+    {
+      "page": "MidiMessageCollector",
+      "member": "addMessageToQueue",
+      "says": "Adds a message with a timestamp in seconds on the millisecond counter's clock; one without counts as now."
+    }
+  ],
+  "steps": [
+    {"op": "reset", "at": 0, "rate": 48000},
+    {"op": "block", "at": 100, "frames": 4800},
+    {"op": "add", "at": 200, "note": 60},
+    {"op": "add", "at": 400, "note": 61},
+    {"op": "add", "at": 590, "note": 62},
+    {"op": "block", "at": 600, "frames": 4800},
+    {"op": "add", "at": 650, "note": 63},
+    {"op": "block", "at": 700, "frames": 4800}
+  ]
+}

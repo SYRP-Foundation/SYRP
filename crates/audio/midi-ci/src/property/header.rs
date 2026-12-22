@@ -7,7 +7,7 @@ use crate::encoding::escape_non_ascii;
 use crate::{Encoding, MidiCiError};
 
 /// Header properties that have no field of their own. Values should be numbers, booleans or
-/// strings (M2-103-UM §7.1.1).
+/// strings (M2-103-UM §7.1.1). An entry named like a field of the header is not written.
 /// ```
 /// use syrp_midi_ci::property::{Extended, PropertyReplyHeader};
 /// let extended = Extended::from_iter([("totalCount".to_owned(), 128.into())]);
@@ -130,7 +130,10 @@ impl PropertyRequestHeader {
             to.value("offset", offset);
             to.value("limit", limit);
         }
-        to.finish(&self.extended)
+        to.finish(
+            &self.extended,
+            &["resource", "resId", "setPartial", "offset", "limit"],
+        )
     }
 }
 
@@ -227,7 +230,7 @@ impl PropertyReplyHeader {
         if self.cache_time > 0 {
             to.value("cacheTime", self.cache_time);
         }
-        to.finish(&self.extended)
+        to.finish(&self.extended, &["status", "message", "cacheTime"])
     }
 }
 
@@ -362,7 +365,10 @@ impl PropertySubscriptionHeader {
         to.text("resource", &self.resource);
         to.text("resId", &self.res_id);
         to.body(self.mutual_encoding, &self.media_type);
-        to.finish(&self.extended)
+        to.finish(
+            &self.extended,
+            &["command", "subscribeId", "resource", "resId"],
+        )
     }
 }
 
@@ -451,9 +457,13 @@ impl Writer {
         }
     }
 
-    fn finish(mut self, extended: &Extended) -> String {
+    /// Adds the properties without a field. `fields` are the others, besides those of `body`.
+    fn finish(mut self, extended: &Extended, fields: &[&str]) -> String {
         for (key, value) in extended {
-            self.push(key, value);
+            let key = key.as_str();
+            if !fields.contains(&key) && !["mutualEncoding", "mediaType"].contains(&key) {
+                self.push(key, value);
+            }
         }
         self.0.push('}');
         self.0

@@ -1,0 +1,1 @@
+{"wp": "WP-3.1-05", "kind": "added", "summary": "syrp-text: Font::string_width and Font::glyph_positions measure shaped text, and Line::glyph_offsets places a line left, right, centred or justified."}

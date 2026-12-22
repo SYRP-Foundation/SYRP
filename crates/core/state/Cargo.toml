@@ -13,6 +13,10 @@ publish.workspace = true
 layer = "L2"
 wp = "WP-1.2-03"
 
+[features]
+# JUCE's own ValueTree layouts, for reading and writing sessions that JUCE programs share.
+juce-compat = []
+
 [dependencies]
 # Zlib licence (allowed by deny.toml). Generational arena keys (master plan §5.9).
 slotmap = { version = "1.1.1", default-features = false, features = ["std"] }
@@ -24,6 +28,9 @@ syrp-var = { version = "0.0.1", path = "../var" }
 
 [dev-dependencies]
 proptest = { version = "1.5", default-features = false, features = ["std"] }
+syrp-crypto = { version = "0.0.1", path = "../crypto" }
+# Turns the feature on for this crate's own tests, so that the workspace test run covers it.
+syrp-state = { version = "0.0.1", path = ".", features = ["juce-compat"] }
 syrp-rt = { version = "0.0.1", path = "../../foundation/rt" }
 
 [[bench]]

@@ -39,6 +39,8 @@ pub enum MidiCiError {
     UnknownProfile,
     /// A property exchange header is not the JSON it should be (`SYRP-MIDICI-0012`).
     InvalidHeader,
+    /// The device already works on as many requests as it can (`SYRP-MIDICI-0013`).
+    TooManyRequests,
 }
 
 impl fmt::Display for MidiCiError {
@@ -53,6 +55,7 @@ impl fmt::Display for MidiCiError {
             MidiCiError::TooLarge => "decoded property data exceeds the size limit",
             MidiCiError::MessageTooLarge => "MIDI-CI message too large for the receiver",
             MidiCiError::FeatureDisabled => "the MIDI-CI device options leave this feature out",
+            MidiCiError::TooManyRequests => "too many property requests to this device at once",
             MidiCiError::InvalidHeader => "invalid property exchange header",
             MidiCiError::UnknownProfile => "the device has no such profile at this address",
             MidiCiError::UnknownDevice => "no MIDI-CI device with this MUID is known",
@@ -74,6 +77,7 @@ impl Diagnostic for MidiCiError {
             MidiCiError::TooLarge => "SYRP-MIDICI-0007",
             MidiCiError::MessageTooLarge => "SYRP-MIDICI-0008",
             MidiCiError::FeatureDisabled => "SYRP-MIDICI-0010",
+            MidiCiError::TooManyRequests => "SYRP-MIDICI-0013",
             MidiCiError::InvalidHeader => "SYRP-MIDICI-0012",
             MidiCiError::UnknownProfile => "SYRP-MIDICI-0011",
             MidiCiError::UnknownDevice => "SYRP-MIDICI-0009",

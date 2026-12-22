@@ -1,0 +1,26 @@
+{
+  "id": "devices/playback/transport_stop",
+  "title": "What the blocks after a stop contain, and where playing resumes",
+  "juce_tag": "9.0.4",
+  "tolerance": "f32-arith",
+  "wp": "WP-2.2-06",
+  "ledger_rows": ["juce_audio_devices/AudioTransportSource"],
+  "docs": [{"page": "AudioTransportSource", "member": "stop", "says": "Stops playing, and tells the change listeners if it was playing."}],
+  "steps": [
+    {"op": "source", "frames": 4000, "correct_for": 0, "looping": false},
+    {"op": "prepare", "block": 512, "rate": 1000},
+    {"op": "start"},
+    {"op": "render", "frames": 512, "blocks": 1},
+    {"op": "stop"},
+    {"op": "stop"},
+    {"op": "render", "frames": 512, "blocks": 2},
+    {"op": "start"},
+    {"op": "render", "frames": 512, "blocks": 1},
+    {"op": "stop"},
+    {"op": "set_position", "seconds": 0.1},
+    {"op": "render", "frames": 512, "blocks": 1},
+    {"op": "start"},
+    {"op": "render", "frames": 64, "blocks": 1}
+  ],
+  "notes": "JUCE's documentation does not say whether a stop fades out, or how far the position moves."
+}

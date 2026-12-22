@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
 //! [`FontOptions`]: a description of a font.
 
-use crate::{DefaultFamily, FontVariation, Typeface, TypefaceMetricsKind};
+use crate::{DefaultFamily, FontFeature, FontTag, FontVariation, Typeface, TypefaceMetricsKind};
 
 /// A float that can be compared and hashed: never NaN, and never `-0.0`.
 #[derive(Clone, Copy, Debug)]
@@ -70,6 +70,7 @@ pub struct FontOptions {
     fallback_enabled: bool,
     fallbacks: Vec<String>,
     variations: Vec<FontVariation>,
+    features: Vec<FontFeature>,
 }
 
 impl Default for FontOptions {
@@ -86,6 +87,7 @@ impl Default for FontOptions {
             fallback_enabled: true,
             fallbacks: Vec::new(),
             variations: Vec::new(),
+            features: Vec::new(),
         }
     }
 }
@@ -261,6 +263,39 @@ impl FontOptions {
         self
     }
 
+    /// Sets one OpenType feature for the whole text, replacing any earlier setting of it.
+    /// Features that are on by default, such as `liga`, stay on until they are turned off here.
+    /// ```
+    /// use syrp_text::{FontFeature, FontOptions, FontTag};
+    /// let no_ligatures = FontFeature::off(FontTag::new(b"liga"));
+    /// let options = FontOptions::new().with_feature(no_ligatures);
+    /// assert_eq!(options.features(), [no_ligatures]);
+    /// ```
+    #[doc(alias = "withFeatureSetting")]
+    #[doc(alias = "withFeatureEnabled")]
+    #[doc(alias = "withFeatureDisabled")]
+    #[must_use]
+    pub fn with_feature(mut self, feature: FontFeature) -> Self {
+        self = self.without_feature(feature.tag());
+        let at = self.features.partition_point(|f| f.tag() < feature.tag());
+        self.features.insert(at, feature);
+        self
+    }
+
+    /// Removes the setting of one feature, which puts it back to its default.
+    /// ```
+    /// use syrp_text::{FontFeature, FontOptions, FontTag};
+    /// let small_caps = FontTag::new(b"smcp");
+    /// let options = FontOptions::new().with_feature(FontFeature::on(small_caps));
+    /// assert_eq!(options.without_feature(small_caps), FontOptions::new());
+    /// ```
+    #[doc(alias = "withFeatureRemoved")]
+    #[must_use]
+    pub fn without_feature(mut self, tag: FontTag) -> Self {
+        self.features.retain(|f| f.tag() != tag);
+        self
+    }
+
     /// The family.
     /// ```
     /// assert_eq!(syrp_text::FontOptions::new().name(), "sans-serif");
@@ -363,5 +398,14 @@ impl FontOptions {
     #[doc(alias = "getVariableSettings")]
     pub fn variations(&self) -> &[FontVariation] {
         &self.variations
+    }
+
+    /// The feature settings, sorted by tag. Defaults are not listed.
+    /// ```
+    /// assert!(syrp_text::FontOptions::new().features().is_empty());
+    /// ```
+    #[doc(alias = "getFeatureSettings")]
+    pub fn features(&self) -> &[FontFeature] {
+        &self.features
     }
 }

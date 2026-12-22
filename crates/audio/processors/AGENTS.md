@@ -16,12 +16,20 @@ Plugin wrappers, `ParamTree`, `ProcessorGraph` and hosted plugins drive processo
 | `src/state.rs`; `tests/state.rs` | `save_state`, `load_state`, `with_state` (B7) |
 | `src/notify.rs`; `tests/notify.rs` | `ProcessorNotifier`, `ProcessorListener`, `DetailsChange` (B8) |
 | `src/graph/model.rs`; `tests/graph_model.rs` | `ProcessorGraph`: nodes and connections (WP-2.3-04 B1) |
-| `src/graph/io.rs`; `tests/graph_io.rs` | `IoNode`, the graph's layout, `GraphProcessor` (WP-2.3-04 B2; renders silence so far) |
+| `src/graph/io.rs`; `tests/graph_io.rs` | `IoNode`, the graph's layout, `GraphProcessor` (WP-2.3-04 B2) |
 | `src/graph/plan.rs`; `tests/graph_plan.rs`, `tests/golden/graph/` | `RenderPlan`: order, slots, delays (WP-2.3-04 B3, B4) |
-| `src/error.rs`, `errors/processor.toml` | `ProcessorError`, `SYRP-PROCESSOR-0001` onwards; `GraphError` from 0100 |
+| `src/graph/compile.rs`; `tests/graph_compile.rs` | The compile worker, `CompileTicket`, plan handover (WP-2.3-04 B3) |
+| `src/graph/render.rs`, `work.rs`, `delay.rs`; `tests/graph_render.rs` | Rendering, sleep, delay lines (WP-2.3-04 B4, B5, B6) |
+| `src/graph/state.rs`; `tests/graph_state.rs`, `tests/golden/graph/state.hex` | `NodeFactory`, saving and loading (WP-2.3-04 B7) |
+| `src/graph/listen.rs`; `tests/graph_random.rs` | `GraphListener` (WP-2.3-04 B7); random edits, and random graphs against a reference (B8), within 1e-6 of the peak where that is above 1 |
+| `src/param_tree/mod.rs`; `tests/param_tree.rs` | `ParamTree`, `ParamRef` (WP-2.3-03 B1) |
+| `src/param_tree/layout.rs` | `ParamTreeLayout`, `ParamTreeGroup` (WP-2.3-03 B1) |
+| `benches/graph.rs` | Compile and block times of a 200-node graph (WP-2.3-04 B8) |
+| `src/error.rs`, `errors/processor.toml` | `ProcessorError`, `SYRP-PROCESSOR-0001` onwards; `GraphError` from 0100; `ParamTreeError` from 0200 |
 
 ## Ledger rows
-All are juce_audio_processors_headless classes.
+All are juce_audio_processors_headless classes, except AudioProcessorValueTreeState, which is in
+juce_audio_processors.
 
 | JUCE | Syrp |
 |---|---|
@@ -33,6 +41,7 @@ All are juce_audio_processors_headless classes.
 | AudioProcessorParameterGroup | `ParamGroups`, `ParamGroup` |
 | AudioProcessorGraph, its Node, Connection and NodeAndChannel | `ProcessorGraph`, `GraphNode`, `Connection`, `NodeChannel` |
 | AudioProcessorGraph::AudioGraphIOProcessor | `IoNode`, `IoKind` |
+| AudioProcessorValueTreeState and its ParameterLayout | `ParamTree`, `ParamTreeLayout` |
 
 ## Invariants
 - `register_params` runs once, in the constructor. `ParamLayout` and `Params` never change
@@ -70,6 +79,19 @@ All are juce_audio_processors_headless classes.
   connections. After an intended change, `SYRP_BLESS=1` writes the golden plans again.
 - Everything that arrives at a node, audio or MIDI, is delayed to its latest path, and everything
   that arrives at any of the graph's outputs to the latest of them all.
+- Locks are taken in this order: `Shared::factory`, `Shared::compiler`, `Shared::model`. A `NodeCell` that a plan
+  holds may be locked only for moments off the audio thread, and the audio thread only ever tries.
+- Processors and plans are dropped on the message thread: removed cells wait in `Garbage` until no
+  plan holds them, and old plans come back through the `Collector`. `dispatch_changes` empties both.
+- Rendering writes only to the plan's own `Work` and the host's block. It reads neither
+  `Shared::model` nor `Shared::compiler`. The host's outputs are written last, because they may
+  be the memory of its inputs.
+- A delay line belongs to a connection and a length. The next plan goes on with it if it has the
+  same one, so an edit does not interrupt the paths it leaves alone.
+- `Model` notes each edit as a `GraphEvent`, whoever makes it; only `dispatch_changes` calls
+  listeners, and it takes the notifiers of nodes that a load brought in.
+- A graph's payload is documented on `ProcessorGraph::save` and pinned by `state.hex`; change it
+  only with a new version. Loading reads all of it before it touches the graph.
 - Nothing here names `syrp-ui`; `NodeHandle` and `EditorHost` stay in `syrp-plugin-api`.
 
 ## Thread affinity
@@ -79,7 +101,7 @@ processing apart. Audio thread, RT-safe: `process_f32`, `process_f64`.
 `set_bypassed` and `BypassSwitch`: any thread, RT-safe.
 `ParamSmoothers`: message thread to build, RT-safe afterwards.
 Message thread: `save_state`, `load_state`, `ProcessorNotifier` (it is not `Send`) and listeners,
-`ProcessorGraph`. Its `GraphProcessor` is `Send` and goes to the audio thread.
+`ProcessorGraph`, `ParamTree` (not `Send`). The `GraphProcessor` of a graph is `Send` and goes to the audio thread.
 
 ## Stability
 experimental
@@ -89,8 +111,10 @@ experimental
 cargo syrp test --crate syrp-processors
 cargo syrp wp check WP-2.3-02
 ```
-`tests/process.rs`, `tests/bypass.rs` and `tests/smoothing.rs` install `syrp_rt::GuardedAllocator`: an allocation in a `process` call
-aborts the test binary.
+`tests/process.rs`, `tests/bypass.rs`, `tests/smoothing.rs`, `tests/graph_compile.rs` and
+`tests/graph_render.rs` install `syrp_rt::GuardedAllocator`: an allocation in a `process` call aborts
+the test binary. `cargo bench -p syrp-processors --bench graph` prints times and checks nothing:
+on the build machine, 0.4 ms to edit, compile and render once, and 0.13 ms for 512 frames.
 
 ## Open questions (Syrp's choice where JUCE's documentation is silent)
 - `enable_all_buses` brings a bus back with the set it last had, else the main bus's, else
@@ -111,6 +135,24 @@ aborts the test binary.
 - A graph's I/O nodes have the channels of the layout set on the graph. Its `GraphProcessor` accepts
   any layout with at most as many channels each way, by totals
   (`b2_layouts_with_at_most_the_graphs_channels_are_accepted_syrp_choice`).
+- A graph node sleeps once its audio input has been exactly 0 for its latency and tail and its
+  last output was exactly 0; any other input sample wakes it
+  (`b5_nodes_sleep_once_input_latency_and_tail_are_over_syrp_choice`). Nodes without audio input
+  or with MIDI input never sleep
+  (`b5_nodes_that_may_sound_by_themselves_never_sleep_syrp_choice`).
+- A graph node whose runtime is in use on another thread is silent for that block
+  (`b5_a_node_in_use_elsewhere_is_silent_for_the_block_syrp_choice`).
+- Loading a graph leaves out nodes whose key the factory does not know or cannot make, loads the
+  rest and returns the first error
+  (`b7_unknown_keys_are_left_out_and_the_rest_is_loaded_syrp_choice`). A node that refuses its
+  saved layout or state stays with its defaults
+  (`b7_a_node_that_refuses_its_state_stays_with_its_defaults_syrp_choice`).
+- A graph with a processor that has no key cannot be saved, rather than losing it silently.
+- MIDI buffers in a graph hold 1024 events and 16 KiB per block; more events are dropped.
+- The nodes of a `ParamTree` have the types `Param` and `Group`; JUCE's layout is WP-1.2-08's.
+- UMP does not pass through a graph (known gap); nodes and I/O nodes carry `MidiBuffer`s only.
+- If a graph's latency grows after its own runtime was prepared, bypassing the whole graph delays
+  by the prepared latency only, until the host prepares it again (known gap).
 - `dispatch_changes` is on a `ProcessorNotifier`, not on the runtime, which may be on the audio
   thread at the time. There is one notifier at a time.
 - Splitting a long block needs at most `param_change_capacity()` changes, 1024 events and
@@ -119,8 +161,11 @@ aborts the test binary.
 - The runtime does not compare bus counts itself: `supports_layout` decides.
 
 ## Known gaps
-- `ParamTree` (WP-2.3-03) adds its own module here. JUCE-compatible
-  state blobs belong to `syrp-plugin`. No behaviour has been compared with JUCE yet.
+- `ParamTree` (WP-2.3-03) is built with the present values but does not follow later changes yet, and
+  has no gestures, saving or attachments. It takes an `Rc<Store>`, not the `&mut Store` of the spec,
+  because it needs the store later; compat types wrap the same `Rc`. A group in a `ParamLayout` is
+  one string, so the grouping of the two layouts is not compared.
+- JUCE-compatible state blobs belong to `syrp-plugin`. No behaviour has been compared with JUCE yet.
 - Contract: `Processor` has no name (the runtime carries one), no programs, no tie to
   `PluginState` (hence `with_state`) and no audio workgroup hook (WP-2.3-11).
 - Contract: `prepare` does not see the `ParamLayout`, so a processor builds its

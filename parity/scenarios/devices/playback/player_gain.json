@@ -1,0 +1,21 @@
+{
+  "id": "devices/playback/player_gain",
+  "title": "The shape of a gain change of the player",
+  "juce_tag": "9.0.4",
+  "tolerance": "f32-arith",
+  "wp": "WP-2.2-06",
+  "ledger_rows": ["juce_audio_devices/AudioSourcePlayer", "juce_audio_devices/AudioTransportSource"],
+  "docs": [{"page": "AudioSourcePlayer", "member": "setGain", "says": "Sets a gain to apply to the audio data."}],
+  "steps": [
+    {"op": "player"},
+    {"op": "source", "frames": 2000, "correct_for": 0, "looping": false},
+    {"op": "set_gain", "gain": 0.5},
+    {"op": "prepare", "block": 64, "rate": 1000},
+    {"op": "start"},
+    {"op": "render", "frames": 64, "blocks": 1},
+    {"op": "set_gain", "gain": 1.5},
+    {"op": "render", "frames": 64, "blocks": 2},
+    {"op": "set_gain", "gain": 0},
+    {"op": "render", "frames": 64, "blocks": 2}
+  ]
+}

@@ -13,7 +13,8 @@ semantics; the JUCE-shaped `ValueTree` lives in `syrp-compat-state` (WP-1.9-01),
 juce_data_structures/UndoManager, juce_data_structures/UndoableAction (WP-1.2-04),
 juce_data_structures/ValueTreeSynchroniser (WP-1.2-07), juce_core/PropertySet,
 juce_data_structures/PropertiesFile and juce_data_structures/ApplicationProperties (WP-1.2-06).
-`syrp-compat-state` owns the `juce_data_structures/ValueTree` rows.
+`syrp-compat-state` owns the `juce_data_structures/ValueTree` rows; the bytes and XML text behind
+their stream methods are `juce_compat` here (WP-1.2-08).
 
 ## Invariants
 - `persist` (WP-1.2-13) walks trees iteratively and sorts properties by name on write.
@@ -93,7 +94,7 @@ juce_data_structures/PropertiesFile and juce_data_structures/ApplicationProperti
   Lookups ask each set of a fallback chain once, so a cycle ends. A write that changes nothing
   (the same text, an empty key) runs no callback (Syrp's choice).
 - The XML layout of a property set is Syrp's, pinned by `b1_xml_layout_is_pinned`. The reader
-  accepts only what `create_xml` writes; JUCE's files are WP-1.2-08.
+  accepts only what `create_xml` writes; JUCE's settings files are in `juce_properties.rs`.
 - `PropertiesFileOptions::default_file` never leaves the base folder, whatever the names are.
 - `PropertiesFile` learns of changes through `PropertySet`'s crate-private hook, which runs before
   the user's callback, on any thread. The message-thread half (the subscription and the delay
@@ -105,6 +106,14 @@ juce_data_structures/PropertiesFile and juce_data_structures/ApplicationProperti
 - The file layouts are documented on `PropertiesFile` and pinned by `b3_layouts_are_pinned`; the
   binary one shares `Reader` with `persist`. `decode` accepts only what `encode` writes, and tells
   the formats apart by their first bytes, not by the options.
+- `juce_compat` (feature `juce-compat`, on in this crate's own tests through a dev-dependency on
+  itself) holds JUCE's layouts. Every rule in it comes from output of JUCE 9.0.4 for the inputs in
+  `parity/scenarios/state/formats/`, condensed in `tests/fixtures/`. Never edit a fixture to make a
+  test pass, and never add a rule without a scenario step that shows it. It names no compat type,
+  and `syrp-compat-state` may call it.
+- `Node::added` numbers a node's properties in the order they were added, because JUCE writes them
+  in that order. It is parallel to `props` and only `juce_compat` reads it: equality, native files,
+  the log and sync messages must not depend on it.
 
 ## Thread affinity
 `PropertySet` and `PropertiesFileOptions` are `Send + Sync` and need no token. `PropertiesFile` and
@@ -135,6 +144,12 @@ Instructions per operation from `cargo bench -p syrp-state` (Callgrind, release,
 | `set_property` (`f64`), listener on node and parent | 902 | 922 | 942 |
 
 ## Known gaps
+WP-1.2-08 (B1-B6) is complete. `juce_text.rs` writes XML because `syrp_var`'s writer lays text out
+differently. No scenario shows where JUCE wraps a long tag that directly follows text. JUCE writes
+and reads XML names that start with a digit; `syrp_var` rejects them, so such a tree needs the
+binary form, and one settings value like `<3` makes JUCE's XML file unreadable here. The next free
+error code is `SYRP-STATE-0031`. CI's rustdoc run does not turn the feature on, so check its pages with
+`RUSTDOCFLAGS="-D warnings" cargo doc -p syrp-state --no-deps --features juce-compat`.
 WP-1.2-06 (B1-B6) is complete.
 `PropertiesFile::new` takes the message loop as well as the options, because delayed saves and
 change messages need one. The process lock does not merge changes: the last save wins.
@@ -145,7 +160,7 @@ subtree cannot be synchronised. Two sides that change the same tree at once can 
 detects it until a path does not fit. The message format is Syrp's own: the JUCE documentation does not describe `ValueTreeSynchroniser`'s bytes, so Syrp
 cannot exchange messages with a JUCE program. Finding a node's path costs a scan of the
 children at each level.
-WP-1.2-13 (B1-B6) is complete. The next free state code is 0028. Reading an object with n
+WP-1.2-13 (B1-B6) is complete. Reading an object with n
 properties takes O(n^2) time, because `DynamicObject` looks names up linearly (syrp-var).
 WP-1.2-03 (B1-B8) and WP-1.2-04 (B1-B6) are complete. The CLI catalogue entry for the new
 `errors/state.toml` domain needs a change request (the CLI crate is not owned here).

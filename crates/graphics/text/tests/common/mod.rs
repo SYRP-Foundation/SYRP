@@ -2,6 +2,8 @@
 //! Fonts built in code, with every table value known to the test.
 #![allow(dead_code, unreachable_pub)]
 
+pub mod layout;
+
 use skrifa::raw::tables::glyf::CurvePoint;
 use write_fonts::FontBuilder;
 use write_fonts::tables::cmap::Cmap;
@@ -47,6 +49,8 @@ pub struct TestFont {
     pub variable: bool,
     /// CFF outlines in place of TrueType ones.
     pub cff: bool,
+    /// More tables: tag and bytes.
+    pub tables: Vec<([u8; 4], Vec<u8>)>,
 }
 
 pub const ENGLISH: u16 = 0x0409;
@@ -65,6 +69,7 @@ impl TestFont {
             chars: chars.chars().collect(),
             variable: false,
             cff: false,
+            tables: vec![],
         }
     }
 
@@ -175,6 +180,9 @@ impl TestFont {
             font.add_table(&maxp).unwrap();
         }
         font.add_table(&head).unwrap();
+        for (tag, bytes) in &self.tables {
+            font.add_raw(Tag::new(tag), bytes.clone());
+        }
         if self.variable {
             self.add_variations(&mut font);
         }

@@ -1,0 +1,32 @@
+{
+  "id": "devices/midi_collector/small_blocks_and_reset",
+  "title": "A block much shorter than the time since the last one, and a reset with messages waiting",
+  "juce_tag": "9.0.4",
+  "tolerance": "timing",
+  "wp": "WP-2.2-06",
+  "ledger_rows": ["juce_audio_devices/MidiMessageCollector"],
+  "docs": [
+    {
+      "page": "MidiMessageCollector",
+      "member": "removeNextBlockOfMessages",
+      "says": "Removes all pending messages as a buffer, with offsets that fit the number of samples."
+    },
+    {
+      "page": "MidiMessageCollector",
+      "member": "addMessageToQueue",
+      "says": "Adds a message with a timestamp in seconds on the millisecond counter's clock; one without counts as now."
+    }
+  ],
+  "steps": [
+    {"op": "reset", "at": 0, "rate": 48000},
+    {"op": "block", "at": 100, "frames": 4800},
+    {"op": "add", "at": 150, "note": 60},
+    {"op": "add", "at": 190, "note": 61},
+    {"op": "block", "at": 200, "frames": 64},
+    {"op": "add", "at": 250, "note": 62},
+    {"op": "reset", "at": 260, "rate": 48000},
+    {"op": "block", "at": 300, "frames": 4800},
+    {"op": "add", "at": 320, "note": 63},
+    {"op": "block", "at": 400, "frames": 4800}
+  ]
+}

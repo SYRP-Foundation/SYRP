@@ -1,0 +1,1 @@
+{"wp": "WP-3.1-05", "kind": "added", "summary": "syrp-text: shape and try_shape turn text into positioned glyphs with harfrust, across fallback faces and scripts, with font features, variations, kerning factor and horizontal scale."}

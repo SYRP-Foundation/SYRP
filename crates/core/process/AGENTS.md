@@ -2,7 +2,8 @@
 
 ## Purpose
 The L2 process layer (master plan §5.2): `ChildProcess` launches a program and captures its
-output. `InterProcessLock`, `DynamicLibrary` and `Process` follow. Covers JUCE's ChildProcess,
+output, `InterProcessLock` excludes other processes of the same user, `DynamicLibrary` opens
+shared libraries, `Process` controls the current process. Covers JUCE's ChildProcess,
 InterProcessLock, DynamicLibrary and Process. Behaviour comes from the WP spec and the public
 JUCE class documentation only.
 
@@ -17,6 +18,16 @@ juce_core/ChildProcess, juce_core/InterProcessLock, juce_core/DynamicLibrary, ju
 - `Child` is polled under a mutex that is never held across a sleep, so `kill` works during a wait.
 - Command-line splitting (`src/command_line.rs`) is Syrp's own rule set, documented on
   `start_command_line` and pinned by a vector table.
+- `InterProcessLock` excludes per object, not per thread: every `lock` on an object that is held
+  succeeds and counts. Two objects of one name exclude each other, also inside one process. To
+  get that on Windows, where a mutex belongs to a thread, each acquisition has its own thread.
+- Lock names map to OS names one-to-one (`src/lock/mod.rs`, `os_name`; long names end in a hash).
+  Lock files are never deleted: removing one would let two holders lock different files.
+- `Symbol` borrows its `DynamicLibrary`, so the library outlives it.
+- Every `unsafe` block has a `// SAFETY:` comment and sits in `src/lock/`, `src/library.rs` or
+  `src/process/`.
+- `Process::open_document` checks a path before it starts anything, so tests can reach its error
+  path without launching an application. Never test it with something that exists.
 - Errors are `ProcessError` (`SYRP-PROCESS-*`, `errors/process.toml`) and carry the OS message.
 
 ## Thread affinity
@@ -35,5 +46,5 @@ Tests never run a shell: they start their own binary again and land in the ignor
 `helper_main` (`tests/common/mod.rs`).
 
 ## Known gaps
-WP-1.1-08 increment 1 (B1). Still to come: `InterProcessLock` (B2), `DynamicLibrary` (B3) and
-`Process` (B4). `ChildProcessCoordinator` and `ChildProcessWorker` belong to `syrp-ipc`.
+On Linux the foreground functions do nothing, because this crate has no windowing connection.
+Hiding the application, dock icon visibility and privilege changes are not here. `ChildProcessCoordinator` and `ChildProcessWorker` belong to `syrp-ipc`.
