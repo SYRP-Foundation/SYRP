@@ -34,6 +34,19 @@ const FAMILY1: [(u8, u8); 8] = [
     (5, 3),
 ];
 
+/// For family 1 with `n` channels, where each channel of Vorbis order lands in a
+/// [`ChannelSet`] of the same size (Syrp's canonical speaker order).
+const VORBIS_TO_SYRP: [&[usize]; 8] = [
+    &[0],
+    &[0, 1],
+    &[0, 2, 1],
+    &[0, 1, 2, 3],
+    &[0, 2, 1, 3, 4],
+    &[0, 2, 1, 4, 5, 3],
+    &[0, 2, 1, 4, 5, 6, 3],
+    &[0, 2, 1, 4, 5, 6, 7, 3],
+];
+
 impl Head {
     /// Parses and checks an `OpusHead` packet.
     pub(crate) fn parse(p: &[u8]) -> Result<Self, OpusError> {
@@ -117,6 +130,15 @@ impl Head {
             _ => ChannelSet::surround_7_1(),
         }
     }
+
+    /// For each channel of the decoded output, its index in [`channel_set`](Self::channel_set).
+    pub(crate) fn syrp_index(&self) -> Vec<usize> {
+        if self.family == 1 {
+            VORBIS_TO_SYRP[usize::from(self.channels) - 1].to_vec()
+        } else {
+            (0..usize::from(self.channels)).collect()
+        }
+    }
 }
 
 #[cfg(test)]
@@ -142,6 +164,7 @@ mod tests {
         let t = [4, 2, 0, 4, 1, 2, 3, 5];
         let h = Head::parse(&head_bytes(6, 1, &t)).unwrap();
         assert_eq!(h.channel_set(), ChannelSet::surround_5_1());
+        assert_eq!(h.syrp_index(), [0, 2, 1, 4, 5, 3]);
         let h = Head::parse(&head_bytes(3, 255, &[3, 0, 0, 1, 2])).unwrap();
         assert_eq!(h.channel_set(), ChannelSet::discrete(3));
     }

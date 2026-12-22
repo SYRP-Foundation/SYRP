@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-03", "kind": "added", "summary": "syrp-format-opus: OpusAudioFormat decodes Ogg Opus with libopus (opus-codec multistream): pre-skip, output gain, start granule, 5.1 and discrete layouts, bisecting seek with 80 ms pre-roll, lost-page concealment, byte-flip and truncation fuzz tests (increment 2 of 4: rest of B2)."}

@@ -7,6 +7,7 @@ use std::io::{ErrorKind, SeekFrom};
 use syrp_format_api::ReadSeek;
 
 use crate::error::{OpusError, alloc};
+use crate::toc;
 
 /// Continuation of a packet from the previous page.
 const CONTINUED: u8 = 0x01;
@@ -46,6 +47,7 @@ pub(crate) struct Page {
     /// Granule position; `u64::MAX` (−1) when no packet ends on the page.
     pub(crate) granule: u64,
     pub(crate) serial: u32,
+    pub(crate) seq: u32,
     lacing: Vec<u8>,
     pub(crate) data: Vec<u8>,
 }
@@ -124,6 +126,7 @@ pub(crate) fn read_page(
         flags: head[5],
         granule: u64::from_le_bytes(head[6..14].try_into().unwrap_or([0xFF; 8])),
         serial: u32::from_le_bytes([head[14], head[15], head[16], head[17]]),
+        seq: u32::from_le_bytes([head[18], head[19], head[20], head[21]]),
         lacing,
         data,
     }))
@@ -197,8 +200,12 @@ pub(crate) fn last_page(
 
 /// What [`Packets::next`] found.
 pub(crate) enum Next {
-    /// A packet is in the caller's buffer.
-    Packet,
+    /// A packet is in the caller's buffer. After a lost page `after_gap` is set, and
+    /// `start_pos` is the granule position the packet starts at, when the page says.
+    Packet {
+        after_gap: bool,
+        start_pos: Option<u64>,
+    },
     /// The stream ended (end-of-stream page, or no more valid pages).
     End,
 }
@@ -212,6 +219,9 @@ pub(crate) struct Packets {
     seg: usize,
     pos: usize,
     pending: Vec<u8>,
+    last_seq: Option<u32>,
+    gap: bool,
+    start_pos: Option<u64>,
     ended: bool,
     max_packet: usize,
 }
@@ -227,6 +237,9 @@ impl Packets {
             seg: 0,
             pos: 0,
             pending: Vec::new(),
+            last_seq: None,
+            gap: false,
+            start_pos: None,
             ended: false,
             max_packet,
         }
@@ -274,7 +287,11 @@ impl Packets {
                         out.extend_from_slice(bytes);
                         self.pos += run;
                         self.seg = seg;
-                        return Ok(Next::Packet);
+                        let after_gap = std::mem::take(&mut self.gap);
+                        return Ok(Next::Packet {
+                            after_gap,
+                            start_pos: self.start_pos.take(),
+                        });
                     }
                 }
                 // The page ends inside a packet: carry the rest.
@@ -315,12 +332,20 @@ impl Packets {
     }
 
     fn accept(&mut self, p: Page) {
+        // A page that does not start where the last one ended means pages were lost.
+        if p.offset != self.next_offset || self.last_seq.is_some_and(|s| p.seq != s.wrapping_add(1))
+        {
+            self.gap = self.last_seq.is_some();
+        }
         self.next_offset = p.end;
-        let (mut seg, mut pos) = (0usize, 0usize);
-        if !p.continued() {
+        self.last_seq = Some(p.seq);
+        let skip = p.continued() && (self.pending.is_empty() || self.gap);
+        if self.gap || !p.continued() {
             self.pending.clear();
-        } else if self.pending.is_empty() {
-            // The packet this page continues began before the point we started at: skip its tail.
+        }
+        let (mut seg, mut pos) = (0usize, 0usize);
+        if skip {
+            // Drop the tail of a packet whose start was lost.
             for &l in &p.lacing {
                 seg += 1;
                 pos += usize::from(l);
@@ -328,6 +353,16 @@ impl Packets {
                     break;
                 }
             }
+        }
+        if self.gap {
+            self.start_pos = p.granule().and_then(|g| {
+                let sum: u64 = p
+                    .completed(skip)
+                    .iter()
+                    .map(|&(s, e)| toc::samples(&p.data[s..e]).map_or(0, u64::from))
+                    .sum();
+                g.checked_sub(sum)
+            });
         }
         self.seg = seg;
         self.pos = pos;
@@ -403,22 +438,39 @@ mod tests {
         bytes.extend_from_slice(&page(0, 5, 1, 1, &[b"ok"]));
         let len = bytes.len() as u64;
         let p = sync_page(&mut cursor(bytes), 0, len).unwrap().unwrap();
-        assert_eq!((p.offset, p.granule), (good_at, 5));
+        assert_eq!((p.offset, p.granule, p.seq), (good_at, 5, 1));
     }
 
     #[test]
-    fn b2_packets_span_pages() {
+    fn b2_packets_span_pages_and_report_a_lost_page() {
         let big = vec![7u8; 300];
         let mut bytes = raw_page(0, u64::MAX, 9, 0, &[255], &big[..255]);
         bytes.extend_from_slice(&page(CONTINUED, 960, 9, 1, &[&big[255..], &[0xF8, 1]]));
+        bytes.extend_from_slice(&page(0, 1920, 9, 3, &[&[0xF8, 2]])); // page 2 lost
         let len = bytes.len() as u64;
         let mut r = cursor(bytes);
         let mut s = Packets::new(9, 0, len, 1 << 20);
         let mut out = Vec::new();
-        assert!(matches!(s.next(&mut r, &mut out).unwrap(), Next::Packet));
+        let n = s.next(&mut r, &mut out).unwrap();
+        assert!(matches!(
+            n,
+            Next::Packet {
+                after_gap: false,
+                ..
+            }
+        ));
         assert_eq!(out.len(), 300);
-        assert!(matches!(s.next(&mut r, &mut out).unwrap(), Next::Packet));
+        s.next(&mut r, &mut out).unwrap();
         assert_eq!(out, [0xF8, 1]);
+        let Next::Packet {
+            after_gap,
+            start_pos,
+        } = s.next(&mut r, &mut out).unwrap()
+        else {
+            panic!("expected a packet");
+        };
+        assert!(after_gap);
+        assert_eq!(start_pos, Some(1920 - 960));
         assert!(matches!(s.next(&mut r, &mut out).unwrap(), Next::End));
     }
 }

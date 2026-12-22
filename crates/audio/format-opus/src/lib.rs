@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
 //! Ogg Opus files for Syrp, behind the `syrp-format-api` contract (master plan §4.8).
 //!
-//! [`OpusAudioFormat`] opens Ogg Opus streams (`.opus`): the Ogg pages (RFC 3533) and the
-//! `OpusHead` packet (RFC 7845) are parsed here. Decoding and encoding use libopus (a C
-//! library, the documented exception in the master plan) and arrive in later increments of
-//! WP-2.2-03; this one reads the stream's shape and length.
+//! [`OpusAudioFormat`] reads Ogg Opus streams (`.opus`): the Ogg pages (RFC 3533) and the
+//! `OpusHead` packet (RFC 7845) are parsed here, and the audio is decoded by libopus through
+//! the `opus-codec` crate's multistream decoder, so stereo, 5.1 and other layouts share one
+//! path. libopus is a C library, the documented exception in the master plan. The encoder
+//! arrives in a later increment of WP-2.2-03.
 //!
 //! # Reading
 //! - The reader reports 48 kHz and 32-bit float, whatever the header's informational input
@@ -12,8 +13,14 @@
 //!   48000 Hz).
 //! - Mapping families 0, 1 (Vorbis order, 1 to 8 channels) and 255 (discrete) are read; other
 //!   families, such as ambisonics, are `SYRP-FORMAT-0302`.
+//! - The header's output gain is applied and the pre-skip is removed from the start.
 //! - `length()` is the last page's granule position less the stream's starting position and
 //!   the pre-skip (RFC 7845 sections 4.4 and 4.5).
+//! - Seeking bisects the pages by granule position and decodes at least 80 ms before the
+//!   target (RFC 7845 section 4.6), so a seek result is close to, not bit-identical with, a
+//!   read from the start.
+//! - A lost page (a gap in the page sequence numbers) is concealed by libopus for up to 120 ms
+//!   and filled with silence beyond that; the length does not change.
 //! - Only the first logical stream is read (Syrp's choice).
 //! - Malformed input gives a coded error in `SYRP-FORMAT-0300` to `0349`, never a panic.
 //!
@@ -130,7 +137,7 @@ impl AudioFormat for OpusAudioFormat {
     ) -> Result<Box<dyn AudioWriter>, FormatError> {
         self.check_spec(options.spec())?;
         Err(FormatError::unsupported(
-            "Ogg Opus writing is not implemented yet (WP-2.2-03, increment 3)",
+            "Ogg Opus writing is not implemented yet (WP-2.2-03, increment 4)",
         ))
     }
 }

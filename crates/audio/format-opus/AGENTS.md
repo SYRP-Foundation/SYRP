@@ -3,19 +3,25 @@
 ## Purpose
 Ogg Opus files behind the `syrp-format-api` contract: `OpusAudioFormat` (JUCE's
 `OpusAudioFormat`, new in JUCE 9.0.3). Ogg pages (RFC 3533) and `OpusHead` (RFC 7845) are parsed
-here; decoding and encoding will use libopus (WP-2.2-03 increments 2 and 3). Opus in
+here; decoding and encoding use libopus through `opus-codec` (decoding now, encoding in increment 3). Opus in
 Matroska/WebM, raw Opus packets, Ogg Vorbis (WP-2.2-01) and the format manager (WP-2.2-05) are
 out of scope.
 
 Modules: `lib.rs` (the format: name, extension, writable rates, `can_read`), `error.rs`
 (`OpusError`, codes `SYRP-FORMAT-0300` to `0305`), `ogg.rs` (pages, CRC, resync, packets),
 `head.rs` (`OpusHead`), `toc.rs` (packet duration from the table of contents), `reader.rs`
-(spec and length; no decoding yet).
+(spec, length, decoding, seeking, lost-page concealment).
 
 ## Ledger rows
 juce_audio_formats/OpusAudioFormat. Scenarios (last increment): `parity/scenarios/formats/opus/`.
 
 ## Invariants
+- Granule positions are the coordinate: the first sample of the first audio packet is at the
+  start offset, output starts `pre_skip` after it. A seek lands on a page boundary that starts
+  with a whole packet at least 80 ms (3,840 samples) before the target; a read within 1 s after
+  the decoder position decodes forward instead of seeking.
+- A page-sequence gap is concealed by libopus for up to 120 ms, then silence; the position comes
+  from the next page's granule, so the length never changes.
 - Reported rate is 48 kHz, 32-bit float, whatever `OpusHead`'s input rate says.
 - `length = last granule - start offset - pre_skip`; the start offset is the first audio page's
   granule less its own packets' duration (RFC 7845 section 4.5), saturating at 0.
@@ -25,8 +31,15 @@ juce_audio_formats/OpusAudioFormat. Scenarios (last increment): `parity/scenario
 - Errors are `OpusError`, codes `SYRP-FORMAT-0300` to `0349`; `FormatError` is frozen, so the
   code leads the reason text. Never a panic on damaged input.
 
+## Dependencies and licences
+`opus-codec` 0.2.0 (MIT OR Apache-2.0) replaces the spec's candidate `opus` 0.4 +
+`audiopus_sys` (board ruling, 2026-12-22): the safe `opus` wrapper has no multistream decoder
+or encoder, which families 1 and 255 need, and `audiopus_sys` directly would add `unsafe`. It
+builds the bundled libopus (BSD-3-Clause) with CMake; its build script needs `bindgen`
+(BSD-3-Clause, libclang), `cmake`, `pkg-config` and `sha2`. No `unsafe` in this crate.
+
 ## Thread affinity
-Any thread; readers are `Send`.
+Any thread; readers are `Send`. No RT-safety claim: decoding allocates per page.
 
 ## Stability
 experimental.
@@ -45,6 +58,7 @@ Whether JUCE's reader trims the pre-skip and applies the output gain (the public
 is silent); Syrp will do both, as RFC 7845 requires.
 
 ## Known gaps
-Decoding and seeking (increment 2), tags and the encoder (increment 3), the remaining tests and
-parity scenarios (increment 4). Until then `create_reader` reads no samples and `create_writer`
-is refused.
+Tags and the encoder (increment 3), the remaining tests and parity scenarios (increment 4).
+`create_writer` is refused until then. JUCE's public documentation says its writer resamples
+input to 48 kHz; this crate rejects rates libopus cannot encode instead (board ruling), and
+resampling can follow once a resampler crate exists.
