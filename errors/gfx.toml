@@ -69,3 +69,10 @@ title = "Too many tiles or squares"
 severity = "error"
 cause = "A fill with a tiled image, or a checkerboard, would have needed more than 100,000 pieces to cover the clip bounds. Nothing was drawn."
 fix = "Use larger tiles or squares, or clip to a smaller area first."
+
+[[error]]
+code = "SYRP-GFX-0200"
+title = "Target too large for the CPU renderer"
+severity = "error"
+cause = "The CPU renderer was given a RenderTarget with a side longer than 65,408 pixels, the most its rasteriser can address."
+fix = "Split the image into tiles, each its own RenderTarget, and render the list once per tile inside a push_transform that moves the tile to the origin."
