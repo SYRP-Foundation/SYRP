@@ -16,6 +16,7 @@
 //!   ([`SpecialLocation`]). [`FileInputStream`] and [`FileOutputStream`] stream its contents.
 //! - [`RangedDirectoryIterator`], [`FileFilter`] and [`FileSearchPath`]: finding files.
 //! - [`TemporaryFile`]: a file deleted on drop, or moved over a target in one step.
+//! - [`MemoryMappedFile`]: a file's bytes as a slice.
 //! - [`GzipCompressorOutputStream`] and [`GzipDecompressorInputStream`]: zlib, gzip and raw
 //!   deflate streams.
 //! - [`ZipFile`], [`ZipEntry`] and [`ZipBuilder`]: reading, extracting and writing zip archives.
@@ -44,6 +45,7 @@ mod file_stream;
 mod gzip;
 mod input;
 mod locations;
+mod mapped_file;
 mod memory_block;
 mod memory_stream;
 mod output;
@@ -65,6 +67,7 @@ pub use file_stream::{FileInputSource, FileInputStream, FileOutputStream};
 pub use gzip::{GzipCompressorOutputStream, GzipDecompressorInputStream, GzipFormat};
 pub use input::{InputStream, StdInputStream};
 pub use locations::SpecialLocation;
+pub use mapped_file::{MapMode, MemoryMappedFile};
 pub use memory_block::MemoryBlock;
 pub use memory_stream::{MemoryInputStream, MemoryOutputStream};
 pub use output::{DEFAULT_NEW_LINE, OutputStream, StdOutputStream};

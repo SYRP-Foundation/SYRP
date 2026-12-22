@@ -169,7 +169,8 @@ fn is_hidden(file: &File, meta: &fs::Metadata) -> bool {
 struct Level {
     names: vec::IntoIter<PathBuf>,
     total: usize,
-    /// The resolved path, kept only when links are followed.
+    directory: File,
+    /// The resolved path, filled in only when links are followed.
     real: Option<PathBuf>,
 }
 
@@ -261,22 +262,27 @@ impl RangedDirectoryIterator {
 
     /// Reads the names in `directory`, unless that would close a cycle.
     fn enter(&mut self, directory: &File) -> io::Result<()> {
-        // The first level is entered before `with_followed_links` can be called.
-        let real = if self.recursive && (self.follow_links || self.levels.is_empty()) {
-            let real = fs::canonicalize(directory)?;
-            if self.levels.iter().any(|l| l.real.as_ref() == Some(&real)) {
-                return Ok(());
+        let mut real = None;
+        if self.follow_links {
+            let path = fs::canonicalize(directory)?;
+            for level in &mut self.levels {
+                // The first level is entered before `with_followed_links` can be called.
+                if level.real.is_none() {
+                    level.real = Some(fs::canonicalize(&level.directory)?);
+                }
+                if level.real.as_ref() == Some(&path) {
+                    return Ok(());
+                }
             }
-            Some(real)
-        } else {
-            None
-        };
+            real = Some(path);
+        }
         let names = fs::read_dir(directory)?
             .map(|e| e.map(|e| e.path()))
             .collect::<io::Result<Vec<_>>>()?;
         self.levels.push(Level {
             total: names.len(),
             names: names.into_iter(),
+            directory: directory.clone(),
             real,
         });
         Ok(())

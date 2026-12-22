@@ -1,0 +1,625 @@
+pub mod syrp_audio_basics
+pub mod syrp_audio_basics::buffer
+#[non_exhaustive] pub enum syrp_audio_basics::buffer::BufferError
+#[non_exhaustive] pub syrp_audio_basics::buffer::BufferError::TooLarge
+pub syrp_audio_basics::buffer::BufferError::TooLarge::channels: usize
+pub syrp_audio_basics::buffer::BufferError::TooLarge::frames: usize
+impl core::error::Error for syrp_audio_basics::buffer::BufferError
+impl core::fmt::Display for syrp_audio_basics::buffer::BufferError
+pub fn syrp_audio_basics::buffer::BufferError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_audio_basics::buffer::BufferError
+pub fn syrp_audio_basics::buffer::BufferError::code(&self) -> syrp_error::ErrorCode
+pub struct syrp_audio_basics::buffer::AudioBuffer<T: syrp_audio_basics::buffer::BufferSample>
+impl<T: syrp_audio_basics::buffer::BufferSample> syrp_audio_basics::buffer::AudioBuffer<T>
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::add_from(&mut self, usize, usize, &syrp_audio_basics::buffer::AudioBuffer<T>, usize, core::ops::range::Range<usize>, T)
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::add_from_with_ramp(&mut self, usize, usize, &[T], T, T)
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::apply_gain(&mut self, T)
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::apply_gain_channel(&mut self, usize, core::ops::range::Range<usize>, T)
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::apply_gain_ramp(&mut self, usize, core::ops::range::Range<usize>, T, T)
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::clear(&mut self)
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::clear_channel(&mut self, usize, core::ops::range::Range<usize>)
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::clear_frames(&mut self, core::ops::range::Range<usize>)
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::copy_from(&mut self, usize, usize, &syrp_audio_basics::buffer::AudioBuffer<T>, usize, core::ops::range::Range<usize>, T)
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::copy_from_with_ramp(&mut self, usize, usize, &[T], T, T)
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::find_min_max(&self, usize, core::ops::range::Range<usize>) -> core::option::Option<(T, T)>
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::is_clear(&self) -> bool
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::magnitude(&self, usize, core::ops::range::Range<usize>) -> T
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::reverse(&mut self, usize, core::ops::range::Range<usize>)
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::rms_level(&self, usize, core::ops::range::Range<usize>) -> T
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::set_not_clear(&mut self)
+impl<T: syrp_audio_basics::buffer::BufferSample> syrp_audio_basics::buffer::AudioBuffer<T>
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::as_block(&self) -> syrp_audio_api::block::AudioBlock<'_, T>
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::as_block_mut(&mut self) -> syrp_audio_api::block::AudioBlockMut<'_, T>
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::channel(&self, usize) -> &[T]
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::channel_mut(&mut self, usize) -> &mut [T]
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::channels(&self) -> usize
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::frames(&self) -> usize
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::make_copy_of<U: syrp_audio_basics::buffer::BufferSample>(&mut self, &syrp_audio_basics::buffer::AudioBuffer<U>, bool) -> core::result::Result<(), syrp_audio_basics::buffer::BufferError>
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::new(usize, usize) -> core::result::Result<Self, syrp_audio_basics::buffer::BufferError>
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::set_size(&mut self, usize, usize, bool, bool, bool) -> core::result::Result<(), syrp_audio_basics::buffer::BufferError>
+impl<T: syrp_audio_basics::buffer::BufferSample> core::clone::Clone for syrp_audio_basics::buffer::AudioBuffer<T>
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::clone(&self) -> Self
+impl<T: syrp_audio_basics::buffer::BufferSample> core::default::Default for syrp_audio_basics::buffer::AudioBuffer<T>
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::default() -> Self
+impl<T: syrp_audio_basics::buffer::BufferSample> core::fmt::Debug for syrp_audio_basics::buffer::AudioBuffer<T>
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<T: syrp_audio_basics::buffer::BufferSample> syrp_rt::RtSafe for syrp_audio_basics::buffer::AudioBuffer<T>
+pub trait syrp_audio_basics::buffer::BufferSample: syrp_audio_api::block::AudioSample + syrp_simd::aligned::Zeroable + syrp_simd::kernels::Element + syrp_audio_basics::sealed::Sealed
+impl syrp_audio_basics::buffer::BufferSample for f32
+impl syrp_audio_basics::buffer::BufferSample for f64
+pub mod syrp_audio_basics::channel_set
+pub fn syrp_audio_basics::channel_set::canonical_for_count(u32) -> core::option::Option<syrp_audio_api::channels::ChannelSet>
+pub fn syrp_audio_basics::channel_set::channel_sets_with_count(u32) -> alloc::vec::Vec<syrp_audio_api::channels::ChannelSet>
+pub fn syrp_audio_basics::channel_set::from_abbreviated_string(&str) -> core::option::Option<syrp_audio_api::channels::ChannelSet>
+pub fn syrp_audio_basics::channel_set::from_wave_channel_mask(u32) -> core::option::Option<syrp_audio_api::channels::ChannelSet>
+pub fn syrp_audio_basics::channel_set::speaker_abbreviation(syrp_audio_api::channels::Speaker) -> alloc::borrow::Cow<'static, str>
+pub fn syrp_audio_basics::channel_set::speaker_arrangement_string(&syrp_audio_api::channels::ChannelSet) -> alloc::string::String
+pub fn syrp_audio_basics::channel_set::speaker_name(syrp_audio_api::channels::Speaker) -> alloc::borrow::Cow<'static, str>
+pub fn syrp_audio_basics::channel_set::wave_channel_mask(&syrp_audio_api::channels::ChannelSet) -> core::option::Option<u32>
+pub mod syrp_audio_basics::control
+pub mod syrp_audio_basics::control::decibels
+pub const syrp_audio_basics::control::decibels::MINUS_INFINITY_TEXT: &str
+pub trait syrp_audio_basics::control::decibels::DecibelFloat: core::marker::Copy + core::cmp::PartialOrd + core::fmt::Display + syrp_audio_basics::control::decibels::private::Float
+pub const syrp_audio_basics::control::decibels::DecibelFloat::DEFAULT_MINUS_INFINITY_DB: Self
+impl syrp_audio_basics::control::decibels::DecibelFloat for f32
+pub const f32::DEFAULT_MINUS_INFINITY_DB: Self
+impl syrp_audio_basics::control::decibels::DecibelFloat for f64
+pub const f64::DEFAULT_MINUS_INFINITY_DB: Self
+pub fn syrp_audio_basics::control::decibels::decibels_to_gain<F: syrp_audio_basics::control::decibels::DecibelFloat>(F, F) -> F
+pub fn syrp_audio_basics::control::decibels::gain_to_decibels<F: syrp_audio_basics::control::decibels::DecibelFloat>(F, F) -> F
+pub fn syrp_audio_basics::control::decibels::to_string<F: syrp_audio_basics::control::decibels::DecibelFloat>(F, usize, &str) -> alloc::string::String
+pub struct syrp_audio_basics::control::Adsr<S: syrp_audio_basics::control::ControlSample>
+impl<S: syrp_audio_basics::control::ControlSample> syrp_audio_basics::control::Adsr<S>
+pub fn syrp_audio_basics::control::Adsr<S>::apply_to(&mut self, &mut [S])
+pub fn syrp_audio_basics::control::Adsr<S>::is_active(&self) -> <S as syrp_simd::sample::Sample>::Mask
+pub fn syrp_audio_basics::control::Adsr<S>::level(&self) -> S
+pub fn syrp_audio_basics::control::Adsr<S>::new(f64, syrp_audio_basics::control::AdsrParams<S>) -> Self
+pub fn syrp_audio_basics::control::Adsr<S>::next_sample(&mut self) -> S
+pub fn syrp_audio_basics::control::Adsr<S>::note_off(&mut self, <S as syrp_simd::sample::Sample>::Mask)
+pub fn syrp_audio_basics::control::Adsr<S>::note_on(&mut self, <S as syrp_simd::sample::Sample>::Mask)
+pub fn syrp_audio_basics::control::Adsr<S>::params(&self) -> syrp_audio_basics::control::AdsrParams<S>
+pub fn syrp_audio_basics::control::Adsr<S>::reset(&mut self)
+pub fn syrp_audio_basics::control::Adsr<S>::sample_rate(&self) -> f64
+pub fn syrp_audio_basics::control::Adsr<S>::set_params(&mut self, syrp_audio_basics::control::AdsrParams<S>)
+pub fn syrp_audio_basics::control::Adsr<S>::set_sample_rate(&mut self, f64)
+impl<S: syrp_audio_basics::control::ControlSample> syrp_rt::RtSafe for syrp_audio_basics::control::Adsr<S>
+pub struct syrp_audio_basics::control::AdsrParams<S>
+impl<S: syrp_audio_basics::control::ControlSample> syrp_audio_basics::control::AdsrParams<S>
+pub fn syrp_audio_basics::control::AdsrParams<S>::attack(&self) -> S
+pub fn syrp_audio_basics::control::AdsrParams<S>::decay(&self) -> S
+pub fn syrp_audio_basics::control::AdsrParams<S>::new(S, S, S, S) -> Self
+pub fn syrp_audio_basics::control::AdsrParams<S>::release(&self) -> S
+pub fn syrp_audio_basics::control::AdsrParams<S>::sustain(&self) -> S
+pub struct syrp_audio_basics::control::Linear
+impl syrp_audio_basics::control::Mapping for syrp_audio_basics::control::Linear
+pub struct syrp_audio_basics::control::Multiplicative
+impl syrp_audio_basics::control::Mapping for syrp_audio_basics::control::Multiplicative
+pub struct syrp_audio_basics::control::SmoothedValue<S: syrp_audio_basics::control::ControlSample, M: syrp_audio_basics::control::Mapping>
+impl<S: syrp_audio_basics::control::ControlSample, M: syrp_audio_basics::control::Mapping> syrp_audio_basics::control::SmoothedValue<S, M>
+pub fn syrp_audio_basics::control::SmoothedValue<S, M>::apply_gain(&mut self, &mut [S])
+pub fn syrp_audio_basics::control::SmoothedValue<S, M>::control_rate(&self) -> u32
+pub fn syrp_audio_basics::control::SmoothedValue<S, M>::current(&self) -> S
+pub fn syrp_audio_basics::control::SmoothedValue<S, M>::is_smoothing(&self) -> <S as syrp_simd::sample::Sample>::Mask
+pub fn syrp_audio_basics::control::SmoothedValue<S, M>::new(S) -> Self
+pub fn syrp_audio_basics::control::SmoothedValue<S, M>::next_value(&mut self) -> S
+pub fn syrp_audio_basics::control::SmoothedValue<S, M>::ramp_steps(&self) -> u32
+pub fn syrp_audio_basics::control::SmoothedValue<S, M>::reset(&mut self, f64, f64)
+pub fn syrp_audio_basics::control::SmoothedValue<S, M>::reset_steps(&mut self, u32)
+pub fn syrp_audio_basics::control::SmoothedValue<S, M>::set_current_and_target(&mut self, S)
+pub fn syrp_audio_basics::control::SmoothedValue<S, M>::set_target(&mut self, S)
+pub fn syrp_audio_basics::control::SmoothedValue<S, M>::skip(&mut self, u32) -> S
+pub fn syrp_audio_basics::control::SmoothedValue<S, M>::target(&self) -> S
+pub fn syrp_audio_basics::control::SmoothedValue<S, M>::with_control_rate(self, u32) -> Self
+impl<S: syrp_audio_basics::control::ControlSample, M: syrp_audio_basics::control::Mapping> syrp_rt::RtSafe for syrp_audio_basics::control::SmoothedValue<S, M>
+pub trait syrp_audio_basics::control::ControlSample: syrp_simd::sample::Sample + syrp_audio_basics::control::lanes::Lanes
+impl syrp_audio_basics::control::ControlSample for f32
+impl syrp_audio_basics::control::ControlSample for f64
+impl syrp_audio_basics::control::ControlSample for syrp_simd::sample::F32x4
+impl syrp_audio_basics::control::ControlSample for syrp_simd::sample::F32x8
+impl syrp_audio_basics::control::ControlSample for syrp_simd::sample::F64x2
+impl syrp_audio_basics::control::ControlSample for syrp_simd::sample::F64x4
+pub trait syrp_audio_basics::control::Mapping: syrp_audio_basics::control::smoothed::mapping::Sealed + core::marker::Copy + core::fmt::Debug + core::default::Default + core::marker::Send + core::marker::Sync + 'static
+impl syrp_audio_basics::control::Mapping for syrp_audio_basics::control::Linear
+impl syrp_audio_basics::control::Mapping for syrp_audio_basics::control::Multiplicative
+pub mod syrp_audio_basics::convert
+#[non_exhaustive] pub enum syrp_audio_basics::convert::ConvertError
+#[non_exhaustive] pub syrp_audio_basics::convert::ConvertError::ByteLengthMismatch
+pub syrp_audio_basics::convert::ConvertError::ByteLengthMismatch::actual: usize
+pub syrp_audio_basics::convert::ConvertError::ByteLengthMismatch::expected: usize
+#[non_exhaustive] pub syrp_audio_basics::convert::ConvertError::PartialSample
+pub syrp_audio_basics::convert::ConvertError::PartialSample::bytes_per_sample: usize
+pub syrp_audio_basics::convert::ConvertError::PartialSample::len: usize
+#[non_exhaustive] pub syrp_audio_basics::convert::ConvertError::SampleCountMismatch
+pub syrp_audio_basics::convert::ConvertError::SampleCountMismatch::actual: usize
+pub syrp_audio_basics::convert::ConvertError::SampleCountMismatch::expected: usize
+#[non_exhaustive] pub syrp_audio_basics::convert::ConvertError::TooFewChannels
+pub syrp_audio_basics::convert::ConvertError::TooFewChannels::block: usize
+pub syrp_audio_basics::convert::ConvertError::TooFewChannels::data: usize
+impl core::error::Error for syrp_audio_basics::convert::ConvertError
+impl core::fmt::Display for syrp_audio_basics::convert::ConvertError
+pub fn syrp_audio_basics::convert::ConvertError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_audio_basics::convert::ConvertError
+pub fn syrp_audio_basics::convert::ConvertError::code(&self) -> syrp_error::ErrorCode
+#[non_exhaustive] pub enum syrp_audio_basics::convert::Endianness
+pub syrp_audio_basics::convert::Endianness::Big
+pub syrp_audio_basics::convert::Endianness::Little
+pub syrp_audio_basics::convert::Endianness::Native
+impl syrp_audio_basics::convert::Endianness
+pub const fn syrp_audio_basics::convert::Endianness::resolve(self) -> syrp_audio_basics::convert::Endianness
+#[non_exhaustive] pub enum syrp_audio_basics::convert::SampleFormat
+pub syrp_audio_basics::convert::SampleFormat::Float32
+pub syrp_audio_basics::convert::SampleFormat::Float64
+pub syrp_audio_basics::convert::SampleFormat::Int16
+pub syrp_audio_basics::convert::SampleFormat::Int24
+pub syrp_audio_basics::convert::SampleFormat::Int24In32
+pub syrp_audio_basics::convert::SampleFormat::Int32
+pub syrp_audio_basics::convert::SampleFormat::Int8
+pub syrp_audio_basics::convert::SampleFormat::UInt8
+impl syrp_audio_basics::convert::SampleFormat
+pub const syrp_audio_basics::convert::SampleFormat::ALL: &'static [syrp_audio_basics::convert::SampleFormat]
+pub const fn syrp_audio_basics::convert::SampleFormat::bytes_per_sample(self) -> usize
+pub const fn syrp_audio_basics::convert::SampleFormat::is_float(self) -> bool
+pub fn syrp_audio_basics::convert::convert_bytes(&[u8], syrp_audio_basics::convert::SampleFormat, syrp_audio_basics::convert::Endianness, &mut [u8], syrp_audio_basics::convert::SampleFormat, syrp_audio_basics::convert::Endianness) -> core::result::Result<usize, syrp_audio_basics::convert::ConvertError>
+pub fn syrp_audio_basics::convert::deinterleave<T: syrp_audio_api::block::AudioSample>(&[T], &mut syrp_audio_api::block::AudioBlockMut<'_, T>) -> core::result::Result<(), syrp_audio_basics::convert::ConvertError>
+pub fn syrp_audio_basics::convert::interleave<T: syrp_audio_api::block::AudioSample>(&syrp_audio_api::block::AudioBlock<'_, T>, &mut [T]) -> core::result::Result<(), syrp_audio_basics::convert::ConvertError>
+pub fn syrp_audio_basics::convert::read_into<T: syrp_audio_basics::buffer::BufferSample>(&[u8], syrp_audio_basics::convert::SampleFormat, syrp_audio_basics::convert::Endianness, bool, usize, &mut syrp_audio_api::block::AudioBlockMut<'_, T>) -> core::result::Result<(), syrp_audio_basics::convert::ConvertError>
+pub fn syrp_audio_basics::convert::read_into_at<T: syrp_audio_basics::buffer::BufferSample>(syrp_simd::level::Level, &[u8], syrp_audio_basics::convert::SampleFormat, syrp_audio_basics::convert::Endianness, bool, usize, &mut syrp_audio_api::block::AudioBlockMut<'_, T>) -> core::result::Result<(), syrp_audio_basics::convert::ConvertError>
+pub fn syrp_audio_basics::convert::write_from<T: syrp_audio_basics::buffer::BufferSample>(&syrp_audio_api::block::AudioBlock<'_, T>, &mut [u8], syrp_audio_basics::convert::SampleFormat, syrp_audio_basics::convert::Endianness, bool) -> core::result::Result<(), syrp_audio_basics::convert::ConvertError>
+pub fn syrp_audio_basics::convert::write_from_at<T: syrp_audio_basics::buffer::BufferSample>(syrp_simd::level::Level, &syrp_audio_api::block::AudioBlock<'_, T>, &mut [u8], syrp_audio_basics::convert::SampleFormat, syrp_audio_basics::convert::Endianness, bool) -> core::result::Result<(), syrp_audio_basics::convert::ConvertError>
+pub mod syrp_audio_basics::iir
+#[non_exhaustive] pub enum syrp_audio_basics::iir::IirError
+pub syrp_audio_basics::iir::IirError::InvalidFrequency
+pub syrp_audio_basics::iir::IirError::InvalidGain
+pub syrp_audio_basics::iir::IirError::InvalidQ
+pub syrp_audio_basics::iir::IirError::NotRepresentable
+impl core::error::Error for syrp_audio_basics::iir::IirError
+impl core::fmt::Display for syrp_audio_basics::iir::IirError
+pub fn syrp_audio_basics::iir::IirError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_audio_basics::iir::IirError
+pub fn syrp_audio_basics::iir::IirError::code(&self) -> syrp_error::ErrorCode
+pub struct syrp_audio_basics::iir::IirCoefficients
+impl syrp_audio_basics::iir::IirCoefficients
+pub fn syrp_audio_basics::iir::IirCoefficients::from_raw([f64; 3], [f64; 3]) -> core::result::Result<Self, syrp_audio_basics::iir::IirError>
+pub fn syrp_audio_basics::iir::IirCoefficients::make_all_pass(f64, f64) -> core::result::Result<Self, syrp_audio_basics::iir::IirError>
+pub fn syrp_audio_basics::iir::IirCoefficients::make_all_pass_q(f64, f64, f64) -> core::result::Result<Self, syrp_audio_basics::iir::IirError>
+pub fn syrp_audio_basics::iir::IirCoefficients::make_band_pass(f64, f64) -> core::result::Result<Self, syrp_audio_basics::iir::IirError>
+pub fn syrp_audio_basics::iir::IirCoefficients::make_band_pass_q(f64, f64, f64) -> core::result::Result<Self, syrp_audio_basics::iir::IirError>
+pub fn syrp_audio_basics::iir::IirCoefficients::make_high_pass(f64, f64) -> core::result::Result<Self, syrp_audio_basics::iir::IirError>
+pub fn syrp_audio_basics::iir::IirCoefficients::make_high_pass_q(f64, f64, f64) -> core::result::Result<Self, syrp_audio_basics::iir::IirError>
+pub fn syrp_audio_basics::iir::IirCoefficients::make_high_shelf(f64, f64, f64, f64) -> core::result::Result<Self, syrp_audio_basics::iir::IirError>
+pub fn syrp_audio_basics::iir::IirCoefficients::make_low_pass(f64, f64) -> core::result::Result<Self, syrp_audio_basics::iir::IirError>
+pub fn syrp_audio_basics::iir::IirCoefficients::make_low_pass_q(f64, f64, f64) -> core::result::Result<Self, syrp_audio_basics::iir::IirError>
+pub fn syrp_audio_basics::iir::IirCoefficients::make_low_shelf(f64, f64, f64, f64) -> core::result::Result<Self, syrp_audio_basics::iir::IirError>
+pub fn syrp_audio_basics::iir::IirCoefficients::make_notch_filter(f64, f64) -> core::result::Result<Self, syrp_audio_basics::iir::IirError>
+pub fn syrp_audio_basics::iir::IirCoefficients::make_notch_filter_q(f64, f64, f64) -> core::result::Result<Self, syrp_audio_basics::iir::IirError>
+pub fn syrp_audio_basics::iir::IirCoefficients::make_peak_filter(f64, f64, f64, f64) -> core::result::Result<Self, syrp_audio_basics::iir::IirError>
+pub fn syrp_audio_basics::iir::IirCoefficients::to_array(&self) -> [f64; 5]
+impl syrp_rt::RtSafe for syrp_audio_basics::iir::IirCoefficients
+pub struct syrp_audio_basics::iir::IirFilter<S: syrp_audio_basics::control::ControlSample>
+impl<S: syrp_audio_basics::control::ControlSample> syrp_audio_basics::iir::IirFilter<S>
+pub fn syrp_audio_basics::iir::IirFilter<S>::coefficients(&self) -> core::option::Option<syrp_audio_basics::iir::IirCoefficients>
+pub fn syrp_audio_basics::iir::IirFilter<S>::make_inactive(&mut self)
+pub fn syrp_audio_basics::iir::IirFilter<S>::new() -> Self
+pub fn syrp_audio_basics::iir::IirFilter<S>::process_samples(&mut self, &mut [S])
+pub fn syrp_audio_basics::iir::IirFilter<S>::process_single_sample_raw(&mut self, S) -> S
+pub fn syrp_audio_basics::iir::IirFilter<S>::reset(&mut self)
+pub fn syrp_audio_basics::iir::IirFilter<S>::set_coefficients(&mut self, syrp_audio_basics::iir::IirCoefficients)
+impl<S: syrp_audio_basics::control::ControlSample> core::default::Default for syrp_audio_basics::iir::IirFilter<S>
+pub fn syrp_audio_basics::iir::IirFilter<S>::default() -> Self
+impl<S: syrp_audio_basics::control::ControlSample> syrp_rt::RtSafe for syrp_audio_basics::iir::IirFilter<S>
+pub const syrp_audio_basics::iir::DEFAULT_Q: f64
+pub mod syrp_audio_basics::interpolators
+pub struct syrp_audio_basics::interpolators::CatmullRom
+impl syrp_audio_basics::interpolators::Kernel for syrp_audio_basics::interpolators::CatmullRom
+pub struct syrp_audio_basics::interpolators::Interpolator<K: syrp_audio_basics::interpolators::Kernel, S: syrp_audio_basics::control::ControlSample>
+impl<K: syrp_audio_basics::interpolators::Kernel, S: syrp_audio_basics::control::ControlSample> syrp_audio_basics::interpolators::Interpolator<K, S>
+pub fn syrp_audio_basics::interpolators::Interpolator<K, S>::base_latency(&self) -> usize
+pub fn syrp_audio_basics::interpolators::Interpolator<K, S>::new() -> Self
+pub fn syrp_audio_basics::interpolators::Interpolator<K, S>::process(&mut self, f64, &[S], &mut [S]) -> usize
+pub fn syrp_audio_basics::interpolators::Interpolator<K, S>::process_adding(&mut self, f64, &[S], &mut [S], S) -> usize
+pub fn syrp_audio_basics::interpolators::Interpolator<K, S>::process_adding_wrapping(&mut self, f64, &[S], &mut [S], S) -> usize
+pub fn syrp_audio_basics::interpolators::Interpolator<K, S>::process_wrapping(&mut self, f64, &[S], &mut [S]) -> usize
+pub fn syrp_audio_basics::interpolators::Interpolator<K, S>::reset(&mut self)
+impl<K: syrp_audio_basics::interpolators::Kernel, S: syrp_audio_basics::control::ControlSample> core::default::Default for syrp_audio_basics::interpolators::Interpolator<K, S>
+pub fn syrp_audio_basics::interpolators::Interpolator<K, S>::default() -> Self
+impl<K: syrp_audio_basics::interpolators::Kernel, S: syrp_audio_basics::control::ControlSample> syrp_rt::RtSafe for syrp_audio_basics::interpolators::Interpolator<K, S>
+pub struct syrp_audio_basics::interpolators::Lagrange
+impl syrp_audio_basics::interpolators::Kernel for syrp_audio_basics::interpolators::Lagrange
+pub struct syrp_audio_basics::interpolators::Linear
+impl syrp_audio_basics::interpolators::Kernel for syrp_audio_basics::interpolators::Linear
+pub struct syrp_audio_basics::interpolators::WindowedSinc
+impl syrp_audio_basics::interpolators::Kernel for syrp_audio_basics::interpolators::WindowedSinc
+pub struct syrp_audio_basics::interpolators::ZeroOrderHold
+impl syrp_audio_basics::interpolators::Kernel for syrp_audio_basics::interpolators::ZeroOrderHold
+pub trait syrp_audio_basics::interpolators::Kernel: syrp_audio_basics::interpolators::private::Evaluate
+impl syrp_audio_basics::interpolators::Kernel for syrp_audio_basics::interpolators::CatmullRom
+impl syrp_audio_basics::interpolators::Kernel for syrp_audio_basics::interpolators::Lagrange
+impl syrp_audio_basics::interpolators::Kernel for syrp_audio_basics::interpolators::Linear
+impl syrp_audio_basics::interpolators::Kernel for syrp_audio_basics::interpolators::WindowedSinc
+impl syrp_audio_basics::interpolators::Kernel for syrp_audio_basics::interpolators::ZeroOrderHold
+pub mod syrp_audio_basics::reverb
+#[non_exhaustive] pub enum syrp_audio_basics::reverb::ReverbError
+pub syrp_audio_basics::reverb::ReverbError::InvalidSampleRate
+pub syrp_audio_basics::reverb::ReverbError::TooLarge
+impl core::error::Error for syrp_audio_basics::reverb::ReverbError
+impl core::fmt::Display for syrp_audio_basics::reverb::ReverbError
+pub fn syrp_audio_basics::reverb::ReverbError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_audio_basics::reverb::ReverbError
+pub fn syrp_audio_basics::reverb::ReverbError::code(&self) -> syrp_error::ErrorCode
+pub struct syrp_audio_basics::reverb::Parameters
+impl syrp_audio_basics::reverb::Parameters
+pub fn syrp_audio_basics::reverb::Parameters::damping(&self) -> f32
+pub fn syrp_audio_basics::reverb::Parameters::dry_level(&self) -> f32
+pub fn syrp_audio_basics::reverb::Parameters::freeze_mode(&self) -> f32
+pub fn syrp_audio_basics::reverb::Parameters::is_frozen(&self) -> bool
+pub fn syrp_audio_basics::reverb::Parameters::room_size(&self) -> f32
+pub fn syrp_audio_basics::reverb::Parameters::wet_level(&self) -> f32
+pub fn syrp_audio_basics::reverb::Parameters::width(&self) -> f32
+pub fn syrp_audio_basics::reverb::Parameters::with_damping(self, f32) -> Self
+pub fn syrp_audio_basics::reverb::Parameters::with_dry_level(self, f32) -> Self
+pub fn syrp_audio_basics::reverb::Parameters::with_freeze_mode(self, f32) -> Self
+pub fn syrp_audio_basics::reverb::Parameters::with_room_size(self, f32) -> Self
+pub fn syrp_audio_basics::reverb::Parameters::with_wet_level(self, f32) -> Self
+pub fn syrp_audio_basics::reverb::Parameters::with_width(self, f32) -> Self
+impl core::default::Default for syrp_audio_basics::reverb::Parameters
+pub fn syrp_audio_basics::reverb::Parameters::default() -> Self
+impl syrp_rt::RtSafe for syrp_audio_basics::reverb::Parameters
+pub struct syrp_audio_basics::reverb::Reverb
+impl syrp_audio_basics::reverb::Reverb
+pub fn syrp_audio_basics::reverb::Reverb::new(f64) -> core::result::Result<Self, syrp_audio_basics::reverb::ReverbError>
+pub fn syrp_audio_basics::reverb::Reverb::parameters(&self) -> syrp_audio_basics::reverb::Parameters
+pub fn syrp_audio_basics::reverb::Reverb::process_mono(&mut self, &mut [f32])
+pub fn syrp_audio_basics::reverb::Reverb::process_stereo(&mut self, &mut [f32], &mut [f32])
+pub fn syrp_audio_basics::reverb::Reverb::reset(&mut self)
+pub fn syrp_audio_basics::reverb::Reverb::sample_rate(&self) -> f64
+pub fn syrp_audio_basics::reverb::Reverb::set_parameters(&mut self, syrp_audio_basics::reverb::Parameters)
+pub fn syrp_audio_basics::reverb::Reverb::set_sample_rate(&mut self, f64) -> core::result::Result<(), syrp_audio_basics::reverb::ReverbError>
+impl core::fmt::Debug for syrp_audio_basics::reverb::Reverb
+pub fn syrp_audio_basics::reverb::Reverb::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_rt::RtSafe for syrp_audio_basics::reverb::Reverb
+pub mod syrp_audio_basics::sources
+#[non_exhaustive] pub enum syrp_audio_basics::sources::SourceError
+#[non_exhaustive] pub syrp_audio_basics::sources::SourceError::InvalidRatio
+pub syrp_audio_basics::sources::SourceError::InvalidRatio::ratio: f64
+#[non_exhaustive] pub syrp_audio_basics::sources::SourceError::TooManyChannels
+pub syrp_audio_basics::sources::SourceError::TooManyChannels::channels: usize
+impl core::error::Error for syrp_audio_basics::sources::SourceError
+impl core::fmt::Display for syrp_audio_basics::sources::SourceError
+pub fn syrp_audio_basics::sources::SourceError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_audio_basics::sources::SourceError
+pub fn syrp_audio_basics::sources::SourceError::code(&self) -> syrp_error::ErrorCode
+pub struct syrp_audio_basics::sources::AudioSourceChannelInfo<'a>
+impl<'a> syrp_audio_basics::sources::AudioSourceChannelInfo<'a>
+pub fn syrp_audio_basics::sources::AudioSourceChannelInfo<'a>::active_region(&mut self) -> syrp_audio_api::block::AudioBlockMut<'_, f32>
+pub fn syrp_audio_basics::sources::AudioSourceChannelInfo<'a>::channel(&self, usize) -> &[f32]
+pub fn syrp_audio_basics::sources::AudioSourceChannelInfo<'a>::channel_mut(&mut self, usize) -> &mut [f32]
+pub fn syrp_audio_basics::sources::AudioSourceChannelInfo<'a>::channels(&self) -> usize
+pub fn syrp_audio_basics::sources::AudioSourceChannelInfo<'a>::clear_active_region(&mut self)
+pub fn syrp_audio_basics::sources::AudioSourceChannelInfo<'a>::frames(&self) -> usize
+pub fn syrp_audio_basics::sources::AudioSourceChannelInfo<'a>::new(syrp_audio_api::block::AudioBlockMut<'a, f32>, usize, usize) -> Self
+pub fn syrp_audio_basics::sources::AudioSourceChannelInfo<'a>::slice(&mut self, core::ops::range::Range<usize>) -> syrp_audio_basics::sources::AudioSourceChannelInfo<'_>
+pub fn syrp_audio_basics::sources::AudioSourceChannelInfo<'a>::start_frame(&self) -> usize
+pub fn syrp_audio_basics::sources::AudioSourceChannelInfo<'a>::whole(syrp_audio_api::block::AudioBlockMut<'a, f32>) -> Self
+pub struct syrp_audio_basics::sources::ChannelRemappingAudioSource<S>
+impl<S: syrp_audio_basics::sources::AudioSource> syrp_audio_basics::sources::ChannelRemappingAudioSource<S>
+pub fn syrp_audio_basics::sources::ChannelRemappingAudioSource<S>::clear_all_mappings(&mut self)
+pub fn syrp_audio_basics::sources::ChannelRemappingAudioSource<S>::input_mut(&mut self) -> &mut S
+pub fn syrp_audio_basics::sources::ChannelRemappingAudioSource<S>::new(S) -> Self
+pub fn syrp_audio_basics::sources::ChannelRemappingAudioSource<S>::number_of_channels_to_produce(&self) -> usize
+pub fn syrp_audio_basics::sources::ChannelRemappingAudioSource<S>::remapped_input_channel(&self, usize) -> core::option::Option<usize>
+pub fn syrp_audio_basics::sources::ChannelRemappingAudioSource<S>::remapped_output_channel(&self, usize) -> core::option::Option<usize>
+pub fn syrp_audio_basics::sources::ChannelRemappingAudioSource<S>::set_input_channel_mapping(&mut self, usize, usize)
+pub fn syrp_audio_basics::sources::ChannelRemappingAudioSource<S>::set_number_of_channels_to_produce(&mut self, usize) -> core::result::Result<(), syrp_audio_basics::sources::SourceError>
+pub fn syrp_audio_basics::sources::ChannelRemappingAudioSource<S>::set_output_channel_mapping(&mut self, usize, usize)
+impl<S: syrp_audio_basics::sources::AudioSource> syrp_audio_basics::sources::AudioSource for syrp_audio_basics::sources::ChannelRemappingAudioSource<S>
+pub fn syrp_audio_basics::sources::ChannelRemappingAudioSource<S>::get_next_audio_block(&mut self, &mut syrp_audio_basics::sources::AudioSourceChannelInfo<'_>)
+pub fn syrp_audio_basics::sources::ChannelRemappingAudioSource<S>::prepare_to_play(&mut self, usize, f64)
+pub fn syrp_audio_basics::sources::ChannelRemappingAudioSource<S>::release_resources(&mut self)
+pub struct syrp_audio_basics::sources::IirFilterAudioSource<S>
+impl<S: syrp_audio_basics::sources::AudioSource> syrp_audio_basics::sources::IirFilterAudioSource<S>
+pub fn syrp_audio_basics::sources::IirFilterAudioSource<S>::input_mut(&mut self) -> &mut S
+pub fn syrp_audio_basics::sources::IirFilterAudioSource<S>::make_inactive(&mut self)
+pub fn syrp_audio_basics::sources::IirFilterAudioSource<S>::new(S) -> Self
+pub fn syrp_audio_basics::sources::IirFilterAudioSource<S>::set_coefficients(&mut self, syrp_audio_basics::iir::IirCoefficients)
+impl<S: syrp_audio_basics::sources::AudioSource> syrp_audio_basics::sources::AudioSource for syrp_audio_basics::sources::IirFilterAudioSource<S>
+pub fn syrp_audio_basics::sources::IirFilterAudioSource<S>::get_next_audio_block(&mut self, &mut syrp_audio_basics::sources::AudioSourceChannelInfo<'_>)
+pub fn syrp_audio_basics::sources::IirFilterAudioSource<S>::prepare_to_play(&mut self, usize, f64)
+pub fn syrp_audio_basics::sources::IirFilterAudioSource<S>::release_resources(&mut self)
+pub struct syrp_audio_basics::sources::MemoryAudioSource
+impl syrp_audio_basics::sources::MemoryAudioSource
+pub fn syrp_audio_basics::sources::MemoryAudioSource::new(syrp_audio_basics::buffer::AudioBuffer<f32>, bool) -> Self
+impl syrp_audio_basics::sources::AudioSource for syrp_audio_basics::sources::MemoryAudioSource
+pub fn syrp_audio_basics::sources::MemoryAudioSource::get_next_audio_block(&mut self, &mut syrp_audio_basics::sources::AudioSourceChannelInfo<'_>)
+pub fn syrp_audio_basics::sources::MemoryAudioSource::prepare_to_play(&mut self, usize, f64)
+pub fn syrp_audio_basics::sources::MemoryAudioSource::release_resources(&mut self)
+impl syrp_audio_basics::sources::PositionableAudioSource for syrp_audio_basics::sources::MemoryAudioSource
+pub fn syrp_audio_basics::sources::MemoryAudioSource::is_looping(&self) -> bool
+pub fn syrp_audio_basics::sources::MemoryAudioSource::next_read_position(&self) -> i64
+pub fn syrp_audio_basics::sources::MemoryAudioSource::set_looping(&mut self, bool)
+pub fn syrp_audio_basics::sources::MemoryAudioSource::set_next_read_position(&mut self, i64)
+pub fn syrp_audio_basics::sources::MemoryAudioSource::total_length(&self) -> i64
+pub struct syrp_audio_basics::sources::MixerAudioSource
+impl syrp_audio_basics::sources::MixerAudioSource
+pub fn syrp_audio_basics::sources::MixerAudioSource::new() -> (syrp_audio_basics::sources::MixerInputs, syrp_audio_basics::sources::MixerAudioSource)
+impl core::fmt::Debug for syrp_audio_basics::sources::MixerAudioSource
+pub fn syrp_audio_basics::sources::MixerAudioSource::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_audio_basics::sources::AudioSource for syrp_audio_basics::sources::MixerAudioSource
+pub fn syrp_audio_basics::sources::MixerAudioSource::get_next_audio_block(&mut self, &mut syrp_audio_basics::sources::AudioSourceChannelInfo<'_>)
+pub fn syrp_audio_basics::sources::MixerAudioSource::prepare_to_play(&mut self, usize, f64)
+pub fn syrp_audio_basics::sources::MixerAudioSource::release_resources(&mut self)
+pub struct syrp_audio_basics::sources::MixerInputId(_)
+pub struct syrp_audio_basics::sources::MixerInputs
+impl syrp_audio_basics::sources::MixerInputs
+pub fn syrp_audio_basics::sources::MixerInputs::add_input_source(&self, alloc::boxed::Box<dyn syrp_audio_basics::sources::AudioSource>) -> syrp_audio_basics::sources::MixerInputId
+pub fn syrp_audio_basics::sources::MixerInputs::collect(&self)
+pub fn syrp_audio_basics::sources::MixerInputs::is_empty(&self) -> bool
+pub fn syrp_audio_basics::sources::MixerInputs::len(&self) -> usize
+pub fn syrp_audio_basics::sources::MixerInputs::remove_all_inputs(&self)
+pub fn syrp_audio_basics::sources::MixerInputs::remove_input_source(&self, syrp_audio_basics::sources::MixerInputId) -> bool
+impl core::fmt::Debug for syrp_audio_basics::sources::MixerInputs
+pub fn syrp_audio_basics::sources::MixerInputs::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct syrp_audio_basics::sources::ResamplingAudioSource<S>
+impl<S: syrp_audio_basics::sources::AudioSource> syrp_audio_basics::sources::ResamplingAudioSource<S>
+pub fn syrp_audio_basics::sources::ResamplingAudioSource<S>::flush_buffers(&mut self)
+pub fn syrp_audio_basics::sources::ResamplingAudioSource<S>::input_mut(&mut self) -> &mut S
+pub fn syrp_audio_basics::sources::ResamplingAudioSource<S>::new(S, usize) -> core::result::Result<Self, syrp_audio_basics::sources::SourceError>
+pub fn syrp_audio_basics::sources::ResamplingAudioSource<S>::resampling_ratio(&self) -> f64
+pub fn syrp_audio_basics::sources::ResamplingAudioSource<S>::set_resampling_ratio(&mut self, f64) -> core::result::Result<(), syrp_audio_basics::sources::SourceError>
+impl<S: syrp_audio_basics::sources::AudioSource> syrp_audio_basics::sources::AudioSource for syrp_audio_basics::sources::ResamplingAudioSource<S>
+pub fn syrp_audio_basics::sources::ResamplingAudioSource<S>::get_next_audio_block(&mut self, &mut syrp_audio_basics::sources::AudioSourceChannelInfo<'_>)
+pub fn syrp_audio_basics::sources::ResamplingAudioSource<S>::prepare_to_play(&mut self, usize, f64)
+pub fn syrp_audio_basics::sources::ResamplingAudioSource<S>::release_resources(&mut self)
+pub struct syrp_audio_basics::sources::ReverbAudioSource<S>
+impl<S: syrp_audio_basics::sources::AudioSource> syrp_audio_basics::sources::ReverbAudioSource<S>
+pub fn syrp_audio_basics::sources::ReverbAudioSource<S>::input_mut(&mut self) -> &mut S
+pub fn syrp_audio_basics::sources::ReverbAudioSource<S>::is_bypassed(&self) -> bool
+pub fn syrp_audio_basics::sources::ReverbAudioSource<S>::new(S) -> Self
+pub fn syrp_audio_basics::sources::ReverbAudioSource<S>::parameters(&self) -> syrp_audio_basics::reverb::Parameters
+pub fn syrp_audio_basics::sources::ReverbAudioSource<S>::prepare_error(&self) -> core::option::Option<syrp_audio_basics::reverb::ReverbError>
+pub fn syrp_audio_basics::sources::ReverbAudioSource<S>::set_bypassed(&mut self, bool)
+pub fn syrp_audio_basics::sources::ReverbAudioSource<S>::set_parameters(&mut self, syrp_audio_basics::reverb::Parameters)
+impl<S: syrp_audio_basics::sources::AudioSource> syrp_audio_basics::sources::AudioSource for syrp_audio_basics::sources::ReverbAudioSource<S>
+pub fn syrp_audio_basics::sources::ReverbAudioSource<S>::get_next_audio_block(&mut self, &mut syrp_audio_basics::sources::AudioSourceChannelInfo<'_>)
+pub fn syrp_audio_basics::sources::ReverbAudioSource<S>::prepare_to_play(&mut self, usize, f64)
+pub fn syrp_audio_basics::sources::ReverbAudioSource<S>::release_resources(&mut self)
+pub struct syrp_audio_basics::sources::ToneGeneratorAudioSource
+impl syrp_audio_basics::sources::ToneGeneratorAudioSource
+pub fn syrp_audio_basics::sources::ToneGeneratorAudioSource::new() -> Self
+pub fn syrp_audio_basics::sources::ToneGeneratorAudioSource::set_amplitude(&mut self, f32)
+pub fn syrp_audio_basics::sources::ToneGeneratorAudioSource::set_frequency(&mut self, f64)
+impl core::default::Default for syrp_audio_basics::sources::ToneGeneratorAudioSource
+pub fn syrp_audio_basics::sources::ToneGeneratorAudioSource::default() -> Self
+impl syrp_audio_basics::sources::AudioSource for syrp_audio_basics::sources::ToneGeneratorAudioSource
+pub fn syrp_audio_basics::sources::ToneGeneratorAudioSource::get_next_audio_block(&mut self, &mut syrp_audio_basics::sources::AudioSourceChannelInfo<'_>)
+pub fn syrp_audio_basics::sources::ToneGeneratorAudioSource::prepare_to_play(&mut self, usize, f64)
+pub fn syrp_audio_basics::sources::ToneGeneratorAudioSource::release_resources(&mut self)
+pub const syrp_audio_basics::sources::DEFAULT_AMPLITUDE: f32
+pub const syrp_audio_basics::sources::DEFAULT_FREQUENCY: f64
+pub const syrp_audio_basics::sources::MAX_CHANNELS: usize
+pub const syrp_audio_basics::sources::MAX_RESAMPLING_RATIO: f64
+pub const syrp_audio_basics::sources::RESAMPLING_LOOK_AHEAD: usize
+pub trait syrp_audio_basics::sources::AudioSource: core::marker::Send
+pub fn syrp_audio_basics::sources::AudioSource::get_next_audio_block(&mut self, &mut syrp_audio_basics::sources::AudioSourceChannelInfo<'_>)
+pub fn syrp_audio_basics::sources::AudioSource::prepare_to_play(&mut self, usize, f64)
+pub fn syrp_audio_basics::sources::AudioSource::release_resources(&mut self)
+impl syrp_audio_basics::sources::AudioSource for syrp_audio_basics::sources::MemoryAudioSource
+pub fn syrp_audio_basics::sources::MemoryAudioSource::get_next_audio_block(&mut self, &mut syrp_audio_basics::sources::AudioSourceChannelInfo<'_>)
+pub fn syrp_audio_basics::sources::MemoryAudioSource::prepare_to_play(&mut self, usize, f64)
+pub fn syrp_audio_basics::sources::MemoryAudioSource::release_resources(&mut self)
+impl syrp_audio_basics::sources::AudioSource for syrp_audio_basics::sources::MixerAudioSource
+pub fn syrp_audio_basics::sources::MixerAudioSource::get_next_audio_block(&mut self, &mut syrp_audio_basics::sources::AudioSourceChannelInfo<'_>)
+pub fn syrp_audio_basics::sources::MixerAudioSource::prepare_to_play(&mut self, usize, f64)
+pub fn syrp_audio_basics::sources::MixerAudioSource::release_resources(&mut self)
+impl syrp_audio_basics::sources::AudioSource for syrp_audio_basics::sources::ToneGeneratorAudioSource
+pub fn syrp_audio_basics::sources::ToneGeneratorAudioSource::get_next_audio_block(&mut self, &mut syrp_audio_basics::sources::AudioSourceChannelInfo<'_>)
+pub fn syrp_audio_basics::sources::ToneGeneratorAudioSource::prepare_to_play(&mut self, usize, f64)
+pub fn syrp_audio_basics::sources::ToneGeneratorAudioSource::release_resources(&mut self)
+impl<S: syrp_audio_basics::sources::AudioSource + ?core::marker::Sized> syrp_audio_basics::sources::AudioSource for alloc::boxed::Box<S>
+pub fn alloc::boxed::Box<S>::get_next_audio_block(&mut self, &mut syrp_audio_basics::sources::AudioSourceChannelInfo<'_>)
+pub fn alloc::boxed::Box<S>::prepare_to_play(&mut self, usize, f64)
+pub fn alloc::boxed::Box<S>::release_resources(&mut self)
+impl<S: syrp_audio_basics::sources::AudioSource> syrp_audio_basics::sources::AudioSource for syrp_audio_basics::sources::ChannelRemappingAudioSource<S>
+pub fn syrp_audio_basics::sources::ChannelRemappingAudioSource<S>::get_next_audio_block(&mut self, &mut syrp_audio_basics::sources::AudioSourceChannelInfo<'_>)
+pub fn syrp_audio_basics::sources::ChannelRemappingAudioSource<S>::prepare_to_play(&mut self, usize, f64)
+pub fn syrp_audio_basics::sources::ChannelRemappingAudioSource<S>::release_resources(&mut self)
+impl<S: syrp_audio_basics::sources::AudioSource> syrp_audio_basics::sources::AudioSource for syrp_audio_basics::sources::IirFilterAudioSource<S>
+pub fn syrp_audio_basics::sources::IirFilterAudioSource<S>::get_next_audio_block(&mut self, &mut syrp_audio_basics::sources::AudioSourceChannelInfo<'_>)
+pub fn syrp_audio_basics::sources::IirFilterAudioSource<S>::prepare_to_play(&mut self, usize, f64)
+pub fn syrp_audio_basics::sources::IirFilterAudioSource<S>::release_resources(&mut self)
+impl<S: syrp_audio_basics::sources::AudioSource> syrp_audio_basics::sources::AudioSource for syrp_audio_basics::sources::ResamplingAudioSource<S>
+pub fn syrp_audio_basics::sources::ResamplingAudioSource<S>::get_next_audio_block(&mut self, &mut syrp_audio_basics::sources::AudioSourceChannelInfo<'_>)
+pub fn syrp_audio_basics::sources::ResamplingAudioSource<S>::prepare_to_play(&mut self, usize, f64)
+pub fn syrp_audio_basics::sources::ResamplingAudioSource<S>::release_resources(&mut self)
+impl<S: syrp_audio_basics::sources::AudioSource> syrp_audio_basics::sources::AudioSource for syrp_audio_basics::sources::ReverbAudioSource<S>
+pub fn syrp_audio_basics::sources::ReverbAudioSource<S>::get_next_audio_block(&mut self, &mut syrp_audio_basics::sources::AudioSourceChannelInfo<'_>)
+pub fn syrp_audio_basics::sources::ReverbAudioSource<S>::prepare_to_play(&mut self, usize, f64)
+pub fn syrp_audio_basics::sources::ReverbAudioSource<S>::release_resources(&mut self)
+pub trait syrp_audio_basics::sources::PositionableAudioSource: syrp_audio_basics::sources::AudioSource
+pub fn syrp_audio_basics::sources::PositionableAudioSource::is_looping(&self) -> bool
+pub fn syrp_audio_basics::sources::PositionableAudioSource::next_read_position(&self) -> i64
+pub fn syrp_audio_basics::sources::PositionableAudioSource::set_looping(&mut self, bool)
+pub fn syrp_audio_basics::sources::PositionableAudioSource::set_next_read_position(&mut self, i64)
+pub fn syrp_audio_basics::sources::PositionableAudioSource::total_length(&self) -> i64
+impl syrp_audio_basics::sources::PositionableAudioSource for syrp_audio_basics::sources::MemoryAudioSource
+pub fn syrp_audio_basics::sources::MemoryAudioSource::is_looping(&self) -> bool
+pub fn syrp_audio_basics::sources::MemoryAudioSource::next_read_position(&self) -> i64
+pub fn syrp_audio_basics::sources::MemoryAudioSource::set_looping(&mut self, bool)
+pub fn syrp_audio_basics::sources::MemoryAudioSource::set_next_read_position(&mut self, i64)
+pub fn syrp_audio_basics::sources::MemoryAudioSource::total_length(&self) -> i64
+impl<S: syrp_audio_basics::sources::PositionableAudioSource + ?core::marker::Sized> syrp_audio_basics::sources::PositionableAudioSource for alloc::boxed::Box<S>
+pub fn alloc::boxed::Box<S>::is_looping(&self) -> bool
+pub fn alloc::boxed::Box<S>::next_read_position(&self) -> i64
+pub fn alloc::boxed::Box<S>::set_looping(&mut self, bool)
+pub fn alloc::boxed::Box<S>::set_next_read_position(&mut self, i64)
+pub fn alloc::boxed::Box<S>::total_length(&self) -> i64
+pub mod syrp_audio_basics::vector_ops
+pub fn syrp_audio_basics::vector_ops::abs<E: syrp_audio_basics::buffer::BufferSample>(syrp_simd::level::Level, &mut [E])
+pub fn syrp_audio_basics::vector_ops::add<E: syrp_audio_basics::buffer::BufferSample>(syrp_simd::level::Level, &mut [E], &[E])
+pub fn syrp_audio_basics::vector_ops::add_scalar<E: syrp_audio_basics::buffer::BufferSample>(syrp_simd::level::Level, &mut [E], E)
+pub fn syrp_audio_basics::vector_ops::add_with_multiply<E: syrp_audio_basics::buffer::BufferSample>(syrp_simd::level::Level, &mut [E], &[E], E)
+pub fn syrp_audio_basics::vector_ops::clear<E: syrp_audio_basics::buffer::BufferSample>(&mut [E])
+pub fn syrp_audio_basics::vector_ops::clip<E: syrp_audio_basics::buffer::BufferSample>(syrp_simd::level::Level, &mut [E], E, E)
+pub fn syrp_audio_basics::vector_ops::convert_fixed_to_float(syrp_simd::level::Level, &mut [f32], &[i32], f32)
+pub fn syrp_audio_basics::vector_ops::copy<E: syrp_audio_basics::buffer::BufferSample>(&mut [E], &[E])
+pub fn syrp_audio_basics::vector_ops::copy_with_multiply<E: syrp_audio_basics::buffer::BufferSample>(syrp_simd::level::Level, &mut [E], &[E], E)
+pub fn syrp_audio_basics::vector_ops::fill<E: syrp_audio_basics::buffer::BufferSample>(&mut [E], E)
+pub fn syrp_audio_basics::vector_ops::find_maximum<E: syrp_audio_basics::buffer::BufferSample>(syrp_simd::level::Level, &[E]) -> core::option::Option<E>
+pub fn syrp_audio_basics::vector_ops::find_min_max<E: syrp_audio_basics::buffer::BufferSample>(syrp_simd::level::Level, &[E]) -> core::option::Option<(E, E)>
+pub fn syrp_audio_basics::vector_ops::find_minimum<E: syrp_audio_basics::buffer::BufferSample>(syrp_simd::level::Level, &[E]) -> core::option::Option<E>
+pub fn syrp_audio_basics::vector_ops::max<E: syrp_audio_basics::buffer::BufferSample>(syrp_simd::level::Level, &mut [E], &[E])
+pub fn syrp_audio_basics::vector_ops::max_scalar<E: syrp_audio_basics::buffer::BufferSample>(syrp_simd::level::Level, &mut [E], E)
+pub fn syrp_audio_basics::vector_ops::min<E: syrp_audio_basics::buffer::BufferSample>(syrp_simd::level::Level, &mut [E], &[E])
+pub fn syrp_audio_basics::vector_ops::min_scalar<E: syrp_audio_basics::buffer::BufferSample>(syrp_simd::level::Level, &mut [E], E)
+pub fn syrp_audio_basics::vector_ops::multiply<E: syrp_audio_basics::buffer::BufferSample>(syrp_simd::level::Level, &mut [E], &[E])
+pub fn syrp_audio_basics::vector_ops::multiply_scalar<E: syrp_audio_basics::buffer::BufferSample>(syrp_simd::level::Level, &mut [E], E)
+pub fn syrp_audio_basics::vector_ops::negate<E: syrp_audio_basics::buffer::BufferSample>(syrp_simd::level::Level, &mut [E])
+pub fn syrp_audio_basics::vector_ops::subtract<E: syrp_audio_basics::buffer::BufferSample>(syrp_simd::level::Level, &mut [E], &[E])
+pub mod syrp_audio_basics::voice
+#[non_exhaustive] pub enum syrp_audio_basics::voice::VoiceEventKind
+pub syrp_audio_basics::voice::VoiceEventKind::AllNotesOff
+pub syrp_audio_basics::voice::VoiceEventKind::AllNotesOff::channel: core::option::Option<u8>
+pub syrp_audio_basics::voice::VoiceEventKind::AllSoundOff
+pub syrp_audio_basics::voice::VoiceEventKind::Controller
+pub syrp_audio_basics::voice::VoiceEventKind::Controller::channel: u8
+pub syrp_audio_basics::voice::VoiceEventKind::Controller::number: u8
+pub syrp_audio_basics::voice::VoiceEventKind::Controller::value: u8
+pub syrp_audio_basics::voice::VoiceEventKind::NoteOff
+pub syrp_audio_basics::voice::VoiceEventKind::NoteOff::channel: u8
+pub syrp_audio_basics::voice::VoiceEventKind::NoteOff::note: u8
+pub syrp_audio_basics::voice::VoiceEventKind::NoteOff::velocity: f32
+pub syrp_audio_basics::voice::VoiceEventKind::NoteOn
+pub syrp_audio_basics::voice::VoiceEventKind::NoteOn::channel: u8
+pub syrp_audio_basics::voice::VoiceEventKind::NoteOn::note: u8
+pub syrp_audio_basics::voice::VoiceEventKind::NoteOn::velocity: f32
+pub syrp_audio_basics::voice::VoiceEventKind::PitchWheel
+pub syrp_audio_basics::voice::VoiceEventKind::PitchWheel::channel: u8
+pub syrp_audio_basics::voice::VoiceEventKind::PitchWheel::value: u16
+pub syrp_audio_basics::voice::VoiceEventKind::Sostenuto
+pub syrp_audio_basics::voice::VoiceEventKind::Sostenuto::channel: u8
+pub syrp_audio_basics::voice::VoiceEventKind::Sostenuto::down: bool
+pub syrp_audio_basics::voice::VoiceEventKind::Sustain
+pub syrp_audio_basics::voice::VoiceEventKind::Sustain::channel: u8
+pub syrp_audio_basics::voice::VoiceEventKind::Sustain::down: bool
+#[non_exhaustive] pub enum syrp_audio_basics::voice::VoicePoolError
+#[non_exhaustive] pub syrp_audio_basics::voice::VoicePoolError::CannotPrepare
+pub syrp_audio_basics::voice::VoicePoolError::CannotPrepare::max_frames: usize
+pub syrp_audio_basics::voice::VoicePoolError::CannotPrepare::out_channels: usize
+#[non_exhaustive] pub syrp_audio_basics::voice::VoicePoolError::TooManyVoices
+pub syrp_audio_basics::voice::VoicePoolError::TooManyVoices::voices: usize
+impl core::error::Error for syrp_audio_basics::voice::VoicePoolError
+impl core::fmt::Display for syrp_audio_basics::voice::VoicePoolError
+pub fn syrp_audio_basics::voice::VoicePoolError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_audio_basics::voice::VoicePoolError
+pub fn syrp_audio_basics::voice::VoicePoolError::code(&self) -> syrp_error::ErrorCode
+pub struct syrp_audio_basics::voice::NoteStart<'a>
+impl<'a> syrp_audio_basics::voice::NoteStart<'a>
+pub fn syrp_audio_basics::voice::NoteStart<'a>::channel(&self) -> u8
+pub fn syrp_audio_basics::voice::NoteStart<'a>::controller(&self, u8) -> u8
+pub fn syrp_audio_basics::voice::NoteStart<'a>::new(u8, u8, f32) -> syrp_audio_basics::voice::NoteStart<'static>
+pub fn syrp_audio_basics::voice::NoteStart<'a>::note(&self) -> u8
+pub fn syrp_audio_basics::voice::NoteStart<'a>::pitch_wheel(&self) -> u16
+pub fn syrp_audio_basics::voice::NoteStart<'a>::velocity(&self) -> f32
+pub fn syrp_audio_basics::voice::NoteStart<'a>::with_channel_state<'b>(self, u16, &'b [u8; 128]) -> syrp_audio_basics::voice::NoteStart<'b>
+pub struct syrp_audio_basics::voice::VoiceEvent
+impl syrp_audio_basics::voice::VoiceEvent
+pub const fn syrp_audio_basics::voice::VoiceEvent::kind(&self) -> syrp_audio_basics::voice::VoiceEventKind
+pub const fn syrp_audio_basics::voice::VoiceEvent::new(u32, syrp_audio_basics::voice::VoiceEventKind) -> Self
+pub const fn syrp_audio_basics::voice::VoiceEvent::note_off(u32, u8, u8, f32) -> Self
+pub const fn syrp_audio_basics::voice::VoiceEvent::note_on(u32, u8, u8, f32) -> Self
+pub const fn syrp_audio_basics::voice::VoiceEvent::offset(&self) -> u32
+pub struct syrp_audio_basics::voice::VoiceHandle
+impl syrp_audio_basics::voice::VoiceHandle
+pub const fn syrp_audio_basics::voice::VoiceHandle::lane(self) -> usize
+pub const fn syrp_audio_basics::voice::VoiceHandle::new(usize, usize) -> Self
+pub const fn syrp_audio_basics::voice::VoiceHandle::pack(self) -> usize
+pub struct syrp_audio_basics::voice::VoicePool<S: syrp_audio_basics::voice::VoiceSample, V: syrp_audio_basics::voice::Voice<S>>
+impl<S: syrp_audio_basics::voice::VoiceSample, V: syrp_audio_basics::voice::Voice<S>> syrp_audio_basics::voice::VoicePool<S, V>
+pub fn syrp_audio_basics::voice::VoicePool<S, V>::active_voices(&self) -> usize
+pub fn syrp_audio_basics::voice::VoicePool<S, V>::handle(&self, usize) -> core::option::Option<syrp_audio_basics::voice::VoiceHandle>
+pub fn syrp_audio_basics::voice::VoicePool<S, V>::new(usize, impl core::ops::function::FnMut(usize) -> V) -> core::result::Result<Self, syrp_audio_basics::voice::VoicePoolError>
+pub fn syrp_audio_basics::voice::VoicePool<S, V>::note(&self, syrp_audio_basics::voice::VoiceHandle) -> core::option::Option<(u8, u8)>
+pub fn syrp_audio_basics::voice::VoicePool<S, V>::note_stealing(&self) -> bool
+pub fn syrp_audio_basics::voice::VoicePool<S, V>::pack_mut(&mut self, syrp_audio_basics::voice::VoiceHandle) -> core::option::Option<&mut V>
+pub fn syrp_audio_basics::voice::VoicePool<S, V>::packs(&self) -> usize
+pub fn syrp_audio_basics::voice::VoicePool<S, V>::prepare(&mut self, f64, usize, usize) -> core::result::Result<(), syrp_audio_basics::voice::VoicePoolError>
+pub fn syrp_audio_basics::voice::VoicePool<S, V>::render(&mut self, syrp_audio_api::block::AudioBlockMut<'_, f32>, &[syrp_audio_basics::voice::VoiceEvent])
+pub fn syrp_audio_basics::voice::VoicePool<S, V>::set_minimum_subdivision(&mut self, usize)
+pub fn syrp_audio_basics::voice::VoicePool<S, V>::set_note_stealing(&mut self, bool)
+pub fn syrp_audio_basics::voice::VoicePool<S, V>::voices(&self) -> usize
+impl<S: syrp_audio_basics::voice::VoiceSample, V: syrp_audio_basics::voice::Voice<S>> core::fmt::Debug for syrp_audio_basics::voice::VoicePool<S, V>
+pub fn syrp_audio_basics::voice::VoicePool<S, V>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub const syrp_audio_basics::voice::MAX_FRAMES: usize
+pub const syrp_audio_basics::voice::MAX_OUT_CHANNELS: usize
+pub const syrp_audio_basics::voice::MAX_VOICES: usize
+pub const syrp_audio_basics::voice::PITCH_WHEEL_CENTRE: u16
+pub trait syrp_audio_basics::voice::Voice<S: syrp_simd::sample::Sample>: core::marker::Send
+pub fn syrp_audio_basics::voice::Voice::active(&self) -> <S as syrp_simd::sample::Sample>::Mask
+pub fn syrp_audio_basics::voice::Voice::controller(&mut self, usize, u8, u8)
+pub fn syrp_audio_basics::voice::Voice::pitch_wheel(&mut self, usize, u16)
+pub fn syrp_audio_basics::voice::Voice::prepare(&mut self, f64, usize, usize)
+pub fn syrp_audio_basics::voice::Voice::render(&mut self, &mut [&mut [S]], usize)
+pub fn syrp_audio_basics::voice::Voice::start(&mut self, usize, &syrp_audio_basics::voice::NoteStart<'_>)
+pub fn syrp_audio_basics::voice::Voice::stop(&mut self, usize, f32, bool)
+pub trait syrp_audio_basics::voice::VoiceSample: syrp_simd::sample::Sample<Element = f32> + syrp_audio_basics::voice::sealed::Sealed
+pub fn syrp_audio_basics::voice::VoiceSample::lane_sum(self) -> f32
+pub fn syrp_audio_basics::voice::VoiceSample::mask_lane(Self::Mask, usize) -> bool
+pub fn syrp_audio_basics::voice::VoiceSample::set_lane(&mut self, usize, f32)
+impl syrp_audio_basics::voice::VoiceSample for f32
+pub fn f32::lane_sum(self) -> f32
+pub fn f32::mask_lane(bool, usize) -> bool
+pub fn f32::set_lane(&mut self, usize, f32)
+impl syrp_audio_basics::voice::VoiceSample for syrp_simd::sample::F32x4
+pub fn syrp_simd::sample::F32x4::lane_sum(self) -> f32
+pub fn syrp_simd::sample::F32x4::mask_lane(Self::Mask, usize) -> bool
+pub fn syrp_simd::sample::F32x4::set_lane(&mut self, usize, f32)
+impl syrp_audio_basics::voice::VoiceSample for syrp_simd::sample::F32x8
+pub fn syrp_simd::sample::F32x8::lane_sum(self) -> f32
+pub fn syrp_simd::sample::F32x8::mask_lane(Self::Mask, usize) -> bool
+pub fn syrp_simd::sample::F32x8::set_lane(&mut self, usize, f32)
+#[non_exhaustive] pub enum syrp_audio_basics::BufferError
+#[non_exhaustive] pub syrp_audio_basics::BufferError::TooLarge
+pub syrp_audio_basics::BufferError::TooLarge::channels: usize
+pub syrp_audio_basics::BufferError::TooLarge::frames: usize
+impl core::error::Error for syrp_audio_basics::buffer::BufferError
+impl core::fmt::Display for syrp_audio_basics::buffer::BufferError
+pub fn syrp_audio_basics::buffer::BufferError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_audio_basics::buffer::BufferError
+pub fn syrp_audio_basics::buffer::BufferError::code(&self) -> syrp_error::ErrorCode
+pub struct syrp_audio_basics::AudioBuffer<T: syrp_audio_basics::buffer::BufferSample>
+impl<T: syrp_audio_basics::buffer::BufferSample> syrp_audio_basics::buffer::AudioBuffer<T>
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::add_from(&mut self, usize, usize, &syrp_audio_basics::buffer::AudioBuffer<T>, usize, core::ops::range::Range<usize>, T)
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::add_from_with_ramp(&mut self, usize, usize, &[T], T, T)
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::apply_gain(&mut self, T)
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::apply_gain_channel(&mut self, usize, core::ops::range::Range<usize>, T)
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::apply_gain_ramp(&mut self, usize, core::ops::range::Range<usize>, T, T)
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::clear(&mut self)
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::clear_channel(&mut self, usize, core::ops::range::Range<usize>)
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::clear_frames(&mut self, core::ops::range::Range<usize>)
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::copy_from(&mut self, usize, usize, &syrp_audio_basics::buffer::AudioBuffer<T>, usize, core::ops::range::Range<usize>, T)
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::copy_from_with_ramp(&mut self, usize, usize, &[T], T, T)
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::find_min_max(&self, usize, core::ops::range::Range<usize>) -> core::option::Option<(T, T)>
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::is_clear(&self) -> bool
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::magnitude(&self, usize, core::ops::range::Range<usize>) -> T
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::reverse(&mut self, usize, core::ops::range::Range<usize>)
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::rms_level(&self, usize, core::ops::range::Range<usize>) -> T
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::set_not_clear(&mut self)
+impl<T: syrp_audio_basics::buffer::BufferSample> syrp_audio_basics::buffer::AudioBuffer<T>
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::as_block(&self) -> syrp_audio_api::block::AudioBlock<'_, T>
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::as_block_mut(&mut self) -> syrp_audio_api::block::AudioBlockMut<'_, T>
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::channel(&self, usize) -> &[T]
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::channel_mut(&mut self, usize) -> &mut [T]
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::channels(&self) -> usize
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::frames(&self) -> usize
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::make_copy_of<U: syrp_audio_basics::buffer::BufferSample>(&mut self, &syrp_audio_basics::buffer::AudioBuffer<U>, bool) -> core::result::Result<(), syrp_audio_basics::buffer::BufferError>
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::new(usize, usize) -> core::result::Result<Self, syrp_audio_basics::buffer::BufferError>
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::set_size(&mut self, usize, usize, bool, bool, bool) -> core::result::Result<(), syrp_audio_basics::buffer::BufferError>
+impl<T: syrp_audio_basics::buffer::BufferSample> core::clone::Clone for syrp_audio_basics::buffer::AudioBuffer<T>
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::clone(&self) -> Self
+impl<T: syrp_audio_basics::buffer::BufferSample> core::default::Default for syrp_audio_basics::buffer::AudioBuffer<T>
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::default() -> Self
+impl<T: syrp_audio_basics::buffer::BufferSample> core::fmt::Debug for syrp_audio_basics::buffer::AudioBuffer<T>
+pub fn syrp_audio_basics::buffer::AudioBuffer<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<T: syrp_audio_basics::buffer::BufferSample> syrp_rt::RtSafe for syrp_audio_basics::buffer::AudioBuffer<T>
+pub trait syrp_audio_basics::BufferSample: syrp_audio_api::block::AudioSample + syrp_simd::aligned::Zeroable + syrp_simd::kernels::Element + syrp_audio_basics::sealed::Sealed
+impl syrp_audio_basics::buffer::BufferSample for f32
+impl syrp_audio_basics::buffer::BufferSample for f64
