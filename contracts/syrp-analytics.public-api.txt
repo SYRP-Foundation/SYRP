@@ -1,0 +1,113 @@
+pub mod syrp_analytics
+pub use syrp_analytics::Diagnostic
+#[non_exhaustive] pub enum syrp_analytics::AnalyticsError
+pub syrp_analytics::AnalyticsError::AlreadyRunning
+#[non_exhaustive] pub syrp_analytics::AnalyticsError::BatchPeriodTooShort
+pub syrp_analytics::AnalyticsError::BatchPeriodTooShort::period: core::time::Duration
+pub syrp_analytics::AnalyticsError::InvalidThreadName
+#[non_exhaustive] pub syrp_analytics::AnalyticsError::ThreadSpawn
+pub syrp_analytics::AnalyticsError::ThreadSpawn::reason: alloc::string::String
+impl core::error::Error for syrp_analytics::AnalyticsError
+impl core::fmt::Display for syrp_analytics::AnalyticsError
+pub fn syrp_analytics::AnalyticsError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_analytics::AnalyticsError
+pub fn syrp_analytics::AnalyticsError::code(&self) -> syrp_error::ErrorCode
+pub fn syrp_analytics::AnalyticsError::hint(&self) -> core::option::Option<alloc::borrow::Cow<'static, str>>
+pub struct syrp_analytics::Analytics
+impl syrp_analytics::Analytics
+pub fn syrp_analytics::Analytics::add_destination(&self, alloc::boxed::Box<dyn syrp_analytics::AnalyticsDestination>)
+pub fn syrp_analytics::Analytics::destinations(&self) -> syrp_analytics::Destinations<'_>
+pub fn syrp_analytics::Analytics::global() -> &'static syrp_analytics::Analytics
+pub fn syrp_analytics::Analytics::is_suspended(&self) -> bool
+pub fn syrp_analytics::Analytics::log_event<I, K, V>(&self, impl core::convert::Into<alloc::string::String>, I, i32) where I: core::iter::traits::collect::IntoIterator<Item = (K, V)>, K: core::convert::Into<alloc::string::String>, V: core::convert::Into<alloc::string::String>
+pub const fn syrp_analytics::Analytics::new() -> Self
+pub fn syrp_analytics::Analytics::set_suspended(&self, bool)
+pub fn syrp_analytics::Analytics::set_user_id(&self, impl core::convert::Into<alloc::string::String>)
+pub fn syrp_analytics::Analytics::set_user_properties<I, K, V>(&self, I) where I: core::iter::traits::collect::IntoIterator<Item = (K, V)>, K: core::convert::Into<alloc::string::String>, V: core::convert::Into<alloc::string::String>
+pub struct syrp_analytics::AnalyticsEvent
+impl syrp_analytics::AnalyticsEvent
+pub fn syrp_analytics::AnalyticsEvent::as_view(&self) -> syrp_analytics::AnalyticsEventView<'_>
+pub fn syrp_analytics::AnalyticsEvent::event_type(&self) -> i32
+pub fn syrp_analytics::AnalyticsEvent::name(&self) -> &str
+pub fn syrp_analytics::AnalyticsEvent::new(impl core::convert::Into<alloc::string::String>, i32, u32) -> Self
+pub fn syrp_analytics::AnalyticsEvent::parameter(&self, &str) -> core::option::Option<&str>
+pub fn syrp_analytics::AnalyticsEvent::parameters(&self) -> syrp_analytics::StringPairs<'_>
+pub fn syrp_analytics::AnalyticsEvent::timestamp(&self) -> u32
+pub fn syrp_analytics::AnalyticsEvent::user_id(&self) -> &str
+pub fn syrp_analytics::AnalyticsEvent::user_properties(&self) -> syrp_analytics::StringPairs<'_>
+pub fn syrp_analytics::AnalyticsEvent::user_property(&self, &str) -> core::option::Option<&str>
+pub fn syrp_analytics::AnalyticsEvent::with_parameters<I, K, V>(self, I) -> Self where I: core::iter::traits::collect::IntoIterator<Item = (K, V)>, K: core::convert::Into<alloc::string::String>, V: core::convert::Into<alloc::string::String>
+pub fn syrp_analytics::AnalyticsEvent::with_user_id(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn syrp_analytics::AnalyticsEvent::with_user_properties<I, K, V>(self, I) -> Self where I: core::iter::traits::collect::IntoIterator<Item = (K, V)>, K: core::convert::Into<alloc::string::String>, V: core::convert::Into<alloc::string::String>
+pub struct syrp_analytics::AnalyticsEventView<'a>
+impl<'a> syrp_analytics::AnalyticsEventView<'a>
+pub fn syrp_analytics::AnalyticsEventView<'a>::event_type(self) -> i32
+pub fn syrp_analytics::AnalyticsEventView<'a>::name(self) -> &'a str
+pub fn syrp_analytics::AnalyticsEventView<'a>::parameter(self, &str) -> core::option::Option<&'a str>
+pub fn syrp_analytics::AnalyticsEventView<'a>::parameters(self) -> syrp_analytics::StringPairs<'a>
+pub fn syrp_analytics::AnalyticsEventView<'a>::timestamp(self) -> u32
+pub fn syrp_analytics::AnalyticsEventView<'a>::user_id(self) -> &'a str
+pub fn syrp_analytics::AnalyticsEventView<'a>::user_properties(self) -> syrp_analytics::StringPairs<'a>
+pub fn syrp_analytics::AnalyticsEventView<'a>::user_property(self, &str) -> core::option::Option<&'a str>
+pub struct syrp_analytics::DestinationIter<'a>
+impl core::fmt::Debug for syrp_analytics::DestinationIter<'_>
+pub fn syrp_analytics::DestinationIter<'_>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::iter::traits::exact_size::ExactSizeIterator for syrp_analytics::DestinationIter<'_>
+impl core::iter::traits::marker::FusedIterator for syrp_analytics::DestinationIter<'_>
+impl<'a> core::iter::traits::iterator::Iterator for syrp_analytics::DestinationIter<'a>
+pub type syrp_analytics::DestinationIter<'a>::Item = &'a dyn syrp_analytics::AnalyticsDestination
+pub fn syrp_analytics::DestinationIter<'a>::next(&mut self) -> core::option::Option<Self::Item>
+pub fn syrp_analytics::DestinationIter<'a>::size_hint(&self) -> (usize, core::option::Option<usize>)
+pub struct syrp_analytics::Destinations<'a>
+impl syrp_analytics::Destinations<'_>
+pub fn syrp_analytics::Destinations<'_>::get(&self, usize) -> core::option::Option<&dyn syrp_analytics::AnalyticsDestination>
+pub fn syrp_analytics::Destinations<'_>::is_empty(&self) -> bool
+pub fn syrp_analytics::Destinations<'_>::iter(&self) -> syrp_analytics::DestinationIter<'_>
+pub fn syrp_analytics::Destinations<'_>::len(&self) -> usize
+pub fn syrp_analytics::Destinations<'_>::remove(&mut self, usize) -> core::option::Option<alloc::boxed::Box<dyn syrp_analytics::AnalyticsDestination>>
+pub fn syrp_analytics::Destinations<'_>::take_all(&mut self) -> alloc::vec::Vec<alloc::boxed::Box<dyn syrp_analytics::AnalyticsDestination>>
+impl core::fmt::Debug for syrp_analytics::Destinations<'_>
+pub fn syrp_analytics::Destinations<'_>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct syrp_analytics::StopReport
+impl syrp_analytics::StopReport
+pub fn syrp_analytics::StopReport::dropped(self) -> u64
+pub fn syrp_analytics::StopReport::saved(self) -> usize
+pub fn syrp_analytics::StopReport::timed_out(self) -> bool
+pub struct syrp_analytics::StringPairs<'a>
+impl core::iter::traits::double_ended::DoubleEndedIterator for syrp_analytics::StringPairs<'_>
+pub fn syrp_analytics::StringPairs<'_>::next_back(&mut self) -> core::option::Option<Self::Item>
+impl core::iter::traits::exact_size::ExactSizeIterator for syrp_analytics::StringPairs<'_>
+impl core::iter::traits::marker::FusedIterator for syrp_analytics::StringPairs<'_>
+impl<'a> core::iter::traits::iterator::Iterator for syrp_analytics::StringPairs<'a>
+pub type syrp_analytics::StringPairs<'a>::Item = (&'a str, &'a str)
+pub fn syrp_analytics::StringPairs<'a>::next(&mut self) -> core::option::Option<Self::Item>
+pub fn syrp_analytics::StringPairs<'a>::size_hint(&self) -> (usize, core::option::Option<usize>)
+pub struct syrp_analytics::ThreadedAnalyticsDestination<S: syrp_analytics::BatchSink>
+impl<S: syrp_analytics::BatchSink> syrp_analytics::ThreadedAnalyticsDestination<S>
+pub fn syrp_analytics::ThreadedAnalyticsDestination<S>::dropped_event_count(&self) -> u64
+pub fn syrp_analytics::ThreadedAnalyticsDestination<S>::new(impl core::convert::Into<alloc::string::String>, S) -> Self
+pub fn syrp_analytics::ThreadedAnalyticsDestination<S>::queued_event_count(&self) -> usize
+pub fn syrp_analytics::ThreadedAnalyticsDestination<S>::set_batch_period(&self, core::time::Duration) -> core::result::Result<(), syrp_analytics::AnalyticsError>
+pub fn syrp_analytics::ThreadedAnalyticsDestination<S>::sink(&self) -> &S
+pub fn syrp_analytics::ThreadedAnalyticsDestination<S>::start_analytics_thread(&self, core::time::Duration) -> core::result::Result<(), syrp_analytics::AnalyticsError>
+pub fn syrp_analytics::ThreadedAnalyticsDestination<S>::stop_analytics_thread(&self, core::time::Duration) -> syrp_analytics::StopReport
+pub fn syrp_analytics::ThreadedAnalyticsDestination<S>::with_queue_capacity(impl core::convert::Into<alloc::string::String>, S, usize) -> Self
+impl<S: syrp_analytics::BatchSink> core::fmt::Debug for syrp_analytics::ThreadedAnalyticsDestination<S>
+pub fn syrp_analytics::ThreadedAnalyticsDestination<S>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<S: syrp_analytics::BatchSink> core::ops::drop::Drop for syrp_analytics::ThreadedAnalyticsDestination<S>
+pub fn syrp_analytics::ThreadedAnalyticsDestination<S>::drop(&mut self)
+impl<S: syrp_analytics::BatchSink> syrp_analytics::AnalyticsDestination for syrp_analytics::ThreadedAnalyticsDestination<S>
+pub fn syrp_analytics::ThreadedAnalyticsDestination<S>::log_event(&self, &syrp_analytics::AnalyticsEvent)
+pub const syrp_analytics::DEFAULT_QUEUE_CAPACITY: usize
+pub const syrp_analytics::DROP_STOP_TIMEOUT: core::time::Duration
+pub const syrp_analytics::MAX_BACKOFF_PERIOD: core::time::Duration
+pub trait syrp_analytics::AnalyticsDestination: core::marker::Send + core::marker::Sync
+pub fn syrp_analytics::AnalyticsDestination::log_event(&self, &syrp_analytics::AnalyticsEvent)
+impl<S: syrp_analytics::BatchSink> syrp_analytics::AnalyticsDestination for syrp_analytics::ThreadedAnalyticsDestination<S>
+pub fn syrp_analytics::ThreadedAnalyticsDestination<S>::log_event(&self, &syrp_analytics::AnalyticsEvent)
+pub trait syrp_analytics::BatchSink: core::marker::Send + core::marker::Sync + 'static
+pub fn syrp_analytics::BatchSink::log_batched_events(&self, &[syrp_analytics::AnalyticsEvent]) -> bool
+pub fn syrp_analytics::BatchSink::maximum_batch_size(&self) -> usize
+pub fn syrp_analytics::BatchSink::restore_unlogged_events(&self, &mut alloc::vec::Vec<syrp_analytics::AnalyticsEvent>)
+pub fn syrp_analytics::BatchSink::save_unlogged_events(&self, &[syrp_analytics::AnalyticsEvent])
+pub fn syrp_analytics::BatchSink::stop_logging_events(&self)
