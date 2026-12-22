@@ -76,3 +76,10 @@ title = "Invalid real-time request"
 severity = "error"
 cause = "A RealtimeRequest is inconsistent: a zero period or work time, a work time longer than the period, or RealtimeRequest::for_audio with an empty block or a sample rate that is not a positive finite number."
 fix = "Pass the stream's real sample rate and block size, or keep the period and work time non-zero with the work inside the period."
+
+[[error]]
+code = "SYRP-THREAD-0104"
+title = "Audio worker thread not created"
+severity = "error"
+cause = "The operating system refused to create a thread for spawn_audio_worker, usually because of a limit on threads or memory. The message carries the OS error code when there is one."
+fix = "Start fewer worker threads, for example no more than AudioWorkgroup::max_parallel_threads or the number of cores."

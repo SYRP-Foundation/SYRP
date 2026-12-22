@@ -36,6 +36,12 @@ pub enum WorkgroupError {
         /// Which rule the request broke.
         reason: &'static str,
     },
+    /// SYRP-THREAD-0104: the OS could not create a worker thread.
+    #[non_exhaustive]
+    SpawnFailed {
+        /// The OS error code, when the OS reported one.
+        os_error: Option<i32>,
+    },
 }
 
 impl Diagnostic for WorkgroupError {
@@ -45,6 +51,7 @@ impl Diagnostic for WorkgroupError {
             Self::Cancelled => "SYRP-THREAD-0101",
             Self::JoinFailed { .. } => "SYRP-THREAD-0102",
             Self::InvalidRequest { .. } => "SYRP-THREAD-0103",
+            Self::SpawnFailed { .. } => "SYRP-THREAD-0104",
         })
     }
 
@@ -58,6 +65,7 @@ impl Diagnostic for WorkgroupError {
             Self::InvalidRequest { .. } => {
                 "keep the period and work time non-zero, with the work inside the period".into()
             }
+            Self::SpawnFailed { .. } => "start fewer threads".into(),
         })
     }
 }
@@ -72,6 +80,10 @@ impl fmt::Display for WorkgroupError {
                 write!(f, "the OS refused the workgroup join (OS error {os_error})")
             }
             Self::InvalidRequest { reason } => write!(f, "invalid real-time request: {reason}"),
+            Self::SpawnFailed { os_error } => {
+                f.write_str("the OS could not create the worker thread")?;
+                os_error.map_or(Ok(()), |code| write!(f, " (OS error {code})"))
+            }
         }
     }
 }

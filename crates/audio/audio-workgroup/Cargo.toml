@@ -1,6 +1,6 @@
 [package]
 name = "syrp-audio-workgroup"
-description = "Audio workgroups and real-time scheduling for audio threads: AudioWorkgroup, WorkgroupToken and promotion of threads that already exist."
+description = "Audio workgroups and real-time scheduling for audio threads: AudioWorkgroup, WorkgroupToken and promotion of threads, new or running."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,6 +15,7 @@ wp = "WP-2.3-11"
 
 [dependencies]
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
+syrp-loop-api = { version = "0.0.1", path = "../../contracts/loop-api" }
 syrp-thread = { version = "0.0.1", path = "../../core/thread" }
 
 [target.'cfg(unix)'.dependencies]
@@ -27,6 +28,9 @@ zbus = { version = "6.8.0", default-features = false, features = ["comms", "defa
 [target.'cfg(windows)'.dependencies.windows-sys]
 version = "0.61.2"
 features = ["Win32_Foundation", "Win32_System_Threading"]
+
+[dev-dependencies]
+syrp-rt = { version = "0.0.1", path = "../../foundation/rt" }
 
 [lints]
 workspace = true

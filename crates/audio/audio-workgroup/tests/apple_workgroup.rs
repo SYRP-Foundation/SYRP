@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! WP-2.3-11 B1, B2 and B5 against real `os_workgroup` objects. They come from the public
+//! WP-2.3-11 B1, B2, B5 and B6 against real `os_workgroup` objects. They come from the public
 //! `AudioWorkIntervalCreate`, so no audio device is needed.
 #![cfg(target_os = "macos")]
 
 use std::ffi::{c_char, c_void};
 use std::time::Duration;
 
-use syrp_audio_workgroup::{AudioWorkgroup, RealtimeRequest, WorkgroupError, WorkgroupToken};
+use syrp_audio_workgroup::{
+    AudioWorkgroup, AudioWorkgroupContext, RealtimeRequest, WorkgroupError, WorkgroupToken,
+    spawn_audio_worker,
+};
+use syrp_loop_api::ManualLoop;
 use syrp_thread::{RealtimeOptions, promote_current_thread};
 
 /// `OS_CLOCK_MACH_ABSOLUTE_TIME` from <os/clock.h>.
@@ -142,4 +146,57 @@ fn b5_promotion_joins_the_workgroup_and_drop_leaves_it() {
     })
     .join()
     .unwrap();
+}
+
+#[test]
+fn b6_a_worker_joins_its_requests_workgroup() {
+    let (workgroup, raw) = new_workgroup();
+    let request = RealtimeRequest::for_audio(48_000.0, 480)
+        .unwrap()
+        .with_workgroup(workgroup.clone());
+    let (tx, rx) = std::sync::mpsc::channel();
+    let again = workgroup.clone();
+    let (worker, grant) = spawn_audio_worker("b6-join", request.clone(), move |_| {
+        tx.send(again.join().map(drop)).unwrap();
+    })
+    .unwrap();
+    assert!(grant.is_realtime());
+    assert_eq!(rx.recv().unwrap(), Err(WorkgroupError::AlreadyJoined));
+    drop(worker);
+    // SAFETY: `workgroup` keeps the object alive.
+    unsafe { os_workgroup_cancel(raw) };
+    let e = spawn_audio_worker("b6-cancelled", request, |_| panic!("must not run")).unwrap_err();
+    assert_eq!(e, WorkgroupError::Cancelled);
+}
+
+#[test]
+fn b6_a_membership_follows_the_current_workgroup() {
+    on_a_realtime_thread(|| {
+        let (first, raw) = new_workgroup();
+        let (second, _) = new_workgroup();
+        let context = AudioWorkgroupContext::new(first.clone());
+        let set =
+            |w: AudioWorkgroup| ManualLoop::new().with_token(|mt| context.set_workgroup(mt, w));
+        let mut membership = context.subscribe().membership();
+        assert!(membership.refresh().unwrap() && membership.is_attached());
+        assert!(set(second.clone()));
+        assert!(
+            membership.is_attached(),
+            "it stays in the old one until it refreshes"
+        );
+        assert!(membership.refresh().unwrap() && membership.is_attached());
+        assert_eq!(first.join().unwrap_err(), WorkgroupError::AlreadyJoined);
+        // An empty workgroup means leaving.
+        assert!(set(AudioWorkgroup::default()));
+        assert!(membership.refresh().unwrap() && !membership.is_attached());
+        drop(first.join().unwrap());
+        // A cancelled one is reported once, and the next change is followed again.
+        // SAFETY: `first` keeps the object alive.
+        unsafe { os_workgroup_cancel(raw) };
+        assert!(set(first));
+        assert_eq!(membership.refresh(), Err(WorkgroupError::Cancelled));
+        assert_eq!(membership.refresh(), Ok(false));
+        assert!(set(second));
+        assert!(membership.refresh().unwrap() && membership.is_attached());
+    });
 }

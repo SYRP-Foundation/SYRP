@@ -33,8 +33,8 @@ fn b1_every_code_is_catalogued() {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../errors/thread.toml");
     let catalogue = std::fs::read_to_string(path).unwrap();
     let ours = catalogue.matches("code = \"SYRP-THREAD-01").count();
-    assert_eq!(ours, 4);
-    for n in 100..104 {
+    assert_eq!(ours, 5);
+    for n in 100..105 {
         assert!(catalogue.contains(&format!("code = \"SYRP-THREAD-{n:04}\"")));
     }
     for e in [WorkgroupError::AlreadyJoined, WorkgroupError::Cancelled] {
