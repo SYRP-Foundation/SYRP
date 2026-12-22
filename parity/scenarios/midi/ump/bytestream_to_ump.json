@@ -1,0 +1,28 @@
+{
+  "id": "midi/ump/bytestream_to_ump",
+  "title": "MIDI 1.0 byte streams to packets of either protocol",
+  "juce_tag": "9.0.4",
+  "tolerance": "exact",
+  "wp": "WP-2.1-09",
+  "ledger_rows": [],
+  "docs": [
+    {
+      "source": "MIDI 1.0 specification",
+      "says": "Running status, real-time bytes inside other messages, and status bytes ending a SysEx."
+    },
+    {
+      "source": "M2-104-UM",
+      "says": "SysEx7 packets carry up to six bytes with a complete, start, continue or end status."
+    }
+  ],
+  "cases": [
+    {"name": "running status split across chunks", "op": "bytesToUmp", "group": 0, "protocol": "midi1", "bytes": ["903c64", "3e", "64f8c105"]},
+    {"name": "the same stream as MIDI 2.0", "op": "bytesToUmp", "group": 0, "protocol": "midi2", "bytes": ["903c64", "3e", "64f8c105"]},
+    {"name": "SysEx of 0, 6, 7 and 13 bytes", "op": "bytesToUmp", "group": 3, "protocol": "midi1", "bytes": ["f0f7", "f0010203040506f7", "f001020304050607f7", "f00102030405060708090a0b0c0df7"]},
+    {"name": "clock inside a SysEx", "op": "bytesToUmp", "group": 0, "protocol": "midi1", "bytes": ["f00102f803f7"]},
+    {"name": "SysEx cut short by a note on", "op": "bytesToUmp", "group": 0, "protocol": "midi1", "bytes": ["f00102903c64"]},
+    {"name": "system common cancels running status", "op": "bytesToUmp", "group": 0, "protocol": "midi1", "bytes": ["903c64f201023c40"]},
+    {"name": "stray data, stray end and undefined statuses", "op": "bytesToUmp", "group": 0, "protocol": "midi1", "bytes": ["0102f7f4f5f9fd903c64"]},
+    {"name": "RPN and bank select in running status", "op": "bytesToUmp", "group": 0, "protocol": "midi2", "bytes": ["b0650064000602260000012002", "c007"]}
+  ]
+}

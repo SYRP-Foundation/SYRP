@@ -718,6 +718,29 @@ fn b6_errors_are_catalogued() {
     );
 }
 
+/// The scenario files hold well-formed inputs and no expected outputs.
+#[test]
+fn b6_parity_scenarios_are_inputs_only() {
+    let files = [
+        include_str!("../../../../parity/scenarios/midi/ump/midi1_to_midi2.json"),
+        include_str!("../../../../parity/scenarios/midi/ump/midi2_to_midi1.json"),
+        include_str!("../../../../parity/scenarios/midi/ump/bytestream_to_ump.json"),
+        include_str!("../../../../parity/scenarios/midi/ump/ump_to_bytestream.json"),
+    ];
+    for text in files {
+        assert!(!text.contains("expected"));
+        let mut d = U32ToUmpDispatcher::new();
+        let mut packets = 0;
+        for token in text.split('"').filter(|t| t.len() == 8) {
+            if let Ok(word) = u32::from_str_radix(token, 16) {
+                d.dispatch(&[word], 0.0, &mut |_: UmpPacket, _: f64| packets += 1);
+            }
+        }
+        assert_eq!(d.malformed_packets(), 0);
+        assert!(packets > 0 || text.contains("\"bytes\""));
+    }
+}
+
 proptest! {
     #[test]
     fn b6_random_bytes_never_panic_and_come_back(

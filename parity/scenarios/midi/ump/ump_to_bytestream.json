@@ -1,0 +1,23 @@
+{
+  "id": "midi/ump/ump_to_bytestream",
+  "title": "Packets of either protocol to MIDI 1.0 bytes",
+  "juce_tag": "9.0.4",
+  "tolerance": "exact",
+  "wp": "WP-2.1-09",
+  "ledger_rows": [],
+  "docs": [
+    {
+      "source": "M2-104-UM",
+      "says": "Any packet in the group other than real time ends an open SysEx7."
+    }
+  ],
+  "cases": [
+    {"name": "system, MIDI 1.0 and MIDI 2.0 messages", "op": "umpToBytes", "words": [["10f80000", "10f30900", "20d20900", "40903c00", "80000000", "40200006", "30000000"]]},
+    {"name": "SysEx7 over three packets with a clock inside", "op": "umpToBytes", "words": [["30160102", "03040506", "10f80000", "30260708", "090a0b0c", "30310d00", "00000000"]]},
+    {"name": "SysEx7 interleaved between two groups", "op": "umpToBytes", "words": [["30120102", "00000000", "35110900", "00000000", "30310300", "00000000", "35300000", "00000000"]]},
+    {"name": "SysEx7 ended by a note on", "op": "umpToBytes", "words": [["30120102", "00000000", "20903c40"]]},
+    {"name": "SysEx7 continue and end without a start", "op": "umpToBytes", "words": [["30210500", "00000000", "30310600", "00000000", "20c00100"]]},
+    {"name": "packets without MIDI 1.0 bytes", "op": "umpToBytes", "words": [["00000000", "00200010", "50020100", "00000000", "00000000", "00000000", "d0100000", "00000001", "00000002", "00000003", "20c00100"]]}
+  ],
+  "notes": "Closing an open SysEx7 with f7 before the packet that ended it is Syrp's reading of the rule."
+}
