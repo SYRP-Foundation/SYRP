@@ -22,6 +22,9 @@ use super::model::Shared;
 /// every layout with at most as many channels each way. Channels the host leaves out are
 /// silent at the graph's input and dropped at its output.
 ///
+/// If it outlives the graph, the nodes are its own and are dropped with it, so drop it on the
+/// message thread.
+///
 /// Rendering is not part of this version yet: the output is silence.
 /// ```
 /// # syrp_loop_api::ManualLoop::new().with_token(|mt| {

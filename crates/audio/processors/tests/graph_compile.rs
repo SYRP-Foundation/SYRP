@@ -251,6 +251,32 @@ fn b3_dropping_the_graph_cancels_waiting_compiles() {
 }
 
 #[test]
+fn b3_nodes_are_dropped_here_when_the_graph_goes_during_a_compile() {
+    // Whether the compile is still running cannot be told from outside, hence many rounds
+    // with a graph that takes a while.
+    for round in 0..50 {
+        ManualLoop::new().with_token(|mt| {
+            let mut graph = ProcessorGraph::new(mt);
+            let probe = Arc::new(Shared::default());
+            let mut last = graph.add(mt, Box::new(Probe(Arc::clone(&probe)))).unwrap();
+            for _ in 0..100 {
+                let next = graph.add(mt, Box::new(Probe(Arc::default()))).unwrap();
+                graph
+                    .connect(mt, Connection::audio(last, 0, next, 0))
+                    .unwrap();
+                last = next;
+            }
+            let ticket = graph.compile_async(mt);
+            std::thread::sleep(std::time::Duration::from_micros(20 * round));
+            drop(graph);
+            assert!(ticket.result().is_some());
+            let here = std::thread::current().id();
+            assert_eq!(*probe.dropped.lock().unwrap(), Some(here), "round {round}");
+        });
+    }
+}
+
+#[test]
 fn b3_removed_nodes_are_dropped_here_once_no_plan_has_them() {
     setup(|s| {
         let (id, probe) = s.probe();

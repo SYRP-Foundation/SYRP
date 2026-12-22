@@ -207,9 +207,11 @@ impl Shared {
 /// ```
 #[doc(alias = "AudioProcessorGraph")]
 pub struct ProcessorGraph {
-    shared: Arc<Shared>,
-    /// Made for the first compile in the background.
+    /// Made for the first compile in the background. It is declared before `shared` so that it is
+    /// dropped first and waits for its worker: otherwise that could be the last to hold the
+    /// nodes, and would drop them on its own thread.
     pool: Option<ThreadPool>,
+    shared: Arc<Shared>,
     /// Not `Send`, which keeps the graph on the message thread.
     watched: BTreeMap<NodeId, Watched>,
 }
