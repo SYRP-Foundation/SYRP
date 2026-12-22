@@ -2,6 +2,20 @@
 # 0001-0049: platform adapters. 0050 and up: the element model and the headless reader.
 
 [[error]]
+code = "SYRP-ACCESS-0001"
+title = "No window to make accessible"
+severity = "error"
+cause = "The window handle given to the Windows accessibility bridge does not name an existing window: it was destroyed already, or was never a window handle."
+fix = "Create the bridge after CreateWindowEx returned and before the window is destroyed, with the handle it returned."
+
+[[error]]
+code = "SYRP-ACCESS-0002"
+title = "Accessibility bridge made off the main thread"
+severity = "error"
+cause = "The macOS accessibility bridge was created on another thread than the main one. AppKit answers accessibility queries on the main thread only."
+fix = "Create the bridge where the NSView is created, on the main thread."
+
+[[error]]
 code = "SYRP-ACCESS-0050"
 title = "Two accessible elements share an id"
 severity = "error"

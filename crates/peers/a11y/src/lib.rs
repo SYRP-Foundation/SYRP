@@ -7,7 +7,7 @@
 //! cell. [`TreeBuilder`] turns a tree of elements into updates for
 //! [`Peer::update_accessibility`](syrp_peer_api::Peer::update_accessibility), sending only
 //! what changed. [`A11yTree`] reads those updates the way a screen reader does, for tests and
-//! scripts.
+//! scripts, and the `bridge` module hands them to the operating system.
 //!
 //! ```
 //! use syrp_a11y::{Element, Role, State, TreeBuilder};
@@ -22,6 +22,12 @@
 //! ```
 
 mod actions;
+#[cfg(any(
+    windows,
+    target_os = "macos",
+    all(unix, not(target_vendor = "apple"), not(target_os = "android"))
+))]
+pub mod bridge;
 mod consumer;
 mod element;
 mod error;

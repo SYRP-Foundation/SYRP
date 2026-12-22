@@ -1,6 +1,6 @@
 [package]
 name = "syrp-a11y"
-description = "Syrp accessibility: a JUCE-shaped element model that builds AccessKit trees."
+description = "Syrp accessibility: a JUCE-shaped element model that builds AccessKit trees, and the platform bridges peers hold."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -20,9 +20,38 @@ syrp-geom = { version = "0.0.1", path = "../../foundation/geom" }
 syrp-peer-api = { version = "0.0.1", path = "../../contracts/peer-api" }
 unicode-segmentation = "1.12"
 
+[target.'cfg(windows)'.dependencies]
+accesskit_windows = "0.35.3"
+windows = { version = "0.62.2", default-features = false, features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+
+# The objc2 generation of accesskit_macos, whose types its functions take.
+[target.'cfg(target_os = "macos")'.dependencies]
+accesskit_macos = "0.27.3"
+objc2 = "0.5.2"
+objc2-app-kit = { version = "0.2.2", features = ["NSResponder", "NSView", "NSWindow"] }
+objc2-foundation = { version = "0.2.2", features = ["NSGeometry", "NSThread"] }
+
+[target.'cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))'.dependencies]
+accesskit_unix = "0.24.2"
+
 [dev-dependencies]
 proptest = { version = "1.5", default-features = false, features = ["std"] }
 syrp-loop-api = { version = "0.0.1", path = "../../contracts/loop-api" }
+
+[target.'cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))'.dev-dependencies]
+zbus = "5.19"
+
+[target.'cfg(windows)'.dev-dependencies]
+windows = { version = "0.62.2", default-features = false, features = ["Win32_Graphics_Gdi", "Win32_System_LibraryLoader"] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2-app-kit = { version = "0.2.2", features = ["NSGraphics"] }
+objc2-foundation = { version = "0.2.2", features = ["NSArray", "NSString"] }
+
+# AppKit wants the main thread, which the test harness does not give its tests.
+[[test]]
+name = "bridge_macos"
+harness = false
 
 [lints]
 workspace = true
