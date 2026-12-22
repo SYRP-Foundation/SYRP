@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-08", "kind": "added", "summary": "New crate syrp-audio-wasapi, increment 1: WasapiMode, WasapiError with its HRESULT (SYRP-DEVICE-0200..0206), the endpoint seam with a scripted mock, and the sample rates and buffer sizes each WASAPI mode offers."}

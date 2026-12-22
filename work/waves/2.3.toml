@@ -1,0 +1,24 @@
+id = "2.3"
+phase = 2
+title = "Processors and hosting, first slice: the processor runtime with typed parameters, and AudioWorkgroup with real-time priority"
+# Numbers follow the master plan's Wave 2.3 list (§7.2). Items 1, 2, 4, 5 and 11 have specs, and
+# item 5 is split: 05 (data types, format trait) and 13 (directory and out-of-process scanning,
+# a number past the plan's list). ParamTree (03), the hosts (06-10) and the CLI (12) follow.
+# ProcessorGraph (04) depends on WP-2.3-02 and takes over its crate, syrp-processors; when 03 is
+# written it must order itself against 04 with depends_on, since both extend that crate.
+# 05 and 13 live in a new crate, syrp-plugin-list (the plan put scanning in syrp-processors), so
+# they do not queue behind 02 and 04; 13 takes over the crate after 05.
+# Ready now: 02 needs syrp-plugin-api and SmoothedValue (WP-2.1-03), 11 needs syrp-thread, all
+# merged. They run in parallel. 01 needs syrp-midi-utils' UMP work (WP-2.1-09) and 05 needs
+# XmlElement (WP-1.1-15); 04 waits for 02; 13 waits for 05, File (WP-1.1-04) and syrp-process
+# (WP-1.1-08).
+# AudioWorkgroup gets its own crate (syrp-audio-workgroup) instead of syrp-audio-basics, so it
+# does not wait for that crate's open WPs; syrp-audio-basics may re-export it later.
+# Error codes: 02 owns SYRP-PROCESSOR-0001..0099 (new errors/processor.toml), 11 owns
+# SYRP-THREAD-0100..0149 (errors/thread.toml), 01 owns SYRP-MIDICI-0001..0099 (new
+# errors/midici.toml), 04 owns SYRP-PROCESSOR-0100..0199, 05 owns SYRP-PLUGIN-0100..0149 and
+# 13 owns SYRP-PLUGIN-0150..0199 (errors/plugin.toml).
+enabled = true
+packages = [
+  "WP-2.3-01", "WP-2.3-02", "WP-2.3-04", "WP-2.3-05", "WP-2.3-11", "WP-2.3-13",
+]

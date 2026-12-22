@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "parity/scenarios/formats/mp3/scenario.schema.json",
+  "title": "MP3 reading scenario",
+  "description": "Inputs only; expected outputs come solely from harness runs. A `read` step opens a file under this directory with MP3AudioFormat and records its sample rate, channel count, length in frames and metadata values, then the samples of each range (start frame, frame count) as floats, channel after channel, zero outside the file. Samples are compared at the lossy-decode profile and the fields named in `exact_fields` exactly. MP3AudioFormat is read-only, so there is no write step.",
+  "type": "object",
+  "required": [
+    "id",
+    "title",
+    "juce_tag",
+    "tolerance",
+    "wp",
+    "ledger_rows",
+    "docs",
+    "steps",
+    "exact_fields"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "juce_tag": {
+      "const": "9.0.4"
+    },
+    "tolerance": {
+      "const": "lossy-decode"
+    },
+    "wp": {
+      "type": "string"
+    },
+    "ledger_rows": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "docs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "page",
+          "member",
+          "says"
+        ]
+      }
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/read"
+      }
+    },
+    "notes": {
+      "type": "string"
+    },
+    "exact_fields": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "sample_rate",
+          "channels",
+          "length",
+          "metadata"
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "read": {
+      "type": "object",
+      "required": [
+        "op",
+        "file",
+        "ranges"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "read"
+        },
+        "file": {
+          "type": "string",
+          "pattern": "^inputs/[a-z0-9_]+\\.mp3$"
+        },
+        "ranges": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer",
+                "minimum": 1
+              }
+            ],
+            "items": false
+          }
+        }
+      }
+    }
+  }
+}

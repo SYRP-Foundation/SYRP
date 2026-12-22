@@ -1,0 +1,12 @@
+id = "WP-3.1-07"
+title = "syrp-render-cpu: deterministic CPU renderer for the DisplayList on vello_cpu"
+crate = "crates/graphics/render-cpu"
+paths = ["parity/scenarios/gfx/render/"]
+depends_on = ["WP-0.2-07", "WP-0.2-09"]
+ledger_rows = ["juce_graphics/LowLevelGraphicsContext", "juce_graphics/LowLevelGraphicsSoftwareRenderer"]
+spec = "work/specs/WP-3.1-07.md"
+risk = ["public-api", "supply-chain"]
+acceptance = "cargo syrp wp check WP-3.1-07 --json"
+platforms = ["linux", "macos", "windows"]
+role = "implementer"
+budget = { agent_hours = 40, max_review_rounds = 3, max_restarts = 2 }
