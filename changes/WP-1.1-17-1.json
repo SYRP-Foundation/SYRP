@@ -1,0 +1,1 @@
+{"wp": "WP-1.1-17", "kind": "added", "summary": "Zip entry streams and extraction check CRC-32 (SYRP-IO-0007); extraction applies Unix permission bits, which ZipBuilder::add_file now records (ZipBuilder::store_permissions turns that off)."}

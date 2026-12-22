@@ -77,6 +77,15 @@ juce_core/GZIPCompressorOutputStream, juce_core/GZIPDecompressorInputStream, juc
 - Extraction rejects absolute names, `..`, drive letters and NULs, and refuses to write through a
   symbolic link already inside the target (`SYRP-IO-0004`). `OverwriteFiles::No` skips existing
   files silently (Syrp's choice). Real symlinks only on Unix with `FollowSymlinks::Yes`.
+- Entry streams check the stored CRC-32. A mismatch fails the read that would return
+  end-of-stream with `SYRP-IO-0007`; a reader that stops early, even after exactly
+  `uncompressed_size` bytes, is not told. A forward seek leaves a gap that is read back at the end.
+- Extraction writes a temporary file beside the target and renames it over, so a failed entry
+  (bad CRC included) leaves no partial file and keeps the file it would have replaced.
+- On Unix, extraction applies `mode & 0o777` from entries made on Unix (never set-uid, set-gid or
+  sticky), ignoring the umask. A zero permission field, or a symlink extracted as a file, keeps
+  new-file permissions (Syrp's choice). `ZipBuilder::add_file` records the mode unless
+  `store_permissions(false)`; otherwise entries record `0o644`.
 - `ZipBuilder` writes in one pass with data descriptors (no seeking), stored for level 0, deflate
   otherwise; no Zip64, so over 65,535 entries or 4 GiB is `SYRP-IO-0006`.
 
@@ -106,7 +115,8 @@ B2 and B3 use proptest (typed round trips; `MemoryBlock` against a `Vec<u8>` mod
 - `write_text` with `write_bom` writes `FF FE` for UTF-16 only; UTF-8 never gets a BOM.
 
 ## Known gaps
-WP-1.1-05 B1 to B5 are done. Not done: Zip64 writing, encrypted entries, methods other than stored and deflate, entry CRC checking on read, Unix permission bits on extraction.
+WP-1.1-05 B1 to B5 are done. Not done: Zip64 writing, encrypted entries, methods other than stored and deflate.
+JUCE's own behaviour on a bad CRC is unchecked.
 WP-1.1-04 is done. A failed write to a mapped page is reported by no call.
 Case-sensitive macOS volumes and non-Unicode case folding are outside the comparison model.
 WP-1.1-03 B1 to B7 are done. Miri has not been run locally (no nightly toolchain here); the nightly CI

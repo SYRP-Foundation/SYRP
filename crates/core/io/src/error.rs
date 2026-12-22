@@ -28,6 +28,8 @@ pub enum IoErrorKind {
     OutOfMemory,
     /// The operation is unavailable on this platform or volume (`SYRP-IO-0006`).
     Unsupported,
+    /// A zip entry's data does not match its stored CRC-32 (`SYRP-IO-0007`).
+    ChecksumMismatch,
 }
 
 /// The error type of this crate: an [`IoErrorKind`], the underlying [`std::io::Error`] when
@@ -163,7 +165,9 @@ impl From<IoError> for io::Error {
         let kind = match (&err.kind, &err.source) {
             (IoErrorKind::EndOfStream, _) => io::ErrorKind::UnexpectedEof,
             (IoErrorKind::BufferFull, _) => io::ErrorKind::StorageFull,
-            (IoErrorKind::InvalidData, _) => io::ErrorKind::InvalidData,
+            (IoErrorKind::InvalidData | IoErrorKind::ChecksumMismatch, _) => {
+                io::ErrorKind::InvalidData
+            }
             (IoErrorKind::OutOfMemory, _) => io::ErrorKind::OutOfMemory,
             (IoErrorKind::Io, Some(source)) => source.kind(),
             (IoErrorKind::Io, None) => io::ErrorKind::Other,
@@ -188,6 +192,7 @@ impl fmt::Display for IoError {
             IoErrorKind::InvalidData => "malformed data in the stream",
             IoErrorKind::OutOfMemory => "out of memory for a stream or memory block",
             IoErrorKind::Unsupported => "unsupported filesystem operation",
+            IoErrorKind::ChecksumMismatch => "the data does not match its stored CRC-32",
         })?;
         if let Some(n) = copied {
             write!(f, " after copying {n} bytes")?;
@@ -219,6 +224,7 @@ impl Diagnostic for IoError {
             IoErrorKind::InvalidData => "SYRP-IO-0004",
             IoErrorKind::OutOfMemory => "SYRP-IO-0005",
             IoErrorKind::Unsupported => "SYRP-IO-0006",
+            IoErrorKind::ChecksumMismatch => "SYRP-IO-0007",
         })
     }
 }

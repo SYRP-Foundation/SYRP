@@ -41,3 +41,10 @@ title = "Unsupported filesystem operation"
 severity = "error"
 cause = "The platform lacks this operation or the file is on a different volume from the user trash. Also reported when a stream cannot seek, such as a gzip compressor asked to move its position."
 fix = "Check platform support and the volume containing the user trash."
+
+[[error]]
+code = "SYRP-IO-0007"
+title = "Zip entry data does not match its CRC-32"
+severity = "error"
+cause = "A zip entry was read to its end and the CRC-32 of the data differs from the one stored in the archive. The archive is corrupt, for example by a damaged download or disk."
+fix = "Obtain the archive again. Data already read from this entry must not be trusted."
