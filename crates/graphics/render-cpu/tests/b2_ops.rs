@@ -4,11 +4,20 @@
 mod common;
 
 use common::{BLUE, GREEN, RED, area, draw, near, poly, px};
-use syrp_geom::{AffineTransform, Rect};
-use syrp_gfx_api::{BlendMode, DisplayList, FillRule, Path};
+use syrp_geom::{AffineTransform, Point, Rect};
+use syrp_gfx_api::{
+    BlendMode, Brush, Cap, Colour, DisplayList, FillRule, GradientStop, Join, Path, Stroke,
+};
 
 fn canvas() -> Rect<i32> {
     Rect::new(0, 0, 40, 40)
+}
+
+fn stops(colours: &[(f32, Colour)]) -> Vec<GradientStop> {
+    colours
+        .iter()
+        .map(|&(at, c)| GradientStop::new(at, c))
+        .collect()
 }
 
 #[test]
@@ -49,6 +58,120 @@ fn b2_fill_path_draws_curves_and_closes_open_subpaths() {
     cubic.cubic_to(0.0, 0.0, 30.0, 0.0, 30.0, 30.0);
     let want = 30.0 * 30.0 * 0.6;
     assert!((area(&draw(40, 40, |l| l.fill_path(&cubic, RED))) - want).abs() < 8.0);
+}
+
+#[test]
+fn b2_stroke_width_caps_and_joins() {
+    let line = poly(&[(10.0, 20.0), (30.0, 20.0)], false);
+    let stroked = |path: &Path, s: Stroke| area(&draw(40, 40, |l| l.stroke_path(path, &s, RED)));
+    let pi = std::f64::consts::PI;
+    assert_eq!(stroked(&line, Stroke::new(6.0)), 120.0);
+    assert_eq!(
+        stroked(&line, Stroke::new(6.0).with_cap(Cap::Square)),
+        156.0
+    );
+    let round = stroked(&line, Stroke::new(6.0).with_cap(Cap::Round));
+    assert!((round - 120.0 - 9.0 * pi).abs() < 1.5, "{round}");
+
+    // A right-angled corner: 4 x 4 is missing outside a bevel's half, a miter fills it.
+    let corner = poly(&[(5.0, 30.0), (30.0, 30.0), (30.0, 5.0)], false);
+    let with = |j| stroked(&corner, Stroke::new(8.0).with_join(j));
+    let body = 25.0 * 8.0 * 2.0 - 16.0;
+    assert!((with(Join::Miter) - body - 16.0).abs() < 0.2);
+    assert!((with(Join::Bevel) - body - 8.0).abs() < 0.2);
+    assert!((with(Join::Round) - body - 4.0 * pi).abs() < 1.0);
+    // A right angle's miter is sqrt(2) widths long, so a limit of 1.4 cuts it off.
+    let limit = |m| stroked(&corner, Stroke::new(8.0).with_miter_limit(m));
+    assert!((limit(1.5) - with(Join::Miter)).abs() < 0.1);
+    assert!((limit(1.4) - with(Join::Bevel)).abs() < 0.1);
+}
+
+#[test]
+fn b2_stroke_dashes_and_phase() {
+    let line = poly(&[(0.0, 5.0), (40.0, 5.0)], false);
+    let on = |lengths: &[f32], offset: f32| -> String {
+        let s = Stroke::new(2.0).with_dashes(lengths.iter().copied(), offset);
+        let t = draw(40, 10, |l| l.stroke_path(&line, &s, RED));
+        (0..20)
+            .map(|x| if px(&t, x, 5)[3] == 255 { '#' } else { '.' })
+            .collect()
+    };
+    assert_eq!(on(&[4.0, 2.0], 0.0), "####..####..####..##");
+    assert_eq!(on(&[4.0, 2.0], 3.0), "#..####..####..####.");
+    assert_eq!(on(&[4.0, 2.0], -1.0), ".####..####..####..#");
+    assert_eq!(
+        on(&[3.0], 0.0),
+        "###...###...###...##",
+        "an odd list alternates"
+    );
+    assert_eq!(on(&[1.0, 1.0, 4.0, 2.0], 0.0), "#.####..#.####..#.##");
+    assert_eq!(on(&[], 0.0), "#".repeat(20));
+    assert_eq!(on(&[0.0, 0.0], 0.0), "#".repeat(20), "no length: solid");
+}
+
+#[test]
+fn b2_too_many_dashes_are_drawn_solid_syrp_choice() {
+    let line = poly(&[(0.0, 5.0), (40.0, 5.0)], false);
+    let s = Stroke::new(2.0).with_dashes([1.0e-6, 1.0e-6], 0.0);
+    assert_eq!(area(&draw(40, 10, |l| l.stroke_path(&line, &s, RED))), 80.0);
+}
+
+#[test]
+fn b2_hairlines_keep_a_quarter_of_their_colour_syrp_choice() {
+    let line = poly(&[(0.0, 5.5), (40.0, 5.5)], false);
+    let alpha = |width: f32, scale: f64| {
+        let t = draw(40, 10, |l| {
+            l.push_transform(AffineTransform::scale(scale, scale));
+            let line = line.as_view().points();
+            let by = |p: Point<f32>| (p.x / scale as f32, p.y / scale as f32);
+            l.stroke_path(
+                &poly(&[by(line[0]), by(line[1])], false),
+                &Stroke::new(width),
+                RED,
+            );
+        });
+        px(&t, 20, 5)[3]
+    };
+    assert_eq!(alpha(1.0, 1.0), 255);
+    assert!(alpha(0.5, 1.0).abs_diff(128) <= 1);
+    for (width, scale) in [
+        (0.25, 1.0),
+        (0.01, 1.0),
+        (1.0e-20, 1.0),
+        (1.0, 0.01),
+        (0.002, 5.0),
+    ] {
+        assert!(alpha(width, scale).abs_diff(64) <= 1, "{width} at {scale}");
+    }
+    assert_eq!(alpha(0.0, 1.0), 0, "a stroke without width draws nothing");
+}
+
+#[test]
+fn b2_strokes_scale_with_the_transform_and_keep_their_gradient() {
+    // A circle under a quarter turn and a scale of 8: the case where the backend's own
+    // tolerance would be 8 times too coarse.
+    let mut ring = Path::new();
+    let k = 0.552_284_8;
+    ring.move_to(2.0, 0.0);
+    ring.cubic_to(2.0, 2.0 * k, 2.0 * k, 2.0, 0.0, 2.0);
+    ring.cubic_to(-2.0 * k, 2.0, -2.0, 2.0 * k, -2.0, 0.0);
+    ring.cubic_to(-2.0, -2.0 * k, -2.0 * k, -2.0, 0.0, -2.0);
+    ring.cubic_to(2.0 * k, -2.0, 2.0, -2.0 * k, 2.0, 0.0);
+    ring.close();
+    let ramp = Brush::linear(
+        Point::new(0.0, -2.0),
+        Point::new(0.0, 2.0),
+        stops(&[(0.0, RED), (1.0, BLUE)]),
+    );
+    let t = draw(40, 40, |l| {
+        l.push_transform(AffineTransform::new(0.0, -8.0, 20.0, 8.0, 0.0, 20.0));
+        l.stroke_path(&ring, &Stroke::new(0.5), &ramp);
+    });
+    // Radii 14 and 18.
+    let want = std::f64::consts::PI * (18.0 * 18.0 - 14.0 * 14.0);
+    assert!((area(&t) - want).abs() < 8.0, "{} is not {want}", area(&t));
+    // User y grows to the left, so the right side has the gradient's start.
+    assert!(px(&t, 36, 20)[0] > 240 && px(&t, 3, 20)[2] > 240);
 }
 
 #[test]
@@ -117,6 +240,138 @@ fn b2_layers_fade_as_one() {
 }
 
 #[test]
+fn b2_every_blend_mode_matches_its_formula() {
+    use BlendMode as B;
+    // Backdrop and layer, opaque, as (r, g, b); results from the W3C compositing formulas.
+    let (back, front) = ([200u8, 100, 40], [50u8, 150, 220]);
+    let f = |v: u8| f64::from(v) / 255.0;
+    let hard = |b: f64, s: f64| {
+        if s <= 0.5 {
+            2.0 * b * s
+        } else {
+            b + (2.0 * s - 1.0) - b * (2.0 * s - 1.0)
+        }
+    };
+    let soft = |b: f64, s: f64| {
+        let d = if b <= 0.25 {
+            ((16.0 * b - 12.0) * b + 4.0) * b
+        } else {
+            b.sqrt()
+        };
+        if s <= 0.5 {
+            b - (1.0 - 2.0 * s) * b * (1.0 - b)
+        } else {
+            b + (2.0 * s - 1.0) * (d - b)
+        }
+    };
+    type Channel<'a> = &'a dyn Fn(f64, f64) -> f64;
+    let separable: [(B, Channel<'_>); 12] = [
+        (B::Normal, &|_, s| s),
+        (B::Multiply, &|b, s| b * s),
+        (B::Screen, &|b, s| b + s - b * s),
+        (B::Overlay, &|b, s| hard(s, b)),
+        (B::Darken, &f64::min),
+        (B::Lighten, &f64::max),
+        (B::ColourDodge, &|b, s| (b / (1.0 - s)).min(1.0)),
+        (B::ColourBurn, &|b, s| 1.0 - ((1.0 - b) / s).min(1.0)),
+        (B::HardLight, &hard),
+        (B::SoftLight, &soft),
+        (B::Difference, &|b, s| (b - s).abs()),
+        (B::Exclusion, &|b, s| b + s - 2.0 * b * s),
+    ];
+    // Hue to luminosity, from the same specification's `SetLum` and `SetSat`.
+    let lum = |c: [f64; 3]| 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+    let max = |c: [f64; 3]| c[0].max(c[1]).max(c[2]);
+    let min = |c: [f64; 3]| c[0].min(c[1]).min(c[2]);
+    let sat = |c: [f64; 3]| max(c) - min(c);
+    let set_sat = |c: [f64; 3], s: f64| c.map(|v| (v - min(c)) * s / sat(c));
+    let set_lum = |c: [f64; 3], l: f64| {
+        let c = c.map(|v| v + l - lum(c));
+        let (lo, hi) = (min(c), max(c));
+        c.map(|v| {
+            let v = if lo < 0.0 {
+                l + (v - l) * l / (l - lo)
+            } else {
+                v
+            };
+            if hi > 1.0 {
+                l + (v - l) * (1.0 - l) / (hi - l)
+            } else {
+                v
+            }
+        })
+    };
+    let (b, s) = (back.map(f), front.map(f));
+    let mut cases: Vec<(B, [f64; 3])> = separable
+        .iter()
+        .map(|(mode, blend)| (*mode, [0, 1, 2].map(|i| blend(b[i], s[i]))))
+        .collect();
+    cases.push((B::Hue, set_lum(set_sat(s, sat(b)), lum(b))));
+    cases.push((B::Saturation, set_lum(set_sat(b, sat(s)), lum(b))));
+    cases.push((B::Colour, set_lum(s, lum(b))));
+    cases.push((B::Luminosity, set_lum(b, lum(s))));
+    for (mode, want) in cases {
+        let t = draw(4, 4, |l| {
+            l.fill_rect(canvas(), Colour::from_rgba(back[0], back[1], back[2], 255));
+            l.push_layer(1.0, mode);
+            l.fill_rect(
+                canvas(),
+                Colour::from_rgba(front[0], front[1], front[2], 255),
+            );
+        });
+        let [r, g, b] = want.map(|v| (v * 255.0).round() as u8);
+        println!("{mode:?}");
+        near(&t, 1, 1, [r, g, b, 255], 3);
+    }
+}
+
+#[test]
+fn b2_gradients_place_their_stops() {
+    let ends = stops(&[(0.0, RED), (1.0, BLUE)]);
+    let (o, c) = (Point::new(0.0, 0.0), Point::new(20.0, 20.0));
+    let linear = Brush::linear(o, Point::new(40.0, 0.0), ends.clone());
+    let radial = Brush::radial(c, 20.0, ends.clone());
+    let conical = Brush::two_point_conical(c, 5.0, c, 15.0, ends);
+    let fill = |b: &Brush| draw(40, 40, |l| l.fill_rect(canvas(), b));
+    let ramp = |t: f64| [(255.0 * (1.0 - t)) as u8, 0, (255.0 * t) as u8, 255];
+    let t = fill(&linear);
+    near(&t, 10, 3, ramp(10.5 / 40.0), 2);
+    near(&t, 30, 39, ramp(30.5 / 40.0), 2);
+    let t = fill(&radial);
+    near(&t, 20, 20, ramp(0.03), 5);
+    near(&t, 30, 20, ramp(10.5 / 20.0), 3);
+    near(&t, 0, 0, ramp(1.0), 0);
+    let t = fill(&conical);
+    near(&t, 22, 20, ramp(0.0), 0);
+    near(&t, 30, 20, ramp(0.55), 3);
+    near(&t, 37, 20, ramp(1.0), 0);
+}
+
+#[test]
+fn b2_gradients_without_extent_paint_their_last_stop_syrp_choice() {
+    let (p, ends) = (Point::new(5.0, 5.0), stops(&[(0.0, RED), (1.0, BLUE)]));
+    let nan = Point::new(f32::NAN, 0.0);
+    for (brush, want) in [
+        (Brush::linear(p, p, ends.clone()), [0, 0, 255, 255]),
+        (Brush::radial(p, 0.0, ends.clone()), [0, 0, 255, 255]),
+        (
+            Brush::two_point_conical(p, 3.0, p, 3.0, ends.clone()),
+            [0, 0, 255, 255],
+        ),
+        (
+            Brush::radial(p, 9.0, stops(&[(0.3, GREEN)])),
+            [0, 255, 0, 255],
+        ),
+        (Brush::radial(p, 9.0, []), [0; 4]),
+        (Brush::linear(nan, p, ends.clone()), [0; 4]),
+        (Brush::radial(p, f32::INFINITY, ends), [0; 4]),
+    ] {
+        let t = draw(4, 4, |l| l.fill_rect(canvas(), &brush));
+        assert_eq!(px(&t, 1, 1), want, "{brush:?}");
+    }
+}
+
+#[test]
 fn b2_open_scopes_close_at_the_end() {
     let record = |l: &mut DisplayList| {
         l.push_transform(AffineTransform::translation(3.0, 3.0));
@@ -147,11 +402,17 @@ fn b2_unusable_shapes_and_transforms_draw_nothing_and_clip_everything_syrp_choic
         let t = draw(40, 40, |l| {
             clip(l);
             l.fill_rect(canvas(), RED);
+            l.stroke_path(
+                &poly(&[(0.0, 0.0), (9.0, 9.0)], false),
+                &Stroke::new(2.0),
+                RED,
+            );
         });
         assert_eq!(area(&t), 0.0);
     }
     let t = draw(40, 40, |l| {
         l.fill_path(&nan, RED);
+        l.stroke_path(&nan, &Stroke::new(2.0), RED);
         // A rectangle whose far edges overflow an `f32` still covers the canvas.
         l.fill_rect(Rect::new(1.0, 0.0, f32::MAX, f32::MAX), BLUE);
     });
@@ -182,4 +443,26 @@ fn b2_deep_nesting_renders() {
         l.fill_rect(canvas(), RED);
     });
     assert_eq!(area(&t), 64.0);
+}
+
+/// Both once took gigabytes or seconds; the fuzz test found them.
+#[test]
+fn b2_costly_shapes_stay_cheap() {
+    // A curve that is out of reach only through the point it starts from.
+    let mut p = Path::new();
+    p.move_to(0.0, 0.0);
+    p.line_to(30.0, f32::MIN);
+    p.quad_to(-20.0, 30.0, 35.0, 30.0);
+    // Thousands of dashes, each with a round cap as wide as a stroke gets.
+    let line = poly(&[(0.0, 0.0), (1.0e6, 0.0)], false);
+    let wide = Stroke::new(1.0e6)
+        .with_cap(Cap::Round)
+        .with_dashes([0.0, 80.0], 0.0);
+    let start = std::time::Instant::now();
+    let t = draw(40, 40, |l| {
+        l.fill_path(&p, RED);
+        l.stroke_path(&line, &wide, RED);
+    });
+    assert_eq!(area(&t), 1600.0);
+    assert!(start.elapsed().as_secs() < 10, "{:?}", start.elapsed());
 }
