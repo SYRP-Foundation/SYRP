@@ -2,7 +2,8 @@
 //! [`BufferingAudioSource`].
 
 use std::fmt;
-use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, Ordering, fence};
+use std::ops::Range;
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU8, AtomicU32, Ordering, fence};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -115,7 +116,7 @@ impl BufferingAudioSource {
             position: AtomicI64::new(limited(source.next_read_position())),
             total_length: AtomicI64::new(source.total_length()),
             loop_wanted: AtomicBool::new(looping),
-            looping: AtomicBool::new(looping),
+            loop_answer: AtomicU8::new(loop_answer(looping, looping)),
             closed: AtomicBool::new(false),
             control: Mutex::new(Control::default()),
             changed: Condvar::new(),
@@ -281,7 +282,11 @@ impl PositionableAudioSource for BufferingAudioSource {
     /// The loop mode last asked for, or the wrapped source's own once the background thread has
     /// passed that on (a source that cannot loop stays `false`).
     fn is_looping(&self) -> bool {
-        self.shared.looping.load(Ordering::Relaxed)
+        let wanted = self.shared.loop_wanted.load(Ordering::Relaxed);
+        let answer = self.shared.loop_answer.load(Ordering::Relaxed);
+        // An answer to an older request says nothing about this one.
+        let refused = answer == loop_answer(wanted, !wanted);
+        wanted != refused
     }
 
     /// Passes the loop mode on through the background thread. Real-time safe. Blocks that
@@ -292,11 +297,16 @@ impl PositionableAudioSource for BufferingAudioSource {
         if self.is_looping() && !should_loop && length > 0 {
             self.set_next_read_position(self.next_read_position().rem_euclid(length));
         }
-        self.shared.looping.store(should_loop, Ordering::Relaxed);
         self.shared
             .loop_wanted
             .store(should_loop, Ordering::Relaxed);
     }
+}
+
+/// The loop mode asked for and the one the source then had, in one value, so that the owner can
+/// tell which request an answer belongs to.
+fn loop_answer(asked: bool, looping: bool) -> u8 {
+    u8::from(asked) | u8::from(looping) << 1
 }
 
 fn limited(position: i64) -> i64 {
@@ -317,7 +327,8 @@ struct Shared {
     position: AtomicI64,
     total_length: AtomicI64,
     loop_wanted: AtomicBool,
-    looping: AtomicBool,
+    /// [`loop_answer`]: what came of the last loop mode the client passed on.
+    loop_answer: AtomicU8,
     closed: AtomicBool,
     /// Never touched by the audio thread's calls.
     control: Mutex<Control>,
@@ -338,6 +349,12 @@ struct Control {
 impl Shared {
     fn lock(&self) -> MutexGuard<'_, Control> {
         self.control.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The blocks the ring should hold: as many as fit, from the read position on.
+    fn window(&self) -> Range<i64> {
+        let first = self.ring.index_of(self.position.load(Ordering::Relaxed));
+        first..first + self.ring.tags.len() as i64
     }
 
     fn expected(&self, generation: u32) -> Expected {
@@ -508,8 +525,8 @@ impl<S: PositionableAudioSource> Client<S> {
         if wanted != self.loop_applied {
             self.source.set_looping(wanted);
             self.loop_applied = wanted;
-            let looping = self.source.is_looping();
-            self.shared.looping.store(looping, Ordering::Relaxed);
+            let answer = loop_answer(wanted, self.source.is_looping());
+            self.shared.loop_answer.store(answer, Ordering::Relaxed);
         }
     }
 }
@@ -529,9 +546,11 @@ impl<S: PositionableAudioSource> TimeSliceClient for Client<S> {
             looping: self.loop_applied,
             ..self.shared.expected(generation)
         };
-        let first = ring.index_of(self.shared.position.load(Ordering::Relaxed));
-        let mut wanted = first..first + ring.tags.len() as i64;
-        let Some(index) = wanted.find(|&i| ring.holds(i, expect).is_none()) else {
+        let Some(index) = self
+            .shared
+            .window()
+            .find(|&i| ring.holds(i, expect).is_none())
+        else {
             return Slice::After(IDLE);
         };
 
@@ -543,9 +562,17 @@ impl<S: PositionableAudioSource> TimeSliceClient for Client<S> {
         self.source.get_next_audio_block(&mut info);
         let length = self.source.total_length();
         self.shared.total_length.store(length, Ordering::Relaxed);
-        ring.store(index, expect.mode(), &self.scratch);
-        // Taking the lock keeps a waiter from missing this between its check and its wait.
-        drop(self.shared.lock());
+
+        // The owner may have moved or changed the loop mode while the block was read. Then the
+        // slot may hold what it needs now, and `wait_for` may have promised that. `wait_for`
+        // checks under the same lock, so this either sees the owner's change or is seen by it.
+        // The lock also keeps a waiter from missing the block between its check and its wait.
+        let control = self.shared.lock();
+        let same_mode = self.shared.loop_wanted.load(Ordering::Relaxed) == self.loop_applied;
+        if same_mode && self.shared.window().contains(&index) {
+            ring.store(index, expect.mode(), &self.scratch);
+        }
+        drop(control);
         self.shared.changed.notify_all();
         Slice::Again
     }

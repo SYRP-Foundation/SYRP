@@ -387,3 +387,105 @@ fn b3_a_buffer_that_cannot_be_allocated_is_an_error() {
     }
     assert_eq!(thread.num_clients(), 0);
 }
+
+#[test]
+fn b3_a_load_begun_before_a_seek_does_not_evict_what_is_ready() {
+    const BLOCK: u64 = 256; // the smallest block, and five of them for 1000 frames
+    let (entered, in_flight) = mpsc::channel();
+    let (gate, opened) = mpsc::channel::<()>();
+    let (evicted, reloaded) = mpsc::channel();
+    let mut loads_of_block_1 = 0;
+    let reader = FakeReader::new(1, 10_000).with_hook(move |start| {
+        if start == 6 * BLOCK {
+            let _ = entered.send(());
+            let _ = opened.recv();
+        }
+        loads_of_block_1 += u32::from(start == BLOCK);
+        if loads_of_block_1 == 2 {
+            let _ = evicted.send(());
+            let _ = opened.recv();
+        }
+        Ok(())
+    });
+    let thread = disk();
+    let source = ReaderSource::new(Box::new(reader));
+    let mut s = BufferingAudioSource::new(source, &thread, 1000, 1, true).unwrap();
+    s.prepare_to_play(256, 48_000.0);
+    next_ready(&mut s, 1, 600);
+    // Block 6 is now being loaded, into the slot that still holds block 1.
+    in_flight.recv_timeout(LONG).unwrap();
+    s.set_next_read_position(300);
+    let mut out = AudioBuffer::<f32>::new(1, 200).unwrap();
+    let mut info = AudioSourceChannelInfo::whole(out.as_block_mut());
+    assert!(s.wait_for_next_audio_block_ready(&info, LONG));
+    gate.send(()).unwrap();
+    let again = reloaded.recv_timeout(Duration::from_millis(100));
+    s.get_next_audio_block(&mut info);
+    drop(gate);
+    assert_eq!(again, Err(mpsc::RecvTimeoutError::Timeout));
+    for (i, x) in out.channel(0).iter().enumerate() {
+        assert_eq!(*x, sample(0, 300 + i as u64), "{i}");
+    }
+}
+
+/// Reports each loop mode it is given, then holds the thread until told to go on.
+struct SlowToLoop {
+    inner: MemoryAudioSource,
+    asked: mpsc::Sender<bool>,
+    go_on: mpsc::Receiver<()>,
+}
+
+impl AudioSource for SlowToLoop {
+    fn prepare_to_play(&mut self, samples_per_block_expected: usize, sample_rate: f64) {
+        self.inner
+            .prepare_to_play(samples_per_block_expected, sample_rate);
+    }
+    fn release_resources(&mut self) {
+        self.inner.release_resources();
+    }
+    fn get_next_audio_block(&mut self, info: &mut AudioSourceChannelInfo<'_>) {
+        self.inner.get_next_audio_block(info);
+    }
+}
+
+impl PositionableAudioSource for SlowToLoop {
+    fn set_next_read_position(&mut self, position: i64) {
+        self.inner.set_next_read_position(position);
+    }
+    fn next_read_position(&self) -> i64 {
+        self.inner.next_read_position()
+    }
+    fn total_length(&self) -> i64 {
+        self.inner.total_length()
+    }
+    fn is_looping(&self) -> bool {
+        self.inner.is_looping()
+    }
+    fn set_looping(&mut self, should_loop: bool) {
+        let _ = self.asked.send(should_loop);
+        let _ = self.go_on.recv();
+        self.inner.set_looping(should_loop);
+    }
+}
+
+#[test]
+fn b3_a_loop_change_being_applied_does_not_undo_a_newer_one() {
+    let (asked, applying) = mpsc::channel();
+    let (gate, go_on) = mpsc::channel();
+    let source = SlowToLoop {
+        inner: MemoryAudioSource::new(AudioBuffer::new(1, 100).unwrap(), false),
+        asked,
+        go_on,
+    };
+    let thread = disk();
+    let mut s = BufferingAudioSource::new(source, &thread, 1000, 1, false).unwrap();
+    s.set_looping(true);
+    assert_eq!(applying.recv_timeout(LONG), Ok(true));
+    s.set_looping(false);
+    gate.send(()).unwrap();
+    // `true` has been applied, and `false` has not yet.
+    assert_eq!(applying.recv_timeout(LONG), Ok(false));
+    let looping = s.is_looping();
+    drop(gate);
+    assert!(!looping);
+}
