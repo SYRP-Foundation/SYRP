@@ -72,6 +72,11 @@ impl Mirror {
         (self.stored.replace(new) != new).then_some(value)
     }
 
+    /// Notes that the store did not take the value from `pull`, so that the next one returns it.
+    pub(super) fn unwritten(&self) {
+        self.stored.set(None);
+    }
+
     /// Writes a legal value to the shared place. The caller writes it to the store next.
     pub(super) fn push(&self, shared: &impl Shared, value: f32) {
         shared.store(value);
@@ -92,6 +97,32 @@ impl Mirror {
         if number != self.stored.get() {
             self.stored.set(None);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    impl Shared for Cell<f32> {
+        fn load(&self) -> f32 {
+            self.get()
+        }
+
+        fn store(&self, value: f32) {
+            self.set(value);
+        }
+    }
+
+    #[test]
+    fn b2_a_value_the_store_refused_is_offered_again() {
+        let (range, shared) = (ParamRange::new(0.0, 10.0), Cell::new(0.0f32));
+        let (mirror, _) = Mirror::new(&shared, &range);
+        shared.set(3.0);
+        assert_eq!(mirror.pull(&shared, &range), Some(3.0));
+        mirror.unwritten();
+        assert_eq!(mirror.pull(&shared, &range), Some(3.0));
+        assert_eq!(mirror.pull(&shared, &range), None);
     }
 }
 
