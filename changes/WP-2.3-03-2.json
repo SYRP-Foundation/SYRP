@@ -1,0 +1,1 @@
+{"wp": "WP-2.3-03", "kind": "added", "summary": "syrp-processors: ParamTree keeps the store and the processor's parameter values the same, from either side."}

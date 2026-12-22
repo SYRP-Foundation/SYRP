@@ -127,6 +127,8 @@ impl ParamTreeLayout {
 
 impl ParamTreeGroup {
     /// An empty group. The id must not be empty, nor that of another group in the same layout.
+    /// Hosts see the path of names only, so to them two groups with the same name in the same
+    /// place are one.
     /// ```
     /// let group = syrp_processors::ParamTreeGroup::new("env", "Envelope");
     /// ```

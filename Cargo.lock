@@ -2782,6 +2782,7 @@ dependencies = [
 name = "syrp-processors"
 version = "0.0.1"
 dependencies = [
+ "loom",
  "proptest",
  "syrp-audio-api",
  "syrp-audio-basics",
