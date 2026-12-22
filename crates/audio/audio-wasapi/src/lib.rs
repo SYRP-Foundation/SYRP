@@ -16,16 +16,20 @@
 //! assert_eq!(WasapiMode::Exclusive.type_name(), "WASAPI exclusive");
 //! ```
 
-// Only the Windows backend uses all of the device logic; elsewhere it is there for its tests.
-#![cfg_attr(not(windows), allow(dead_code))]
+// The processing loop is used by the next increment of WP-2.2-08, which opens streams.
+#![allow(dead_code)]
 
 mod caps;
 #[cfg(windows)]
 mod com;
+mod convert;
 mod device;
 #[cfg(test)]
 mod device_tests;
 mod endpoint;
+mod engine;
+#[cfg(test)]
+mod engine_tests;
 mod error;
 mod format;
 #[cfg(test)]
@@ -34,6 +38,11 @@ mod mock;
 mod public;
 #[cfg(test)]
 mod tests;
+
+/// Aborts the tests if the processing loop allocates inside `syrp_rt::no_alloc`.
+#[cfg(test)]
+#[global_allocator]
+static ALLOC: syrp_rt::GuardedAllocator = syrp_rt::GuardedAllocator;
 
 pub use error::{WasapiError, WasapiErrorKind};
 #[cfg(windows)]

@@ -53,6 +53,18 @@ pub(crate) trait Backend: Send + Sync + 'static {
     fn endpoint(&self, id: &DeviceId) -> Result<Self::Endpoint, WasapiError>;
 }
 
+/// How a stream shares its endpoint, with its period in frames.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Sharing {
+    /// The engine at its default period, converting the rate if it is not the mix rate. The
+    /// buffer holds at least `buffer` frames.
+    Engine { buffer: u32 },
+    /// The engine at a chosen period (`IAudioClient3`), in the mix format.
+    LowLatency { period: u32 },
+    /// The endpoint alone. The driver may align the period up.
+    Exclusive { period: u32 },
+}
+
 /// One audio endpoint.
 pub(crate) trait Endpoint {
     fn info(&self) -> Result<DeviceInfo, WasapiError>;
@@ -69,4 +81,54 @@ pub(crate) trait Endpoint {
 
     /// The low-latency period range (`IAudioClient3`) for `format`.
     fn engine_periods(&self, format: &WireFormat) -> Result<EnginePeriods, WasapiError>;
+}
+
+/// An endpoint that can open streams.
+pub(crate) trait Streaming: Endpoint {
+    type Stream: Stream;
+
+    /// Opens an event-driven stream, stopped and empty.
+    fn open(&self, format: &WireFormat, sharing: Sharing) -> Result<Self::Stream, WasapiError>;
+}
+
+/// A run of captured frames, valid until the closure that gets it returns.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Packet<'a> {
+    pub(crate) wire: &'a [u8],
+    pub(crate) frames: u32,
+    /// The stream position of the first frame, in frames.
+    pub(crate) position: u64,
+    /// The packet does not follow on from the one before it.
+    pub(crate) discontinuity: bool,
+    /// Treat the frames as silence whatever `wire` holds.
+    pub(crate) silent: bool,
+}
+
+/// One open stream. It stays on the thread that opened it, and no method allocates.
+pub(crate) trait Stream {
+    /// The endpoint buffer's size in frames.
+    fn capacity(&self) -> u32;
+
+    /// The stream latency Windows reports, in 100 ns units.
+    fn latency(&self) -> Result<i64, WasapiError>;
+
+    fn start(&mut self) -> Result<(), WasapiError>;
+
+    /// Stops and empties the stream, so that it can start again.
+    fn stop(&mut self) -> Result<(), WasapiError>;
+
+    /// Blocks until the buffer event is signalled (`true`) or a timeout passes (`false`).
+    fn wait(&mut self) -> Result<bool, WasapiError>;
+
+    /// A monotonic clock, in 100 ns units.
+    fn now(&self) -> u64;
+
+    /// Frames waiting in the endpoint buffer. Fails once the endpoint is gone.
+    fn padding(&self) -> Result<u32, WasapiError>;
+
+    /// Queues `frames` frames that `fill` writes. `false` if Windows had no buffer to give.
+    fn write(&mut self, frames: u32, fill: impl FnOnce(&mut [u8])) -> Result<bool, WasapiError>;
+
+    /// Hands the next captured packet to `take`. `false` if none is waiting.
+    fn read(&mut self, take: impl FnOnce(Packet<'_>)) -> Result<bool, WasapiError>;
 }

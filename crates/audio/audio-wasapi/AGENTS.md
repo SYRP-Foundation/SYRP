@@ -18,6 +18,13 @@ juce_audio_devices/AudioIODeviceType, juce_audio_devices/AudioIODevice
   `available_buffer_sizes` cannot name a rate.
 - `WasapiError` keeps the `HRESULT` (codes `SYRP-DEVICE-0200` to `0206`, block 0200 to 0299).
   Contract failures keep the contract's own codes through `WasapiErrorKind::Contract`.
+- The processing loop (`src/engine.rs`, `src/convert.rs`) allocates only in `Engine::new`; its
+  tests run every pass under `syrp_rt::no_alloc`.
+- A shared render stream queues whole blocks until one engine period is covered, so a block
+  need not divide the period. An exclusive one fills its whole buffer at every event.
+- Xruns: a render event more than 1.75 periods after the last one (Syrp's threshold), or a
+  capture packet flagged as discontinuous, except the first of a stream. Lost frames still
+  advance the sample position.
 - Rates and sizes are read once, when a device is created (`src/caps.rs`).
 
 - COM objects never leave the thread that made them (`src/com.rs`). Every `unsafe` block has a
