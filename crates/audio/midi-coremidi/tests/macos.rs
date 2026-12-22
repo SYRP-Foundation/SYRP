@@ -341,7 +341,7 @@ fn b3_a_virtual_input_receives_from_an_output_opened_on_it() {
 fn midi_2_packets() -> Vec<UmpPacket> {
     vec![
         UmpPacket::midi2_note_on(0, 1, 60, 0xABCD, 3, 0x1234).unwrap(),
-        UmpPacket::midi2_channel_voice(3, 0xB0, 16, 7 << 8, 0x8765_4321).unwrap(),
+        UmpPacket::midi2_channel_voice(3, 0xB, 16, 7 << 8, 0x8765_4321).unwrap(),
         UmpPacket::midi2_note_off(0, 1, 60, 0x0001, 0, 0).unwrap(),
     ]
 }
