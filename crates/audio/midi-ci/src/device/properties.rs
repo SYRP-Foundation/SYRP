@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
+use super::subscriptions::Purpose;
 use super::{Device, Sender, nak};
 use crate::property::{
     Assembly, Broken, NoProperties, PropertyDelegate, PropertyExchangeError as Error,
@@ -23,7 +24,7 @@ const MAX_INCOMING: usize = 128;
 
 /// What a [`Device`] keeps for property exchange.
 pub(super) struct Properties {
-    delegate: Box<dyn PropertyDelegate>,
+    pub(super) delegate: Box<dyn PropertyDelegate>,
     /// Requests of this device that have no reply yet.
     outgoing: BTreeMap<(Muid, RequestId), Outgoing>,
     /// Requests of other devices that are not complete yet.
@@ -37,7 +38,15 @@ struct Outgoing {
     serial: u64,
     reply: Assembly,
     deadline: Duration,
-    done: Box<dyn FnOnce(PropertyExchangeResult) + Send>,
+    done: Done,
+}
+
+/// Who gets the result of a request.
+pub(super) enum Done {
+    /// The caller who made it.
+    Call(Box<dyn FnOnce(PropertyExchangeResult) + Send>),
+    /// The subscription that needed it.
+    Subscription(Purpose),
 }
 
 struct Incoming {
@@ -48,9 +57,10 @@ struct Incoming {
 
 /// The kinds of request. The numbers are the sub-ids; that of the reply is one higher.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Kind {
+pub(super) enum Kind {
     Get = 0x34,
     Set = 0x36,
+    Subscribe = 0x38,
 }
 
 impl Kind {
@@ -58,6 +68,7 @@ impl Kind {
         match self {
             Kind::Get => Message::PropertyGet(chunk),
             Kind::Set => Message::PropertySet(chunk),
+            Kind::Subscribe => Message::PropertySubscribe(chunk),
         }
     }
 
@@ -65,6 +76,7 @@ impl Kind {
         match self {
             Kind::Get => Message::PropertyGetReply(chunk),
             Kind::Set => Message::PropertySetReply(chunk),
+            Kind::Subscribe => Message::PropertySubscribeReply(chunk),
         }
     }
 
@@ -169,7 +181,13 @@ impl Device {
         done: impl FnOnce(PropertyExchangeResult) + Send + 'static,
     ) -> Result<RequestKey, MidiCiError> {
         self.tick(now);
-        self.request(muid, Kind::Get, &header.to_json(), &[], Box::new(done))
+        self.request(
+            muid,
+            Kind::Get,
+            &header.to_json(),
+            &[],
+            Done::Call(Box::new(done)),
+        )
     }
 
     /// Asks a device to change a resource. The header's `mutual_encoding` says how to encode
@@ -198,7 +216,13 @@ impl Device {
     ) -> Result<RequestKey, MidiCiError> {
         self.tick(now);
         let body = header.mutual_encoding.encode(body)?;
-        self.request(muid, Kind::Set, &header.to_json(), &body, Box::new(done))
+        self.request(
+            muid,
+            Kind::Set,
+            &header.to_json(),
+            &body,
+            Done::Call(Box::new(done)),
+        )
     }
 
     /// Ends a request and tells the other device. Its `done` is never called. Returns whether
@@ -241,13 +265,13 @@ impl Device {
         }
     }
 
-    fn request(
+    pub(super) fn request(
         &mut self,
         muid: Muid,
         kind: Kind,
         header: &str,
         body: &[u8],
-        done: Box<dyn FnOnce(PropertyExchangeResult) + Send>,
+        done: Done,
     ) -> Result<RequestKey, MidiCiError> {
         let known = self.known.get(&muid).ok_or(MidiCiError::UnknownDevice)?;
         let (group, asked) = (known.device.group, known.properties_asked);
@@ -300,6 +324,15 @@ impl Device {
         debug_assert_eq!(sent, Ok(()), "a NAK without text always fits");
     }
 
+    /// Passes a result on, and uses the place that it frees.
+    fn finished(&mut self, done: Done, result: PropertyExchangeResult) {
+        match done {
+            Done::Call(call) => call(result),
+            Done::Subscription(purpose) => self.subscription_answered(purpose, result),
+        }
+        self.send_subscriptions();
+    }
+
     /// Ends the requests that take too long.
     pub(super) fn tick_properties(&mut self) {
         let now = self.now;
@@ -310,15 +343,17 @@ impl Device {
             .collect();
         for place in places {
             if let Some(outgoing) = self.end_outgoing(place, nak::TIMEOUT, 0) {
-                (outgoing.done)(Err(Error::Timeout));
+                self.finished(outgoing.done, Err(Error::Timeout));
             }
         }
         self.properties.incoming.retain(|_, i| !late(i.deadline));
+        self.send_subscriptions();
     }
 
     /// Ends every request to or from a device whose MUID is no longer valid, or with `None`
     /// from every device, because this one's is not.
     pub(super) fn lose_properties(&mut self, muid: Option<Muid>) {
+        self.lose_subscriptions(muid);
         let lost = |place: &(Muid, RequestId)| muid.is_none_or(|muid| place.0 == muid);
         self.properties.incoming.retain(|place, _| !lost(place));
         let places: Vec<_> = (self.properties.outgoing.keys().copied())
@@ -326,7 +361,7 @@ impl Device {
             .collect();
         for place in places {
             if let Some(outgoing) = self.properties.outgoing.remove(&place) {
-                (outgoing.done)(Err(Error::DeviceLost));
+                self.finished(outgoing.done, Err(Error::DeviceLost));
             }
         }
     }
@@ -350,6 +385,10 @@ impl Device {
             }
             Message::PropertyGet(chunk) if supported => self.requested(from, Kind::Get, &chunk),
             Message::PropertySet(chunk) if supported => self.requested(from, Kind::Set, &chunk),
+            Message::PropertySubscribe(chunk) if supported || self.subscriptions().count() > 0 => {
+                self.requested(from, Kind::Subscribe, &chunk);
+            }
+            Message::PropertySubscribeReply(chunk) => self.replied(muid, Kind::Subscribe, &chunk),
             Message::PropertyGetReply(chunk) => self.replied(muid, Kind::Get, &chunk),
             Message::PropertySetReply(chunk) => self.replied(muid, Kind::Set, &chunk),
             // Older devices send these instead of an ACK or a NAK (M2-103-UM §12).
@@ -416,7 +455,7 @@ impl Device {
             return;
         }
         if let Some(outgoing) = self.properties.outgoing.remove(&place) {
-            (outgoing.done)(Err(error));
+            self.finished(outgoing.done, Err(error));
         }
     }
 
@@ -452,7 +491,7 @@ impl Device {
             }
         };
         if let Some(outgoing) = ended {
-            (outgoing.done)(result);
+            self.finished(outgoing.done, result);
         }
     }
 
@@ -521,13 +560,16 @@ impl Device {
         kind: Kind,
         request: &Assembly,
     ) -> Result<PropertyReply, MidiCiError> {
+        if kind == Kind::Subscribe {
+            return self.subscription_requested(muid, &request.header, &request.body);
+        }
         let header = PropertyRequestHeader::parse(&request.header)?;
         if header.extended.get("flowControl") == Some(&true.into()) {
             return Ok(refusal(status::FLOW_CONTROL_NOT_SUPPORTED));
         }
         match kind {
             Kind::Get => Ok(self.properties.delegate.get(muid, &header)),
-            Kind::Set => {
+            _ => {
                 let most = self.options.max_property_size;
                 let body = header.mutual_encoding.decode(&request.body, most)?;
                 Ok(PropertyReply {

@@ -9,6 +9,8 @@ use std::time::Duration;
 
 use syrp_maths::Random;
 use syrp_midi_ci::profile::ProfileAtAddress;
+use syrp_midi_ci::property::PropertySubscriptionHeader;
+use syrp_midi_ci::subscription::SubscriptionKey;
 use syrp_midi_ci::{
     Acknowledgement, ChannelAddress, Device, DeviceIdentity, DeviceListener, DeviceOptions,
     DiscoveredDevice, Message, Muid, Parsed,
@@ -66,6 +68,18 @@ impl DeviceListener for Events {
     }
     fn profile_data_received(&self, _: Muid, at: ProfileAtAddress, data: &[u8]) {
         self.push(format!("profile {} data {data:?}", at.profile.0[0]));
+    }
+    fn subscription_changed(&self, _: SubscriptionKey, id: Option<&str>) {
+        self.push(format!("subscription {}", id.unwrap_or("ended")));
+    }
+    fn subscription_data_received(
+        &self,
+        _: SubscriptionKey,
+        header: &PropertySubscriptionHeader,
+        data: &[u8],
+    ) {
+        let text = String::from_utf8_lossy(data);
+        self.push(format!("{} {text}", header.command.name()));
     }
     fn nak_received(&self, muid: Muid, nak: &Acknowledgement) {
         let (about, status) = (nak.original_sub_id, nak.status);

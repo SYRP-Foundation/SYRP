@@ -15,6 +15,7 @@ gives the roles of the types. The crate works on whole SysEx payloads and owns n
 | `src/profile.rs`, `src/device/profiles.rs`; `tests/profile.rs` | `ProfileHost`, `ProfileStates`, `ProfileDelegate` and the profile calls of `Device` (B5) |
 | `src/property/header.rs`; `tests/property_header.rs` | The JSON headers of property exchange (start of B6) |
 | `src/property/`, `src/device/properties.rs`; `tests/property.rs`, `tests/property_request.rs` | Chunks, requests, `PropertyDelegate` and the answers to requests (B6) |
+| `src/subscription.rs`, `src/device/subscriptions.rs`; `tests/subscription.rs` | Subscriptions, for the subscriber and for the owner of a resource (B7) |
 | `src/error.rs`, `errors/midici.toml` | `MidiCiError`, `SYRP-MIDICI-0001` onwards |
 
 ## Ledger rows
@@ -42,6 +43,9 @@ gives the roles of the types. The crate works on whole SysEx payloads and owns n
 | `midi_ci::PropertyExchangeResult`, `midi_ci::RequestKey` | the same names in `property`; the result is a `Result` |
 | `midi_ci::InitiatorPropertyExchangeCache`, `midi_ci::CacheProvider` | inside `Device` |
 | `midi_ci::ResponderPropertyExchangeCache` | inside `Device`; `incoming_property_requests` counts them |
+| `midi_ci::SubscriptionManager`, `midi_ci::SubscriptionManagerDelegate` | inside `Device`: `begin_subscription`, `end_subscription`, `subscriptions` |
+| `midi_ci::SubscriptionKey`, `midi_ci::Subscription` | `SubscriptionKey`, `Subscriber` |
+| `midi_ci::PropertySubscriptionData` | the arguments of `DeviceListener::subscription_data_received` |
 | `midi_ci::DeviceMessageHandler` | `Output` for sending, `Device::process_message` for receiving |
 
 ## Invariants
@@ -62,6 +66,8 @@ gives the roles of the types. The crate works on whole SysEx payloads and owns n
   aborted. A request id is not used again while its request waits.
 - Every granted or denied request to turn a profile on or off is answered with a report to
   everyone that gives the state afterwards.
+- A subscriber gets every update once it is accepted, in the order of the calls, or its
+  subscription ends.
 
 ## Thread affinity
 Any thread. Nothing here is meant for the audio thread: parsing and encoding allocate.
@@ -112,6 +118,18 @@ Syrp's choices, where the specifications and JUCE's documentation say nothing:
   answer, one request at a time is allowed.
 - A NAK of format version 1 does not say what it refuses, so the request times out instead.
 - A reply with status 343 is an error (`TooManyRequests`). Every other status is a reply.
+- A start that times out, or that gets a 3xx status or a NAK that asks for another try, is sent
+  again after 1 s (or the time the NAK gives) until it is accepted, refused or ended here.
+- An update or an end is sent at most 3 times. Then the subscription counts as broken and ends
+  without a message.
+- A subscriber gets its next update when it has confirmed the last one, so that a repeated one
+  cannot arrive out of order. At most 1024 updates wait for one subscriber.
+- At most 1024 subscriptions of other devices exist at once. More get status 343.
+- A device refuses subscriptions with status 405 unless its delegate accepts them. A
+  subscription message with an unknown id gets status 404.
+- Subscriptions survive a new discovery, but end 3 s after it if the other device did not answer.
+  A device that this one does not know cannot subscribe: it gets status 403, or 341 in those 3 s.
+- `end_subscription` and `end_subscriber` do not call the listener or the delegate.
 
 ## Known gaps
 A device that sees discoveries from 1024 invented MUIDs has no room for real devices until its
@@ -126,5 +144,4 @@ On a slow connection, such as a MIDI cable, a large `set` can time out before it
 
 Process inquiry is only messages: a device refuses it with a NAK.
 
-In progress: subscriptions (B7) and the loopback tests (B8) come in later
-increments of WP-2.3-01. No behaviour has been compared with JUCE by a parity scenario.
+In progress: the loopback tests (B8) come in the last increment of WP-2.3-01. No behaviour has been compared with JUCE by a parity scenario.

@@ -5,6 +5,7 @@ mod listener;
 mod options;
 mod profiles;
 mod properties;
+mod subscriptions;
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -17,6 +18,7 @@ pub use listener::{DeviceListener, Output};
 pub use options::DeviceOptions;
 use options::{MIN_INITIATOR_SYSEX_SIZE, MIN_SYSEX_SIZE};
 use properties::Properties;
+use subscriptions::Subscriptions;
 
 use crate::message::split;
 use crate::profile::{ProfileHost, ProfileStates};
@@ -114,6 +116,7 @@ pub struct Device {
     known: BTreeMap<Muid, Known>,
     profiles: ProfileHost,
     properties: Properties,
+    subscriptions: Subscriptions,
     /// When the discoveries that may still be answered were sent.
     discoveries: Vec<Duration>,
     /// How many answers one device may send: one to each of `discoveries` at the last one.
@@ -172,6 +175,7 @@ impl Device {
             known: BTreeMap::new(),
             profiles: ProfileHost::new(),
             properties: Properties::new(),
+            subscriptions: Subscriptions::default(),
             discoveries: Vec::new(),
             expected_replies: 1,
             lost_muids: (0, Duration::ZERO),
