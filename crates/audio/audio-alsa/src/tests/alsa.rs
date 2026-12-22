@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! B2 and B5 on Linux: the real alsa-lib without a sound card, through its `null` and `file`
-//! plugins, and the device-lab tests that need hardware.
+//! B4 and B5 on Linux: the real alsa-lib without a sound card, through its `null` and `file`
+//! plugins, inotify on a scratch directory, and the device-lab tests that need hardware.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -16,7 +16,9 @@ use syrp_device_api::{DeviceId, DeviceInfo, DeviceRtCtx};
 
 use crate::device::Device;
 use crate::linux::Alsa;
+use crate::linux::inotify::DirWatch;
 use crate::pcm::{FORMATS, PcmSource};
+use crate::watch::CardWatch as _;
 use crate::{AlsaDevice, AlsaDeviceType, AlsaError};
 
 const PERIOD: usize = 256;
@@ -237,6 +239,31 @@ fn b2_the_system_list_can_be_read_without_a_sound_card() {
     assert!(devices.iter().all(|d| d.id().as_str() != "null"));
     let default = alsa.default_device();
     assert_eq!(default.is_none(), devices.is_empty());
+}
+
+#[test]
+fn b4_inotify_sees_the_sound_directory_and_its_files() {
+    let dev = Scratch::new("inotify");
+    let mut watch = DirWatch::new(&dev.0).unwrap();
+    let (short, snd) = (Duration::from_millis(20), dev.0.join("snd"));
+    assert_eq!(watch.wait(short), Ok(false));
+    fs::write(dev.0.join("unrelated"), "").unwrap();
+    assert_eq!(watch.wait(LONG), Ok(false), "other devices do not count");
+    fs::create_dir(&snd).unwrap();
+    assert_eq!(watch.wait(LONG), Ok(true));
+    fs::write(snd.join("controlC0"), "").unwrap();
+    assert_eq!(watch.wait(LONG), Ok(true));
+    while watch.wait(short).unwrap() {}
+    fs::remove_file(snd.join("controlC0")).unwrap();
+    assert_eq!(watch.wait(LONG), Ok(true));
+    // The last card takes the directory with it, and the next one brings it back.
+    fs::remove_dir(&snd).unwrap();
+    while watch.wait(short).unwrap() {}
+    fs::create_dir(&snd).unwrap();
+    assert_eq!(watch.wait(LONG), Ok(true));
+    while watch.wait(short).unwrap() {}
+    fs::write(snd.join("controlC1"), "").unwrap();
+    assert_eq!(watch.wait(LONG), Ok(true));
 }
 
 /// The device the lab machine names, for example `hw:CARD=Loopback,DEV=0`.

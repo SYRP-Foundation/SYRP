@@ -1,22 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! The device type over any [`Backend`]: listing and creating devices.
+//! The device type over any [`Backend`]: listing, creating devices, and watching for changes.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
-use syrp_device_api::{DeviceError, DeviceId, DeviceInfo};
+use syrp_device_api::{DeviceChangeNotifier, DeviceError, DeviceId, DeviceInfo};
 
 use crate::device::Device;
 use crate::pcm::{Backend, PcmSource, card_of};
+use crate::watch::Watcher;
 use crate::{AlsaError, list};
 
 pub(crate) struct DeviceType<B: Backend> {
     backend: Arc<B>,
+    watcher: Mutex<Option<Watcher>>,
 }
 
 impl<B: Backend> DeviceType<B> {
     pub fn new(backend: B) -> Self {
         DeviceType {
             backend: Arc::new(backend),
+            watcher: Mutex::new(None),
         }
     }
 
@@ -59,5 +62,18 @@ impl<B: Backend> DeviceType<B> {
         let backend = Arc::clone(&self.backend);
         let (capture, playback) = (source(input), source(output));
         Ok(Device::new(backend, info, capture, playback, same_card))
+    }
+
+    /// Replaces the notifier; the old one hears nothing more once this returns.
+    pub fn set_change_notifier(
+        &self,
+        notifier: Option<DeviceChangeNotifier>,
+    ) -> Result<(), AlsaError> {
+        let mut slot = self.watcher.lock().unwrap_or_else(PoisonError::into_inner);
+        *slot = None;
+        if let Some(notifier) = notifier {
+            *slot = Some(Watcher::start(Arc::clone(&self.backend), notifier)?);
+        }
+        Ok(())
     }
 }

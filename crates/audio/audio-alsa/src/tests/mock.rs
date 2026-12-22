@@ -3,6 +3,7 @@
 //! engine runs on any OS as fast as the CPU allows. Nothing after `set_hw` allocates.
 
 use std::collections::VecDeque;
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -13,6 +14,7 @@ use crate::pcm::{
     Backend, CardPcm, Direction, Errno, FORMATS, Hint, HwActual, HwCaps, HwRequest, Pcm, PcmSource,
     RATES,
 };
+use crate::watch::CardWatch;
 
 /// The calls a script can make fail.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -144,6 +146,7 @@ pub struct World {
     pub cards: Vec<CardPcm>,
     pub hints: Vec<Hint>,
     pub opened: Vec<String>,
+    pub watch: Option<Receiver<()>>,
 }
 
 impl World {
@@ -204,6 +207,23 @@ impl Backend for Mock {
             mock: self.clone(),
             direction,
         })
+    }
+
+    fn watch(&self) -> Result<Box<dyn CardWatch>, Errno> {
+        let changes = self.world().watch.take().ok_or(Errno::INVAL)?;
+        Ok(Box::new(MockWatch(changes)))
+    }
+}
+
+struct MockWatch(Receiver<()>);
+
+impl CardWatch for MockWatch {
+    fn wait(&mut self, timeout: Duration) -> Result<bool, Errno> {
+        match self.0.recv_timeout(timeout) {
+            Ok(()) => Ok(true),
+            Err(RecvTimeoutError::Timeout) => Ok(false),
+            Err(RecvTimeoutError::Disconnected) => Err(Errno::INVAL),
+        }
     }
 }
 
