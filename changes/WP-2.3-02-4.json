@@ -1,0 +1,1 @@
+{"wp": "WP-2.3-02", "kind": "added", "summary": "syrp-processors: typed float, int, bool and choice parameters with handles, and nested parameter groups."}

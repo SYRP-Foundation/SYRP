@@ -48,3 +48,10 @@ title = "Out of memory preparing the processor"
 severity = "error"
 cause = "prepare could not allocate the runtime's audio memory: the bypass delay line, the conversion buffer or the buffers for splitting blocks. The runtime stays released."
 fix = "Check the block size, the channel counts and the latency the processor reports; a corrupt latency_samples value asks for a huge delay line."
+
+[[error]]
+code = "SYRP-PROCESSOR-0008"
+title = "Invalid parameter group id"
+severity = "error"
+cause = "A parameter group was opened with an empty id, or with the id of another group made through the same ParamGroups. When the error is passed on from register_params it appears as SYRP-PLUGIN-0002, because the contract has no code for groups."
+fix = "Give every group its own non-empty id, nested groups included. Groups may share a display name."

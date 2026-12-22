@@ -12,10 +12,15 @@ Plugin wrappers, `ParamTree`, `ProcessorGraph` and hosted plugins drive processo
 | `src/process.rs`; `tests/process.rs` | `process_f32`, `process_f64`, `EventIo` (B3) |
 | `src/bypass.rs`; `tests/bypass.rs` | `BypassSwitch`, the bypass delay line (B4) |
 | `src/smoothing.rs`; `tests/smoothing.rs` | `ParamSmoothers` (B6) |
+| `src/params.rs`; `tests/params.rs` | `FloatParam`, `IntParam`, `BoolParam`, `ChoiceParam`, their handles, `ParamGroups` (B5) |
 | `src/error.rs`, `errors/processor.toml` | `ProcessorError`, `SYRP-PROCESSOR-0001` onwards |
 
 ## Ledger rows
-juce_audio_processors_headless/AudioProcessor (partly: lifecycle, buses, processing and bypass)
+juce_audio_processors_headless/AudioProcessor (partly: lifecycle, buses, processing and bypass),
+AudioProcessorParameter, AudioProcessorParameterWithID, AudioProcessorParameterWithIDAttributes,
+RangedAudioParameter, RangedAudioParameterAttributes, AudioParameterFloat, AudioParameterInt,
+AudioParameterBool, AudioParameterChoice and their `Attributes`, AudioProcessorParameterGroup
+(all juce_audio_processors_headless)
 
 ## Invariants
 - `register_params` runs once, in the constructor. `ParamLayout` and `Params` never change
@@ -36,6 +41,9 @@ juce_audio_processors_headless/AudioProcessor (partly: lifecycle, buses, process
   never called.
 - `ParamSmoothers` belongs to the processor, not the runtime. A ramp takes its declared time to
   the nearest sample; the first `update` after `prepare` jumps.
+- Typed parameters are builders over `ParamSpec`; a `ParamHandle<K>` holds only the index.
+  Int, bool and choice values survive normalising exactly (proptests); integer bounds beyond
+  2^24 are refused because `Params` stores `f32`.
 - Contract errors are wrapped in `ProcessorError::Plugin` and keep their own code.
 - Nothing here names `syrp-ui`; `NodeHandle` and `EditorHost` stay in `syrp-plugin-api`.
 
@@ -67,15 +75,21 @@ aborts the test binary.
   whether a processor replaced the contract's default. JUCE leaves this to the processor; one
   that does it itself calls for `set_delays_bypass(false)`
   (`b4_processors_can_make_up_for_their_own_latency_syrp_choice`).
+- Group paths join the group names with "/"; ids only have to be unique, and an empty or
+  repeated one is `SYRP-PROCESSOR-0008` (`b5_groups_nest_in_registration_order_syrp_choice`).
+- `BoolParam` reads "on", "true", "yes", "1" and their opposites; `ChoiceParam` prefers an exact
+  label, then ignores ASCII case. A choice needs at least two labels.
 - Splitting a long block needs at most `param_change_capacity()` changes, 1024 events and
   16 KiB of MIDI; more is `SYRP-PROCESSOR-0006`. Loop points and bar lines inside a split block
   are not followed in the play head.
 - The runtime does not compare bus counts itself: `supports_layout` decides.
 
 ## Known gaps
-- To come in WP-2.3-02: typed parameters (B5), state and change notification (B7, B8).
+- To come in WP-2.3-02: state and change notification (B7, B8).
 - Contract: `prepare` does not see the `ParamLayout`, so a processor builds its
   `ParamSmoothers` in `register_params` and only sets the sample rate in `prepare`.
+- Contract: `ParamSpec` has no category, meta-parameter, inverted or version-hint attribute, and
+  its group is one string, so group ids are not kept.
 - Contract: `PrepareCtx` cannot reserve MIDI capacity, hence the fixed split limits.
 - Contract: `Processor` is not told the agreed layout, only the channel counts in `ProcessIo`.
 - Contract: `BusLayout` cannot say which channels a bus that is off by default would have.

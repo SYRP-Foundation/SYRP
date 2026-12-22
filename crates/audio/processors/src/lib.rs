@@ -33,6 +33,7 @@
 mod bypass;
 mod error;
 mod layout;
+mod params;
 mod process;
 mod runtime;
 mod smoothing;
@@ -40,6 +41,10 @@ mod smoothing;
 pub use bypass::BypassSwitch;
 pub use error::ProcessorError;
 pub use layout::{BusDirection, BusRef};
+pub use params::{
+    Bool, BoolHandle, BoolParam, Choice, ChoiceHandle, ChoiceParam, Float, FloatHandle, FloatParam,
+    Int, IntHandle, IntParam, Param, ParamGroup, ParamGroups, ParamHandle, ParamKind,
+};
 pub use process::EventIo;
 pub use runtime::ProcessorRuntime;
 pub use smoothing::ParamSmoothers;
