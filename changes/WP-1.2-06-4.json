@@ -1,0 +1,1 @@
+{"wp": "WP-1.2-06", "kind": "added", "summary": "syrp-state settings, increment 4. ApplicationProperties opens an application's user and all-users settings files on demand, with the common settings as the fallback of the user settings."}

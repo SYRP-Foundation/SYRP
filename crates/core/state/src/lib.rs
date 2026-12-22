@@ -31,7 +31,8 @@
 //! Application settings are separate from the store: a [`PropertySet`] is a thread-safe set of
 //! named strings, a [`PropertiesFile`] is one that is
 //! loaded from a file and saved after changes, and [`PropertiesFileOptions`] say where that file
-//! belongs and how it is stored.
+//! belongs and how it is stored. [`ApplicationProperties`] opens an application's user and
+//! all-users files.
 //!
 //! ```
 //! use syrp_state::Store;
@@ -55,6 +56,7 @@
 //! ```
 
 mod action;
+mod application_properties;
 mod binary;
 mod copy;
 mod delivery;
@@ -71,6 +73,7 @@ pub mod sync;
 mod undo;
 
 pub use action::UndoableAction;
+pub use application_properties::ApplicationProperties;
 pub use delivery::Subscription;
 pub use error::{StateError, StateErrorKind, StreamError};
 pub use log::{Change, LogCursor, LogRecord};
