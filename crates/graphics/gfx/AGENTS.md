@@ -4,7 +4,7 @@
 Layer L3 colour and fill layer over the frozen `syrp-gfx-api` contract (master plan §4.6, §5.7).
 `ColourExt` adds JUCE's `Colour` behaviour to the contract's `Colour` (straight-alpha ARGB8);
 `colours` holds the named colours of JUCE's `Colours` namespace; `ColourGradient` and `FillType`
-describe fills. WP-3.1-01 owns the crate now and adds, one increment at a time: `path` (`PathExt`,
+describe fills. WP-3.1-01 owns the crate now and added `path` (`PathExt`,
 shapes and queries), `stroke` and `graphics` (the `Graphics` front-end).
 
 ## Modules
@@ -51,7 +51,9 @@ experimental
 
 ## How to test
 `cargo syrp test --crate syrp-gfx`; `cargo syrp wp check WP-3.1-01`. The golden is
-`tests/golden/named_colours.json`; the parity scenario is `parity/scenarios/gfx/colours/`.
+`tests/golden/named_colours.json`; the parity scenarios are `parity/scenarios/gfx/colours/` and
+`parity/scenarios/gfx/paths/`. `tests/path_scenarios.rs` runs the path ones; with
+`SYRP_PATH_DUMP=<directory>` it writes Syrp's outlines there, for the comparison with JUCE's.
 
 ## Colour method map (JUCE name -> Syrp name, on `ColourExt`)
 fromRGB `from_rgb`; fromFloatRGBA `from_float_rgba`; fromHSV `from_hsb`; fromHSL `from_hsl`;
@@ -107,6 +109,7 @@ gradient is transparent black; `vertical`/`horizontal` put the line at `x = 0`/`
 `FillType::with_opacity` replaces rather than multiplies; `as_brush` bakes the opacity into alpha.
 
 ## Known gaps
+The clip bounds ignore an image mask's shape: `reduce_clip_region_to_image` keeps the old bounds.
 JUCE's `Path::addBubble` is not in the WP-3.1-01 spec and has no Syrp form yet.
 A tiled-image `FillType` has no `Brush` form in the frozen contract; its `as_brush()` returns
 `None` and `Graphics` draws it as a clip plus one `draw_image` per tile. Radial gradients are

@@ -1,0 +1,220 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "parity/scenarios/gfx/paths/scenario.schema.json",
+  "title": "Path shape and stroke scenario",
+  "description": "Inputs only; expected outputs come solely from harness runs. A call names a Path member function and gives its arguments in the documented order, with points and rectangles as separate numbers; a call that starts an arc in a new sub-path has true as its last argument. A shape starts from an empty Path and makes its calls. For every value of scales the runner reads the path with a PathFlatteningIterator, given AffineTransform::scale of that value and a tolerance of 0.05, and records x1, y1, x2, y2 and closesSubPath of every line. Every shape is then drawn with each of each_shape_strokes, and those outlines are dumped too. A stroke makes the calls of the path it names (or of the shape), sets up a PathStrokeType with the given thickness, joint and cap (and setMiterLimit where miter_limit is given), and for every scale calls createStrokedPath, createDashedStroke where dashes are given, or createStrokeWithArrowheads where arrowheads are given (start width, start length, end width, end length), with no transform and the scale as extraAccuracy, then dumps the outline as for a shape. Comparison: Hausdorff distance of at most 0.25 between the outlines of the filled regions (non-zero winding), after scaling; lines inside a region do not count, because two strokers may overlap differently.",
+  "type": "object",
+  "required": [
+    "id",
+    "title",
+    "juce_tag",
+    "tolerance",
+    "wp",
+    "ledger_rows",
+    "docs",
+    "scales"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "juce_tag": {
+      "const": "9.0.4"
+    },
+    "tolerance": {
+      "const": "geometry"
+    },
+    "wp": {
+      "type": "string"
+    },
+    "ledger_rows": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "docs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "page",
+          "member",
+          "says"
+        ]
+      }
+    },
+    "scales": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "exclusiveMinimum": 0
+      }
+    },
+    "shapes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "calls"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "calls": {
+            "$ref": "#/$defs/calls"
+          }
+        }
+      }
+    },
+    "paths": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/calls"
+      }
+    },
+    "strokes": {
+      "type": "array",
+      "items": {
+        "allOf": [
+          {
+            "$ref": "#/$defs/stroke"
+          },
+          {
+            "required": [
+              "path"
+            ]
+          }
+        ]
+      }
+    },
+    "each_shape_strokes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/stroke"
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "required": [
+        "shapes",
+        "each_shape_strokes"
+      ]
+    },
+    {
+      "required": [
+        "paths",
+        "strokes"
+      ]
+    }
+  ],
+  "$defs": {
+    "calls": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "call",
+          "args"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "call": {
+            "enum": [
+              "startNewSubPath",
+              "lineTo",
+              "quadraticTo",
+              "cubicTo",
+              "closeSubPath",
+              "addRectangle",
+              "addRoundedRectangle",
+              "addEllipse",
+              "addArc",
+              "addCentredArc",
+              "addPieSegment",
+              "addTriangle",
+              "addQuadrilateral",
+              "addPolygon",
+              "addStar",
+              "addLineSegment",
+              "addArrow"
+            ]
+          },
+          "args": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "boolean"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "stroke": {
+      "type": "object",
+      "required": [
+        "name",
+        "thickness",
+        "joint",
+        "cap"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "thickness": {
+          "type": "number"
+        },
+        "joint": {
+          "enum": [
+            "mitered",
+            "curved",
+            "beveled"
+          ]
+        },
+        "cap": {
+          "enum": [
+            "butt",
+            "square",
+            "rounded"
+          ]
+        },
+        "miter_limit": {
+          "type": "number"
+        },
+        "dashes": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "dash_offset": {
+          "type": "number"
+        },
+        "arrowheads": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 4,
+          "maxItems": 4
+        }
+      }
+    }
+  }
+}

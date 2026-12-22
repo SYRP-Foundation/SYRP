@@ -2177,6 +2177,7 @@ name = "syrp-gfx"
 version = "0.0.1"
 dependencies = [
  "proptest",
+ "serde_json",
  "syrp-error",
  "syrp-geom",
  "syrp-gfx-api",
