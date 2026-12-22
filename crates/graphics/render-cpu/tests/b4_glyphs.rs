@@ -49,12 +49,8 @@ fn text(f: impl FnOnce(&mut DisplayList)) -> RenderTarget {
 #[test]
 fn b4_glyphs_stand_on_their_origins_at_the_size() {
     let t = text(|l| {
-        l.draw_glyphs(
-            FONT,
-            10.0,
-            &[at(2, 1.0, 8.0), at(0, 4.0, 8.0), at(4, 6.0, 9.0)],
-            RED,
-        );
+        let run = [at(2, 1.0, 8.0), at(0, 4.0, 8.0), at(4, 6.0, 9.0)];
+        l.draw_glyphs(FONT, 10.0, &run, RED);
         l.draw_glyphs(FONT, 20.0, &[at(1, 12.0, 11.0)], GREEN);
     });
     assert!((area(&t) - (10.0 + 20.0 + 20.0)).abs() < 0.1);
@@ -119,12 +115,8 @@ fn b4_outlines_are_asked_for_once_until_the_source_changes() {
     let asked = Arc::new(AtomicUsize::new(0));
     let mut renderer = CpuRenderer::new();
     let mut list = DisplayList::new();
-    list.draw_glyphs(
-        FONT,
-        10.0,
-        &[at(1, 0.0, 9.0), at(2, 3.0, 9.0), at(1, 6.0, 9.0)],
-        RED,
-    );
+    let run = [at(1, 0.0, 9.0), at(2, 3.0, 9.0), at(1, 6.0, 9.0)];
+    list.draw_glyphs(FONT, 10.0, &run, RED);
     list.draw_glyphs(FONT, 11.0, &[at(1, 9.0, 9.0)], RED);
     let mut target = RenderTarget::with_pixels(20, 12, 1.0).unwrap();
     for total in [3, 6] {

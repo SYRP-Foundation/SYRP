@@ -24,10 +24,8 @@ fn with_image(
     f: impl FnOnce(&mut DisplayList),
 ) -> RenderTarget {
     let mut renderer = CpuRenderer::new();
-    let store = renderer.images_mut();
-    store
-        .insert(IMAGE, size.0, size.1, pixels.as_flattened())
-        .unwrap();
+    let (store, bytes) = (renderer.images_mut(), pixels.as_flattened());
+    store.insert(IMAGE, size.0, size.1, bytes).unwrap();
     let mut list = DisplayList::new();
     f(&mut list);
     let mut target = RenderTarget::with_pixels(target.0, target.1, 1.0).unwrap();
@@ -64,13 +62,10 @@ fn b3_bad_images_are_refused_with_a_code_and_change_nothing() {
 fn b3_missing_images_fail_the_render() {
     let missing = ImageHandle::from_raw(8);
     let mut target = RenderTarget::with_pixels(2, 2, 1.0).unwrap();
-    for mask in [false, true] {
-        let mut list = DisplayList::new();
-        if mask {
-            list.push_clip_mask(missing, AffineTransform::IDENTITY);
-        } else {
-            list.draw_image(missing, Rect::new(0, 0, 2, 2), STRETCH, Low);
-        }
+    let (mut mask, mut image) = (DisplayList::new(), DisplayList::new());
+    mask.push_clip_mask(missing, AffineTransform::IDENTITY);
+    image.draw_image(missing, Rect::new(0, 0, 2, 2), STRETCH, Low);
+    for list in [mask, image] {
         let result = CpuRenderer::new().render(&list, &mut target);
         assert_eq!(result, Err(RenderError::UnknownImage(missing)));
     }
@@ -236,9 +231,9 @@ fn b3_a_rendered_target_can_be_an_image() {
 
 #[test]
 fn b3_thousands_of_masks_stay_cheap_and_then_hide_everything_syrp_choice() {
+    let start = std::time::Instant::now();
     // Without a limit these would hold 6 GB. Closed masks count too: the backend keeps them.
     for nested in [true, false] {
-        let start = std::time::Instant::now();
         let t = with_image((1, 1), &[R], (1920, 1080), |l| {
             for i in 0..3_000 {
                 l.push_clip_mask(IMAGE, AffineTransform::scale(1920.0, 1.0));
@@ -250,11 +245,11 @@ fn b3_thousands_of_masks_stay_cheap_and_then_hide_everything_syrp_choice() {
             l.pop_all();
             l.fill_rect(Rect::new(0, 1, 1, 1), BLUE);
         });
-        assert!(start.elapsed().as_secs() < 20, "took {:?}", start.elapsed());
         assert_eq!((px(&t, 0, 0), px(&t, 257, 0)), (R, R));
-        assert_eq!(px(&t, 258, 0), CLEAR);
-        assert_eq!(px(&t, 0, 1), [0, 0, 255, 255], "drawing goes on outside");
+        // Drawing goes on outside the masks.
+        assert_eq!((px(&t, 258, 0), px(&t, 0, 1)), (CLEAR, [0, 0, 255, 255]));
     }
+    assert!(start.elapsed().as_secs() < 40, "took {:?}", start.elapsed());
 }
 
 #[test]

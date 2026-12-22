@@ -68,7 +68,7 @@ Each is pinned by a `*_syrp_choice` test.
 
 ## Known gaps
 - `syrp-text` has no `GlyphOutlines` adapter yet; it goes where the two crates meet.
-- Images shrunk to less than half their size alias: the backend has no smaller versions to read.
+- Images shrunk to less than half their size alias.
 - B5 (gradient and clip-edge settings), B6 (goldens) and B7 (cross-check, bench) follow.
 - A side may be at most 65,408 pixels, the backend's limit; render larger images in tiles.
 - Filters such as drop shadow and glow are not in the frozen display-list contract yet.

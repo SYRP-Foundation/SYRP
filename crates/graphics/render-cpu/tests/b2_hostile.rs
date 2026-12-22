@@ -3,9 +3,10 @@
 
 use proptest::prelude::*;
 use syrp_geom::{AffineTransform, Point, Rect, RectanglePlacement};
+use syrp_gfx_api::ResamplingQuality::{High, Low, Medium};
 use syrp_gfx_api::{
     BlendMode, Brush, Cap, Colour, DisplayList, FillRule, FontHandle, Glyph, GradientStop,
-    ImageHandle, Join, Path, RenderTarget, Renderer, ResamplingQuality, Stroke,
+    ImageHandle, Join, Path, RenderTarget, Renderer, Stroke,
 };
 use syrp_render_cpu::{CpuRenderer, GlyphOutlines};
 
@@ -98,11 +99,7 @@ fn record(list: &mut DisplayList, op: u8, kinds: &[u8], n: &[f32; 8], k: u8) {
             list.pop();
         }
         8 => {
-            let quality = [
-                ResamplingQuality::Low,
-                ResamplingQuality::Medium,
-                ResamplingQuality::High,
-            ];
+            let quality = [Low, Medium, High];
             let placement = [
                 RectanglePlacement::CENTRED,
                 RectanglePlacement::STRETCH_TO_FIT,
@@ -111,8 +108,10 @@ fn record(list: &mut DisplayList, op: u8, kinds: &[u8], n: &[f32; 8], k: u8) {
             list.draw_image(IMAGE, rect, placement, quality[usize::from(k % 3)]);
         }
         9 => {
-            let t = AffineTransform::new(m[0], m[1], m[2], m[3], m[4], m[5]);
-            list.push_clip_mask(IMAGE, t);
+            list.push_clip_mask(
+                IMAGE,
+                AffineTransform::new(m[0], m[1], m[2], m[3], m[4], m[5]),
+            );
         }
         _ => {
             let glyphs = [0, 1, 2].map(|i| Glyph::new(i as u32, Point::new(n[i], n[i + 1])));

@@ -59,12 +59,12 @@ impl MaskBudget {
 
     /// Takes a mask out of the budget; false, and nothing taken, if it does not fit.
     fn take(&mut self, held: u64, drawn: u64) -> bool {
-        let fits = held <= self.held && drawn <= self.drawn;
-        if fits {
-            self.held -= held;
-            self.drawn -= drawn;
-        }
-        fits
+        let left = self
+            .held
+            .checked_sub(held)
+            .zip(self.drawn.checked_sub(drawn));
+        (self.held, self.drawn) = left.unwrap_or((self.held, self.drawn));
+        left.is_some()
     }
 }
 
@@ -569,11 +569,8 @@ mod tests {
     #[test]
     fn b3_the_mask_budget_limits_memory_and_drawing() {
         let full_hd = 1920 * 1080;
-        let count = |mut budget: MaskBudget, held, drawn| {
-            (0..100_000)
-                .take_while(|_| budget.take(held, drawn))
-                .count()
-        };
+        let count =
+            |mut b: MaskBudget, held, drawn| (0..999).take_while(|_| b.take(held, drawn)).count();
         // Small masks run out of memory first, large ones out of time.
         assert_eq!(count(MaskBudget::new(full_hd), full_hd, 100), 258);
         assert_eq!(count(MaskBudget::new(full_hd), full_hd, full_hd), 64);
