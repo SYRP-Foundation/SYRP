@@ -2599,8 +2599,10 @@ name = "syrp-plugin-list"
 version = "0.0.1"
 dependencies = [
  "proptest",
+ "serde_json",
  "syrp-error",
  "syrp-plugin-api",
+ "syrp-plugin-list",
  "syrp-sys",
  "syrp-var",
 ]

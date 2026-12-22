@@ -104,3 +104,10 @@ title = "Unexpected XML element for a plugin description"
 severity = "error"
 cause = "PluginDescription::from_xml was given an element whose tag name is not PLUGIN."
 fix = "Pass the element that PluginDescription::to_xml produced, or the PLUGIN child of a saved list."
+
+[[error]]
+code = "SYRP-PLUGIN-0104"
+title = "Plugin file could not be scanned"
+severity = "error"
+cause = "A plugin format's find_all_types_for_file could not read the plugins in a file: it is damaged, not a plugin, or loading it failed. The message carries the format's reason."
+fix = "Check the file loads in its own host. To stop scanning it, add it to the blacklist with KnownPluginList::add_to_blacklist."
