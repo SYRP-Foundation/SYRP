@@ -3,7 +3,8 @@
 //!
 //! An [`AudioSource`] fills the active region of an [`AudioSourceChannelInfo`] each time it is
 //! asked. Sources compose: [`ChannelRemappingAudioSource`], [`IirFilterAudioSource`] and
-//! [`ReverbAudioSource`] each own an input source and change what it produces.
+//! [`ReverbAudioSource`] each own an input source and change what it produces, and
+//! [`MixerAudioSource`] adds up any number of them.
 //!
 //! Setters take `&mut self`. To steer a source that already plays on the audio thread, wrap it
 //! in your own source and apply values from [`syrp_rt::RtHandoff`] or an atomic at the start of
@@ -29,12 +30,14 @@ use syrp_error::{Diagnostic, ErrorCode};
 
 mod iir;
 mod memory;
+mod mixer;
 mod remap;
 mod reverb;
 mod tone;
 
 pub use iir::IirFilterAudioSource;
 pub use memory::MemoryAudioSource;
+pub use mixer::{MixerAudioSource, MixerInputId, MixerInputs};
 pub use remap::ChannelRemappingAudioSource;
 pub use reverb::ReverbAudioSource;
 pub use tone::{DEFAULT_AMPLITUDE, DEFAULT_FREQUENCY, ToneGeneratorAudioSource};
