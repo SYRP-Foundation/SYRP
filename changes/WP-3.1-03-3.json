@@ -1,0 +1,1 @@
+{"wp": "WP-3.1-03", "kind": "added", "summary": "syrp-image: ImageFormat with PNG, JPEG, GIF and WebP codecs and loading by content (find_format_for, load_from_bytes, load_from_path)."}

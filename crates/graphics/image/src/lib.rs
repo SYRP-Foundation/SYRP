@@ -16,14 +16,24 @@
 //! ```
 
 mod bitmap;
+mod codec;
 mod error;
+mod gif;
 mod image;
+mod jpeg;
 mod ops;
 mod pixel;
+mod png;
 mod registry;
+mod webp;
 
 pub use bitmap::{BitmapAccess, BitmapData};
+pub use codec::{ImageFormat, find_format_for, load_from_bytes, load_from_path, load_from_reader};
 pub use error::ImageError;
+pub use gif::GifFormat;
 pub use image::Image;
+pub use jpeg::JpegFormat;
 pub use pixel::{PixelAlpha, PixelArgb, PixelFormat, PixelRgb};
+pub use png::PngFormat;
 pub use registry::{ImagePixels, ImageRegistry};
+pub use webp::WebpFormat;

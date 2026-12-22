@@ -44,6 +44,30 @@ pub enum ImageError {
     },
     /// The operation needs pixels, but the image is null (`SYRP-IMAGE-0004`).
     NullImage,
+    /// The file is damaged or not valid for its format (`SYRP-IMAGE-0100`).
+    #[non_exhaustive]
+    Decode {
+        /// The format that was being read.
+        format: &'static str,
+        /// What was wrong.
+        reason: String,
+    },
+    /// No known format recognises the data (`SYRP-IMAGE-0101`).
+    UnknownFormat,
+    /// The format cannot do what was asked (`SYRP-IMAGE-0102`).
+    #[non_exhaustive]
+    Unsupported {
+        /// The format asked.
+        format: &'static str,
+        /// What it cannot do.
+        what: &'static str,
+    },
+    /// Reading or writing failed (`SYRP-IMAGE-0103`).
+    #[non_exhaustive]
+    Io {
+        /// The system's reason.
+        reason: String,
+    },
 }
 
 impl fmt::Display for ImageError {
@@ -64,6 +88,10 @@ impl fmt::Display for ImageError {
                 rect[0], rect[1], rect[2], rect[3], size[0], size[1]
             ),
             Self::NullImage => write!(f, "the image is null and has no pixels"),
+            Self::Decode { format, reason } => write!(f, "cannot decode {format}: {reason}"),
+            Self::UnknownFormat => write!(f, "the data is not in a known image format"),
+            Self::Unsupported { format, what } => write!(f, "{format} cannot {what}"),
+            Self::Io { reason } => write!(f, "image input or output failed: {reason}"),
         }
     }
 }
@@ -77,6 +105,10 @@ impl Diagnostic for ImageError {
             Self::TooLarge { .. } => "SYRP-IMAGE-0002",
             Self::OutOfBounds { .. } => "SYRP-IMAGE-0003",
             Self::NullImage => "SYRP-IMAGE-0004",
+            Self::Decode { .. } => "SYRP-IMAGE-0100",
+            Self::UnknownFormat => "SYRP-IMAGE-0101",
+            Self::Unsupported { .. } => "SYRP-IMAGE-0102",
+            Self::Io { .. } => "SYRP-IMAGE-0103",
         })
     }
 }
