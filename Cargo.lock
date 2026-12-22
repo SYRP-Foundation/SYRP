@@ -2178,6 +2178,7 @@ dependencies = [
  "syrp-error",
  "syrp-geom",
  "syrp-gfx-api",
+ "syrp-rt",
 ]
 
 [[package]]

@@ -3,6 +3,7 @@
 //! [`DisplayList`].
 
 mod clip;
+mod draw;
 mod error;
 mod state;
 
@@ -12,8 +13,9 @@ use syrp_geom::{AffineTransform, Coord, Rect};
 use syrp_gfx_api::{Brush, Colour, DisplayList, Path};
 
 pub use error::GraphicsError;
+pub use state::ScopedSaveState;
 
-use crate::ColourGradient;
+use crate::{ColourExt, ColourGradient};
 use clip::Clip;
 use state::{Frame, Scratch};
 
@@ -30,6 +32,8 @@ enum Paint {
 struct State {
     clip: Clip,
     paint: Paint,
+    /// What images are blended with.
+    opacity: f32,
     /// Display-list scopes opened since the state was last saved.
     scopes: u32,
 }
@@ -53,7 +57,12 @@ struct State {
 /// | [`begin_transparency_layer`](Graphics::begin_transparency_layer) | `push_layer` |
 /// | [`save_state`](Graphics::save_state) | nothing |
 /// | [`restore_state`](Graphics::restore_state), [`end_transparency_layer`](Graphics::end_transparency_layer) | one `pop` per scope opened since the matching call |
-/// | [`fill_all`](Graphics::fill_all), [`fill_rect`](Graphics::fill_rect) | `fill_rect` |
+/// | [`fill_all`](Graphics::fill_all), [`fill_rect`](Graphics::fill_rect), [`draw_horizontal_line`](Graphics::draw_horizontal_line), [`draw_vertical_line`](Graphics::draw_vertical_line) | `fill_rect` |
+/// | [`fill_rect_list`](Graphics::fill_rect_list) | one `fill_rect` per rectangle |
+/// | [`draw_rect`](Graphics::draw_rect) | `fill_path`, even-odd; `fill_rect` if the lines meet |
+/// | [`fill_path`](Graphics::fill_path), [`fill_ellipse`](Graphics::fill_ellipse), [`fill_rounded_rectangle`](Graphics::fill_rounded_rectangle), [`draw_line`](Graphics::draw_line), [`draw_dashed_line`](Graphics::draw_dashed_line), [`draw_arrow`](Graphics::draw_arrow) | `fill_path` |
+/// | [`stroke_path`](Graphics::stroke_path), [`draw_ellipse`](Graphics::draw_ellipse), [`draw_rounded_rectangle`](Graphics::draw_rounded_rectangle) | `stroke_path` |
+/// | [`draw_image`](Graphics::draw_image) | `draw_image`, inside `push_layer` and `pop` if the opacity is below 1 |
 ///
 /// Drawing records nothing while the clip region is empty. Dropping the context pops every scope
 /// it opened, so the list is always balanced; scopes that were already open are left alone.
@@ -68,7 +77,7 @@ struct State {
 /// # Allocation
 ///
 /// Working memory is kept per thread between contexts, so recording the same frame again into a
-/// cleared list allocates only for gradients, when they are set.
+/// cleared list allocates only when a gradient is set.
 /// ```
 /// use syrp_geom::Rect;
 /// use syrp_gfx::{Graphics, colours};
@@ -112,6 +121,7 @@ impl<'a> Graphics<'a> {
             state: State {
                 clip: Clip::new(clip_bounds.cast()),
                 paint: Paint::Solid(Colour::BLACK),
+                opacity: 1.0,
                 scopes: 0,
             },
             frames,
@@ -135,9 +145,36 @@ impl<'a> Graphics<'a> {
     #[doc(alias = "setColour")]
     pub fn set_colour(&mut self, colour: Colour) {
         self.state.paint = Paint::Solid(colour);
+        self.state.opacity = colour.float_alpha();
     }
 
-    /// Fills with a gradient from now on.
+    /// Replaces the opacity of the current colour, and the one images are drawn
+    /// with (0 to 1; NaN is 0). It does not multiply. A gradient fill is not affected.
+    /// ```
+    /// use syrp_geom::Rect;
+    /// use syrp_gfx::{ColourExt, Graphics, colours};
+    /// use syrp_gfx_api::{BrushKind, Op};
+    /// let mut list = syrp_gfx_api::DisplayList::new();
+    /// let mut g = Graphics::new(&mut list, Rect::new(0, 0, 9, 9));
+    /// g.set_colour(colours::RED.with_alpha(0.1));
+    /// g.set_opacity(0.5);
+    /// g.fill_all();
+    /// drop(g);
+    /// let Some(Op::FillRect { brush, .. }) = list.get(0) else { panic!() };
+    /// assert_eq!(brush.kind(), BrushKind::Solid(colours::RED.with_alpha(0.5)));
+    /// ```
+    #[doc(alias = "setOpacity")]
+    pub fn set_opacity(&mut self, opacity: f32) {
+        // The comparison is false for NaN.
+        let opacity = if opacity > 0.0 { opacity.min(1.0) } else { 0.0 };
+        self.state.opacity = opacity;
+        match &mut self.state.paint {
+            Paint::Solid(c) => *c = c.with_alpha(opacity),
+            Paint::Gradient(_) => {}
+        }
+    }
+
+    /// Fills with a gradient from now on. Images are drawn at full opacity again.
     /// ```
     /// use syrp_geom::Rect;
     /// use syrp_gfx::{ColourGradient, Graphics, colours};
@@ -149,6 +186,7 @@ impl<'a> Graphics<'a> {
     #[doc(alias = "setGradientFill")]
     pub fn set_gradient_fill(&mut self, gradient: &ColourGradient) {
         self.state.paint = Paint::Gradient(Rc::new(gradient.to_brush()));
+        self.state.opacity = 1.0;
     }
 
     /// Fills the whole clip region (its [`clip_bounds`](Graphics::clip_bounds)) with the current
@@ -178,27 +216,6 @@ impl<'a> Graphics<'a> {
     pub fn fill_all_with(&mut self, colour: Colour) {
         if !self.is_clip_empty() {
             self.list.fill_rect(self.clip_bounds(), colour);
-        }
-    }
-
-    /// Fills a rectangle with the current fill.
-    /// ```
-    /// use syrp_geom::Rect;
-    /// let mut list = syrp_gfx_api::DisplayList::new();
-    /// let mut g = syrp_gfx::Graphics::new(&mut list, Rect::new(0, 0, 9, 9));
-    /// g.fill_rect(Rect::new(1, 1, 2, 2));
-    /// g.fill_rect(Rect::new(0.5, 0.5, 2.0, 2.0));
-    /// drop(g);
-    /// assert_eq!(list.len(), 2);
-    /// ```
-    #[doc(alias = "fillRect")]
-    pub fn fill_rect<T: Coord>(&mut self, rect: Rect<T>) {
-        if self.is_clip_empty() {
-            return;
-        }
-        match &self.state.paint {
-            Paint::Solid(c) => self.list.fill_rect(rect, *c),
-            Paint::Gradient(b) => self.list.fill_rect(rect, &**b),
         }
     }
 

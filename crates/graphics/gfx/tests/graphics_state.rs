@@ -6,7 +6,7 @@ use std::f64::consts::{FRAC_PI_2, FRAC_PI_4};
 use proptest::prelude::*;
 use syrp_error::Diagnostic;
 use syrp_geom::{AffineTransform, Point, Rect, RectList};
-use syrp_gfx::{ColourGradient, Graphics, GraphicsError, PathExt, PathQuery, colours};
+use syrp_gfx::{ColourExt, ColourGradient, Graphics, GraphicsError, PathExt, PathQuery, colours};
 use syrp_gfx_api::{BrushKind, DisplayList, FillRule, ImageHandle, Op, Path};
 
 const ID: AffineTransform = AffineTransform::IDENTITY;
@@ -108,6 +108,58 @@ fn b4_dropping_closes_every_scope_it_opened_and_no_other() {
     }
     assert_eq!(list.open_scopes(), 1);
     assert_eq!(names(&list)[5..], ["pop"; 4]);
+}
+
+#[test]
+fn b4_scoped_save_state_restores_everything_saved_inside_it() {
+    let list = record(|g| {
+        {
+            let mut inner = g.scoped_save_state();
+            inner.save_state();
+            inner.begin_transparency_layer(1.0);
+            inner.reduce_clip_region(r(0.0, 0.0, 1.0, 1.0));
+            let mut nested = inner.scoped_save_state();
+            nested.set_origin(Point::new(3, 3));
+        }
+        assert_eq!(g.clip_bounds(), r(0.0, 0.0, 100.0, 100.0));
+        assert_eq!(g.restore_state(), Err(GraphicsError::NothingToRestore));
+    });
+    assert_eq!(
+        names(&list),
+        ["layer", "clip_rect", "transform", "pop", "pop", "pop"]
+    );
+}
+
+#[test]
+fn b4_opacity_and_gradients_set_the_brush() {
+    fn gradient() -> ColourGradient {
+        ColourGradient::horizontal(colours::RED, 0.0, colours::BLUE, 9.0)
+    }
+    let brush = |f: fn(&mut Graphics<'_>)| {
+        let list = record(|g| {
+            f(g);
+            g.fill_all();
+        });
+        let Some(Op::FillRect { brush, .. }) = list.get(0) else {
+            panic!()
+        };
+        (brush.kind(), brush.stops().to_vec())
+    };
+    let solid = |c| (BrushKind::Solid(c), Vec::new());
+    assert_eq!(brush(|_| ()), solid(colours::BLACK));
+    let got = brush(|g| {
+        g.set_colour(colours::RED.with_alpha(0.2));
+        g.set_opacity(0.5);
+    });
+    assert_eq!(got, solid(colours::RED.with_alpha(0.5)));
+    let plain = brush(|g| g.set_gradient_fill(&gradient()));
+    assert!(matches!(plain.0, BrushKind::Linear { .. }) && plain.1.len() == 2);
+    // The opacity of the context does not apply to a gradient.
+    let faded = brush(|g| {
+        g.set_gradient_fill(&gradient());
+        g.set_opacity(0.1);
+    });
+    assert_eq!(faded, plain);
 }
 
 #[test]

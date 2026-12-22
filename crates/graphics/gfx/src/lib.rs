@@ -33,7 +33,7 @@ pub mod stroke;
 pub use colour::{ColourError, ColourExt, colour_from_name};
 pub use fill::FillType;
 pub use gradient::ColourGradient;
-pub use graphics::{Graphics, GraphicsError};
+pub use graphics::{Graphics, GraphicsError, ScopedSaveState};
 pub use path::{
     FlatSegment, NearestPoint, PathExt, PathFlattener, PathQuery, RectCorners,
     TOLERANCE_FOR_MEASUREMENT, TOLERANCE_FOR_TESTING,
