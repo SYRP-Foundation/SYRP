@@ -8,9 +8,13 @@ use syrp_error::{Diagnostic, ErrorCode};
 
 /// Everything that can fail in this crate. Each variant has a stable code.
 ///
+/// Refused real-time scheduling is not an error: see
+/// [`SchedulingGrant::Refused`](crate::SchedulingGrant::Refused).
+///
 /// ```
-/// use syrp_audio_workgroup::{Diagnostic, WorkgroupError};
-/// assert_eq!(WorkgroupError::Cancelled.code().as_str(), "SYRP-THREAD-0101");
+/// use syrp_audio_workgroup::{Diagnostic, RealtimeRequest};
+/// let err = RealtimeRequest::for_audio(0.0, 128).unwrap_err();
+/// assert_eq!(err.code().as_str(), "SYRP-THREAD-0103");
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -26,6 +30,12 @@ pub enum WorkgroupError {
         /// The error number the OS returned.
         os_error: i32,
     },
+    /// SYRP-THREAD-0103: a [`RealtimeRequest`](crate::RealtimeRequest) is inconsistent.
+    #[non_exhaustive]
+    InvalidRequest {
+        /// Which rule the request broke.
+        reason: &'static str,
+    },
 }
 
 impl Diagnostic for WorkgroupError {
@@ -34,6 +44,7 @@ impl Diagnostic for WorkgroupError {
             Self::AlreadyJoined => "SYRP-THREAD-0100",
             Self::Cancelled => "SYRP-THREAD-0101",
             Self::JoinFailed { .. } => "SYRP-THREAD-0102",
+            Self::InvalidRequest { .. } => "SYRP-THREAD-0103",
         })
     }
 
@@ -43,6 +54,9 @@ impl Diagnostic for WorkgroupError {
             Self::Cancelled => "fetch the current workgroup from the device or host".into(),
             Self::JoinFailed { .. } => {
                 "run without the workgroup; the thread's scheduling is unaffected".into()
+            }
+            Self::InvalidRequest { .. } => {
+                "keep the period and work time non-zero, with the work inside the period".into()
             }
         })
     }
@@ -57,6 +71,7 @@ impl fmt::Display for WorkgroupError {
             Self::JoinFailed { os_error } => {
                 write!(f, "the OS refused the workgroup join (OS error {os_error})")
             }
+            Self::InvalidRequest { reason } => write!(f, "invalid real-time request: {reason}"),
         }
     }
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! macOS and iOS: `os_workgroup`.
+//! macOS and iOS: `os_workgroup` and the Mach time-constraint policy.
 //!
 //! The workgroup functions arrived in macOS 11 and iOS 14, later than Rust's oldest supported
 //! system, so they are looked up at run time; linking them would stop the program from
@@ -9,7 +9,9 @@ use std::ffi::{CStr, c_int, c_void};
 use std::ptr::NonNull;
 use std::sync::OnceLock;
 
-use crate::WorkgroupError;
+use syrp_thread::{RealtimeOptions, ThreadError};
+
+use crate::{SchedulingGrant, WorkgroupError};
 
 /// Room for an `os_workgroup_join_token_s`, whose documented contents are opaque: 40 bytes in
 /// the current 64-bit SDK, with no pointer-sized alignment. Kept larger and stricter.
@@ -152,5 +154,139 @@ impl Drop for RawToken {
         // SAFETY: `token` was filled in by joining this live object on this same thread, and
         // is used up once, here.
         unsafe { (self.workgroup.api.leave)(self.workgroup.object.as_ptr(), &mut self.token) };
+    }
+}
+
+type TimeConstraint = libc::thread_time_constraint_policy;
+
+/// The calling thread's Mach port. No reference is added, so there is nothing to release.
+fn this_thread() -> libc::thread_act_t {
+    // SAFETY: pthread_self() names the calling thread, which is alive for the whole call.
+    unsafe { libc::pthread_mach_thread_np(libc::pthread_self()) }
+}
+
+/// The calling thread's time constraint, or `None` if it has another policy.
+fn time_constraint() -> Option<TimeConstraint> {
+    let mut policy = TimeConstraint {
+        period: 0,
+        computation: 0,
+        constraint: 0,
+        preemptible: 0,
+    };
+    let mut count = libc::THREAD_TIME_CONSTRAINT_POLICY_COUNT;
+    // In: ask for the thread's own values. Out: true if it has none and got the defaults.
+    let mut is_default = 0;
+    // SAFETY: `policy`, `count` and `is_default` are valid, aligned and writable for the whole
+    // call, and `count` is the size of `policy` in natural_t words, as the flavour requires.
+    let r = unsafe {
+        libc::thread_policy_get(
+            this_thread(),
+            libc::THREAD_TIME_CONSTRAINT_POLICY as _,
+            (&raw mut policy).cast(),
+            &mut count,
+            &mut is_default,
+        )
+    };
+    (r == 0 && is_default == 0).then_some(policy)
+}
+
+fn set_time_constraint(mut policy: TimeConstraint) -> Result<(), Option<i32>> {
+    // SAFETY: `policy` is a valid, aligned structure that outlives the call, and the count is
+    // its size in natural_t words, as the flavour requires.
+    let r = unsafe {
+        libc::thread_policy_set(
+            this_thread(),
+            libc::THREAD_TIME_CONSTRAINT_POLICY as _,
+            (&raw mut policy).cast(),
+            libc::THREAD_TIME_CONSTRAINT_POLICY_COUNT,
+        )
+    };
+    if r == 0 { Ok(()) } else { Err(Some(r)) }
+}
+
+/// Puts the calling thread's previous policy back on drop: `None` is the standard policy.
+pub(crate) struct Restore(Option<TimeConstraint>);
+
+impl std::fmt::Debug for Restore {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let previous = if self.0.is_some() {
+            "time constraint"
+        } else {
+            "standard"
+        };
+        f.debug_tuple("Restore").field(&previous).finish()
+    }
+}
+
+impl Drop for Restore {
+    fn drop(&mut self) {
+        if let Some(previous) = self.0
+            && set_time_constraint(previous).is_ok()
+        {
+            return;
+        }
+        let mut none = 0;
+        // SAFETY: the standard policy carries no data: its count is 0, so the kernel reads
+        // nothing through the pointer, which is valid anyway.
+        unsafe {
+            libc::thread_policy_set(
+                this_thread(),
+                libc::THREAD_STANDARD_POLICY as _,
+                &mut none,
+                libc::THREAD_STANDARD_POLICY_COUNT as _,
+            )
+        };
+    }
+}
+
+/// `syrp-thread` maps the request; this adds the way back, which its guard does not have.
+pub(crate) fn enter_realtime(
+    options: &RealtimeOptions,
+) -> Result<(SchedulingGrant, Option<Restore>), Option<i32>> {
+    let previous = time_constraint();
+    match syrp_thread::promote_current_thread(options) {
+        Ok(_guard) => Ok((SchedulingGrant::TimeConstraint, Some(Restore(previous)))),
+        Err(ThreadError::PriorityRefused { os_error, .. }) => Err(os_error),
+        Err(_) => Err(None),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{RealtimeRequest, promote_current_thread};
+
+    fn on_a_new_thread(f: impl FnOnce() + Send + 'static) {
+        std::thread::spawn(f).join().unwrap();
+    }
+
+    #[test]
+    fn b5_time_constraint_is_applied_and_undone() {
+        on_a_new_thread(|| {
+            assert!(time_constraint().is_none());
+            let request = RealtimeRequest::for_audio(48_000.0, 480).unwrap();
+            let promotion = promote_current_thread(&request).unwrap();
+            assert_eq!(promotion.grant(), SchedulingGrant::TimeConstraint);
+            assert!(time_constraint().is_some());
+            drop(promotion);
+            assert!(time_constraint().is_none());
+        });
+    }
+
+    #[test]
+    fn b5_a_previous_time_constraint_comes_back() {
+        on_a_new_thread(|| {
+            let outer = RealtimeRequest::for_audio(48_000.0, 480).unwrap();
+            let inner = RealtimeRequest::for_audio(48_000.0, 960).unwrap();
+            let outer = promote_current_thread(&outer).unwrap();
+            let period = || time_constraint().map(|p| p.period);
+            let before = period().unwrap();
+            let inner = promote_current_thread(&inner).unwrap();
+            assert!(period().unwrap() > before);
+            drop(inner);
+            assert_eq!(period(), Some(before));
+            drop(outer);
+            assert_eq!(period(), None);
+        });
     }
 }
