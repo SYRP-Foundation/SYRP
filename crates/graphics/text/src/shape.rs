@@ -37,6 +37,14 @@ pub enum Direction {
 }
 
 impl Direction {
+    pub(crate) fn from_rtl(rtl: bool) -> Self {
+        if rtl {
+            Direction::RightToLeft
+        } else {
+            Direction::LeftToRight
+        }
+    }
+
     /// This direction, with `Auto` settled for `text`.
     fn resolve(self, text: &str) -> Direction {
         let classes = CodePointMapData::<BidiClass>::new();
@@ -104,9 +112,15 @@ pub struct ShapedGlyph {
     cluster: u32,
     advance: f32,
     offset: Point<f32>,
+    /// Whether a line break before the cluster changes its glyphs or those before it.
+    joined: bool,
 }
 
 impl ShapedGlyph {
+    pub(crate) fn joined(self) -> bool {
+        self.joined
+    }
+
     /// The glyph's number in the typeface of its [`GlyphRun`].
     /// ```
     /// # fn f(glyph: syrp_text::ShapedGlyph) {
@@ -175,15 +189,49 @@ pub struct ShapedRun {
     parts: Vec<Part>,
 }
 
-/// Neighbouring glyphs of one face.
+/// Neighbouring glyphs of one face and one direction.
 #[derive(Clone, Debug, PartialEq)]
 struct Part {
     face: FontMatch,
+    rtl: bool,
     text: Range<usize>,
     glyphs: Range<usize>,
 }
 
 impl ShapedRun {
+    pub(crate) fn new(rtl: bool) -> Self {
+        ShapedRun {
+            direction: Direction::from_rtl(rtl),
+            glyphs: Vec::new(),
+            parts: Vec::new(),
+        }
+    }
+
+    /// Adds glyphs on the right.
+    pub(crate) fn push(&mut self, item: &Item, glyphs: impl IntoIterator<Item = ShapedGlyph>) {
+        let start = self.glyphs.len();
+        self.glyphs.extend(glyphs);
+        let (rtl, end) = (item.rtl(), self.glyphs.len());
+        let text = item.text.clone();
+        match self.parts.last_mut() {
+            // A change of script or of embedding alone is not worth a new run.
+            Some(part)
+                if part.face == item.face
+                    && part.rtl == rtl
+                    && (part.text.start == text.end || part.text.end == text.start) =>
+            {
+                part.glyphs.end = end;
+                part.text = part.text.start.min(text.start)..part.text.end.max(text.end);
+            }
+            _ => self.parts.push(Part {
+                face: item.face.clone(),
+                rtl,
+                text,
+                glyphs: start..end,
+            }),
+        }
+    }
+
     /// Every glyph, from left to right.
     /// ```
     /// use syrp_text::{Direction, Font, FontOptions, shape};
@@ -218,7 +266,8 @@ impl ShapedRun {
         (self.glyphs.iter()).fold(0.0, |pen, glyph| pen + glyph.advance)
     }
 
-    /// Which way the text was read. Never [`Direction::Auto`].
+    /// Which way the text was read: for a [`Line`](crate::Line), its paragraph. Never
+    /// [`Direction::Auto`].
     /// ```
     /// use syrp_text::{Direction, Font, FontOptions, shape};
     /// let font = Font::new(FontOptions::new());
@@ -230,7 +279,7 @@ impl ShapedRun {
     }
 }
 
-/// Neighbouring glyphs of a [`ShapedRun`] that one typeface draws.
+/// Neighbouring glyphs of a [`ShapedRun`] that one typeface draws and that read one way.
 ///
 /// ```
 /// # fn f(text: &syrp_text::ShapedRun, registry: &syrp_text::FontRegistry) {
@@ -287,6 +336,17 @@ impl<'a> GlyphRun<'a> {
         self.part.text.clone()
     }
 
+    /// Which way this part reads. Never [`Direction::Auto`]. The clusters of its glyphs go up from
+    /// left to right, or down when it reads right to left.
+    /// ```
+    /// # fn f(run: syrp_text::GlyphRun<'_>) {
+    /// let is_rtl = run.direction() == syrp_text::Direction::RightToLeft;
+    /// # }
+    /// ```
+    pub fn direction(self) -> Direction {
+        Direction::from_rtl(self.part.rtl)
+    }
+
     /// The handle to draw the glyphs with. A font whose text needs no fallback has the same
     /// [`handle`](Font::handle).
     /// ```
@@ -314,7 +374,8 @@ impl<'a> GlyphRun<'a> {
 ///   for fallback.
 ///
 /// Line breaks and other control characters take no space, and a tab is a space. For text that
-/// mixes directions, `direction` is only right for one part of it.
+/// mixes directions, `direction` is only right for one part of it: use
+/// [`ShapedParagraph`](crate::ShapedParagraph).
 ///
 /// The result is empty for an empty text and for a font without a [`typeface`](Font::typeface).
 /// A part the shaper cannot handle gets one plain glyph per character: use [`try_shape`] to
@@ -370,55 +431,53 @@ fn shape_run(
     language: Option<&str>,
 ) -> (ShapedRun, Option<Range<usize>>) {
     let direction = direction.resolve(text);
-    let mut run = ShapedRun {
-        direction,
-        glyphs: Vec::new(),
-        parts: Vec::new(),
-    };
+    let rtl = direction == Direction::RightToLeft;
+    let mut run = ShapedRun::new(rtl);
     // Glyphs count their clusters in 32 bits.
     if u32::try_from(text.len()).is_err() {
         return (run, Some(0..text.len()));
     }
-    let rtl = direction == Direction::RightToLeft;
-    let mut items = itemise(font, text, script, language);
+    let mut items = itemise(font, text, script, language, u8::from(rtl));
     if rtl {
         items.reverse();
     }
     let mut shaper = Shaper::new(font, text, language);
+    let mut glyphs = Vec::new();
     let mut failed: Option<Range<usize>> = None;
     for item in items {
-        let start = run.glyphs.len();
-        if !shaper.shape(&item, rtl, &mut run.glyphs) {
+        if !shaper.shape(&item, &mut glyphs) {
             let earliest = failed.take().filter(|f| f.start < item.text.start);
             failed = earliest.or(Some(item.text.clone()));
         }
-        let end = run.glyphs.len();
-        match run.parts.last_mut() {
-            // A change of script alone is not worth a new run.
-            Some(part) if part.face == item.face => {
-                part.glyphs.end = end;
-                part.text.start = part.text.start.min(item.text.start);
-                part.text.end = part.text.end.max(item.text.end);
-            }
-            _ => run.parts.push(Part {
-                face: item.face,
-                text: item.text,
-                glyphs: start..end,
-            }),
-        }
+        run.push(&item, glyphs.drain(..));
     }
     (run, failed)
 }
 
-/// A part of a text with one face and one script.
-struct Item {
-    text: Range<usize>,
-    face: FontMatch,
-    script: Option<Script>,
+/// A part of a text with one face, one script and one direction.
+#[derive(Clone)]
+pub(crate) struct Item {
+    pub text: Range<usize>,
+    pub face: FontMatch,
+    pub script: Option<Script>,
+    /// The bidi embedding level: odd for right to left.
+    pub level: u8,
+}
+
+impl Item {
+    pub fn rtl(&self) -> bool {
+        self.level % 2 == 1
+    }
 }
 
 /// Splits `text` into items, in order and without gaps.
-fn itemise(font: &Font, text: &str, script: Option<Script>, language: Option<&str>) -> Vec<Item> {
+pub(crate) fn itemise(
+    font: &Font,
+    text: &str,
+    script: Option<Script>,
+    language: Option<&str>,
+    level: u8,
+) -> Vec<Item> {
     let scripts = match script {
         Some(_) => vec![(text.len(), script)],
         None => script_ends(text),
@@ -434,6 +493,7 @@ fn itemise(font: &Font, text: &str, script: Option<Script>, language: Option<&st
                     text: start..end_here,
                     face: face.clone(),
                     script,
+                    level,
                 });
                 start = end_here;
             }
@@ -468,7 +528,7 @@ fn script_ends(text: &str) -> Vec<(usize, Option<Script>)> {
 }
 
 /// Shapes parts of one text with one font.
-struct Shaper<'a> {
+pub(crate) struct Shaper<'a> {
     font: &'a Font,
     text: &'a str,
     language: Option<harfrust::Language>,
@@ -483,7 +543,7 @@ struct Shaper<'a> {
 }
 
 impl<'a> Shaper<'a> {
-    fn new(font: &'a Font, text: &'a str, language: Option<&str>) -> Self {
+    pub fn new(font: &'a Font, text: &'a str, language: Option<&str>) -> Self {
         let options = font.options();
         let mut features = Vec::new();
         if options.kerning() != 0.0 {
@@ -506,7 +566,8 @@ impl<'a> Shaper<'a> {
 
     /// Adds the glyphs of `item` to `out`, from left to right. When the shaper gives up, adds
     /// plain glyphs and returns false.
-    fn shape(&mut self, item: &Item, rtl: bool, out: &mut Vec<ShapedGlyph>) -> bool {
+    pub fn shape(&mut self, item: &Item, out: &mut Vec<ShapedGlyph>) -> bool {
+        let rtl = item.rtl();
         let first = out.len();
         let shaped = self.shape_with_features(item, rtl, out);
         if !shaped {
@@ -565,6 +626,7 @@ impl<'a> Shaper<'a> {
             cluster: info.cluster,
             advance: at.x_advance as f32 * scale,
             offset: Point::new(at.x_offset as f32 * scale, (0 - at.y_offset) as f32 * scale),
+            joined: info.unsafe_to_break(),
         }));
         true
     }
@@ -581,6 +643,7 @@ impl<'a> Shaper<'a> {
                 cluster: (item.text.start + at) as u32,
                 advance: self.advance(&item.face, id),
                 offset: Point::default(),
+                joined: false,
             });
         }
         if rtl {

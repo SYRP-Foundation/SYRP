@@ -4,8 +4,8 @@
 Fonts and text (master plan §4.7, §5.7). WP-3.1-04 covers fonts: JUCE's `Typeface`,
 `TypefaceMetrics`, `FontVariableSetting` (`FontVariation`), `FontOptions`, `Font`, the static
 lookups of `Font` (`FontCollection`), and fallback (`FallbackResolver`). WP-3.1-05 adds
-`FontFeatureSetting` (`FontFeature`) and shaping (`shape`); bidi and line breaking follow. Layout is
-WP-3.1-06.
+`FontFeatureSetting` (`FontFeature`) shaping (`shape`), and text in both directions broken
+into lines (`ShapedParagraph`, `break_lines`). Layout is WP-3.1-06.
 
 ## Ledger rows
 juce_graphics/Typeface, juce_graphics/TypefaceMetrics, juce_graphics/Font,
@@ -72,6 +72,13 @@ have no system answer, so tests reach step 3 through `set_script_fallback`.
 - Sizes are harfrust's whole font units times pixels per unit. y points down, as for outlines.
 - `shape` never fails; `try_shape` reports the parts that harfrust gave up on.
 
+## Line rules
+- `ShapedParagraph` keeps shaped items in text order; `break_lines` puts each line in drawing order
+  (UAX 9, rules L1 and L2). Embedding levels change only between grapheme clusters.
+- A `Unit` is the least a line can hold. Lines end where UAX 14 allows, else between two units.
+- A line reuses the paragraph's glyphs. Where harfrust says that a cut changes them (kerning,
+  joined letters), the item is shaped again with the whole text still as its context.
+
 ## Thread affinity
 Everything is `Send + Sync` and any-thread. A `FontCollection`'s first lookup lists the installed
 fonts while holding its lock: use `preload` to keep that off the message thread. Nothing is RT-safe: loading does file I/O, and
@@ -94,12 +101,14 @@ cargo syrp wp check WP-3.1-05
   DirectWrite on Windows, CoreText on Apple systems, and on Linux the system's `libfontconfig`
   (MIT-style licence) with `dlopen`, through its `fontconfig-dlopen` feature. Without that
   library the installed-font list is empty. It memory-maps font files.
-- `icu_segmenter` 2.4 (Unicode-3.0, Unicode): grapheme clusters, without its line-break models.
+- `icu_segmenter` 2.4 (Unicode-3.0, Unicode): grapheme clusters and line breaks. Its `lstm`
+  feature finds words in Thai, Lao, Khmer and Burmese; it adds `core_maths` and `libm` (MIT).
+  parley was not used: it wants to do fallback and shaping itself.
 - `icu_properties` 2.4 (Unicode-3.0, Unicode): scripts, emoji and invisible characters. Not in the
   spec's list: fontique looks system fallback up by script, but does not say a character's script.
 - `harfrust` 0.15 (MIT, HarfBuzz project): shaping, following HarfBuzz 15.0.0. 0.15 because it is
   built on read-fonts 0.46; 0.16 needs 0.47. No unsafe code of its own.
-- `unicode-bidi` 0.3.18 (MIT OR Apache-2.0, Servo): direction. Its data comes from `icu_properties`,
+- `unicode-bidi` 0.3.18 (MIT OR Apache-2.0, Servo): the bidi algorithm. Its data comes from `icu_properties`,
   so that both have one Unicode version.
 - `write-fonts` 0.55 (MIT OR Apache-2.0): tests only.
 
@@ -122,11 +131,16 @@ Pinned by `*_syrp_choice` tests:
 - line breaks and other invisible characters stay in the run before them;
 - control characters take no space, and a tab is as wide as a space;
 - the kerning factor adds its space after every cluster, the last one too, and turns `liga` and
-  `clig` off unless the options set them. The horizontal scale stretches that space as well.
+  `clig` off unless the options set them. The horizontal scale stretches that space as well;
+- white space at the end of a line hangs past the width and is not measured. It goes to the far
+  side in the paragraph's direction. White space at the start of a text counts;
+- a line break at the end of a text leaves an empty line, and an empty text has one;
+- every paragraph separator starts a new paragraph for `Direction::Auto`.
 
 ## Known gaps
 - No vertical text, no optical size chosen from the font's size, and no `trak` tracking (Apple's
   system fonts have it). A kerning factor pulls joined letters apart. Shape plans are not cached.
+- A line broken at a soft hyphen (`U+00AD`) shows no hyphen.
 - Not covered: named instances, glyph bounds, colour glyph formats and layers (WP-3.1-06),
   hinting (never), WOFF and `.dfont` files.
 - `Font` has no ascent and descent overrides, no `setHeightWithoutChangingWidth`, no string form

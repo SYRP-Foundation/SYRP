@@ -24,8 +24,9 @@ fontique = { version = "0.13", features = ["fontconfig-dlopen"] }
 skrifa = "0.49"
 # Shaping, with HarfBuzz's semantics. 0.15 is built on read-fonts 0.46, like skrifa 0.49.
 harfrust = "0.15"
-# Grapheme clusters, for fallback that never splits one. Without the line-breaking models.
-icu_segmenter = { version = "2.4", default-features = false, features = ["compiled_data"] }
+# Grapheme clusters and line breaks. `lstm` finds the words of Thai, Lao, Khmer and Burmese, which
+# are written without spaces.
+icu_segmenter = { version = "2.4", default-features = false, features = ["compiled_data", "lstm"] }
 # The script of a character, which system fallback is looked up by, and its bidi class, in the
 # form that unicode-bidi takes, so that both use one version of Unicode.
 icu_properties = { version = "2.4", default-features = false, features = ["compiled_data", "unicode_bidi"] }

@@ -12,7 +12,8 @@
 //! - [`FallbackResolver`]: which typeface draws which part of a text, when one font does not
 //!   have every character;
 //! - [`shape`]: a text as positioned glyphs ([`ShapedRun`]), with the font's ligatures, kerning
-//!   and mark placement, and the [`FontFeature`]s its options ask for.
+//!   and mark placement, and the [`FontFeature`]s its options ask for;
+//! - [`ShapedParagraph`] and [`break_lines`]: text that mixes directions, in lines of a width.
 //!
 //! Tables and outlines are read with `skrifa`, so every renderer that asks a [`Typeface`] for
 //! an outline gets the same path.
@@ -24,11 +25,13 @@
 //! assert_eq!(err.code().as_str(), "SYRP-TEXT-0001");
 //! ```
 
+mod bidi;
 mod collection;
 mod error;
 mod fallback;
 mod features;
 mod font;
+mod lines;
 mod metrics;
 #[cfg(test)]
 mod metrics_tests;
@@ -39,11 +42,13 @@ mod style;
 mod typeface;
 mod variation;
 
+pub use bidi::ShapedParagraph;
 pub use collection::{DefaultFamily, FontCollection, FontMatch};
 pub use error::TextError;
 pub use fallback::FallbackResolver;
 pub use features::FontFeature;
 pub use font::Font;
+pub use lines::{Line, break_lines};
 pub use metrics::{TypefaceMetrics, TypefaceMetricsKind};
 pub use options::FontOptions;
 pub use registry::FontRegistry;
