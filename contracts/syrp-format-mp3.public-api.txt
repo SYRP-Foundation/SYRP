@@ -1,0 +1,30 @@
+pub mod syrp_format_mp3
+#[non_exhaustive] pub enum syrp_format_mp3::Mp3Error
+#[non_exhaustive] pub syrp_format_mp3::Mp3Error::BadTag(&'static str)
+#[non_exhaustive] pub syrp_format_mp3::Mp3Error::Decode
+pub syrp_format_mp3::Mp3Error::Decode::frame: u64
+pub syrp_format_mp3::Mp3Error::FreeFormat
+pub syrp_format_mp3::Mp3Error::NoFrames
+pub syrp_format_mp3::Mp3Error::ParametersChange
+pub syrp_format_mp3::Mp3Error::ReadOnly
+pub syrp_format_mp3::Mp3Error::TooLarge
+pub syrp_format_mp3::Mp3Error::UnsupportedLayer
+#[non_exhaustive] pub syrp_format_mp3::Mp3Error::UnsupportedTag(&'static str)
+impl core::convert::From<syrp_format_mp3::Mp3Error> for syrp_format_api::FormatError
+pub fn syrp_format_api::FormatError::from(syrp_format_mp3::Mp3Error) -> Self
+impl core::error::Error for syrp_format_mp3::Mp3Error
+impl core::fmt::Display for syrp_format_mp3::Mp3Error
+pub fn syrp_format_mp3::Mp3Error::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_format_mp3::Mp3Error
+pub fn syrp_format_mp3::Mp3Error::code(&self) -> syrp_error::ErrorCode
+pub struct syrp_format_mp3::Mp3AudioFormat
+impl syrp_format_mp3::Mp3AudioFormat
+pub const fn syrp_format_mp3::Mp3AudioFormat::new() -> Self
+impl syrp_format_api::format::AudioFormat for syrp_format_mp3::Mp3AudioFormat
+pub fn syrp_format_mp3::Mp3AudioFormat::bit_depths(&self) -> &[u32]
+pub fn syrp_format_mp3::Mp3AudioFormat::can_read(&self, &[u8]) -> bool
+pub fn syrp_format_mp3::Mp3AudioFormat::create_reader(&self, alloc::boxed::Box<dyn syrp_format_api::format::ReadSeek>) -> core::result::Result<alloc::boxed::Box<dyn syrp_format_api::format::AudioReader>, syrp_format_api::FormatError>
+pub fn syrp_format_mp3::Mp3AudioFormat::create_writer(&self, alloc::boxed::Box<dyn syrp_format_api::format::WriteSeek>, &syrp_format_api::spec::WriterOptions) -> core::result::Result<alloc::boxed::Box<dyn syrp_format_api::format::AudioWriter>, syrp_format_api::FormatError>
+pub fn syrp_format_mp3::Mp3AudioFormat::file_extensions(&self) -> &[&str]
+pub fn syrp_format_mp3::Mp3AudioFormat::name(&self) -> &str
+pub fn syrp_format_mp3::Mp3AudioFormat::sample_rates(&self) -> &[u32]

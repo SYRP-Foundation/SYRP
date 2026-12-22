@@ -14,6 +14,7 @@ use crate::delivery::{Listener, Subscription};
 use crate::error::{StateError, StateErrorKind};
 use crate::log::{Change, LogCursor, LogRecord};
 use crate::node::{NodeKey, NodeRef, Properties};
+use crate::sync::{Mute, SyncSlot};
 
 /// One arena slot.
 pub(crate) struct Node {
@@ -53,6 +54,11 @@ pub(crate) struct Inner {
     pub(crate) capture_from: Option<u64>,
     /// Records captured for that call, each counting the nodes it names.
     pub(crate) captured: Vec<Change>,
+    /// Registered synchronisers, in registration order.
+    pub(crate) syncs: Vec<SyncSlot>,
+    pub(crate) next_sync: u64,
+    /// Which synchronisers the mutation being made is kept from, because it came from their peer.
+    pub(crate) mute: Option<Mute>,
     /// Whether an `UndoManager` is replaying a transaction on this store.
     pub(crate) undoing: bool,
 }
@@ -122,6 +128,49 @@ impl Inner {
         });
         self.push(Change::ParentChanged { node: child });
         self.release(child);
+    }
+
+    /// Puts the parentless `child` into `parent`'s children at `index` and logs it. The caller
+    /// has already counted the new parent link.
+    fn attach(&mut self, parent: NodeKey, child: NodeKey, index: usize) {
+        self.node_mut(parent).children.insert(index, child);
+        self.node_mut(child).parent = Some(parent);
+        self.push(Change::ChildAdded {
+            parent,
+            child,
+            index,
+        });
+        self.push(Change::ParentChanged { node: child });
+    }
+
+    /// Sets a property and logs it. Returns whether that changed anything.
+    #[inline]
+    fn set_prop(&mut self, node: NodeKey, id: Identifier, value: Var) -> bool {
+        let at = self.find_prop(node, id);
+        let props = &mut self.node_mut(node).props;
+        let new = value.clone();
+        let old = match at {
+            Ok(i) if props[i].1.eq_same_type(&value) => return false,
+            Ok(i) => Some(std::mem::replace(&mut props[i].1, value)),
+            Err(i) => {
+                props.insert(i, (id, value));
+                None
+            }
+        };
+        self.push(Change::PropertyChanged { node, id, old, new });
+        true
+    }
+
+    /// Removes a property, if present, logs it and returns the old value.
+    fn remove_prop(&mut self, node: NodeKey, id: Identifier) -> Option<Var> {
+        let at = self.find_prop(node, id).ok()?;
+        let old = self.node_mut(node).props.remove(at).1;
+        self.push(Change::PropertyRemoved {
+            node,
+            id,
+            old: old.clone(),
+        });
+        Some(old)
     }
 
     pub(crate) fn find_prop(&self, key: NodeKey, id: Identifier) -> Result<usize, usize> {
@@ -378,26 +427,9 @@ impl Store {
     ) -> Result<(), StateError> {
         let key = self.own(node)?;
         let value = value.into();
-        let mut inner = self.inner.borrow_mut();
-        let at = inner.find_prop(key, id);
-        let props = &mut inner.node_mut(key).props;
-        let new = value.clone();
-        let old = match at {
-            Ok(i) if props[i].1.eq_same_type(&value) => return Ok(()),
-            Ok(i) => Some(std::mem::replace(&mut props[i].1, value)),
-            Err(i) => {
-                props.insert(i, (id, value));
-                None
-            }
-        };
-        inner.push(Change::PropertyChanged {
-            node: key,
-            id,
-            old,
-            new,
-        });
-        drop(inner);
-        self.flush(mt);
+        if self.inner.borrow_mut().set_prop(key, id, value) {
+            self.flush(mt);
+        }
         Ok(())
     }
 
@@ -419,19 +451,11 @@ impl Store {
         id: Identifier,
     ) -> Result<Option<Var>, StateError> {
         let key = self.own(node)?;
-        let mut inner = self.inner.borrow_mut();
-        let Ok(at) = inner.find_prop(key, id) else {
-            return Ok(None);
-        };
-        let old = inner.node_mut(key).props.remove(at).1;
-        inner.push(Change::PropertyRemoved {
-            node: key,
-            id,
-            old: old.clone(),
-        });
-        drop(inner);
-        self.flush(mt);
-        Ok(Some(old))
+        let old = self.inner.borrow_mut().remove_prop(key, id);
+        if old.is_some() {
+            self.flush(mt);
+        }
+        Ok(old)
     }
 
     /// The node's parent, or `None` for a root or detached node.
@@ -527,17 +551,10 @@ impl Store {
         if inner.is_self_or_ancestor(c, p) {
             return Err(StateError::new(StateErrorKind::WouldCreateCycle));
         }
-        let children = &mut inner.node_mut(p).children;
-        let at = index.map_or(children.len(), |i| i.min(children.len()));
-        children.insert(at, c);
-        inner.node_mut(c).parent = Some(p);
+        let len = inner.node(p).children.len();
+        let at = index.map_or(len, |i| i.min(len));
         inner.retain(c); // the parent link
-        inner.push(Change::ChildAdded {
-            parent: p,
-            child: c,
-            index: at,
-        });
-        inner.push(Change::ParentChanged { node: c });
+        inner.attach(p, c, at);
         drop(inner);
         self.flush(mt);
         Ok(())
@@ -572,6 +589,33 @@ impl Store {
         drop(inner);
         self.flush(mt);
         Ok(())
+    }
+
+    /// Gives `target` the properties and children of `from`, a new parentless node with no
+    /// other handle, as one step: listeners hear the changes only once all are made.
+    pub(crate) fn replace_contents(&self, mt: &MessageThread<'_>, target: NodeKey, from: &NodeRef) {
+        let mut inner = self.inner.borrow_mut();
+        let source = inner.node_mut(from.key);
+        let props = std::mem::take(&mut source.props);
+        let children = std::mem::take(&mut source.children);
+        let old: Vec<_> = inner.node(target).props.iter().map(|p| p.0).collect();
+        for id in old {
+            if props.binary_search_by_key(&id, |p| p.0).is_err() {
+                inner.remove_prop(target, id);
+            }
+        }
+        for (id, value) in props {
+            inner.set_prop(target, id, value);
+        }
+        for index in (0..inner.node(target).children.len()).rev() {
+            inner.detach(target, index);
+        }
+        for (index, &child) in children.iter().enumerate() {
+            // The count of the link to `from` becomes that of the new parent link.
+            inner.attach(target, child, index);
+        }
+        drop(inner);
+        self.flush(mt);
     }
 
     pub(crate) fn rc(&self) -> &Rc<RefCell<Inner>> {

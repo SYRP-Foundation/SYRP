@@ -2,7 +2,7 @@
 //! MIDI 1.0 messages to and from ALSA sequencer events.
 //!
 //! Written from the event layout in alsa-lib's public documentation, so that it runs and is
-//! tested on every OS.
+//! tested on every OS. A test on Linux compares the numbers with alsa-lib's own.
 
 use syrp_midi::MidiMessage;
 
@@ -30,7 +30,12 @@ pub(crate) mod kind {
     pub(crate) const TUNE_REQUEST: u8 = 40;
     pub(crate) const RESET: u8 = 41;
     pub(crate) const SENSING: u8 = 42;
+    pub(crate) const CLIENT_START: u8 = 60;
+    pub(crate) const CLIENT_EXIT: u8 = 61;
+    pub(crate) const CLIENT_CHANGE: u8 = 62;
     pub(crate) const PORT_START: u8 = 63;
+    pub(crate) const PORT_EXIT: u8 = 64;
+    pub(crate) const PORT_CHANGE: u8 = 65;
     pub(crate) const SYSEX: u8 = 130;
 }
 
@@ -59,6 +64,14 @@ pub(crate) struct SeqEvent<B> {
     pub(crate) data: [u8; 12],
     /// The bytes of a variable-length event.
     pub(crate) ext: B,
+}
+
+/// A received event with where it came from and the local port it arrived at.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Received {
+    pub(crate) source: Addr,
+    pub(crate) port: u8,
+    pub(crate) event: SeqEvent<Vec<u8>>,
 }
 
 /// The data of a controller-like event: channel, three unused bytes, parameter, value.

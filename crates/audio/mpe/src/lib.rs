@@ -10,6 +10,8 @@
 //! - [`note`]: [`MpeNote`], the expression state of one note.
 //! - [`zone`]: [`MpeZone`] and [`MpeZoneLayout`], which follows configuration messages.
 //! - [`instrument`]: [`MpeInstrument`], which turns MIDI into notes with expression.
+//! - [`messages`]: [`MpeMessages`], the messages that configure a device's zones.
+//! - [`channels`]: [`MpeChannelAssigner`] and [`MpeChannelRemapper`], which choose channels.
 //!
 //! ```
 //! use syrp_mpe::MpeZoneLayout;
@@ -20,14 +22,18 @@
 //! # Ok::<(), syrp_mpe::MpeError>(())
 //! ```
 
+pub mod channels;
 mod error;
 pub mod instrument;
+pub mod messages;
 pub mod note;
 pub mod value;
 pub mod zone;
 
+pub use channels::{MpeChannelAssigner, MpeChannelRemapper};
 pub use error::MpeError;
 pub use instrument::{MpeInstrument, MpeInstrumentListener, MpeTrackingMode};
+pub use messages::MpeMessages;
 pub use note::{MpeKeyState, MpeNote};
 pub use value::MpeValue;
 pub use zone::{MpeZone, MpeZoneKind, MpeZoneLayout, MpeZoneLayoutListener};

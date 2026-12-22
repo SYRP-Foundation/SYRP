@@ -1,0 +1,331 @@
+pub mod syrp_midi_utils
+pub mod syrp_midi_utils::file
+#[non_exhaustive] pub enum syrp_midi_utils::file::MidiFileError
+pub syrp_midi_utils::file::MidiFileError::InvalidTimeFormat
+pub syrp_midi_utils::file::MidiFileError::Io(core::io::error::ErrorKind)
+pub syrp_midi_utils::file::MidiFileError::LimitExceeded
+#[non_exhaustive] pub syrp_midi_utils::file::MidiFileError::MalformedTrack
+pub syrp_midi_utils::file::MidiFileError::MalformedTrack::offset: usize
+pub syrp_midi_utils::file::MidiFileError::MalformedTrack::track: usize
+pub syrp_midi_utils::file::MidiFileError::NotAMidiFile
+pub syrp_midi_utils::file::MidiFileError::OutOfMemory
+pub syrp_midi_utils::file::MidiFileError::TimestampOutOfRange
+pub syrp_midi_utils::file::MidiFileError::TooLong
+pub syrp_midi_utils::file::MidiFileError::TooManyTracks
+pub syrp_midi_utils::file::MidiFileError::Truncated
+pub syrp_midi_utils::file::MidiFileError::UnsupportedType
+impl core::convert::From<syrp_midi_utils::sequence::SequenceError> for syrp_midi_utils::file::MidiFileError
+pub fn syrp_midi_utils::file::MidiFileError::from(syrp_midi_utils::sequence::SequenceError) -> Self
+impl core::error::Error for syrp_midi_utils::file::MidiFileError
+impl core::fmt::Display for syrp_midi_utils::file::MidiFileError
+pub fn syrp_midi_utils::file::MidiFileError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_midi_utils::file::MidiFileError
+pub fn syrp_midi_utils::file::MidiFileError::code(&self) -> syrp_error::ErrorCode
+pub enum syrp_midi_utils::file::SmfType
+pub syrp_midi_utils::file::SmfType::Multi
+pub syrp_midi_utils::file::SmfType::Pattern
+pub syrp_midi_utils::file::SmfType::Single
+impl syrp_midi_utils::file::SmfType
+pub fn syrp_midi_utils::file::SmfType::number(self) -> u16
+pub enum syrp_midi_utils::file::TimeFormat
+pub syrp_midi_utils::file::TimeFormat::Smpte
+pub syrp_midi_utils::file::TimeFormat::Smpte::frames_per_second: u8
+pub syrp_midi_utils::file::TimeFormat::Smpte::ticks_per_frame: u8
+pub syrp_midi_utils::file::TimeFormat::TicksPerQuarterNote(u16)
+impl syrp_midi_utils::file::TimeFormat
+pub fn syrp_midi_utils::file::TimeFormat::header_code(self) -> i16
+pub struct syrp_midi_utils::file::MidiFile
+impl syrp_midi_utils::file::MidiFile
+pub fn syrp_midi_utils::file::MidiFile::add_track(&mut self, &syrp_midi_utils::sequence::MidiMessageSequence)
+pub fn syrp_midi_utils::file::MidiFile::clear(&mut self)
+pub fn syrp_midi_utils::file::MidiFile::last_timestamp(&self) -> core::option::Option<f64>
+pub fn syrp_midi_utils::file::MidiFile::new() -> Self
+pub fn syrp_midi_utils::file::MidiFile::num_tracks(&self) -> usize
+pub fn syrp_midi_utils::file::MidiFile::set_smpte_time_format(&mut self, u8, u8) -> core::result::Result<(), syrp_midi_utils::file::MidiFileError>
+pub fn syrp_midi_utils::file::MidiFile::set_ticks_per_quarter_note(&mut self, u16) -> core::result::Result<(), syrp_midi_utils::file::MidiFileError>
+pub fn syrp_midi_utils::file::MidiFile::time_format(&self) -> syrp_midi_utils::file::TimeFormat
+pub fn syrp_midi_utils::file::MidiFile::track(&self, usize) -> core::option::Option<&syrp_midi_utils::sequence::MidiMessageSequence>
+impl syrp_midi_utils::file::MidiFile
+pub fn syrp_midi_utils::file::MidiFile::convert_timestamp_ticks_to_seconds(&mut self)
+pub fn syrp_midi_utils::file::MidiFile::find_all_key_sig_events(&self, &mut syrp_midi_utils::sequence::MidiMessageSequence) -> core::result::Result<(), syrp_midi_utils::file::MidiFileError>
+pub fn syrp_midi_utils::file::MidiFile::find_all_tempo_events(&self, &mut syrp_midi_utils::sequence::MidiMessageSequence) -> core::result::Result<(), syrp_midi_utils::file::MidiFileError>
+pub fn syrp_midi_utils::file::MidiFile::find_all_time_sig_events(&self, &mut syrp_midi_utils::sequence::MidiMessageSequence) -> core::result::Result<(), syrp_midi_utils::file::MidiFileError>
+impl syrp_midi_utils::file::MidiFile
+pub fn syrp_midi_utils::file::MidiFile::read_from(&mut dyn alloc::io::read::Read, bool, syrp_midi_utils::file::ReadLimits) -> core::result::Result<(syrp_midi_utils::file::MidiFile, syrp_midi_utils::file::SmfType), syrp_midi_utils::file::MidiFileError>
+impl syrp_midi_utils::file::MidiFile
+pub fn syrp_midi_utils::file::MidiFile::write_to(&self, &mut dyn core::io::write::Write, syrp_midi_utils::file::SmfType) -> core::result::Result<(), syrp_midi_utils::file::MidiFileError>
+impl core::default::Default for syrp_midi_utils::file::MidiFile
+pub fn syrp_midi_utils::file::MidiFile::default() -> Self
+pub struct syrp_midi_utils::file::ReadLimits
+impl syrp_midi_utils::file::ReadLimits
+pub fn syrp_midi_utils::file::ReadLimits::max_bytes(self) -> u64
+pub fn syrp_midi_utils::file::ReadLimits::max_events(self) -> usize
+pub fn syrp_midi_utils::file::ReadLimits::max_tracks(self) -> usize
+pub fn syrp_midi_utils::file::ReadLimits::with_max_bytes(self, u64) -> Self
+pub fn syrp_midi_utils::file::ReadLimits::with_max_events(self, usize) -> Self
+pub fn syrp_midi_utils::file::ReadLimits::with_max_tracks(self, usize) -> Self
+impl core::default::Default for syrp_midi_utils::file::ReadLimits
+pub fn syrp_midi_utils::file::ReadLimits::default() -> Self
+pub mod syrp_midi_utils::keyboard
+#[non_exhaustive] pub enum syrp_midi_utils::keyboard::KeyboardError
+pub syrp_midi_utils::keyboard::KeyboardError::BufferFull
+pub syrp_midi_utils::keyboard::KeyboardError::QueueFull
+pub syrp_midi_utils::keyboard::KeyboardError::ValueOutOfRange
+impl core::error::Error for syrp_midi_utils::keyboard::KeyboardError
+impl core::fmt::Display for syrp_midi_utils::keyboard::KeyboardError
+pub fn syrp_midi_utils::keyboard::KeyboardError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_midi_utils::keyboard::KeyboardError
+pub fn syrp_midi_utils::keyboard::KeyboardError::code(&self) -> syrp_error::ErrorCode
+pub struct syrp_midi_utils::keyboard::MidiKeyboardState
+impl syrp_midi_utils::keyboard::MidiKeyboardState
+pub fn syrp_midi_utils::keyboard::MidiKeyboardState::add_listener(&mut self, alloc::rcs::arc::Arc<dyn syrp_midi_utils::keyboard::MidiKeyboardStateListener>)
+pub fn syrp_midi_utils::keyboard::MidiKeyboardState::all_notes_off(&self, core::option::Option<u8>) -> core::result::Result<(), syrp_midi_utils::keyboard::KeyboardError>
+pub fn syrp_midi_utils::keyboard::MidiKeyboardState::is_note_on(&self, u8, u8) -> bool
+pub fn syrp_midi_utils::keyboard::MidiKeyboardState::is_note_on_for_channels(&self, u16, u8) -> bool
+pub fn syrp_midi_utils::keyboard::MidiKeyboardState::new() -> Self
+pub fn syrp_midi_utils::keyboard::MidiKeyboardState::note_off(&self, u8, u8, f32) -> core::result::Result<(), syrp_midi_utils::keyboard::KeyboardError>
+pub fn syrp_midi_utils::keyboard::MidiKeyboardState::note_on(&self, u8, u8, f32) -> core::result::Result<(), syrp_midi_utils::keyboard::KeyboardError>
+pub fn syrp_midi_utils::keyboard::MidiKeyboardState::process_next_midi_buffer(&self, &mut syrp_midi::buffer::MidiBuffer, u32, u32, bool) -> core::result::Result<(), syrp_midi_utils::keyboard::KeyboardError>
+pub fn syrp_midi_utils::keyboard::MidiKeyboardState::process_next_midi_event<M: syrp_midi::MidiData + ?core::marker::Sized>(&self, &M)
+pub fn syrp_midi_utils::keyboard::MidiKeyboardState::remove_listener(&mut self, &alloc::rcs::arc::Arc<dyn syrp_midi_utils::keyboard::MidiKeyboardStateListener>) -> bool
+impl core::default::Default for syrp_midi_utils::keyboard::MidiKeyboardState
+pub fn syrp_midi_utils::keyboard::MidiKeyboardState::default() -> Self
+impl core::fmt::Debug for syrp_midi_utils::keyboard::MidiKeyboardState
+pub fn syrp_midi_utils::keyboard::MidiKeyboardState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub const syrp_midi_utils::keyboard::QUEUE_CAPACITY: usize
+pub trait syrp_midi_utils::keyboard::MidiKeyboardStateListener: core::marker::Send + core::marker::Sync
+pub fn syrp_midi_utils::keyboard::MidiKeyboardStateListener::handle_note_off(&self, &syrp_midi_utils::keyboard::MidiKeyboardState, u8, u8, f32)
+pub fn syrp_midi_utils::keyboard::MidiKeyboardStateListener::handle_note_on(&self, &syrp_midi_utils::keyboard::MidiKeyboardState, u8, u8, f32)
+pub mod syrp_midi_utils::message
+pub fn syrp_midi_utils::message::all_controllers_off(u8) -> core::result::Result<syrp_midi::message::MidiMessage, syrp_midi::MidiError>
+pub fn syrp_midi_utils::message::all_notes_off(u8) -> core::result::Result<syrp_midi::message::MidiMessage, syrp_midi::MidiError>
+pub fn syrp_midi_utils::message::all_sound_off(u8) -> core::result::Result<syrp_midi::message::MidiMessage, syrp_midi::MidiError>
+pub fn syrp_midi_utils::message::controller_name(u8) -> core::option::Option<&'static str>
+pub fn syrp_midi_utils::message::end_of_track() -> syrp_midi::message::MidiMessage
+pub fn syrp_midi_utils::message::float_velocity<M: syrp_midi::MidiData + ?core::marker::Sized>(&M) -> core::option::Option<f32>
+pub fn syrp_midi_utils::message::gm_drum_name(u8) -> core::option::Option<&'static str>
+pub fn syrp_midi_utils::message::gm_instrument_category_name(u8) -> core::option::Option<&'static str>
+pub fn syrp_midi_utils::message::gm_instrument_name(u8) -> core::option::Option<&'static str>
+pub fn syrp_midi_utils::message::is_end_of_track<M: syrp_midi::MidiData + ?core::marker::Sized>(&M) -> bool
+pub fn syrp_midi_utils::message::key_signature<M: syrp_midi::MidiData + ?core::marker::Sized>(&M) -> core::option::Option<(i8, bool)>
+pub fn syrp_midi_utils::message::key_signature_meta_event(i8, bool) -> core::result::Result<syrp_midi::message::MidiMessage, syrp_midi::MidiError>
+pub fn syrp_midi_utils::message::midi_channel_meta_event(u8) -> core::result::Result<syrp_midi::message::MidiMessage, syrp_midi::MidiError>
+pub fn syrp_midi_utils::message::midi_channel_meta_event_channel<M: syrp_midi::MidiData + ?core::marker::Sized>(&M) -> core::option::Option<u8>
+pub fn syrp_midi_utils::message::note_frequency(u8, f64) -> f64
+pub fn syrp_midi_utils::message::note_name(u8, bool, bool, i32) -> core::option::Option<alloc::string::String>
+pub fn syrp_midi_utils::message::note_on_float(u8, u8, f32) -> core::result::Result<syrp_midi::message::MidiMessage, syrp_midi::MidiError>
+pub fn syrp_midi_utils::message::tempo_meta_event(u32) -> core::result::Result<syrp_midi::message::MidiMessage, syrp_midi::MidiError>
+pub fn syrp_midi_utils::message::tempo_microseconds_per_quarter<M: syrp_midi::MidiData + ?core::marker::Sized>(&M) -> core::option::Option<u32>
+pub fn syrp_midi_utils::message::tempo_seconds_per_quarter_note<M: syrp_midi::MidiData + ?core::marker::Sized>(&M) -> core::option::Option<f64>
+pub fn syrp_midi_utils::message::text<M: syrp_midi::MidiData + ?core::marker::Sized>(&M) -> core::option::Option<alloc::borrow::Cow<'_, str>>
+pub fn syrp_midi_utils::message::text_meta_event(u8, &str) -> core::result::Result<syrp_midi::message::MidiMessage, syrp_midi::MidiError>
+pub fn syrp_midi_utils::message::time_signature<M: syrp_midi::MidiData + ?core::marker::Sized>(&M) -> core::option::Option<(u8, u32)>
+pub fn syrp_midi_utils::message::time_signature_meta_event(u8, u32) -> core::result::Result<syrp_midi::message::MidiMessage, syrp_midi::MidiError>
+pub mod syrp_midi_utils::rpn
+pub struct syrp_midi_utils::rpn::MidiRpnDetector
+impl syrp_midi_utils::rpn::MidiRpnDetector
+pub fn syrp_midi_utils::rpn::MidiRpnDetector::new() -> Self
+pub fn syrp_midi_utils::rpn::MidiRpnDetector::reset(&mut self)
+pub fn syrp_midi_utils::rpn::MidiRpnDetector::try_parse(&mut self, u8, u8, u8) -> core::option::Option<syrp_midi_utils::rpn::MidiRpnMessage>
+pub struct syrp_midi_utils::rpn::MidiRpnGenerator
+impl syrp_midi_utils::rpn::MidiRpnGenerator
+pub fn syrp_midi_utils::rpn::MidiRpnGenerator::generate(u8, u16, u16, bool, bool) -> core::result::Result<[syrp_midi::message::MidiMessage; 4], syrp_midi::MidiError>
+pub fn syrp_midi_utils::rpn::MidiRpnGenerator::generate_message(syrp_midi_utils::rpn::MidiRpnMessage) -> [syrp_midi::message::MidiMessage; 4]
+pub struct syrp_midi_utils::rpn::MidiRpnMessage
+impl syrp_midi_utils::rpn::MidiRpnMessage
+pub fn syrp_midi_utils::rpn::MidiRpnMessage::channel(self) -> u8
+pub fn syrp_midi_utils::rpn::MidiRpnMessage::is_14_bit(self) -> bool
+pub fn syrp_midi_utils::rpn::MidiRpnMessage::is_nrpn(self) -> bool
+pub fn syrp_midi_utils::rpn::MidiRpnMessage::new(u8, u16, u16, bool, bool) -> core::result::Result<Self, syrp_midi::MidiError>
+pub fn syrp_midi_utils::rpn::MidiRpnMessage::parameter_number(self) -> u16
+pub fn syrp_midi_utils::rpn::MidiRpnMessage::value(self) -> u16
+pub mod syrp_midi_utils::sequence
+#[non_exhaustive] pub enum syrp_midi_utils::sequence::SequenceError
+pub syrp_midi_utils::sequence::SequenceError::IndexOutOfRange
+pub syrp_midi_utils::sequence::SequenceError::OutOfMemory
+pub syrp_midi_utils::sequence::SequenceError::ValueOutOfRange
+impl core::convert::From<syrp_midi_utils::sequence::SequenceError> for syrp_midi_utils::file::MidiFileError
+pub fn syrp_midi_utils::file::MidiFileError::from(syrp_midi_utils::sequence::SequenceError) -> Self
+impl core::error::Error for syrp_midi_utils::sequence::SequenceError
+impl core::fmt::Display for syrp_midi_utils::sequence::SequenceError
+pub fn syrp_midi_utils::sequence::SequenceError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_midi_utils::sequence::SequenceError
+pub fn syrp_midi_utils::sequence::SequenceError::code(&self) -> syrp_error::ErrorCode
+pub struct syrp_midi_utils::sequence::MidiEventHolder
+impl syrp_midi_utils::sequence::MidiEventHolder
+pub fn syrp_midi_utils::sequence::MidiEventHolder::matching_note_off(&self) -> core::option::Option<usize>
+pub fn syrp_midi_utils::sequence::MidiEventHolder::message(&self) -> &syrp_midi::message::MidiMessage
+pub fn syrp_midi_utils::sequence::MidiEventHolder::time(&self) -> f64
+pub struct syrp_midi_utils::sequence::MidiMessageSequence
+impl syrp_midi_utils::sequence::MidiMessageSequence
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::add_event(&mut self, syrp_midi::message::MidiMessage, f64) -> core::result::Result<usize, syrp_midi_utils::sequence::SequenceError>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::add_sequence(&mut self, &Self, f64) -> core::result::Result<(), syrp_midi_utils::sequence::SequenceError>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::add_sequence_range(&mut self, &Self, f64, f64, f64) -> core::result::Result<(), syrp_midi_utils::sequence::SequenceError>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::clear(&mut self)
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::create_controller_updates_for_time(&self, u8, f64) -> core::result::Result<alloc::vec::Vec<syrp_midi::message::MidiMessage>, syrp_midi_utils::sequence::SequenceError>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::delete_event(&mut self, usize, bool) -> core::result::Result<(), syrp_midi_utils::sequence::SequenceError>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::delete_midi_channel_messages(&mut self, u8) -> core::result::Result<(), syrp_midi_utils::sequence::SequenceError>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::delete_sys_ex_messages(&mut self)
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::end_time(&self) -> core::option::Option<f64>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::event(&self, usize) -> core::option::Option<&syrp_midi_utils::sequence::MidiEventHolder>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::event_time(&self, usize) -> core::option::Option<f64>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::extract_midi_channel_messages(&self, u8, &mut Self, bool) -> core::result::Result<(), syrp_midi_utils::sequence::SequenceError>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::extract_sys_ex_messages(&self, &mut Self) -> core::result::Result<(), syrp_midi_utils::sequence::SequenceError>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::index_of_matching_key_up(&self, usize) -> core::option::Option<usize>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::is_empty(&self) -> bool
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::iter(&self) -> core::slice::iter::Iter<'_, syrp_midi_utils::sequence::MidiEventHolder>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::len(&self) -> usize
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::message_mut(&mut self, usize) -> core::option::Option<&mut syrp_midi::message::MidiMessage>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::new() -> Self
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::next_index_at_time(&self, f64) -> usize
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::sort(&mut self)
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::start_time(&self) -> core::option::Option<f64>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::time_of_matching_key_up(&self, usize) -> core::option::Option<f64>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::update_matched_pairs(&mut self)
+impl<'a> core::iter::traits::collect::IntoIterator for &'a syrp_midi_utils::sequence::MidiMessageSequence
+pub type &'a syrp_midi_utils::sequence::MidiMessageSequence::IntoIter = core::slice::iter::Iter<'a, syrp_midi_utils::sequence::MidiEventHolder>
+pub type &'a syrp_midi_utils::sequence::MidiMessageSequence::Item = &'a syrp_midi_utils::sequence::MidiEventHolder
+pub fn &'a syrp_midi_utils::sequence::MidiMessageSequence::into_iter(self) -> Self::IntoIter
+pub mod syrp_midi_utils::ump
+pub enum syrp_midi_utils::ump::MidiProtocol
+pub syrp_midi_utils::ump::MidiProtocol::Midi1
+pub syrp_midi_utils::ump::MidiProtocol::Midi2
+#[non_exhaustive] pub enum syrp_midi_utils::ump::UmpError
+pub syrp_midi_utils::ump::UmpError::GroupOutOfRange
+pub syrp_midi_utils::ump::UmpError::OutOfMemory
+impl core::error::Error for syrp_midi_utils::ump::UmpError
+impl core::fmt::Display for syrp_midi_utils::ump::UmpError
+pub fn syrp_midi_utils::ump::UmpError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_midi_utils::ump::UmpError
+pub fn syrp_midi_utils::ump::UmpError::code(&self) -> syrp_error::ErrorCode
+pub struct syrp_midi_utils::ump::BytestreamToUmpDispatcher
+impl syrp_midi_utils::ump::BytestreamToUmpDispatcher
+pub fn syrp_midi_utils::ump::BytestreamToUmpDispatcher::dispatch<R: syrp_midi_utils::ump::Receiver + ?core::marker::Sized>(&mut self, &[u8], f64, &mut R)
+pub fn syrp_midi_utils::ump::BytestreamToUmpDispatcher::dropped_sysex(&self) -> u64
+pub fn syrp_midi_utils::ump::BytestreamToUmpDispatcher::new(u8, syrp_midi_utils::ump::MidiProtocol, usize) -> core::result::Result<Self, syrp_midi_utils::ump::UmpError>
+pub fn syrp_midi_utils::ump::BytestreamToUmpDispatcher::reset(&mut self)
+impl syrp_rt::RtSafe for syrp_midi_utils::ump::BytestreamToUmpDispatcher
+pub struct syrp_midi_utils::ump::Midi1ToMidi2Translator
+impl syrp_midi_utils::ump::Midi1ToMidi2Translator
+pub const fn syrp_midi_utils::ump::Midi1ToMidi2Translator::new() -> Self
+pub fn syrp_midi_utils::ump::Midi1ToMidi2Translator::reset(&mut self)
+pub fn syrp_midi_utils::ump::Midi1ToMidi2Translator::translate(&mut self, syrp_midi::ump::UmpPacket, impl core::ops::function::FnMut(syrp_midi::ump::UmpPacket))
+impl core::default::Default for syrp_midi_utils::ump::Midi1ToMidi2Translator
+pub fn syrp_midi_utils::ump::Midi1ToMidi2Translator::default() -> Self
+impl syrp_rt::RtSafe for syrp_midi_utils::ump::Midi1ToMidi2Translator
+pub struct syrp_midi_utils::ump::ToBytestreamDispatcher
+impl syrp_midi_utils::ump::ToBytestreamDispatcher
+pub fn syrp_midi_utils::ump::ToBytestreamDispatcher::dispatch<R: syrp_midi_utils::ump::ByteReceiver + ?core::marker::Sized>(&mut self, syrp_midi::ump::UmpPacket, f64, &mut R)
+pub fn syrp_midi_utils::ump::ToBytestreamDispatcher::dropped_sysex(&self) -> u64
+pub fn syrp_midi_utils::ump::ToBytestreamDispatcher::new(usize) -> core::result::Result<Self, syrp_midi_utils::ump::UmpError>
+pub fn syrp_midi_utils::ump::ToBytestreamDispatcher::reset(&mut self)
+impl syrp_rt::RtSafe for syrp_midi_utils::ump::ToBytestreamDispatcher
+pub struct syrp_midi_utils::ump::U32ToUmpDispatcher
+impl syrp_midi_utils::ump::U32ToUmpDispatcher
+pub fn syrp_midi_utils::ump::U32ToUmpDispatcher::dispatch<R: syrp_midi_utils::ump::Receiver + ?core::marker::Sized>(&mut self, &[u32], f64, &mut R)
+pub fn syrp_midi_utils::ump::U32ToUmpDispatcher::malformed_packets(&self) -> u64
+pub fn syrp_midi_utils::ump::U32ToUmpDispatcher::new() -> Self
+pub fn syrp_midi_utils::ump::U32ToUmpDispatcher::reset(&mut self)
+impl syrp_rt::RtSafe for syrp_midi_utils::ump::U32ToUmpDispatcher
+pub trait syrp_midi_utils::ump::ByteReceiver
+pub fn syrp_midi_utils::ump::ByteReceiver::message(&mut self, u8, &[u8], f64)
+impl<F: core::ops::function::FnMut(u8, &[u8], f64)> syrp_midi_utils::ump::ByteReceiver for F
+pub fn F::message(&mut self, u8, &[u8], f64)
+pub trait syrp_midi_utils::ump::Receiver
+pub fn syrp_midi_utils::ump::Receiver::packet(&mut self, syrp_midi::ump::UmpPacket, f64)
+impl<F: core::ops::function::FnMut(syrp_midi::ump::UmpPacket, f64)> syrp_midi_utils::ump::Receiver for F
+pub fn F::packet(&mut self, syrp_midi::ump::UmpPacket, f64)
+pub fn syrp_midi_utils::ump::midi2_to_midi1(syrp_midi::ump::UmpPacket, impl core::ops::function::FnMut(syrp_midi::ump::UmpPacket))
+pub const fn syrp_midi_utils::ump::scale_down(u32, u32, u32) -> u32
+pub const fn syrp_midi_utils::ump::scale_up(u32, u32, u32) -> u32
+#[non_exhaustive] pub enum syrp_midi_utils::KeyboardError
+pub syrp_midi_utils::KeyboardError::BufferFull
+pub syrp_midi_utils::KeyboardError::QueueFull
+pub syrp_midi_utils::KeyboardError::ValueOutOfRange
+impl core::error::Error for syrp_midi_utils::keyboard::KeyboardError
+impl core::fmt::Display for syrp_midi_utils::keyboard::KeyboardError
+pub fn syrp_midi_utils::keyboard::KeyboardError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_midi_utils::keyboard::KeyboardError
+pub fn syrp_midi_utils::keyboard::KeyboardError::code(&self) -> syrp_error::ErrorCode
+#[non_exhaustive] pub enum syrp_midi_utils::SequenceError
+pub syrp_midi_utils::SequenceError::IndexOutOfRange
+pub syrp_midi_utils::SequenceError::OutOfMemory
+pub syrp_midi_utils::SequenceError::ValueOutOfRange
+impl core::convert::From<syrp_midi_utils::sequence::SequenceError> for syrp_midi_utils::file::MidiFileError
+pub fn syrp_midi_utils::file::MidiFileError::from(syrp_midi_utils::sequence::SequenceError) -> Self
+impl core::error::Error for syrp_midi_utils::sequence::SequenceError
+impl core::fmt::Display for syrp_midi_utils::sequence::SequenceError
+pub fn syrp_midi_utils::sequence::SequenceError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_midi_utils::sequence::SequenceError
+pub fn syrp_midi_utils::sequence::SequenceError::code(&self) -> syrp_error::ErrorCode
+pub struct syrp_midi_utils::MidiEventHolder
+impl syrp_midi_utils::sequence::MidiEventHolder
+pub fn syrp_midi_utils::sequence::MidiEventHolder::matching_note_off(&self) -> core::option::Option<usize>
+pub fn syrp_midi_utils::sequence::MidiEventHolder::message(&self) -> &syrp_midi::message::MidiMessage
+pub fn syrp_midi_utils::sequence::MidiEventHolder::time(&self) -> f64
+pub struct syrp_midi_utils::MidiKeyboardState
+impl syrp_midi_utils::keyboard::MidiKeyboardState
+pub fn syrp_midi_utils::keyboard::MidiKeyboardState::add_listener(&mut self, alloc::rcs::arc::Arc<dyn syrp_midi_utils::keyboard::MidiKeyboardStateListener>)
+pub fn syrp_midi_utils::keyboard::MidiKeyboardState::all_notes_off(&self, core::option::Option<u8>) -> core::result::Result<(), syrp_midi_utils::keyboard::KeyboardError>
+pub fn syrp_midi_utils::keyboard::MidiKeyboardState::is_note_on(&self, u8, u8) -> bool
+pub fn syrp_midi_utils::keyboard::MidiKeyboardState::is_note_on_for_channels(&self, u16, u8) -> bool
+pub fn syrp_midi_utils::keyboard::MidiKeyboardState::new() -> Self
+pub fn syrp_midi_utils::keyboard::MidiKeyboardState::note_off(&self, u8, u8, f32) -> core::result::Result<(), syrp_midi_utils::keyboard::KeyboardError>
+pub fn syrp_midi_utils::keyboard::MidiKeyboardState::note_on(&self, u8, u8, f32) -> core::result::Result<(), syrp_midi_utils::keyboard::KeyboardError>
+pub fn syrp_midi_utils::keyboard::MidiKeyboardState::process_next_midi_buffer(&self, &mut syrp_midi::buffer::MidiBuffer, u32, u32, bool) -> core::result::Result<(), syrp_midi_utils::keyboard::KeyboardError>
+pub fn syrp_midi_utils::keyboard::MidiKeyboardState::process_next_midi_event<M: syrp_midi::MidiData + ?core::marker::Sized>(&self, &M)
+pub fn syrp_midi_utils::keyboard::MidiKeyboardState::remove_listener(&mut self, &alloc::rcs::arc::Arc<dyn syrp_midi_utils::keyboard::MidiKeyboardStateListener>) -> bool
+impl core::default::Default for syrp_midi_utils::keyboard::MidiKeyboardState
+pub fn syrp_midi_utils::keyboard::MidiKeyboardState::default() -> Self
+impl core::fmt::Debug for syrp_midi_utils::keyboard::MidiKeyboardState
+pub fn syrp_midi_utils::keyboard::MidiKeyboardState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct syrp_midi_utils::MidiMessageSequence
+impl syrp_midi_utils::sequence::MidiMessageSequence
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::add_event(&mut self, syrp_midi::message::MidiMessage, f64) -> core::result::Result<usize, syrp_midi_utils::sequence::SequenceError>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::add_sequence(&mut self, &Self, f64) -> core::result::Result<(), syrp_midi_utils::sequence::SequenceError>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::add_sequence_range(&mut self, &Self, f64, f64, f64) -> core::result::Result<(), syrp_midi_utils::sequence::SequenceError>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::clear(&mut self)
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::create_controller_updates_for_time(&self, u8, f64) -> core::result::Result<alloc::vec::Vec<syrp_midi::message::MidiMessage>, syrp_midi_utils::sequence::SequenceError>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::delete_event(&mut self, usize, bool) -> core::result::Result<(), syrp_midi_utils::sequence::SequenceError>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::delete_midi_channel_messages(&mut self, u8) -> core::result::Result<(), syrp_midi_utils::sequence::SequenceError>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::delete_sys_ex_messages(&mut self)
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::end_time(&self) -> core::option::Option<f64>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::event(&self, usize) -> core::option::Option<&syrp_midi_utils::sequence::MidiEventHolder>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::event_time(&self, usize) -> core::option::Option<f64>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::extract_midi_channel_messages(&self, u8, &mut Self, bool) -> core::result::Result<(), syrp_midi_utils::sequence::SequenceError>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::extract_sys_ex_messages(&self, &mut Self) -> core::result::Result<(), syrp_midi_utils::sequence::SequenceError>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::index_of_matching_key_up(&self, usize) -> core::option::Option<usize>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::is_empty(&self) -> bool
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::iter(&self) -> core::slice::iter::Iter<'_, syrp_midi_utils::sequence::MidiEventHolder>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::len(&self) -> usize
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::message_mut(&mut self, usize) -> core::option::Option<&mut syrp_midi::message::MidiMessage>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::new() -> Self
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::next_index_at_time(&self, f64) -> usize
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::sort(&mut self)
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::start_time(&self) -> core::option::Option<f64>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::time_of_matching_key_up(&self, usize) -> core::option::Option<f64>
+pub fn syrp_midi_utils::sequence::MidiMessageSequence::update_matched_pairs(&mut self)
+impl<'a> core::iter::traits::collect::IntoIterator for &'a syrp_midi_utils::sequence::MidiMessageSequence
+pub type &'a syrp_midi_utils::sequence::MidiMessageSequence::IntoIter = core::slice::iter::Iter<'a, syrp_midi_utils::sequence::MidiEventHolder>
+pub type &'a syrp_midi_utils::sequence::MidiMessageSequence::Item = &'a syrp_midi_utils::sequence::MidiEventHolder
+pub fn &'a syrp_midi_utils::sequence::MidiMessageSequence::into_iter(self) -> Self::IntoIter
+pub struct syrp_midi_utils::MidiRpnDetector
+impl syrp_midi_utils::rpn::MidiRpnDetector
+pub fn syrp_midi_utils::rpn::MidiRpnDetector::new() -> Self
+pub fn syrp_midi_utils::rpn::MidiRpnDetector::reset(&mut self)
+pub fn syrp_midi_utils::rpn::MidiRpnDetector::try_parse(&mut self, u8, u8, u8) -> core::option::Option<syrp_midi_utils::rpn::MidiRpnMessage>
+pub struct syrp_midi_utils::MidiRpnGenerator
+impl syrp_midi_utils::rpn::MidiRpnGenerator
+pub fn syrp_midi_utils::rpn::MidiRpnGenerator::generate(u8, u16, u16, bool, bool) -> core::result::Result<[syrp_midi::message::MidiMessage; 4], syrp_midi::MidiError>
+pub fn syrp_midi_utils::rpn::MidiRpnGenerator::generate_message(syrp_midi_utils::rpn::MidiRpnMessage) -> [syrp_midi::message::MidiMessage; 4]
+pub struct syrp_midi_utils::MidiRpnMessage
+impl syrp_midi_utils::rpn::MidiRpnMessage
+pub fn syrp_midi_utils::rpn::MidiRpnMessage::channel(self) -> u8
+pub fn syrp_midi_utils::rpn::MidiRpnMessage::is_14_bit(self) -> bool
+pub fn syrp_midi_utils::rpn::MidiRpnMessage::is_nrpn(self) -> bool
+pub fn syrp_midi_utils::rpn::MidiRpnMessage::new(u8, u16, u16, bool, bool) -> core::result::Result<Self, syrp_midi::MidiError>
+pub fn syrp_midi_utils::rpn::MidiRpnMessage::parameter_number(self) -> u16
+pub fn syrp_midi_utils::rpn::MidiRpnMessage::value(self) -> u16
+pub trait syrp_midi_utils::MidiKeyboardStateListener: core::marker::Send + core::marker::Sync
+pub fn syrp_midi_utils::MidiKeyboardStateListener::handle_note_off(&self, &syrp_midi_utils::keyboard::MidiKeyboardState, u8, u8, f32)
+pub fn syrp_midi_utils::MidiKeyboardStateListener::handle_note_on(&self, &syrp_midi_utils::keyboard::MidiKeyboardState, u8, u8, f32)

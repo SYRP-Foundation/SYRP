@@ -8,7 +8,9 @@ use syrp_io::{InputStream, OutputStream};
 use syrp_loop_api::MessageThread;
 use syrp_var::{DynamicObject, Identifier, Var, VarView};
 
+use crate::node::NodeKey;
 use crate::persist::{Entry, install, ordered};
+use crate::store::Inner;
 use crate::{NodeRef, StateError, StateErrorKind, Store, StreamError};
 
 const MAGIC: [u8; 8] = *b"SyrpTree";
@@ -191,7 +193,7 @@ const INVALID: StateError = err(StateErrorKind::InvalidBinary);
 const LIMIT: StateError = err(StateErrorKind::ReadLimitExceeded);
 
 /// Appends `n` in the shortest unsigned LEB128 form.
-fn put_count(out: &mut Vec<u8>, mut n: usize) {
+pub(crate) fn put_count(out: &mut Vec<u8>, mut n: usize) {
     while n >= 0x80 {
         out.push(n as u8 | 0x80);
         n >>= 7;
@@ -199,7 +201,7 @@ fn put_count(out: &mut Vec<u8>, mut n: usize) {
     out.push(n as u8);
 }
 
-fn put_blob(out: &mut Vec<u8>, bytes: &[u8]) {
+pub(crate) fn put_blob(out: &mut Vec<u8>, bytes: &[u8]) {
     put_count(out, bytes.len());
     out.extend_from_slice(bytes);
 }
@@ -290,12 +292,17 @@ impl Writer {
         Ok(())
     }
 
+    /// Appends the name table.
+    fn put_names(&self, out: &mut Vec<u8>) {
+        put_count(out, self.names.len());
+        for name in &self.names {
+            put_blob(out, name.as_str().as_bytes());
+        }
+    }
+
     fn finish(self) -> Vec<u8> {
         let mut table = Vec::new();
-        put_count(&mut table, self.names.len());
-        for name in &self.names {
-            put_blob(&mut table, name.as_str().as_bytes());
-        }
+        self.put_names(&mut table);
         let payload = table.len() + self.body.len();
         let mut out = Vec::with_capacity(HEADER_LEN + payload);
         out.extend_from_slice(&MAGIC);
@@ -330,8 +337,13 @@ impl Writer {
 /// # });
 /// ```
 pub fn to_bytes(store: &Store, node: &NodeRef) -> Result<Vec<u8>, StateError> {
-    let mut stack = vec![store.own(node)?];
-    let inner = store.rc().borrow();
+    let key = store.own(node)?;
+    encode_tree(&store.rc().borrow(), key)
+}
+
+/// [`to_bytes`] inside an existing borrow of the store.
+pub(crate) fn encode_tree(inner: &Inner, root: NodeKey) -> Result<Vec<u8>, StateError> {
+    let mut stack = vec![root];
     let mut out = Writer::default();
     while let Some(key) = stack.pop() {
         let slot = inner.node(key);
@@ -345,6 +357,20 @@ pub fn to_bytes(store: &Store, node: &NodeRef) -> Result<Vec<u8>, StateError> {
         stack.extend(slot.children.iter().rev());
     }
     Ok(out.finish())
+}
+
+/// Appends one property as a name table, a name and a value.
+pub(crate) fn put_property(
+    out: &mut Vec<u8>,
+    id: Identifier,
+    value: &Var,
+) -> Result<(), StateError> {
+    let mut writer = Writer::default();
+    writer.name(id);
+    writer.value(value)?;
+    writer.put_names(out);
+    out.extend_from_slice(&writer.body);
+    Ok(())
 }
 
 /// Checks a header and returns the payload length it declares.
@@ -370,7 +396,7 @@ enum Open {
     Object(Rc<DynamicObject>, Identifier),
 }
 
-struct Reader<'a> {
+pub(crate) struct Reader<'a> {
     rest: &'a [u8],
     names: Vec<&'a str>,
     /// Interned names, a prefix of `names`: the writer numbers names in order of first use.
@@ -382,22 +408,68 @@ struct Reader<'a> {
 
 impl<'a> Reader<'a> {
     fn new(payload: &'a [u8], limits: ReadLimits) -> Result<Self, StateError> {
-        let mut reader = Self {
-            rest: payload,
+        let mut reader = Self::bare(payload, limits)?;
+        reader.read_names()?;
+        Ok(reader)
+    }
+
+    /// A reader for bytes that do not begin with a name table.
+    pub(crate) fn bare(bytes: &'a [u8], limits: ReadLimits) -> Result<Self, StateError> {
+        Ok(Self {
+            rest: bytes,
             names: Vec::new(),
             ids: Vec::new(),
             nodes: limits.nodes.checked_sub(1).ok_or(LIMIT)?, // The root.
             values: limits.values,
-        };
+        })
+    }
+
+    fn read_names(&mut self) -> Result<(), StateError> {
         let mut seen = HashSet::new();
-        for _ in 0..reader.count(1)? {
-            let name = std::str::from_utf8(reader.slice()?).map_err(|_| INVALID)?;
+        for _ in 0..self.count(1)? {
+            let name = self.text()?;
             if !seen.insert(name) {
                 return Err(INVALID);
             }
-            reader.names.push(name);
+            self.names.push(name);
         }
-        Ok(reader)
+        Ok(())
+    }
+
+    /// Everything not yet read.
+    pub(crate) fn rest(self) -> &'a [u8] {
+        self.rest
+    }
+
+    /// Fails unless every byte and every name was used.
+    pub(crate) fn finish(&self) -> Result<(), StateError> {
+        if self.rest.is_empty() && self.ids.len() == self.names.len() {
+            Ok(())
+        } else {
+            Err(INVALID)
+        }
+    }
+
+    /// Reads what [`put_property`] wrote.
+    pub(crate) fn property(&mut self) -> Result<(Identifier, Var), StateError> {
+        self.read_names()?;
+        self.values = self.values.checked_sub(1).ok_or(LIMIT)?;
+        Ok((self.name()?, self.value()?))
+    }
+
+    /// Reads a UTF-8 blob.
+    pub(crate) fn text(&mut self) -> Result<&'a str, StateError> {
+        std::str::from_utf8(self.slice()?).map_err(|_| INVALID)
+    }
+
+    /// Reads a count and then that many numbers.
+    pub(crate) fn numbers(&mut self) -> Result<Vec<usize>, StateError> {
+        let n = self.count(1)?;
+        let mut out = reserved(n)?;
+        for _ in 0..n {
+            out.push(self.number()?);
+        }
+        Ok(out)
     }
 
     fn take(&mut self, n: usize) -> Result<&'a [u8], StateError> {
@@ -406,14 +478,14 @@ impl<'a> Reader<'a> {
         Ok(head)
     }
 
-    fn array<const N: usize>(&mut self) -> Result<[u8; N], StateError> {
+    pub(crate) fn array<const N: usize>(&mut self) -> Result<[u8; N], StateError> {
         let (head, rest) = self.rest.split_first_chunk().ok_or(INVALID)?;
         self.rest = rest;
         Ok(*head)
     }
 
     /// Reads a LEB128 number, accepting only the shortest form.
-    fn number(&mut self) -> Result<usize, StateError> {
+    pub(crate) fn number(&mut self) -> Result<usize, StateError> {
         let mut n = 0u64;
         for shift in (0..64).step_by(7) {
             let [byte] = self.array()?;
@@ -573,9 +645,7 @@ impl<'a> Reader<'a> {
                 None => break,
             }
         }
-        if !self.rest.is_empty() || self.ids.len() != self.names.len() {
-            return Err(INVALID);
-        }
+        self.finish()?;
         Ok(entries)
     }
 }
@@ -587,9 +657,17 @@ fn reserved<T>(n: usize) -> Result<Vec<T>, StateError> {
     Ok(out)
 }
 
-fn read_payload(store: &Store, payload: &[u8], limits: ReadLimits) -> Result<NodeRef, StateError> {
-    let entries = Reader::new(payload, limits)?.tree(limits.depth)?;
-    Ok(install(store, entries))
+fn read_payload(payload: &[u8], limits: ReadLimits) -> Result<Vec<Entry>, StateError> {
+    Reader::new(payload, limits)?.tree(limits.depth)
+}
+
+/// Checks and decodes a whole [`to_bytes`] encoding without touching a store.
+pub(crate) fn decode_tree(bytes: &[u8], limits: ReadLimits) -> Result<Vec<Entry>, StateError> {
+    let (header, payload) = bytes.split_at_checked(HEADER_LEN).ok_or(INVALID)?;
+    if read_header(header, limits)? != payload.len() {
+        return Err(INVALID);
+    }
+    read_payload(payload, limits)
 }
 
 /// Decodes [`to_bytes`] output into a new detached subtree.
@@ -621,11 +699,7 @@ pub fn from_bytes(
     bytes: &[u8],
     limits: ReadLimits,
 ) -> Result<NodeRef, StateError> {
-    let (header, payload) = bytes.split_at_checked(HEADER_LEN).ok_or(INVALID)?;
-    if read_header(header, limits)? != payload.len() {
-        return Err(INVALID);
-    }
-    read_payload(store, payload, limits)
+    Ok(install(store, decode_tree(bytes, limits)?))
 }
 
 /// Writes [`to_bytes`] output to a stream, at its current position. The stream is neither
@@ -698,5 +772,5 @@ pub fn read_from(
 ) -> Result<NodeRef, StreamError> {
     let header = read_exactly(input, HEADER_LEN)?;
     let payload = read_exactly(input, read_header(&header, limits)?)?;
-    Ok(read_payload(store, &payload, limits)?)
+    Ok(install(store, read_payload(&payload, limits)?))
 }

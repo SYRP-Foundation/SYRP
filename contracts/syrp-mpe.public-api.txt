@@ -1,0 +1,361 @@
+pub mod syrp_mpe
+pub mod syrp_mpe::channels
+pub struct syrp_mpe::channels::MpeChannelAssigner
+impl syrp_mpe::channels::MpeChannelAssigner
+pub fn syrp_mpe::channels::MpeChannelAssigner::all_notes_off(&mut self)
+pub fn syrp_mpe::channels::MpeChannelAssigner::find_channel_for_existing_note(&self, u8) -> core::option::Option<u8>
+pub fn syrp_mpe::channels::MpeChannelAssigner::find_channel_for_new_note(&mut self, u8) -> core::result::Result<u8, syrp_mpe::MpeError>
+pub fn syrp_mpe::channels::MpeChannelAssigner::for_channel_range(core::ops::range::RangeInclusive<u8>) -> core::result::Result<Self, syrp_mpe::MpeError>
+pub fn syrp_mpe::channels::MpeChannelAssigner::new(syrp_mpe::zone::MpeZone) -> core::result::Result<Self, syrp_mpe::MpeError>
+pub fn syrp_mpe::channels::MpeChannelAssigner::note_off(&mut self, u8, core::option::Option<u8>) -> core::result::Result<(), syrp_mpe::MpeError>
+pub struct syrp_mpe::channels::MpeChannelRemapper
+impl syrp_mpe::channels::MpeChannelRemapper
+pub const syrp_mpe::channels::MpeChannelRemapper::NOT_MPE: u32
+pub fn syrp_mpe::channels::MpeChannelRemapper::clear_channel(&mut self, u8)
+pub fn syrp_mpe::channels::MpeChannelRemapper::clear_source(&mut self, u32)
+pub fn syrp_mpe::channels::MpeChannelRemapper::new(syrp_mpe::zone::MpeZone) -> core::result::Result<Self, syrp_mpe::MpeError>
+pub fn syrp_mpe::channels::MpeChannelRemapper::remap_channel(&mut self, u8, u32) -> u8
+pub fn syrp_mpe::channels::MpeChannelRemapper::remap_midi_channel_if_needed(&mut self, &mut syrp_midi::message::MidiMessage, u32)
+pub fn syrp_mpe::channels::MpeChannelRemapper::reset(&mut self)
+pub mod syrp_mpe::instrument
+pub enum syrp_mpe::instrument::MpeTrackingMode
+pub syrp_mpe::instrument::MpeTrackingMode::AllNotes
+pub syrp_mpe::instrument::MpeTrackingMode::HighestNote
+pub syrp_mpe::instrument::MpeTrackingMode::LastNotePlayed
+pub syrp_mpe::instrument::MpeTrackingMode::LowestNote
+pub struct syrp_mpe::instrument::MpeInstrument
+impl syrp_mpe::instrument::MpeInstrument
+pub fn syrp_mpe::instrument::MpeInstrument::add_listener(&mut self, alloc::rcs::arc::Arc<dyn syrp_mpe::MpeInstrumentListener>)
+pub fn syrp_mpe::instrument::MpeInstrument::is_master_channel(&self, u8) -> bool
+pub fn syrp_mpe::instrument::MpeInstrument::is_member_channel(&self, u8) -> bool
+pub fn syrp_mpe::instrument::MpeInstrument::is_using_channel(&self, u8) -> bool
+pub fn syrp_mpe::instrument::MpeInstrument::legacy_mode(&self) -> core::option::Option<(core::ops::range::RangeInclusive<u8>, u8)>
+pub fn syrp_mpe::instrument::MpeInstrument::new() -> Self
+pub fn syrp_mpe::instrument::MpeInstrument::note(&self, usize) -> core::option::Option<syrp_mpe::note::MpeNote>
+pub fn syrp_mpe::instrument::MpeInstrument::notes(&self) -> impl core::iter::traits::double_ended::DoubleEndedIterator<Item = syrp_mpe::note::MpeNote> + core::iter::traits::exact_size::ExactSizeIterator
+pub fn syrp_mpe::instrument::MpeInstrument::num_playing_notes(&self) -> usize
+pub fn syrp_mpe::instrument::MpeInstrument::release_all_notes(&mut self)
+pub fn syrp_mpe::instrument::MpeInstrument::remove_listener(&mut self, &alloc::rcs::arc::Arc<dyn syrp_mpe::MpeInstrumentListener>) -> bool
+pub fn syrp_mpe::instrument::MpeInstrument::set_legacy_mode_channel_range(&mut self, core::ops::range::RangeInclusive<u8>) -> core::result::Result<(), syrp_mpe::MpeError>
+pub fn syrp_mpe::instrument::MpeInstrument::set_legacy_mode_enabled(&mut self, core::ops::range::RangeInclusive<u8>, u8) -> core::result::Result<(), syrp_mpe::MpeError>
+pub fn syrp_mpe::instrument::MpeInstrument::set_legacy_mode_pitchbend_range(&mut self, u8) -> core::result::Result<(), syrp_mpe::MpeError>
+pub fn syrp_mpe::instrument::MpeInstrument::set_zone_layout(&mut self, &syrp_mpe::zone::MpeZoneLayout)
+pub fn syrp_mpe::instrument::MpeInstrument::with_capacity(usize) -> core::result::Result<Self, syrp_mpe::MpeError>
+pub fn syrp_mpe::instrument::MpeInstrument::zone_layout(&self) -> &syrp_mpe::zone::MpeZoneLayout
+impl syrp_mpe::instrument::MpeInstrument
+pub fn syrp_mpe::instrument::MpeInstrument::most_recent_note(&self, u8) -> core::option::Option<syrp_mpe::note::MpeNote>
+pub fn syrp_mpe::instrument::MpeInstrument::most_recent_note_other_than(&self, &syrp_mpe::note::MpeNote) -> core::option::Option<syrp_mpe::note::MpeNote>
+pub fn syrp_mpe::instrument::MpeInstrument::note_on_channel(&self, u8, u8) -> core::option::Option<syrp_mpe::note::MpeNote>
+pub fn syrp_mpe::instrument::MpeInstrument::note_with_id(&self, u16) -> core::option::Option<syrp_mpe::note::MpeNote>
+impl syrp_mpe::instrument::MpeInstrument
+pub fn syrp_mpe::instrument::MpeInstrument::note_off(&mut self, u8, u8, syrp_mpe::value::MpeValue) -> core::result::Result<(), syrp_mpe::MpeError>
+pub fn syrp_mpe::instrument::MpeInstrument::note_on(&mut self, u8, u8, syrp_mpe::value::MpeValue) -> core::result::Result<(), syrp_mpe::MpeError>
+pub fn syrp_mpe::instrument::MpeInstrument::pitchbend(&mut self, u8, syrp_mpe::value::MpeValue) -> core::result::Result<(), syrp_mpe::MpeError>
+pub fn syrp_mpe::instrument::MpeInstrument::poly_pressure(&mut self, u8, u8, syrp_mpe::value::MpeValue) -> core::result::Result<(), syrp_mpe::MpeError>
+pub fn syrp_mpe::instrument::MpeInstrument::pressure(&mut self, u8, syrp_mpe::value::MpeValue) -> core::result::Result<(), syrp_mpe::MpeError>
+pub fn syrp_mpe::instrument::MpeInstrument::process_next_midi_event(&mut self, &impl syrp_midi::MidiData) -> core::result::Result<(), syrp_mpe::MpeError>
+pub fn syrp_mpe::instrument::MpeInstrument::timbre(&mut self, u8, syrp_mpe::value::MpeValue) -> core::result::Result<(), syrp_mpe::MpeError>
+impl syrp_mpe::instrument::MpeInstrument
+pub fn syrp_mpe::instrument::MpeInstrument::set_pitchbend_tracking_mode(&mut self, syrp_mpe::MpeTrackingMode)
+pub fn syrp_mpe::instrument::MpeInstrument::set_pressure_tracking_mode(&mut self, syrp_mpe::MpeTrackingMode)
+pub fn syrp_mpe::instrument::MpeInstrument::set_timbre_tracking_mode(&mut self, syrp_mpe::MpeTrackingMode)
+impl syrp_mpe::instrument::MpeInstrument
+pub fn syrp_mpe::instrument::MpeInstrument::sostenuto_pedal(&mut self, u8, bool) -> core::result::Result<(), syrp_mpe::MpeError>
+pub fn syrp_mpe::instrument::MpeInstrument::sustain_pedal(&mut self, u8, bool) -> core::result::Result<(), syrp_mpe::MpeError>
+impl core::default::Default for syrp_mpe::instrument::MpeInstrument
+pub fn syrp_mpe::instrument::MpeInstrument::default() -> Self
+impl core::fmt::Debug for syrp_mpe::instrument::MpeInstrument
+pub fn syrp_mpe::instrument::MpeInstrument::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub const syrp_mpe::instrument::DEFAULT_NOTE_CAPACITY: usize
+pub const syrp_mpe::instrument::MAX_NOTE_CAPACITY: usize
+pub trait syrp_mpe::instrument::MpeInstrumentListener: core::marker::Send + core::marker::Sync
+pub fn syrp_mpe::instrument::MpeInstrumentListener::note_added(&self, &syrp_mpe::note::MpeNote)
+pub fn syrp_mpe::instrument::MpeInstrumentListener::note_key_state_changed(&self, &syrp_mpe::note::MpeNote)
+pub fn syrp_mpe::instrument::MpeInstrumentListener::note_pitchbend_changed(&self, &syrp_mpe::note::MpeNote)
+pub fn syrp_mpe::instrument::MpeInstrumentListener::note_pressure_changed(&self, &syrp_mpe::note::MpeNote)
+pub fn syrp_mpe::instrument::MpeInstrumentListener::note_released(&self, &syrp_mpe::note::MpeNote)
+pub fn syrp_mpe::instrument::MpeInstrumentListener::note_timbre_changed(&self, &syrp_mpe::note::MpeNote)
+pub fn syrp_mpe::instrument::MpeInstrumentListener::zone_layout_changed(&self)
+pub mod syrp_mpe::messages
+pub struct syrp_mpe::messages::MpeMessages
+impl syrp_mpe::messages::MpeMessages
+pub fn syrp_mpe::messages::MpeMessages::clear_all_zones() -> alloc::vec::Vec<syrp_midi::message::MidiMessage>
+pub fn syrp_mpe::messages::MpeMessages::clear_lower_zone() -> alloc::vec::Vec<syrp_midi::message::MidiMessage>
+pub fn syrp_mpe::messages::MpeMessages::clear_upper_zone() -> alloc::vec::Vec<syrp_midi::message::MidiMessage>
+pub fn syrp_mpe::messages::MpeMessages::set_lower_zone(u8, u8, u8) -> core::result::Result<alloc::vec::Vec<syrp_midi::message::MidiMessage>, syrp_mpe::MpeError>
+pub fn syrp_mpe::messages::MpeMessages::set_lower_zone_master_pitchbend_range(u8) -> core::result::Result<alloc::vec::Vec<syrp_midi::message::MidiMessage>, syrp_mpe::MpeError>
+pub fn syrp_mpe::messages::MpeMessages::set_lower_zone_per_note_pitchbend_range(u8) -> core::result::Result<alloc::vec::Vec<syrp_midi::message::MidiMessage>, syrp_mpe::MpeError>
+pub fn syrp_mpe::messages::MpeMessages::set_upper_zone(u8, u8, u8) -> core::result::Result<alloc::vec::Vec<syrp_midi::message::MidiMessage>, syrp_mpe::MpeError>
+pub fn syrp_mpe::messages::MpeMessages::set_upper_zone_master_pitchbend_range(u8) -> core::result::Result<alloc::vec::Vec<syrp_midi::message::MidiMessage>, syrp_mpe::MpeError>
+pub fn syrp_mpe::messages::MpeMessages::set_upper_zone_per_note_pitchbend_range(u8) -> core::result::Result<alloc::vec::Vec<syrp_midi::message::MidiMessage>, syrp_mpe::MpeError>
+pub fn syrp_mpe::messages::MpeMessages::set_zone_layout(&syrp_mpe::zone::MpeZoneLayout) -> alloc::vec::Vec<syrp_midi::message::MidiMessage>
+pub mod syrp_mpe::note
+pub enum syrp_mpe::note::MpeKeyState
+pub syrp_mpe::note::MpeKeyState::KeyDown
+pub syrp_mpe::note::MpeKeyState::KeyDownAndSustained
+pub syrp_mpe::note::MpeKeyState::Off
+pub syrp_mpe::note::MpeKeyState::Sustained
+impl syrp_mpe::note::MpeKeyState
+pub const fn syrp_mpe::note::MpeKeyState::from_parts(bool, bool) -> Self
+pub const fn syrp_mpe::note::MpeKeyState::is_key_down(self) -> bool
+pub const fn syrp_mpe::note::MpeKeyState::is_sustained(self) -> bool
+pub struct syrp_mpe::note::MpeNote
+impl syrp_mpe::note::MpeNote
+pub fn syrp_mpe::note::MpeNote::channel(&self) -> u8
+pub fn syrp_mpe::note::MpeNote::frequency_hz(&self, f64) -> f64
+pub fn syrp_mpe::note::MpeNote::initial_note(&self) -> u8
+pub fn syrp_mpe::note::MpeNote::initial_timbre(&self) -> syrp_mpe::value::MpeValue
+pub fn syrp_mpe::note::MpeNote::key_state(&self) -> syrp_mpe::note::MpeKeyState
+pub fn syrp_mpe::note::MpeNote::new(u16, u8, u8, syrp_mpe::value::MpeValue) -> core::result::Result<Self, syrp_mpe::MpeError>
+pub fn syrp_mpe::note::MpeNote::note_id(&self) -> u16
+pub fn syrp_mpe::note::MpeNote::note_off_velocity(&self) -> syrp_mpe::value::MpeValue
+pub fn syrp_mpe::note::MpeNote::note_on_velocity(&self) -> syrp_mpe::value::MpeValue
+pub fn syrp_mpe::note::MpeNote::pitchbend(&self) -> syrp_mpe::value::MpeValue
+pub fn syrp_mpe::note::MpeNote::pressure(&self) -> syrp_mpe::value::MpeValue
+pub fn syrp_mpe::note::MpeNote::timbre(&self) -> syrp_mpe::value::MpeValue
+pub fn syrp_mpe::note::MpeNote::total_pitchbend_semitones(&self) -> f64
+pub fn syrp_mpe::note::MpeNote::with_initial_timbre(self, syrp_mpe::value::MpeValue) -> Self
+pub fn syrp_mpe::note::MpeNote::with_pitchbend(self, syrp_mpe::value::MpeValue) -> Self
+pub fn syrp_mpe::note::MpeNote::with_pressure(self, syrp_mpe::value::MpeValue) -> Self
+pub fn syrp_mpe::note::MpeNote::with_total_pitchbend_semitones(self, f64) -> core::result::Result<Self, syrp_mpe::MpeError>
+pub mod syrp_mpe::value
+pub struct syrp_mpe::value::MpeValue(_)
+impl syrp_mpe::value::MpeValue
+pub const fn syrp_mpe::value::MpeValue::as_14bit(self) -> u16
+pub const fn syrp_mpe::value::MpeValue::as_7bit(self) -> u8
+pub fn syrp_mpe::value::MpeValue::as_signed_float(self) -> f32
+pub fn syrp_mpe::value::MpeValue::as_unsigned_float(self) -> f32
+pub const fn syrp_mpe::value::MpeValue::centre_value() -> Self
+pub fn syrp_mpe::value::MpeValue::from_14bit(u16) -> core::result::Result<Self, syrp_mpe::MpeError>
+pub fn syrp_mpe::value::MpeValue::from_7bit(u8) -> core::result::Result<Self, syrp_mpe::MpeError>
+pub fn syrp_mpe::value::MpeValue::from_signed_float(f32) -> core::result::Result<Self, syrp_mpe::MpeError>
+pub fn syrp_mpe::value::MpeValue::from_unsigned_float(f32) -> core::result::Result<Self, syrp_mpe::MpeError>
+pub const fn syrp_mpe::value::MpeValue::max_value() -> Self
+pub const fn syrp_mpe::value::MpeValue::min_value() -> Self
+impl core::default::Default for syrp_mpe::value::MpeValue
+pub fn syrp_mpe::value::MpeValue::default() -> Self
+pub mod syrp_mpe::zone
+pub enum syrp_mpe::zone::MpeZoneKind
+pub syrp_mpe::zone::MpeZoneKind::Lower
+pub syrp_mpe::zone::MpeZoneKind::Upper
+pub struct syrp_mpe::zone::MpeZone
+impl syrp_mpe::zone::MpeZone
+pub const fn syrp_mpe::zone::MpeZone::inactive(syrp_mpe::zone::MpeZoneKind) -> Self
+pub const fn syrp_mpe::zone::MpeZone::is_active(self) -> bool
+pub const fn syrp_mpe::zone::MpeZone::is_member_channel(self, u8) -> bool
+pub const fn syrp_mpe::zone::MpeZone::is_using(self, u8) -> bool
+pub const fn syrp_mpe::zone::MpeZone::kind(self) -> syrp_mpe::zone::MpeZoneKind
+pub const fn syrp_mpe::zone::MpeZone::master_channel(self) -> u8
+pub const fn syrp_mpe::zone::MpeZone::master_pitchbend_range(self) -> u8
+pub const fn syrp_mpe::zone::MpeZone::member_channel_count(self) -> u8
+pub fn syrp_mpe::zone::MpeZone::member_channels(self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = u8> + core::iter::traits::double_ended::DoubleEndedIterator
+pub fn syrp_mpe::zone::MpeZone::new(syrp_mpe::zone::MpeZoneKind, u8, u8, u8) -> core::result::Result<Self, syrp_mpe::MpeError>
+pub const fn syrp_mpe::zone::MpeZone::per_note_pitchbend_range(self) -> u8
+pub struct syrp_mpe::zone::MpeZoneLayout
+impl syrp_mpe::zone::MpeZoneLayout
+pub fn syrp_mpe::zone::MpeZoneLayout::add_listener(&mut self, alloc::rcs::arc::Arc<dyn syrp_mpe::zone::MpeZoneLayoutListener>)
+pub fn syrp_mpe::zone::MpeZoneLayout::clear_all_zones(&mut self)
+pub fn syrp_mpe::zone::MpeZoneLayout::is_active(&self) -> bool
+pub fn syrp_mpe::zone::MpeZoneLayout::lower_zone(&self) -> syrp_mpe::zone::MpeZone
+pub fn syrp_mpe::zone::MpeZoneLayout::new() -> Self
+pub fn syrp_mpe::zone::MpeZoneLayout::process_next_midi_buffer(&mut self, &syrp_midi::buffer::MidiBuffer)
+pub fn syrp_mpe::zone::MpeZoneLayout::process_next_midi_event(&mut self, &impl syrp_midi::MidiData)
+pub fn syrp_mpe::zone::MpeZoneLayout::remove_listener(&mut self, &alloc::rcs::arc::Arc<dyn syrp_mpe::zone::MpeZoneLayoutListener>) -> bool
+pub fn syrp_mpe::zone::MpeZoneLayout::set_lower_zone(&mut self, u8, u8, u8) -> core::result::Result<(), syrp_mpe::MpeError>
+pub fn syrp_mpe::zone::MpeZoneLayout::set_upper_zone(&mut self, u8, u8, u8) -> core::result::Result<(), syrp_mpe::MpeError>
+pub fn syrp_mpe::zone::MpeZoneLayout::upper_zone(&self) -> syrp_mpe::zone::MpeZone
+pub fn syrp_mpe::zone::MpeZoneLayout::zone_using(&self, u8) -> core::option::Option<syrp_mpe::zone::MpeZone>
+impl core::clone::Clone for syrp_mpe::zone::MpeZoneLayout
+pub fn syrp_mpe::zone::MpeZoneLayout::clone(&self) -> Self
+impl core::cmp::Eq for syrp_mpe::zone::MpeZoneLayout
+impl core::cmp::PartialEq for syrp_mpe::zone::MpeZoneLayout
+pub fn syrp_mpe::zone::MpeZoneLayout::eq(&self, &Self) -> bool
+impl core::default::Default for syrp_mpe::zone::MpeZoneLayout
+pub fn syrp_mpe::zone::MpeZoneLayout::default() -> Self
+impl core::fmt::Debug for syrp_mpe::zone::MpeZoneLayout
+pub fn syrp_mpe::zone::MpeZoneLayout::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub const syrp_mpe::zone::DEFAULT_MASTER_PITCHBEND_RANGE: u8
+pub const syrp_mpe::zone::DEFAULT_PER_NOTE_PITCHBEND_RANGE: u8
+pub const syrp_mpe::zone::MAX_MEMBER_CHANNELS: u8
+pub const syrp_mpe::zone::MAX_PITCHBEND_RANGE: u8
+pub trait syrp_mpe::zone::MpeZoneLayoutListener: core::marker::Send + core::marker::Sync
+pub fn syrp_mpe::zone::MpeZoneLayoutListener::zone_layout_changed(&self, &syrp_mpe::zone::MpeZoneLayout)
+#[non_exhaustive] pub enum syrp_mpe::MpeError
+pub syrp_mpe::MpeError::InvalidZone
+pub syrp_mpe::MpeError::NoteTableFull
+pub syrp_mpe::MpeError::OutOfMemory
+pub syrp_mpe::MpeError::ValueOutOfRange
+impl core::error::Error for syrp_mpe::MpeError
+impl core::fmt::Display for syrp_mpe::MpeError
+pub fn syrp_mpe::MpeError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_mpe::MpeError
+pub fn syrp_mpe::MpeError::code(&self) -> syrp_error::ErrorCode
+pub enum syrp_mpe::MpeKeyState
+pub syrp_mpe::MpeKeyState::KeyDown
+pub syrp_mpe::MpeKeyState::KeyDownAndSustained
+pub syrp_mpe::MpeKeyState::Off
+pub syrp_mpe::MpeKeyState::Sustained
+impl syrp_mpe::note::MpeKeyState
+pub const fn syrp_mpe::note::MpeKeyState::from_parts(bool, bool) -> Self
+pub const fn syrp_mpe::note::MpeKeyState::is_key_down(self) -> bool
+pub const fn syrp_mpe::note::MpeKeyState::is_sustained(self) -> bool
+pub enum syrp_mpe::MpeTrackingMode
+pub syrp_mpe::MpeTrackingMode::AllNotes
+pub syrp_mpe::MpeTrackingMode::HighestNote
+pub syrp_mpe::MpeTrackingMode::LastNotePlayed
+pub syrp_mpe::MpeTrackingMode::LowestNote
+pub enum syrp_mpe::MpeZoneKind
+pub syrp_mpe::MpeZoneKind::Lower
+pub syrp_mpe::MpeZoneKind::Upper
+pub struct syrp_mpe::MpeChannelAssigner
+impl syrp_mpe::channels::MpeChannelAssigner
+pub fn syrp_mpe::channels::MpeChannelAssigner::all_notes_off(&mut self)
+pub fn syrp_mpe::channels::MpeChannelAssigner::find_channel_for_existing_note(&self, u8) -> core::option::Option<u8>
+pub fn syrp_mpe::channels::MpeChannelAssigner::find_channel_for_new_note(&mut self, u8) -> core::result::Result<u8, syrp_mpe::MpeError>
+pub fn syrp_mpe::channels::MpeChannelAssigner::for_channel_range(core::ops::range::RangeInclusive<u8>) -> core::result::Result<Self, syrp_mpe::MpeError>
+pub fn syrp_mpe::channels::MpeChannelAssigner::new(syrp_mpe::zone::MpeZone) -> core::result::Result<Self, syrp_mpe::MpeError>
+pub fn syrp_mpe::channels::MpeChannelAssigner::note_off(&mut self, u8, core::option::Option<u8>) -> core::result::Result<(), syrp_mpe::MpeError>
+pub struct syrp_mpe::MpeChannelRemapper
+impl syrp_mpe::channels::MpeChannelRemapper
+pub const syrp_mpe::channels::MpeChannelRemapper::NOT_MPE: u32
+pub fn syrp_mpe::channels::MpeChannelRemapper::clear_channel(&mut self, u8)
+pub fn syrp_mpe::channels::MpeChannelRemapper::clear_source(&mut self, u32)
+pub fn syrp_mpe::channels::MpeChannelRemapper::new(syrp_mpe::zone::MpeZone) -> core::result::Result<Self, syrp_mpe::MpeError>
+pub fn syrp_mpe::channels::MpeChannelRemapper::remap_channel(&mut self, u8, u32) -> u8
+pub fn syrp_mpe::channels::MpeChannelRemapper::remap_midi_channel_if_needed(&mut self, &mut syrp_midi::message::MidiMessage, u32)
+pub fn syrp_mpe::channels::MpeChannelRemapper::reset(&mut self)
+pub struct syrp_mpe::MpeInstrument
+impl syrp_mpe::instrument::MpeInstrument
+pub fn syrp_mpe::instrument::MpeInstrument::add_listener(&mut self, alloc::rcs::arc::Arc<dyn syrp_mpe::MpeInstrumentListener>)
+pub fn syrp_mpe::instrument::MpeInstrument::is_master_channel(&self, u8) -> bool
+pub fn syrp_mpe::instrument::MpeInstrument::is_member_channel(&self, u8) -> bool
+pub fn syrp_mpe::instrument::MpeInstrument::is_using_channel(&self, u8) -> bool
+pub fn syrp_mpe::instrument::MpeInstrument::legacy_mode(&self) -> core::option::Option<(core::ops::range::RangeInclusive<u8>, u8)>
+pub fn syrp_mpe::instrument::MpeInstrument::new() -> Self
+pub fn syrp_mpe::instrument::MpeInstrument::note(&self, usize) -> core::option::Option<syrp_mpe::note::MpeNote>
+pub fn syrp_mpe::instrument::MpeInstrument::notes(&self) -> impl core::iter::traits::double_ended::DoubleEndedIterator<Item = syrp_mpe::note::MpeNote> + core::iter::traits::exact_size::ExactSizeIterator
+pub fn syrp_mpe::instrument::MpeInstrument::num_playing_notes(&self) -> usize
+pub fn syrp_mpe::instrument::MpeInstrument::release_all_notes(&mut self)
+pub fn syrp_mpe::instrument::MpeInstrument::remove_listener(&mut self, &alloc::rcs::arc::Arc<dyn syrp_mpe::MpeInstrumentListener>) -> bool
+pub fn syrp_mpe::instrument::MpeInstrument::set_legacy_mode_channel_range(&mut self, core::ops::range::RangeInclusive<u8>) -> core::result::Result<(), syrp_mpe::MpeError>
+pub fn syrp_mpe::instrument::MpeInstrument::set_legacy_mode_enabled(&mut self, core::ops::range::RangeInclusive<u8>, u8) -> core::result::Result<(), syrp_mpe::MpeError>
+pub fn syrp_mpe::instrument::MpeInstrument::set_legacy_mode_pitchbend_range(&mut self, u8) -> core::result::Result<(), syrp_mpe::MpeError>
+pub fn syrp_mpe::instrument::MpeInstrument::set_zone_layout(&mut self, &syrp_mpe::zone::MpeZoneLayout)
+pub fn syrp_mpe::instrument::MpeInstrument::with_capacity(usize) -> core::result::Result<Self, syrp_mpe::MpeError>
+pub fn syrp_mpe::instrument::MpeInstrument::zone_layout(&self) -> &syrp_mpe::zone::MpeZoneLayout
+impl syrp_mpe::instrument::MpeInstrument
+pub fn syrp_mpe::instrument::MpeInstrument::most_recent_note(&self, u8) -> core::option::Option<syrp_mpe::note::MpeNote>
+pub fn syrp_mpe::instrument::MpeInstrument::most_recent_note_other_than(&self, &syrp_mpe::note::MpeNote) -> core::option::Option<syrp_mpe::note::MpeNote>
+pub fn syrp_mpe::instrument::MpeInstrument::note_on_channel(&self, u8, u8) -> core::option::Option<syrp_mpe::note::MpeNote>
+pub fn syrp_mpe::instrument::MpeInstrument::note_with_id(&self, u16) -> core::option::Option<syrp_mpe::note::MpeNote>
+impl syrp_mpe::instrument::MpeInstrument
+pub fn syrp_mpe::instrument::MpeInstrument::note_off(&mut self, u8, u8, syrp_mpe::value::MpeValue) -> core::result::Result<(), syrp_mpe::MpeError>
+pub fn syrp_mpe::instrument::MpeInstrument::note_on(&mut self, u8, u8, syrp_mpe::value::MpeValue) -> core::result::Result<(), syrp_mpe::MpeError>
+pub fn syrp_mpe::instrument::MpeInstrument::pitchbend(&mut self, u8, syrp_mpe::value::MpeValue) -> core::result::Result<(), syrp_mpe::MpeError>
+pub fn syrp_mpe::instrument::MpeInstrument::poly_pressure(&mut self, u8, u8, syrp_mpe::value::MpeValue) -> core::result::Result<(), syrp_mpe::MpeError>
+pub fn syrp_mpe::instrument::MpeInstrument::pressure(&mut self, u8, syrp_mpe::value::MpeValue) -> core::result::Result<(), syrp_mpe::MpeError>
+pub fn syrp_mpe::instrument::MpeInstrument::process_next_midi_event(&mut self, &impl syrp_midi::MidiData) -> core::result::Result<(), syrp_mpe::MpeError>
+pub fn syrp_mpe::instrument::MpeInstrument::timbre(&mut self, u8, syrp_mpe::value::MpeValue) -> core::result::Result<(), syrp_mpe::MpeError>
+impl syrp_mpe::instrument::MpeInstrument
+pub fn syrp_mpe::instrument::MpeInstrument::set_pitchbend_tracking_mode(&mut self, syrp_mpe::MpeTrackingMode)
+pub fn syrp_mpe::instrument::MpeInstrument::set_pressure_tracking_mode(&mut self, syrp_mpe::MpeTrackingMode)
+pub fn syrp_mpe::instrument::MpeInstrument::set_timbre_tracking_mode(&mut self, syrp_mpe::MpeTrackingMode)
+impl syrp_mpe::instrument::MpeInstrument
+pub fn syrp_mpe::instrument::MpeInstrument::sostenuto_pedal(&mut self, u8, bool) -> core::result::Result<(), syrp_mpe::MpeError>
+pub fn syrp_mpe::instrument::MpeInstrument::sustain_pedal(&mut self, u8, bool) -> core::result::Result<(), syrp_mpe::MpeError>
+impl core::default::Default for syrp_mpe::instrument::MpeInstrument
+pub fn syrp_mpe::instrument::MpeInstrument::default() -> Self
+impl core::fmt::Debug for syrp_mpe::instrument::MpeInstrument
+pub fn syrp_mpe::instrument::MpeInstrument::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct syrp_mpe::MpeMessages
+impl syrp_mpe::messages::MpeMessages
+pub fn syrp_mpe::messages::MpeMessages::clear_all_zones() -> alloc::vec::Vec<syrp_midi::message::MidiMessage>
+pub fn syrp_mpe::messages::MpeMessages::clear_lower_zone() -> alloc::vec::Vec<syrp_midi::message::MidiMessage>
+pub fn syrp_mpe::messages::MpeMessages::clear_upper_zone() -> alloc::vec::Vec<syrp_midi::message::MidiMessage>
+pub fn syrp_mpe::messages::MpeMessages::set_lower_zone(u8, u8, u8) -> core::result::Result<alloc::vec::Vec<syrp_midi::message::MidiMessage>, syrp_mpe::MpeError>
+pub fn syrp_mpe::messages::MpeMessages::set_lower_zone_master_pitchbend_range(u8) -> core::result::Result<alloc::vec::Vec<syrp_midi::message::MidiMessage>, syrp_mpe::MpeError>
+pub fn syrp_mpe::messages::MpeMessages::set_lower_zone_per_note_pitchbend_range(u8) -> core::result::Result<alloc::vec::Vec<syrp_midi::message::MidiMessage>, syrp_mpe::MpeError>
+pub fn syrp_mpe::messages::MpeMessages::set_upper_zone(u8, u8, u8) -> core::result::Result<alloc::vec::Vec<syrp_midi::message::MidiMessage>, syrp_mpe::MpeError>
+pub fn syrp_mpe::messages::MpeMessages::set_upper_zone_master_pitchbend_range(u8) -> core::result::Result<alloc::vec::Vec<syrp_midi::message::MidiMessage>, syrp_mpe::MpeError>
+pub fn syrp_mpe::messages::MpeMessages::set_upper_zone_per_note_pitchbend_range(u8) -> core::result::Result<alloc::vec::Vec<syrp_midi::message::MidiMessage>, syrp_mpe::MpeError>
+pub fn syrp_mpe::messages::MpeMessages::set_zone_layout(&syrp_mpe::zone::MpeZoneLayout) -> alloc::vec::Vec<syrp_midi::message::MidiMessage>
+pub struct syrp_mpe::MpeNote
+impl syrp_mpe::note::MpeNote
+pub fn syrp_mpe::note::MpeNote::channel(&self) -> u8
+pub fn syrp_mpe::note::MpeNote::frequency_hz(&self, f64) -> f64
+pub fn syrp_mpe::note::MpeNote::initial_note(&self) -> u8
+pub fn syrp_mpe::note::MpeNote::initial_timbre(&self) -> syrp_mpe::value::MpeValue
+pub fn syrp_mpe::note::MpeNote::key_state(&self) -> syrp_mpe::note::MpeKeyState
+pub fn syrp_mpe::note::MpeNote::new(u16, u8, u8, syrp_mpe::value::MpeValue) -> core::result::Result<Self, syrp_mpe::MpeError>
+pub fn syrp_mpe::note::MpeNote::note_id(&self) -> u16
+pub fn syrp_mpe::note::MpeNote::note_off_velocity(&self) -> syrp_mpe::value::MpeValue
+pub fn syrp_mpe::note::MpeNote::note_on_velocity(&self) -> syrp_mpe::value::MpeValue
+pub fn syrp_mpe::note::MpeNote::pitchbend(&self) -> syrp_mpe::value::MpeValue
+pub fn syrp_mpe::note::MpeNote::pressure(&self) -> syrp_mpe::value::MpeValue
+pub fn syrp_mpe::note::MpeNote::timbre(&self) -> syrp_mpe::value::MpeValue
+pub fn syrp_mpe::note::MpeNote::total_pitchbend_semitones(&self) -> f64
+pub fn syrp_mpe::note::MpeNote::with_initial_timbre(self, syrp_mpe::value::MpeValue) -> Self
+pub fn syrp_mpe::note::MpeNote::with_pitchbend(self, syrp_mpe::value::MpeValue) -> Self
+pub fn syrp_mpe::note::MpeNote::with_pressure(self, syrp_mpe::value::MpeValue) -> Self
+pub fn syrp_mpe::note::MpeNote::with_total_pitchbend_semitones(self, f64) -> core::result::Result<Self, syrp_mpe::MpeError>
+pub struct syrp_mpe::MpeValue(_)
+impl syrp_mpe::value::MpeValue
+pub const fn syrp_mpe::value::MpeValue::as_14bit(self) -> u16
+pub const fn syrp_mpe::value::MpeValue::as_7bit(self) -> u8
+pub fn syrp_mpe::value::MpeValue::as_signed_float(self) -> f32
+pub fn syrp_mpe::value::MpeValue::as_unsigned_float(self) -> f32
+pub const fn syrp_mpe::value::MpeValue::centre_value() -> Self
+pub fn syrp_mpe::value::MpeValue::from_14bit(u16) -> core::result::Result<Self, syrp_mpe::MpeError>
+pub fn syrp_mpe::value::MpeValue::from_7bit(u8) -> core::result::Result<Self, syrp_mpe::MpeError>
+pub fn syrp_mpe::value::MpeValue::from_signed_float(f32) -> core::result::Result<Self, syrp_mpe::MpeError>
+pub fn syrp_mpe::value::MpeValue::from_unsigned_float(f32) -> core::result::Result<Self, syrp_mpe::MpeError>
+pub const fn syrp_mpe::value::MpeValue::max_value() -> Self
+pub const fn syrp_mpe::value::MpeValue::min_value() -> Self
+impl core::default::Default for syrp_mpe::value::MpeValue
+pub fn syrp_mpe::value::MpeValue::default() -> Self
+pub struct syrp_mpe::MpeZone
+impl syrp_mpe::zone::MpeZone
+pub const fn syrp_mpe::zone::MpeZone::inactive(syrp_mpe::zone::MpeZoneKind) -> Self
+pub const fn syrp_mpe::zone::MpeZone::is_active(self) -> bool
+pub const fn syrp_mpe::zone::MpeZone::is_member_channel(self, u8) -> bool
+pub const fn syrp_mpe::zone::MpeZone::is_using(self, u8) -> bool
+pub const fn syrp_mpe::zone::MpeZone::kind(self) -> syrp_mpe::zone::MpeZoneKind
+pub const fn syrp_mpe::zone::MpeZone::master_channel(self) -> u8
+pub const fn syrp_mpe::zone::MpeZone::master_pitchbend_range(self) -> u8
+pub const fn syrp_mpe::zone::MpeZone::member_channel_count(self) -> u8
+pub fn syrp_mpe::zone::MpeZone::member_channels(self) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = u8> + core::iter::traits::double_ended::DoubleEndedIterator
+pub fn syrp_mpe::zone::MpeZone::new(syrp_mpe::zone::MpeZoneKind, u8, u8, u8) -> core::result::Result<Self, syrp_mpe::MpeError>
+pub const fn syrp_mpe::zone::MpeZone::per_note_pitchbend_range(self) -> u8
+pub struct syrp_mpe::MpeZoneLayout
+impl syrp_mpe::zone::MpeZoneLayout
+pub fn syrp_mpe::zone::MpeZoneLayout::add_listener(&mut self, alloc::rcs::arc::Arc<dyn syrp_mpe::zone::MpeZoneLayoutListener>)
+pub fn syrp_mpe::zone::MpeZoneLayout::clear_all_zones(&mut self)
+pub fn syrp_mpe::zone::MpeZoneLayout::is_active(&self) -> bool
+pub fn syrp_mpe::zone::MpeZoneLayout::lower_zone(&self) -> syrp_mpe::zone::MpeZone
+pub fn syrp_mpe::zone::MpeZoneLayout::new() -> Self
+pub fn syrp_mpe::zone::MpeZoneLayout::process_next_midi_buffer(&mut self, &syrp_midi::buffer::MidiBuffer)
+pub fn syrp_mpe::zone::MpeZoneLayout::process_next_midi_event(&mut self, &impl syrp_midi::MidiData)
+pub fn syrp_mpe::zone::MpeZoneLayout::remove_listener(&mut self, &alloc::rcs::arc::Arc<dyn syrp_mpe::zone::MpeZoneLayoutListener>) -> bool
+pub fn syrp_mpe::zone::MpeZoneLayout::set_lower_zone(&mut self, u8, u8, u8) -> core::result::Result<(), syrp_mpe::MpeError>
+pub fn syrp_mpe::zone::MpeZoneLayout::set_upper_zone(&mut self, u8, u8, u8) -> core::result::Result<(), syrp_mpe::MpeError>
+pub fn syrp_mpe::zone::MpeZoneLayout::upper_zone(&self) -> syrp_mpe::zone::MpeZone
+pub fn syrp_mpe::zone::MpeZoneLayout::zone_using(&self, u8) -> core::option::Option<syrp_mpe::zone::MpeZone>
+impl core::clone::Clone for syrp_mpe::zone::MpeZoneLayout
+pub fn syrp_mpe::zone::MpeZoneLayout::clone(&self) -> Self
+impl core::cmp::Eq for syrp_mpe::zone::MpeZoneLayout
+impl core::cmp::PartialEq for syrp_mpe::zone::MpeZoneLayout
+pub fn syrp_mpe::zone::MpeZoneLayout::eq(&self, &Self) -> bool
+impl core::default::Default for syrp_mpe::zone::MpeZoneLayout
+pub fn syrp_mpe::zone::MpeZoneLayout::default() -> Self
+impl core::fmt::Debug for syrp_mpe::zone::MpeZoneLayout
+pub fn syrp_mpe::zone::MpeZoneLayout::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub trait syrp_mpe::MpeInstrumentListener: core::marker::Send + core::marker::Sync
+pub fn syrp_mpe::MpeInstrumentListener::note_added(&self, &syrp_mpe::note::MpeNote)
+pub fn syrp_mpe::MpeInstrumentListener::note_key_state_changed(&self, &syrp_mpe::note::MpeNote)
+pub fn syrp_mpe::MpeInstrumentListener::note_pitchbend_changed(&self, &syrp_mpe::note::MpeNote)
+pub fn syrp_mpe::MpeInstrumentListener::note_pressure_changed(&self, &syrp_mpe::note::MpeNote)
+pub fn syrp_mpe::MpeInstrumentListener::note_released(&self, &syrp_mpe::note::MpeNote)
+pub fn syrp_mpe::MpeInstrumentListener::note_timbre_changed(&self, &syrp_mpe::note::MpeNote)
+pub fn syrp_mpe::MpeInstrumentListener::zone_layout_changed(&self)
+pub trait syrp_mpe::MpeZoneLayoutListener: core::marker::Send + core::marker::Sync
+pub fn syrp_mpe::MpeZoneLayoutListener::zone_layout_changed(&self, &syrp_mpe::zone::MpeZoneLayout)
