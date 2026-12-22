@@ -6,7 +6,9 @@ use std::f64::consts::{FRAC_PI_2, FRAC_PI_4};
 use proptest::prelude::*;
 use syrp_error::Diagnostic;
 use syrp_geom::{AffineTransform, Point, Rect, RectList};
-use syrp_gfx::{ColourExt, ColourGradient, Graphics, GraphicsError, PathExt, PathQuery, colours};
+use syrp_gfx::{
+    ColourExt, ColourGradient, FillType, Graphics, GraphicsError, PathExt, PathQuery, colours,
+};
 use syrp_gfx_api::{BrushKind, DisplayList, FillRule, ImageHandle, Op, Path};
 
 const ID: AffineTransform = AffineTransform::IDENTITY;
@@ -131,7 +133,7 @@ fn b4_scoped_save_state_restores_everything_saved_inside_it() {
 }
 
 #[test]
-fn b4_opacity_and_gradients_set_the_brush() {
+fn b4_opacity_and_fill_types_set_the_brush() {
     fn gradient() -> ColourGradient {
         ColourGradient::horizontal(colours::RED, 0.0, colours::BLUE, 9.0)
     }
@@ -147,11 +149,12 @@ fn b4_opacity_and_gradients_set_the_brush() {
     };
     let solid = |c| (BrushKind::Solid(c), Vec::new());
     assert_eq!(brush(|_| ()), solid(colours::BLACK));
+    let half_red = colours::RED.with_alpha(0.5);
     let got = brush(|g| {
-        g.set_colour(colours::RED.with_alpha(0.2));
-        g.set_opacity(0.5);
+        let fill = FillType::from_colour(colours::RED).with_opacity(0.5);
+        g.set_fill_type(&fill).unwrap();
     });
-    assert_eq!(got, solid(colours::RED.with_alpha(0.5)));
+    assert_eq!(got, solid(half_red));
     let plain = brush(|g| g.set_gradient_fill(&gradient()));
     assert!(matches!(plain.0, BrushKind::Linear { .. }) && plain.1.len() == 2);
     // The opacity of the context does not apply to a gradient.

@@ -6,16 +6,17 @@ mod clip;
 mod draw;
 mod error;
 mod state;
+mod tiles;
 
 use std::rc::Rc;
 
 use syrp_geom::{AffineTransform, Coord, Rect};
-use syrp_gfx_api::{Brush, Colour, DisplayList, Path};
+use syrp_gfx_api::{Brush, Colour, DisplayList, ImageHandle, Path};
 
 pub use error::GraphicsError;
 pub use state::ScopedSaveState;
 
-use crate::{ColourExt, ColourGradient};
+use crate::{ColourExt, ColourGradient, FillType};
 use clip::Clip;
 use state::{Frame, Scratch};
 
@@ -25,6 +26,17 @@ use state::{Frame, Scratch};
 enum Paint {
     Solid(Colour),
     Gradient(Rc<Brush>),
+    Tiled(Tile),
+}
+
+/// A tiled image, checked when it was set: the size is positive.
+#[derive(Clone, Copy, Debug)]
+struct Tile {
+    image: ImageHandle,
+    width: f32,
+    height: f32,
+    transform: AffineTransform,
+    opacity: f32,
 }
 
 /// Everything that `save_state` keeps and `restore_state` brings back.
@@ -62,7 +74,13 @@ struct State {
 /// | [`draw_rect`](Graphics::draw_rect) | `fill_path`, even-odd; `fill_rect` if the lines meet |
 /// | [`fill_path`](Graphics::fill_path), [`fill_ellipse`](Graphics::fill_ellipse), [`fill_rounded_rectangle`](Graphics::fill_rounded_rectangle), [`draw_line`](Graphics::draw_line), [`draw_dashed_line`](Graphics::draw_dashed_line), [`draw_arrow`](Graphics::draw_arrow) | `fill_path` |
 /// | [`stroke_path`](Graphics::stroke_path), [`draw_ellipse`](Graphics::draw_ellipse), [`draw_rounded_rectangle`](Graphics::draw_rounded_rectangle) | `stroke_path` |
+/// | [`fill_checker_board`](Graphics::fill_checker_board) | one `fill_path` per colour |
 /// | [`draw_image`](Graphics::draw_image) | `draw_image`, inside `push_layer` and `pop` if the opacity is below 1 |
+///
+/// With a tiled image as the fill, each fill or stroke becomes a clip to the shape
+/// (`push_clip_rect` or `push_clip_path`; a stroke's outline), a `push_layer` if the opacity is
+/// below 1, a `push_transform` if the tiles are moved, one `draw_image` per visible tile, and the
+/// matching `pop`s.
 ///
 /// Drawing records nothing while the clip region is empty. Dropping the context pops every scope
 /// it opened, so the list is always balanced; scopes that were already open are left alone.
@@ -77,7 +95,7 @@ struct State {
 /// # Allocation
 ///
 /// Working memory is kept per thread between contexts, so recording the same frame again into a
-/// cleared list allocates only when a gradient is set.
+/// cleared list allocates only when a gradient is set, or a tiled image fills a stroke.
 /// ```
 /// use syrp_geom::Rect;
 /// use syrp_gfx::{Graphics, colours};
@@ -102,6 +120,7 @@ pub struct Graphics<'a> {
     frames: Vec<Frame>,
     /// Reused for shapes on their way into the list.
     path: Path,
+    error: Option<GraphicsError>,
 }
 
 impl<'a> Graphics<'a> {
@@ -126,6 +145,7 @@ impl<'a> Graphics<'a> {
             },
             frames,
             path,
+            error: None,
         }
     }
 
@@ -148,7 +168,7 @@ impl<'a> Graphics<'a> {
         self.state.opacity = colour.float_alpha();
     }
 
-    /// Replaces the opacity of the current colour, and the one images are drawn
+    /// Replaces the opacity of the current colour or tiled image, and the one images are drawn
     /// with (0 to 1; NaN is 0). It does not multiply. A gradient fill is not affected.
     /// ```
     /// use syrp_geom::Rect;
@@ -171,6 +191,7 @@ impl<'a> Graphics<'a> {
         match &mut self.state.paint {
             Paint::Solid(c) => *c = c.with_alpha(opacity),
             Paint::Gradient(_) => {}
+            Paint::Tiled(tile) => tile.opacity = opacity,
         }
     }
 
@@ -187,6 +208,61 @@ impl<'a> Graphics<'a> {
     pub fn set_gradient_fill(&mut self, gradient: &ColourGradient) {
         self.state.paint = Paint::Gradient(Rc::new(gradient.to_brush()));
         self.state.opacity = 1.0;
+    }
+
+    /// Fills with `fill` from now on. Its opacity is also the one images are drawn with.
+    ///
+    /// # Errors
+    /// [`GraphicsError::UnusableTile`] for a tiled image without a
+    /// [tile size](FillType::with_tile_size), or whose transform cannot be undone. The current
+    /// fill then stays.
+    /// ```
+    /// use syrp_geom::Rect;
+    /// use syrp_gfx::{FillType, Graphics, colours};
+    /// let mut list = syrp_gfx_api::DisplayList::new();
+    /// let mut g = Graphics::new(&mut list, Rect::new(0, 0, 9, 9));
+    /// g.set_fill_type(&FillType::from_colour(colours::RED).with_opacity(0.5))?;
+    /// g.fill_all();
+    /// # Ok::<(), syrp_gfx::GraphicsError>(())
+    /// ```
+    #[doc(alias = "setFillType")]
+    #[doc(alias = "setTiledImageFill")]
+    pub fn set_fill_type(&mut self, fill: &FillType) -> Result<(), GraphicsError> {
+        if let Some(colour) = fill.colour() {
+            self.set_colour(colour.with_multiplied_alpha(fill.opacity()));
+        } else if let Some(brush) = fill.as_brush() {
+            self.state.paint = Paint::Gradient(Rc::new(brush));
+            self.state.opacity = fill.opacity();
+        } else if let Some((image, transform)) = fill.tiled_image() {
+            let size = fill.tile_size().filter(|_| transform.inverted().is_some());
+            let (width, height) = size.ok_or(GraphicsError::UnusableTile)?;
+            let opacity = fill.opacity();
+            self.state.paint = Paint::Tiled(Tile {
+                image,
+                width,
+                height,
+                transform,
+                opacity,
+            });
+            self.state.opacity = opacity;
+        }
+        Ok(())
+    }
+
+    /// The first problem that made a drawing call draw nothing, if any. Drawing calls do not
+    /// return errors one by one, so check this after a frame.
+    /// ```
+    /// use syrp_geom::Rect;
+    /// use syrp_gfx::{Graphics, GraphicsError, colours};
+    /// let mut list = syrp_gfx_api::DisplayList::new();
+    /// let mut g = Graphics::new(&mut list, Rect::new(0, 0, 999, 999));
+    /// assert_eq!(g.error(), None);
+    /// let area = Rect::new(0.0, 0.0, 999.0, 999.0);
+    /// g.fill_checker_board(area, 0.01, 0.01, colours::WHITE, colours::BLACK);
+    /// assert_eq!(g.error(), Some(GraphicsError::TooManyTiles));
+    /// ```
+    pub fn error(&self) -> Option<GraphicsError> {
+        self.error
     }
 
     /// Fills the whole clip region (its [`clip_bounds`](Graphics::clip_bounds)) with the current

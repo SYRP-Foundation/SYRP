@@ -13,7 +13,7 @@ shapes and queries), `stroke` and `graphics` (the `Graphics` front-end).
 | `colour`, `colours`, `gradient`, `fill` | WP-3.1-02's value types |
 | `path` | `PathExt` (building, in `path/shapes.rs`), `PathQuery` (`path/query.rs`), `PathFlattener` (`path/flatten.rs`) and the per-subpath edits (`path/segments.rs`) |
 | `stroke` | `stroke_to_path`, `dashed`, `stroke_with_arrowheads`; the outline is built in `stroke/outline.rs`, whose header explains why it never leaves holes |
-| `graphics` | `Graphics`: the state stack (`state.rs`), clip bounds without a renderer (`clip.rs`), the drawing calls (`draw.rs`), `GraphicsError` (`error.rs`) |
+| `graphics` | `Graphics`: the state stack (`state.rs`), clip bounds without a renderer (`clip.rs`), the drawing calls (`draw.rs`), tiled fills and checkerboards (`tiles.rs`), `GraphicsError` (`error.rs`) |
 
 ## Ledger rows
 juce_graphics/Colour, juce_graphics/ColourGradient, juce_graphics/FillType (WP-3.1-02);
@@ -36,8 +36,8 @@ juce_graphics/StrokeOptions, juce_graphics/Graphics (WP-3.1-01).
   pop exactly those. The table of calls and ops is in the rustdoc of `Graphics`; keep it current.
 - Clip bounds always contain the clip region. They live in the space the context started in.
 - Working buffers of `Graphics` are kept per thread, so a new context does not allocate.
-  A test records a frame twice under `syrp_rt::no_alloc`.
-- Every drawing call has a line in `tests/golden/draw_hashes.txt`: the content hash of what
+  Two tests record a frame twice under `syrp_rt::no_alloc`.
+- Every drawing call has a line in `tests/golden/{draw,tile}_hashes.txt`: the content hash of what
   it records. After an intended change, write them again with `SYRP_REGEN_GOLDEN=1`.
 - Closed shapes wind clockwise on screen. Cubics span at most 45 degrees of arc.
 - Colour names are JUCE's spelling (`grey`, not `gray`) and match case-insensitively.
@@ -96,7 +96,9 @@ the clip bounds are empty or the transform is singular; unmatched restores are e
 Drawing: images are blended with the alpha of the last colour, fill or `set_opacity`; `set_opacity`
 replaces and leaves gradients alone; `draw_rect` lines lie inside, all other outlines are centred;
 a path's transform moves neither the line width nor the brush; `draw_dashed_line` with an odd
-first index begins with a gap.
+first index begins with a gap; a checkerboard's first colour is top left. A tiled fill needs
+`FillType::with_tile_size`, since an `ImageHandle` has no size. Calls that would need over 100,000
+tiles draw nothing and set `Graphics::error`.
 
 ## Gradient and fill notes
 `ColourGradient` keeps stops sorted by proportion, equal proportions in insertion order (a hard
@@ -107,5 +109,5 @@ gradient is transparent black; `vertical`/`horizontal` put the line at `x = 0`/`
 ## Known gaps
 JUCE's `Path::addBubble` is not in the WP-3.1-01 spec and has no Syrp form yet.
 A tiled-image `FillType` has no `Brush` form in the frozen contract; its `as_brush()` returns
-`None` and WP-3.1-01's `Graphics` draws it as a clip plus `draw_image`. Radial gradients are
+`None` and `Graphics` draws it as a clip plus one `draw_image` per tile. Radial gradients are
 circular only (the contract's `Brush` has no elliptical form).

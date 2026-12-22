@@ -13,6 +13,7 @@ enum Kind {
     Tiled {
         image: ImageHandle,
         transform: AffineTransform,
+        size: Option<(f32, f32)>,
     },
 }
 
@@ -54,7 +55,8 @@ impl FillType {
         }
     }
 
-    /// A tiled image fill: the image placed by `transform`, repeated, with opacity 1.
+    /// A tiled image fill: the image placed by `transform`, repeated, with opacity 1. To draw
+    /// with it, `Graphics` also needs its [size](FillType::with_tile_size).
     /// ```
     /// use syrp_geom::AffineTransform;
     /// use syrp_gfx::FillType;
@@ -64,7 +66,11 @@ impl FillType {
     /// ```
     pub fn from_tiled_image(image: ImageHandle, transform: AffineTransform) -> Self {
         FillType {
-            kind: Kind::Tiled { image, transform },
+            kind: Kind::Tiled {
+                image,
+                transform,
+                size: None,
+            },
             opacity: 1.0,
         }
     }
@@ -130,7 +136,44 @@ impl FillType {
     /// ```
     pub fn tiled_image(&self) -> Option<(ImageHandle, AffineTransform)> {
         match self.kind {
-            Kind::Tiled { image, transform } => Some((image, transform)),
+            Kind::Tiled {
+                image, transform, ..
+            } => Some((image, transform)),
+            _ => None,
+        }
+    }
+
+    /// The same fill with the size of one tile, before its transform: usually the image's width
+    /// and height. An [`ImageHandle`] does not carry a size, so `Graphics` needs this to place
+    /// the copies. Sizes that are not positive and finite are ignored, as is any on a fill that
+    /// is not a tiled image.
+    /// ```
+    /// use syrp_geom::AffineTransform;
+    /// use syrp_gfx::FillType;
+    /// use syrp_gfx_api::ImageHandle;
+    /// let f = FillType::from_tiled_image(ImageHandle::from_raw(3), AffineTransform::IDENTITY);
+    /// assert_eq!(f.with_tile_size(32.0, 16.0).tile_size(), Some((32.0, 16.0)));
+    /// ```
+    #[must_use]
+    pub fn with_tile_size(mut self, width: f32, height: f32) -> Self {
+        let usable = |v: f32| v > 0.0 && v.is_finite();
+        if let Kind::Tiled { size, .. } = &mut self.kind
+            && usable(width)
+            && usable(height)
+        {
+            *size = Some((width, height));
+        }
+        self
+    }
+
+    /// The size of one tile, if this is a tiled image fill that was given one.
+    /// ```
+    /// use syrp_gfx::{FillType, colours};
+    /// assert_eq!(FillType::from_colour(colours::RED).tile_size(), None);
+    /// ```
+    pub fn tile_size(&self) -> Option<(f32, f32)> {
+        match self.kind {
+            Kind::Tiled { size, .. } => size,
             _ => None,
         }
     }
@@ -194,8 +237,10 @@ impl FillType {
             Kind::Tiled {
                 image,
                 transform: t,
+                size,
             } => Kind::Tiled {
                 image,
+                size,
                 transform: t.followed_by(transform),
             },
         };

@@ -1,0 +1,4 @@
+fill_checker_board b71f153d19dc31ae
+fill_rect_tiled 03a7c80452e630d8
+fill_path_tiled bdebfc9d722b51a4
+stroke_path_tiled b813d93901df98b9
