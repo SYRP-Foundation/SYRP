@@ -33,7 +33,9 @@ Vorbis comment fields (names case-insensitive on read):
 `Other` holding the decoded block; the vendor string is `Other("vendor", bytes)`, first.
 
 ## Ledger rows
-juce_audio_formats/OpusAudioFormat. Scenarios (last increment): `parity/scenarios/formats/opus/`.
+juce_audio_formats/OpusAudioFormat. Scenarios: `parity/scenarios/formats/opus/` (`read.json`, `write.json`, inputs written by
+`tests/scenarios.rs`; `SYRP_BLESS=1` regenerates them). Tolerance `lossy-decode`; sample rate,
+channels, length and metadata exact.
 
 ## Invariants
 - Granule positions are the coordinate: the first sample of the first audio packet is at the
@@ -73,6 +75,7 @@ experimental.
   field without `=` is skipped on read, tags are lossy UTF-8, R128 gains not applied.
 - Name `"Opus"`, extension `opus`, the bitrate list in `quality_options()`, writer rates
   8/12/16/24/48 kHz and 32-bit float only: the public documentation lists none of these.
+- Seeks land within a lossy-decode tolerance (SNR above 20 dB against a long read), not exactly.
 - Only the first logical stream is read. A first audio page with granule -1 gives start offset 0.
 
 ## Open questions
@@ -80,7 +83,7 @@ Whether JUCE's reader trims the pre-skip and applies the output gain (the public
 is silent); Syrp will do both, as RFC 7845 requires.
 
 ## Known gaps
-Parity scenarios and the remaining tests (increment 4). JUCE's public documentation says its
+JUCE's public documentation says its
 writer resamples input to 48 kHz; this crate rejects rates libopus cannot encode instead (board
 ruling), and resampling can follow once a resampler crate exists. The harness scenario will show
 the difference.
