@@ -61,6 +61,12 @@ pub enum StateErrorKind {
     RootTypeMismatch,
     /// `SYRP-STATE-0023`: stored properties that are corrupt or not Syrp's.
     InvalidProperties,
+    /// `SYRP-STATE-0024`: settings file options without a usable application name.
+    MissingApplicationName,
+    /// `SYRP-STATE-0025`: settings file options without a library sub-folder, on macOS.
+    MissingLibrarySubFolder,
+    /// `SYRP-STATE-0026`: the platform gives no folder for settings.
+    NoSettingsFolder,
 }
 
 impl StateErrorKind {
@@ -96,6 +102,9 @@ impl StateErrorKind {
             Self::MessagePathNotFound => "SYRP-STATE-0021",
             Self::RootTypeMismatch => "SYRP-STATE-0022",
             Self::InvalidProperties => "SYRP-STATE-0023",
+            Self::MissingApplicationName => "SYRP-STATE-0024",
+            Self::MissingLibrarySubFolder => "SYRP-STATE-0025",
+            Self::NoSettingsFolder => "SYRP-STATE-0026",
         })
     }
 
@@ -126,6 +135,9 @@ impl StateErrorKind {
             }
             Self::RootTypeMismatch => "the full sync is for a root node of another type",
             Self::InvalidProperties => "corrupt or unknown stored properties",
+            Self::MissingApplicationName => "the settings file options have no application name",
+            Self::MissingLibrarySubFolder => "the settings file options have no library sub-folder",
+            Self::NoSettingsFolder => "the platform gives no folder for settings",
         }
     }
 }
