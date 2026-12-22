@@ -9,6 +9,7 @@ mod engine;
 mod list;
 mod mock;
 mod negotiate;
+mod watch;
 
 use crate::AlsaError;
 use crate::pcm::Errno;
