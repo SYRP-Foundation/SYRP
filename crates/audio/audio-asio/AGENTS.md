@@ -20,6 +20,13 @@ juce_audio_devices/AudioIODeviceType, juce_audio_devices/AudioIODevice
 
 ## Invariants
 - Device logic calls drivers only through `AsioDriver` (`src/driver.rs`), never the SDK.
+- One open device per process: ASIO callbacks carry no user pointer. `Claim` (`src/host.rs`)
+  is that right, held for as long as a driver is loaded for a device.
+- The engine is uninstalled, which waits for running buffer switches, before the driver's
+  buffers are freed.
+- A buffer switch never allocates, locks or waits. If the stream is claimed it skips the block.
+- Driver messages can come from the audio thread, so they only set a flag and wake the watcher
+  thread.
 - `Caps::check` accepts exactly what the rate and size lists name.
 - Sample conversion is exact on each integer type's grid and never allocates.
 
@@ -46,8 +53,7 @@ Syrp's choices, each pinned by a `..._syrp_choice` test:
 - Buffer sizes above 65,536 frames are not listed.
 
 ## Known gaps
-- Increment 1 has the logic only. The host callbacks, the device type and the `asio-sdk` feature
-  follow (WP-2.2-09).
+- Not here yet: the device type and the `asio-sdk` feature (WP-2.2-09).
 - Contract gap: `DeviceError` has no variant for a missing SDK, a driver failure or a device in
   use. Trait methods return the nearest variant; inherent methods the `AsioError`.
 - Clock sources, time code and one-bit DSD are not supported.
