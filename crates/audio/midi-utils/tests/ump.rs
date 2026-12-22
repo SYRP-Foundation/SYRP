@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! Tests for work/specs/WP-2.1-09.md: B1 (scaling), B2 (MIDI 1.0 to 2.0) and B3 (back).
+//! Tests for work/specs/WP-2.1-09.md: B1 (scaling), B2 (MIDI 1.0 to 2.0), B3 (back),
+//! B4 (dispatchers), B5 (RT safety) and B6 (vectors, random input and error codes).
 
 use proptest::prelude::*;
+use syrp_error::Diagnostic;
 use syrp_midi::{SysExStatus, UmpPacket};
 use syrp_midi_utils::MidiRpnGenerator;
-use syrp_midi_utils::ump::{Midi1ToMidi2Translator, midi2_to_midi1, scale_down, scale_up};
+use syrp_midi_utils::ump::{
+    BytestreamToUmpDispatcher, Midi1ToMidi2Translator, MidiProtocol, ToBytestreamDispatcher,
+    U32ToUmpDispatcher, UmpError, midi2_to_midi1, scale_down, scale_up,
+};
 use syrp_rt::{RtSafe, no_alloc};
 
 #[global_allocator]
@@ -425,4 +430,331 @@ fn b5_translation_is_allocation_free_and_rt_safe() {
         t.reset();
     });
     assert!(count > 5 * 128, "{count}");
+}
+
+/// Feeds bytes and returns the packets' words.
+fn feed(d: &mut BytestreamToUmpDispatcher, bytes: &[u8]) -> Vec<u32> {
+    let mut out = Vec::new();
+    d.dispatch(bytes, 0.0, &mut |p: UmpPacket, _: f64| {
+        out.extend(p.words())
+    });
+    out
+}
+
+fn from_bytes(protocol: MidiProtocol, capacity: usize) -> BytestreamToUmpDispatcher {
+    BytestreamToUmpDispatcher::new(0, protocol, capacity).unwrap()
+}
+
+/// Feeds packets and returns the (group, message) pairs.
+fn to_bytes(d: &mut ToBytestreamDispatcher, packets: &[UmpPacket]) -> Vec<(u8, Vec<u8>)> {
+    let mut out = Vec::new();
+    for p in packets {
+        d.dispatch(*p, 0.0, &mut |g: u8, b: &[u8], _: f64| {
+            out.push((g, b.to_vec()))
+        });
+    }
+    out
+}
+
+fn sysex(group: u8, status: SysExStatus, data: &[u8]) -> UmpPacket {
+    UmpPacket::sysex7(group, status, data).unwrap()
+}
+
+#[test]
+fn b4_bytes_become_packets_of_either_protocol() {
+    let bytes = [0x90, 60, 100, 62, 0, 0xF8, 0xC1, 5, 0xF2, 1, 2];
+    let midi1 = [
+        0x2090_3C64,
+        0x2090_3E00,
+        0x10F8_0000,
+        0x20C1_0500,
+        0x10F2_0102,
+    ];
+    assert_eq!(feed(&mut from_bytes(MidiProtocol::Midi1, 0), &bytes), midi1);
+    let midi2 = [
+        [0x4090_3C00, 0xC924_0000].as_slice(),
+        &[0x4080_3E00, 0x8000_0000],
+        &[0x10F8_0000],
+        &[0x40C1_0000, 0x0500_0000],
+        &[0x10F2_0102],
+    ];
+    let mut d = from_bytes(MidiProtocol::Midi2, 0);
+    assert_eq!(feed(&mut d, &bytes), midi2.concat());
+    // Translation state survives between calls and reset clears it.
+    assert!(feed(&mut d, &[0xB0, 0, 1]).is_empty());
+    d.reset();
+    assert_eq!(feed(&mut d, &[0xC0, 3]), [0x40C0_0000, 0x0300_0000]);
+}
+
+#[test]
+fn b4_sysex_is_sent_whole_when_it_ends() {
+    let mut d = BytestreamToUmpDispatcher::new(3, MidiProtocol::Midi1, 13).unwrap();
+    let start = [0xF0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0xF8, 10, 11, 12];
+    assert_eq!(feed(&mut d, &start), [0x13F8_0000]); // only the clock
+    assert_eq!(
+        feed(&mut d, &[13, 0xF7]),
+        [
+            0x3316_0102,
+            0x0304_0506,
+            0x3326_0708,
+            0x090A_0B0C,
+            0x3331_0D00,
+            0
+        ]
+    );
+    assert_eq!(feed(&mut d, &[0xF0, 0xF7]), [0x3300_0000, 0]);
+    // A new status ends an open SysEx.
+    assert_eq!(
+        feed(&mut d, &[0xF0, 1, 0xF6]),
+        [0x3301_0100, 0, 0x13F6_0000]
+    );
+}
+
+#[test]
+fn b4_oversized_sysex_from_bytes_is_dropped_and_counted() {
+    let mut d = from_bytes(MidiProtocol::Midi1, 12);
+    let message = |n: u8| [&[0xF0], &(0..n).collect::<Vec<u8>>()[..], &[0xF7]].concat();
+    assert!(feed(&mut d, &message(13)).is_empty());
+    assert!(feed(&mut d, &message(100)).is_empty());
+    assert_eq!(d.dropped_sysex(), 2);
+    assert_eq!(feed(&mut d, &message(12)).len(), 4); // exactly the capacity fits
+    // An abandoned oversized message is forgotten, not counted.
+    feed(&mut d, &message(100)[..50]);
+    d.reset();
+    assert_eq!(feed(&mut d, &message(1)).len(), 2);
+    assert_eq!(d.dropped_sysex(), 2);
+}
+
+#[test]
+fn b4_timestamps_are_those_of_the_completing_call() {
+    let mut out = Vec::new();
+    let mut d = from_bytes(MidiProtocol::Midi1, 8);
+    for (bytes, time) in [
+        (&[0xF0, 1][..], 1.0),
+        (&[2, 0xF7, 0x90, 60], 2.0),
+        (&[1], 3.0),
+    ] {
+        d.dispatch(bytes, time, &mut |_: UmpPacket, t: f64| out.push(t));
+    }
+    assert_eq!(out, [2.0, 3.0]);
+}
+
+#[test]
+fn b4_words_are_reassembled_across_any_split() {
+    let packets = {
+        let mut all = untranslated();
+        all.push(UmpPacket::read(&[0xB000_0000, 1, 2]).unwrap().0);
+        all.push(parameter(0x2, 1, 2, 3));
+        all
+    };
+    let stream = words(&packets);
+    for size in 1..=stream.len() {
+        let mut d = U32ToUmpDispatcher::new();
+        let mut out = Vec::new();
+        for chunk in stream.chunks(size) {
+            d.dispatch(chunk, 0.0, &mut |p: UmpPacket, _: f64| out.push(p));
+        }
+        assert_eq!(out, packets, "chunks of {size}");
+        assert_eq!(d.malformed_packets(), 0);
+    }
+}
+
+#[test]
+fn b4_malformed_words_are_skipped_whole() {
+    let stream = [
+        0x2090_FF00, // data byte above 0x7F
+        0x3007_0000,
+        0x20C0_0100, // seven SysEx bytes; the second word is not a packet
+        0x10F7_0000, // not a System status
+        0x20C0_0500,
+    ];
+    let mut d = U32ToUmpDispatcher::new();
+    let mut out = Vec::new();
+    d.dispatch(&stream, 0.0, &mut |p: UmpPacket, _: f64| out.push(p));
+    assert_eq!(out, [m1(0xC0, 5, 0)]);
+    assert_eq!(d.malformed_packets(), 3);
+}
+
+#[test]
+fn b4_packets_become_midi1_messages() {
+    let packets = [
+        UmpPacket::system(1, 0xF8, 0, 0).unwrap(),
+        UmpPacket::system(1, 0xF3, 9, 0).unwrap(),
+        m1(0xD2, 9, 0),
+        UmpPacket::midi2_note_on(0, 1, 60, 0, 0, 0).unwrap(),
+        parameter(0x3, 0x0102, 3, 4),
+        UmpPacket::noop(),
+        UmpPacket::midi2_channel_voice(0, 0x6, 1, 0x3C00, 0).unwrap(),
+    ];
+    let mut d = ToBytestreamDispatcher::new(0).unwrap();
+    let expected: [(u8, &[u8]); 8] = [
+        (1, &[0xF8]),
+        (1, &[0xF3, 9]),
+        (0, &[0xD2, 9]),
+        (0, &[0x90, 60, 1]),
+        (0, &[0xB0, 99, 1]),
+        (0, &[0xB0, 98, 2]),
+        (0, &[0xB0, 6, 3]),
+        (0, &[0xB0, 38, 4]),
+    ];
+    let out = to_bytes(&mut d, &packets);
+    assert_eq!(out, expected.map(|(g, b)| (g, b.to_vec())));
+}
+
+#[test]
+fn b4_sysex7_is_reassembled_per_group() {
+    use SysExStatus::{Complete, Continue, End, Start};
+    let mut d = ToBytestreamDispatcher::new(16).unwrap();
+    let out = to_bytes(
+        &mut d,
+        &[
+            sysex(0, Start, &[1, 2]),
+            sysex(5, Start, &[9]),
+            UmpPacket::system(0, 0xFE, 0, 0).unwrap(),
+            UmpPacket::noop(),
+            sysex(0, Continue, &[]),
+            sysex(5, End, &[]),
+            sysex(0, End, &[3]),
+            sysex(0, Complete, &[4]),
+            sysex(0, Continue, &[5]), // no Start
+            sysex(0, End, &[6]),
+        ],
+    );
+    let expected: [(u8, &[u8]); 4] = [
+        (0, &[0xFE]),
+        (5, &[0xF0, 9, 0xF7]),
+        (0, &[0xF0, 1, 2, 3, 0xF7]),
+        (0, &[0xF0, 4, 0xF7]),
+    ];
+    assert_eq!(out, expected.map(|(g, b)| (g, b.to_vec())));
+}
+
+#[test]
+fn b4_other_messages_in_the_group_end_a_sysex() {
+    let mut d = ToBytestreamDispatcher::new(16).unwrap();
+    let start = sysex(0, SysExStatus::Start, &[1]);
+    let closed = (0, vec![0xF0, 1, 0xF7]);
+    let note = (0, vec![0x90, 60, 64]);
+    let on = UmpPacket::midi2_note_on(0, 1, 60, 0x8000, 0, 0).unwrap();
+    let out = to_bytes(&mut d, &[start, m1(0x90, 60, 64), start, on, start, start]);
+    let expected = [&closed, &note, &closed, &note, &closed].map(Clone::clone);
+    assert_eq!(out, expected);
+    let other_group = UmpPacket::system(1, 0xF6, 0, 0).unwrap();
+    assert_eq!(to_bytes(&mut d, &[other_group]), [(1, vec![0xF6])]);
+    let tune = UmpPacket::system(0, 0xF6, 0, 0).unwrap();
+    assert_eq!(to_bytes(&mut d, &[tune]), [closed, (0, vec![0xF6])]);
+}
+
+#[test]
+fn b4_oversized_sysex7_is_dropped_and_counted_once() {
+    use SysExStatus::{Continue, End, Start};
+    let mut d = ToBytestreamDispatcher::new(4).unwrap();
+    let long = [
+        sysex(0, Start, &[1, 2, 3]),
+        sysex(0, Continue, &[4, 5]),
+        sysex(0, End, &[6]),
+    ];
+    assert!(to_bytes(&mut d, &long).is_empty());
+    assert_eq!(d.dropped_sysex(), 1);
+    // An interrupted one is counted too, and the interrupting packet still arrives.
+    assert_eq!(
+        to_bytes(&mut d, &[long[0], long[1], m1(0xC0, 1, 0)]).len(),
+        1
+    );
+    assert_eq!(d.dropped_sysex(), 2);
+    let fits = [sysex(0, Start, &[1, 2, 3]), sysex(0, End, &[4])];
+    assert_eq!(to_bytes(&mut d, &fits), [(0, vec![0xF0, 1, 2, 3, 4, 0xF7])]);
+}
+
+#[test]
+fn b5_dispatchers_are_allocation_free_and_rt_safe() {
+    fn rt<T: RtSafe>(_: &T) {}
+    let mut bytes_in = from_bytes(MidiProtocol::Midi2, 32);
+    let mut words_in = U32ToUmpDispatcher::new();
+    let mut bytes_out = ToBytestreamDispatcher::new(32).unwrap();
+    rt(&bytes_in);
+    rt(&words_in);
+    rt(&bytes_out);
+    let mut stream = vec![0x90, 60, 100, 0xB0, 0, 1, 0xC0, 5, 0xF0];
+    stream.extend([1; 32]);
+    stream.extend([0xF7, 0xF0]);
+    stream.extend([1; 40]);
+    stream.push(0xF7);
+    let mut count = 0;
+    no_alloc(|| {
+        bytes_in.dispatch(&stream, 0.0, &mut |p: UmpPacket, t: f64| {
+            words_in.dispatch(p.words(), t, &mut |q: UmpPacket, t: f64| {
+                bytes_out.dispatch(q, t, &mut |_: u8, b: &[u8], _: f64| count += b.len());
+            });
+        });
+        bytes_in.reset();
+        words_in.reset();
+        bytes_out.reset();
+    });
+    // Note on, two bank bytes messages, program change and the SysEx that fits.
+    assert_eq!((count, bytes_in.dropped_sysex()), (3 + 3 + 3 + 2 + 34, 1));
+}
+
+#[test]
+fn b6_errors_are_catalogued() {
+    let catalogue = [
+        include_str!("../../../../errors/ump.toml"),
+        include_str!("../../../../errors/midi.toml"),
+    ];
+    for error in [UmpError::OutOfMemory, UmpError::GroupOutOfRange] {
+        let entry = format!("code = \"{}\"", error.code().as_str());
+        assert!(
+            catalogue
+                .iter()
+                .any(|c| c.lines().any(|l| l.trim() == entry))
+        );
+        assert!(!error.to_string().is_empty());
+    }
+    let huge = BytestreamToUmpDispatcher::new(0, MidiProtocol::Midi1, usize::MAX - 2);
+    assert_eq!(huge.unwrap_err(), UmpError::OutOfMemory);
+    assert_eq!(
+        ToBytestreamDispatcher::new(usize::MAX / 16).unwrap_err(),
+        UmpError::OutOfMemory
+    );
+}
+
+proptest! {
+    #[test]
+    fn b6_random_bytes_never_panic_and_come_back(
+        bytes in proptest::collection::vec(any::<u8>(), 0..300),
+        split in 1_usize..40, capacity in 0_usize..40,
+    ) {
+        let mut whole = from_bytes(MidiProtocol::Midi1, capacity);
+        let mut parts = from_bytes(MidiProtocol::Midi1, capacity);
+        let mut translated = from_bytes(MidiProtocol::Midi2, capacity);
+        let expected = feed(&mut whole, &bytes);
+        let chunked: Vec<u32> = bytes.chunks(split).flat_map(|c| feed(&mut parts, c)).collect();
+        prop_assert_eq!(&chunked, &expected);
+        prop_assert_eq!(parts.dropped_sysex(), whole.dropped_sysex());
+        feed(&mut translated, &bytes);
+
+        // Packets to bytes and back to packets is the identity, and nothing is dropped.
+        let mut back = ToBytestreamDispatcher::new(capacity).unwrap();
+        let mut packets = Vec::new();
+        U32ToUmpDispatcher::new()
+            .dispatch(&expected, 0.0, &mut |p: UmpPacket, _: f64| packets.push(p));
+        let stream: Vec<u8> = to_bytes(&mut back, &packets).into_iter().flat_map(|m| m.1).collect();
+        prop_assert_eq!(back.dropped_sysex(), 0);
+        prop_assert_eq!(feed(&mut from_bytes(MidiProtocol::Midi1, capacity), &stream), expected);
+    }
+
+    #[test]
+    fn b6_random_words_never_panic(
+        stream in proptest::collection::vec(any::<u32>(), 0..200), capacity in 0_usize..20,
+    ) {
+        let mut d = U32ToUmpDispatcher::new();
+        let mut out = ToBytestreamDispatcher::new(capacity).unwrap();
+        d.dispatch(&stream, 0.0, &mut |p: UmpPacket, t: f64| {
+            out.dispatch(p, t, &mut |g: u8, b: &[u8], _: f64| {
+                assert!(g < 16 && b[0] >= 0x80);
+                let end = b.len() - usize::from(b[0] == 0xF0);
+                assert!(b[1..end].iter().all(|x| *x < 0x80));
+            });
+        });
+    }
 }

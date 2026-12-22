@@ -1,0 +1,8 @@
+# Error catalogue: UMP translation and dispatch (syrp-midi-utils `ump`). Never renumber.
+
+[[error]]
+code = "SYRP-UMP-0001"
+title = "UMP dispatcher SysEx buffer cannot be allocated"
+severity = "error"
+cause = "The constructor of a UMP dispatcher could not reserve its fixed SysEx storage: the requested capacity (times 16 groups for ToBytestreamDispatcher) overflowed, or the allocator refused it."
+fix = "Pass a smaller SysEx capacity. It bounds the data bytes of one message, not of the stream: 65536 covers most device dumps."
