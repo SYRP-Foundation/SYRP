@@ -265,3 +265,24 @@ title = "Ogg size needs more memory than is available"
 severity = "error"
 cause = "A size read from the file needs an allocation that could not be reserved."
 fix = "Free memory, or check that the file is not corrupt."
+
+[[error]]
+code = "SYRP-FORMAT-0500"
+title = "Audio file cannot be opened"
+severity = "error"
+cause = "The operating system refused to open the file given to AudioFormatManager::create_reader_for_path."
+fix = "Check that the path exists, is a file and is readable; the wrapped I/O error names the cause."
+
+[[error]]
+code = "SYRP-FORMAT-0501"
+title = "Audio stream failed while its format was being looked for"
+severity = "error"
+cause = "Reading or seeking the stream returned an I/O error while AudioFormatManager was sniffing its header or a format was opening it."
+fix = "Give the manager a stream that can seek, and check the medium under it; the wrapped I/O error names the cause."
+
+[[error]]
+code = "SYRP-FORMAT-0502"
+title = "Audio content was recognised but cannot be opened"
+severity = "error"
+cause = "At least one registered format recognised the first bytes of the stream, but every one that did failed to open it: the file is damaged or uses a feature the format does not support."
+fix = "Read the wrapped format error; re-export the file, or register a format that supports it."

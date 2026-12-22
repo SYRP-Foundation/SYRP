@@ -1957,6 +1957,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "syrp-formats"
+version = "0.0.1"
+dependencies = [
+ "syrp-audio-api",
+ "syrp-error",
+ "syrp-format-aiff",
+ "syrp-format-api",
+ "syrp-format-flac",
+ "syrp-format-wav",
+]
+
+[[package]]
 name = "syrp-geom"
 version = "0.0.1"
 dependencies = [

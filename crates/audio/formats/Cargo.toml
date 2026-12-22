@@ -1,0 +1,36 @@
+[package]
+name = "syrp-formats"
+description = "Syrp audio file playback: the format manager."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "AGPL-3.0-only OR BUSL-1.1"
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[package.metadata.syrp]
+layer = "L3"
+wp = "WP-2.2-05"
+
+[features]
+default = ["wav", "aiff", "flac"]
+## Registers WAV in `AudioFormatManager::register_basic_formats`, as the default format.
+wav = ["dep:syrp-format-wav"]
+## Registers AIFF in `AudioFormatManager::register_basic_formats`.
+aiff = ["dep:syrp-format-aiff"]
+## Registers FLAC in `AudioFormatManager::register_basic_formats`.
+flac = ["dep:syrp-format-flac"]
+
+[dependencies]
+syrp-error = { version = "0.0.1", path = "../../foundation/error" }
+syrp-format-aiff = { version = "0.0.1", path = "../format-aiff", optional = true }
+syrp-format-api = { version = "0.0.1", path = "../../contracts/format-api" }
+syrp-format-flac = { version = "0.0.1", path = "../format-flac", optional = true }
+syrp-format-wav = { version = "0.0.1", path = "../format-wav", optional = true }
+
+[dev-dependencies]
+syrp-audio-api = { version = "0.0.1", path = "../../contracts/audio-api" }
+
+[lints]
+workspace = true
