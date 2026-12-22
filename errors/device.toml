@@ -35,6 +35,57 @@ severity = "error"
 cause = "The device was unplugged or its driver went away while it was in use."
 fix = "Close it, list devices again, and open the same DeviceId when it comes back or choose another device."
 
+# 0800-0899: Windows MIDI (syrp-midi-windows).
+
+[[error]]
+code = "SYRP-DEVICE-0800"
+title = "WinMM call failed"
+severity = "error"
+cause = "A Windows multimedia MIDI function returned an error. MMRESULT 4 means another program has the port open, 6 that its driver has gone."
+fix = "Look the MMRESULT up in Microsoft's mmsyserr documentation. Close other programs using the port, or list the ports again."
+
+[[error]]
+code = "SYRP-DEVICE-0801"
+title = "Windows call failed"
+severity = "error"
+cause = "A Windows function other than WinMM's failed, such as registering for device notifications."
+fix = "Look the HRESULT up in Microsoft's documentation. Ports still work without device notifications, but list them again to see changes."
+
+[[error]]
+code = "SYRP-DEVICE-0802"
+title = "MIDI port not found"
+severity = "error"
+cause = "No WinMM port has that id now. The device may have been unplugged, or the id belongs to another backend or the other direction."
+fix = "List inputs or outputs again and use an id from that list."
+
+[[error]]
+code = "SYRP-DEVICE-0803"
+title = "MIDI port removed"
+severity = "error"
+cause = "The device behind an open port was unplugged. The handle stays unusable even if the device comes back."
+fix = "Drop the port, wait for the Added change with the same id, and open it again."
+
+[[error]]
+code = "SYRP-DEVICE-0804"
+title = "Message cannot be sent over MIDI 1.0"
+severity = "error"
+cause = "The message exists only in MIDI files, such as a tempo or end-of-track meta event."
+fix = "Skip meta events when playing a sequence to a port."
+
+[[error]]
+code = "SYRP-DEVICE-0805"
+title = "SysEx send timed out"
+severity = "error"
+cause = "The driver did not finish a system-exclusive message in about three times the time a MIDI cable needs. The rest of the message was cancelled."
+fix = "Check the device and its driver, then reopen the port and send the message again."
+
+[[error]]
+code = "SYRP-DEVICE-0806"
+title = "No memory for a MIDI message"
+severity = "error"
+cause = "A buffer for an outgoing system-exclusive message could not be allocated, or the message is over 4 GiB."
+fix = "Send the data as several smaller messages."
+
 [[error]]
 code = "SYRP-DEVICE-0100"
 title = "CoreAudio not available"
@@ -100,6 +151,71 @@ severity = "error"
 cause = "The system could not start one of the backend's own threads, usually because the process ran out of memory or threads."
 fix = "Free resources, then try again."
 
+# WP-2.2-09 (syrp-audio-asio): 0300 to 0399.
+
+[[error]]
+code = "SYRP-DEVICE-0300"
+title = "Built without the ASIO SDK"
+severity = "error"
+cause = "syrp-audio-asio was compiled without its asio-sdk feature. Such a build lists the installed ASIO drivers but contains no code that can load one, because Syrp cannot ship Steinberg's SDK."
+fix = "Get the ASIO SDK from Steinberg under its licence, set SYRP_ASIO_SDK_DIR to its folder and build for Windows with the asio-sdk feature."
+
+[[error]]
+code = "SYRP-DEVICE-0301"
+title = "ASIO driver could not be loaded"
+severity = "error"
+cause = "Windows could not create the driver's COM object. The message gives the HRESULT. The driver may be half uninstalled, or built for another architecture than this process."
+fix = "Reinstall the driver from the manufacturer, and check that it supports this process's architecture."
+
+[[error]]
+code = "SYRP-DEVICE-0302"
+title = "ASIO driver did not initialise"
+severity = "error"
+cause = "The driver loaded but refused to start up, usually because its hardware is missing or another application holds it."
+fix = "Connect the interface, close other audio applications and try again."
+
+[[error]]
+code = "SYRP-DEVICE-0303"
+title = "ASIO driver call failed"
+severity = "error"
+cause = "The driver returned an error. The message names the call and gives the driver's ASIO error number."
+fix = "Close and reopen the device. If it persists, look at the driver's control panel, where a clock source or an exclusive mode may be set that blocks the call."
+
+[[error]]
+code = "SYRP-DEVICE-0304"
+title = "ASIO hardware not present"
+severity = "error"
+cause = "The driver is installed but reports that its hardware is not there."
+fix = "Connect the interface, switch it on, then open the device again."
+
+[[error]]
+code = "SYRP-DEVICE-0305"
+title = "Another ASIO device is open"
+severity = "error"
+cause = "ASIO drivers do not say which device they call the host for, so a process can have one ASIO device open at a time. A device whose control panel was shown counts as open until it is closed."
+fix = "Close or drop the other ASIO device first."
+
+[[error]]
+code = "SYRP-DEVICE-0306"
+title = "ASIO sample type not supported"
+severity = "error"
+cause = "An active channel uses a sample type that is neither integer nor float, such as one-bit DSD."
+fix = "Switch the driver to PCM in its control panel, or leave that channel out of the setup."
+
+[[error]]
+code = "SYRP-DEVICE-0307"
+title = "ASIO driver reported an impossible value"
+severity = "error"
+cause = "The driver returned success with a value that cannot be right, such as a negative buffer size, a minimum above the maximum or a missing buffer."
+fix = "Update the driver. If the newest one does the same, report it to the manufacturer."
+
+[[error]]
+code = "SYRP-DEVICE-0308"
+title = "ASIO backend thread failed"
+severity = "error"
+cause = "The system could not start one of the backend's own threads, or that thread has ended, usually because the process ran out of memory or threads."
+fix = "Free resources, close the device and open it again."
+
 [[error]]
 code = "SYRP-DEVICE-0900"
 title = "ALSA sequencer unavailable"
@@ -162,3 +278,31 @@ title = "MIDI receive thread not started"
 severity = "error"
 cause = "The operating system refused the thread, or the pipe that stops it, that the backend receives MIDI on."
 fix = "Raise the limits on threads and open files, or close what is not used."
+
+[[error]]
+code = "SYRP-DEVICE-0909"
+title = "MIDI 2.0 not supported"
+severity = "error"
+cause = "The kernel or alsa-lib is too old for Universal MIDI Packets, or was built without them. Listing and opening endpoints needs alsa-lib 1.2.10; virtual endpoints need alsa-lib 1.2.13 and a kernel with CONFIG_SND_SEQ_UMP (6.5 or later)."
+fix = "Update the kernel and alsa-lib, or use the MIDI 1.0 ports."
+
+[[error]]
+code = "SYRP-DEVICE-0910"
+title = "UMP endpoint not opened"
+severity = "error"
+cause = "ALSA refused to open the kernel's UMP device. Only one program at a time can use each direction of it, and the user needs access to /dev/snd."
+fix = "Close other programs that use the endpoint, list the endpoints again, and check the user's groups."
+
+[[error]]
+code = "SYRP-DEVICE-0911"
+title = "Invalid UMP endpoint details"
+severity = "error"
+cause = "The name is empty or longer than 98 bytes, the product instance id is not up to 42 printable ASCII characters, an identity byte is above 127, there are more than 32 function blocks or one reaches past group 16, or a static block is inactive."
+fix = "Correct the name or the UmpEndpointDetails given to create_virtual_ump_endpoint."
+
+[[error]]
+code = "SYRP-DEVICE-0912"
+title = "Malformed Universal MIDI Packet received"
+severity = "error"
+cause = "A device or program sent words whose fields the packet's message type does not allow."
+fix = "Fix the sender. The packet was dropped; later ones are unaffected."

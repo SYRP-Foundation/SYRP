@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-09", "kind": "added", "summary": "New crate syrp-audio-asio, increment 1: AsioError with the driver code (SYRP-DEVICE-0300..0308), the driver seam, the installed-driver list from the Windows registry, sample rate and buffer size rules, and conversion of every ASIO integer and float sample type."}

@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
+//! CPU images for Syrp (master plan §4.6 and §5.7).
+//!
+//! - [`Image`]: shared, copy-on-write pixels in a [`PixelFormat`] (premultiplied ARGB, RGB or
+//!   single-channel alpha), with [`BitmapData`] for direct access and [`PixelArgb`],
+//!   [`PixelRgb`] and [`PixelAlpha`] as pixel views;
+//! - [`ImageRegistry`]: gives pixel data an [`ImageHandle`](syrp_gfx_api::ImageHandle) that a
+//!   renderer resolves back to read-only [`ImagePixels`].
+//!
+//! ```
+//! use syrp_image::{Image, ImageRegistry, PixelFormat};
+//! let img = Image::new(PixelFormat::Argb, 16, 16, true).unwrap();
+//! let reg = ImageRegistry::new();
+//! let handle = reg.handle_for(&img).unwrap();
+//! assert_eq!(reg.resolve(handle).unwrap().width(), 16);
+//! ```
+
+mod bitmap;
+mod error;
+mod image;
+mod ops;
+mod pixel;
+mod registry;
+
+pub use bitmap::{BitmapAccess, BitmapData};
+pub use error::ImageError;
+pub use image::Image;
+pub use pixel::{PixelAlpha, PixelArgb, PixelFormat, PixelRgb};
+pub use registry::{ImagePixels, ImageRegistry};

@@ -12,7 +12,7 @@ on:
 # cancels a started run: GitHub keeps the running main run plus the newest pending one and
 # drops older pending ones, so the scarce macOS runners only test the latest main.
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('ci-{0}', github.ref) || 'ci-main' }}
+  group: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && 'ci-main' || format('ci-{0}-{1}', github.event_name, github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:

@@ -22,7 +22,7 @@ use crate::ports::{Direction, PortDesc, Registry, caps, device_id, display_name}
 pub(crate) const EINTR: i32 = 4;
 pub(crate) const EAGAIN: i32 = 11;
 pub(crate) const ENOMEM: i32 = 12;
-const ENOSPC: i32 = 28;
+pub(crate) const ENOSPC: i32 = 28;
 
 /// The system client's port that announces clients and ports coming and going.
 pub(crate) const ANNOUNCE: Addr = Addr { client: 0, port: 1 };
@@ -56,7 +56,7 @@ pub(crate) trait Seq: Send + 'static {
     fn subscribers(&mut self, port: u8) -> usize;
 }
 
-fn lock<T: ?Sized>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn lock<T: ?Sized>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -280,23 +280,30 @@ impl<S: Seq> Backend<S> {
                 sleep(PACE_WAIT);
             }
             sent += 1;
-            let mut waited = Duration::ZERO;
-            loop {
+            send_when_free(|| {
                 let mut state = lock(&self.state);
-                let Err(errno) = state.seq.send(port, &event) else {
-                    return Ok(());
-                };
-                let full = [EAGAIN, ENOMEM, ENOSPC].contains(&errno.wrapping_neg());
-                // With several receivers, a retry would repeat the event for those that got it.
-                if !full || waited >= STALL_LIMIT || state.seq.subscribers(port) > 1 {
-                    return Err(AlsaMidiError::Send { errno });
-                }
-                drop(state);
-                sleep(RETRY_WAIT);
-                waited += RETRY_WAIT;
-            }
+                let sent = state.seq.send(port, &event);
+                sent.map_err(|errno| (errno, state.seq.subscribers(port) <= 1))
+            })
         })
     }
+}
+
+/// Calls `send` until it succeeds, as long as the receiver is only full. An error comes with
+/// whether trying again is safe: with several receivers it would repeat data for some.
+pub(crate) fn send_when_free(
+    mut send: impl FnMut() -> Result<(), (i32, bool)>,
+) -> Result<(), AlsaMidiError> {
+    let mut waited = Duration::ZERO;
+    while let Err((errno, may_retry)) = send() {
+        let full = [EAGAIN, ENOMEM, ENOSPC].contains(&errno.wrapping_neg());
+        if !full || !may_retry || waited >= STALL_LIMIT {
+            return Err(AlsaMidiError::Send { errno });
+        }
+        sleep(RETRY_WAIT);
+        waited += RETRY_WAIT;
+    }
+    Ok(())
 }
 
 impl OpenPort {

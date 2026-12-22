@@ -143,9 +143,16 @@ impl private::Evaluate for WindowedSinc {
         let mut norm = 0.0;
         // Scale before narrowing to keep the nearest weight bounded near integer phases.
         let scale = t.min(1.0 - t);
+        // The window's cosine advances by a fixed angle per tap, so each value follows from the
+        // two before it. Rounding stays below 1e-12 over 200 taps.
+        let angle = core::f64::consts::PI / 100.0;
+        let twice_cos = 2.0 * angle.cos();
+        let mut cos = (angle * (t - 100.0)).cos();
+        let mut cos_before = (angle * (t - 101.0)).cos();
         for age in 0..200 {
             let x = (age as f64 - 100.0) + t;
-            let window = 0.5 + 0.5 * (core::f64::consts::PI * x / 100.0).cos();
+            let window = 0.5 + 0.5 * cos;
+            (cos, cos_before) = (twice_cos * cos - cos_before, cos);
             let w = if age % 2 == 0 {
                 window * (scale / x)
             } else {
@@ -335,7 +342,12 @@ impl<K: Kernel, S: ControlSample> Interpolator<K, S> {
             } else {
                 cursor
             };
-            let past = |age: usize| history[(self.next + len - 1 - age) % len];
+            // `age < len`, so one step back around the ring is enough.
+            let newest = self.next + len - 1;
+            let past = |age: usize| {
+                let i = newest - age;
+                history[if i >= len { i - len } else { i }]
+            };
             let value = if self.phase == 0.0 {
                 past(K::DELAY)
             } else {

@@ -16,8 +16,10 @@
 //!   ([`SpecialLocation`]). [`FileInputStream`] and [`FileOutputStream`] stream its contents.
 //! - [`RangedDirectoryIterator`], [`FileFilter`] and [`FileSearchPath`]: finding files.
 //! - [`TemporaryFile`]: a file deleted on drop, or moved over a target in one step.
+//! - [`MemoryMappedFile`]: a file's bytes as a slice.
 //! - [`GzipCompressorOutputStream`] and [`GzipDecompressorInputStream`]: zlib, gzip and raw
 //!   deflate streams.
+//! - [`ZipFile`] and [`ZipEntry`]: reading zip archives.
 //! - [`IoError`]: the error type, with `SYRP-IO-*` codes, convertible to and from
 //!   [`std::io::Error`].
 //!
@@ -43,6 +45,7 @@ mod file_stream;
 mod gzip;
 mod input;
 mod locations;
+mod mapped_file;
 mod memory_block;
 mod memory_stream;
 mod output;
@@ -51,6 +54,7 @@ mod source;
 mod subregion;
 mod temporary_file;
 mod volume;
+mod zip;
 
 pub use buffered::BufferedInputStream;
 pub use directory::{DirectoryEntry, FileKinds, RangedDirectoryIterator};
@@ -61,6 +65,7 @@ pub use file_stream::{FileInputSource, FileInputStream, FileOutputStream};
 pub use gzip::{GzipCompressorOutputStream, GzipDecompressorInputStream, GzipFormat};
 pub use input::{InputStream, StdInputStream};
 pub use locations::SpecialLocation;
+pub use mapped_file::{MapMode, MemoryMappedFile};
 pub use memory_block::MemoryBlock;
 pub use memory_stream::{MemoryInputStream, MemoryOutputStream};
 pub use output::{DEFAULT_NEW_LINE, OutputStream, StdOutputStream};
@@ -68,3 +73,4 @@ pub use search_path::FileSearchPath;
 pub use source::InputSource;
 pub use subregion::SubregionStream;
 pub use temporary_file::{TemporaryFile, TemporaryFileOptions};
+pub use zip::{ZipEntry, ZipFile};
