@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "parity/scenarios/devices/state_xml/scenario.schema.json",
+  "title": "Device manager state scenario",
+  "description": "Inputs only; expected outputs come solely from harness runs. The runner registers an AudioIODeviceType of its own called `Test`, whose devices are those of the last `devices` step: each has a name, input and output channel counts, the sample rates 44100, 48000 and 96000, and the buffer sizes 64, 128, 256, 512 and 1024, by default 512. Device lists hold every device as an output and as an input. `initialise` calls AudioDeviceManager::initialise with the channel counts, no preferred device or setup, and as saved state nothing, or the last XML recorded, as `saved` says. `setup` calls setAudioDeviceSetup with the device as input and output device, and channels as bit strings, channel 0 first. After every step the runner records the returned error, the current device's name, rate, buffer size and active channels, and the whole text of createStateXml, or that it was null.",
+  "type": "object",
+  "required": ["id", "title", "juce_tag", "tolerance", "wp", "ledger_rows", "docs", "steps"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"type": "string"},
+    "title": {"type": "string"},
+    "juce_tag": {"const": "9.0.4"},
+    "tolerance": {"const": "exact"},
+    "wp": {"const": "WP-2.2-06"},
+    "ledger_rows": {"type": "array", "items": {"type": "string"}},
+    "docs": {"type": "array", "items": {"type": "object", "required": ["page", "member", "says"]}},
+    "notes": {"type": "string"},
+    "steps": {"type": "array", "minItems": 1, "items": {"oneOf": [{"$ref": "#/$defs/devices"}, {"$ref": "#/$defs/initialise"}, {"$ref": "#/$defs/setup"}]}}
+  },
+  "$defs": {
+    "devices": {
+      "type": "object",
+      "required": ["op", "list"],
+      "additionalProperties": false,
+      "properties": {
+        "op": {"const": "devices"},
+        "list": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "inputs", "outputs"],
+            "additionalProperties": false,
+            "properties": {"name": {"type": "string"}, "inputs": {"type": "integer"}, "outputs": {"type": "integer"}}
+          }
+        }
+      }
+    },
+    "initialise": {
+      "type": "object",
+      "required": ["op", "inputs", "outputs", "saved", "select_default"],
+      "additionalProperties": false,
+      "properties": {
+        "op": {"const": "initialise"},
+        "inputs": {"type": "integer"},
+        "outputs": {"type": "integer"},
+        "saved": {"type": "boolean"},
+        "select_default": {"type": "boolean"}
+      }
+    },
+    "setup": {
+      "type": "object",
+      "required": ["op", "device", "rate", "buffer", "inputs", "outputs", "chosen"],
+      "additionalProperties": false,
+      "properties": {
+        "op": {"const": "setup"},
+        "device": {"type": "string"},
+        "rate": {"type": "number"},
+        "buffer": {"type": "integer", "minimum": 1},
+        "inputs": {"type": "string", "pattern": "^[01]*$"},
+        "outputs": {"type": "string", "pattern": "^[01]*$"},
+        "chosen": {"type": "boolean"}
+      }
+    }
+  }
+}
