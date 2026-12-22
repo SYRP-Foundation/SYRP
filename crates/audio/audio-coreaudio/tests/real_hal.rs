@@ -76,7 +76,7 @@ fn b6_real_hal_runs_fifty_blocks_on_the_default_output() {
         assert!((1..=setup.buffer_size() as usize).contains(&frames));
         end = position + frames as u64;
     }
-    assert!(dev.is_running());
+    assert!(dev.is_running() && dev.xrun_count().is_some());
     assert!(dev.stop().is_some());
     dev.close();
     assert!(dev.current_setup().is_none());

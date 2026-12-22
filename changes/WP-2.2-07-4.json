@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-07", "kind": "added", "summary": "syrp-audio-coreaudio: device added, removed and default notifications, a clean stop when a device is unplugged or changes rate, and xrun counts (increment 4: B4, end of B3)."}

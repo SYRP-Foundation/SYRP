@@ -13,6 +13,9 @@ The macOS audio backend (master plan §6): `CoreAudioDeviceType` and `CoreAudioD
 | `caps.rs` | Rates, buffer sizes, channel names and latency from raw properties |
 | `negotiate.rs` | Setting the rate and buffer size, and waiting for the HAL to confirm |
 | `io.rs` | `IoGate`: the IO cycle, channel mapping, sample positions, hand-over of the callback |
+| `xruns.rs` | Overload counting |
+| `session.rs` | One open device's run, shared with the HAL's notification thread |
+| `watch.rs` | Added, removed and default-device notifications |
 | `device_type.rs`, `device.rs` | The two public types |
 | `error.rs` | `CoreAudioError` with the `OSStatus` |
 
@@ -27,12 +30,17 @@ juce_audio_devices/AudioIODeviceType, juce_audio_devices/AudioIODevice (the Core
 - A set property counts as changed only when a read says so; listeners only wake the reader.
 - The HAL holds listener tokens, never pointers, so late listener calls are harmless.
 - The IO thread never waits. It enters `IoGate` with one compare-exchange; `close` waits for it.
+- The HAL thread reads overload counters without a lock, so they are recycled and never freed.
 - An IO procedure's gate is freed only after the HAL has destroyed the procedure.
+- Listeners compare the device with what is expected instead of trusting the event.
+- A HAL listener never stops a device or runs a callback's code: `Session::lose` uses a thread.
+- `Session` holds its lock across neither HAL calls nor callbacks, and every `open` makes a new
+  one, so late notifications about an earlier `open` do nothing.
 - `CoreAudioDeviceType::new` is `Err(Unavailable)` on every OS but macOS.
 
 ## Thread affinity
 All methods: any thread except the audio thread. `AudioCallback::process` runs on the HAL's IO
-thread; every mock IO cycle in the tests runs under `syrp_rt::no_alloc`.
+thread; after a loss, `stopped` runs on a short-lived backend thread; every mock IO cycle in the tests runs under `syrp_rt::no_alloc`.
 
 ## Stability
 experimental
@@ -61,10 +69,14 @@ and `coreaudio-sys` are not needed.
 - The sample position never goes back: if the HAL's sample time does, counting goes on.
 - A cycle longer than the buffer size is split into blocks of at most that size.
 - A callback that panics gets no more blocks; the device plays silence until `stop`.
+- A rate changed by another app ends an open device just as unplugging does; opening it again
+  sets the rate back. `stop` still returns the callback of a run that ended this way.
+- Changes are reported as removed, added, then default. A device that is unplugged and back
+  before the HAL reports it is not reported.
 - The device type is named `CoreAudio`, as the public `AudioIODeviceType` documentation says.
 
 ## Known gaps
 - Contract gap: `DeviceError` cannot carry an `OSStatus`; use the `try_...` methods to see it.
-- Xrun counting (B3), change notifications (B4) and duplex pairs (B5) are later increments of WP-2.2-07.
+- Duplex pairs (B5) are a later increment of WP-2.2-07.
 - Input streams stay switched on for output-only setups, so macOS may ask for microphone access.
 - Exclusive (hog) mode and system volume are not covered.

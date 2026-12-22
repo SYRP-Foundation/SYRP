@@ -4,12 +4,16 @@
 //! only implementation that calls Core Audio, and `mock.rs` scripts one for tests.
 
 use std::sync::Arc;
+use std::sync::atomic::AtomicU64;
 
 use crate::CoreAudioError;
 use crate::io::IoGate;
 
 /// An `AudioObjectID`. Valid only while the object exists; persistent identity is the UID.
 pub(crate) type ObjectId = u32;
+
+/// The object that owns the device list and the default devices.
+pub(crate) const SYSTEM_OBJECT: ObjectId = 1;
 
 /// One side of a device.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,11 +40,17 @@ impl From<HalError> for CoreAudioError {
 
 pub(crate) type HalResult<T> = Result<T, HalError>;
 
-/// A property whose changes the backend waits for.
+/// A property whose changes the backend listens for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Event {
     NominalRate,
     BufferSize,
+    /// Whether the device still exists.
+    Alive,
+    /// Of [`SYSTEM_OBJECT`].
+    DeviceList,
+    /// Of [`SYSTEM_OBJECT`].
+    DefaultOutput,
 }
 
 /// Runs on a HAL thread when a property may have changed: read the property to find out.
@@ -75,6 +85,8 @@ pub(crate) trait Hal: Send + Sync {
     fn uid(&self, device: ObjectId) -> HalResult<String>;
     /// The display name.
     fn name(&self, device: ObjectId) -> HalResult<String>;
+    /// Whether the device is still there. A HAL error also means that it is not.
+    fn is_alive(&self, device: ObjectId) -> HalResult<bool>;
     /// How many channels each stream buffer on one side carries, in channel order.
     fn stream_channels(&self, device: ObjectId, side: Direction) -> HalResult<Vec<u32>>;
     /// The driver's name for channel `channel` (from 0); `None` or empty if it has none.
@@ -95,6 +107,12 @@ pub(crate) trait Hal: Send + Sync {
     /// may still finish after the subscription is dropped.
     fn listen(&self, device: ObjectId, event: Event, listener: Listener)
     -> HalResult<Subscription>;
+    /// Adds 1 to `counter` on every processor overload.
+    fn watch_overloads(
+        &self,
+        device: ObjectId,
+        counter: &'static AtomicU64,
+    ) -> HalResult<Subscription>;
     /// Whether every stream on one side carries native 32-bit float samples.
     fn is_float(&self, device: ObjectId, side: Direction) -> HalResult<bool>;
     /// Starts calling `gate` on the HAL's IO thread, once per cycle. Dropping the subscription

@@ -15,7 +15,7 @@ use crate::mock::Cycle;
 use crate::tests::{device, setup};
 
 /// Reports its life cycle, and copies input channel `k` to output channel `k`.
-struct Probe(Sender<&'static str>);
+pub(super) struct Probe(Sender<&'static str>);
 
 impl AudioCallback for Probe {
     fn about_to_start(&mut self, _: &AudioDeviceSetup) {
@@ -38,12 +38,12 @@ impl AudioCallback for Probe {
     }
 }
 
-fn probe() -> (Box<Probe>, Receiver<&'static str>) {
+pub(super) fn probe() -> (Box<Probe>, Receiver<&'static str>) {
     let (tx, rx) = channel();
     (Box::new(Probe(tx)), rx)
 }
 
-fn seen(rx: &Receiver<&'static str>) -> Vec<&'static str> {
+pub(super) fn seen(rx: &Receiver<&'static str>) -> Vec<&'static str> {
     rx.try_iter().collect()
 }
 
@@ -272,6 +272,19 @@ fn b3_a_panicking_callback_plays_silence_until_stopped_syrp_choice() {
         assert!(cycle.output[0].0.iter().all(|s| *s == 0.0));
     }
     assert!(dev.is_running() && dev.stop().is_some());
+}
+
+#[test]
+fn b3_overloads_count_as_xruns_since_opening() {
+    let (hal, id, mut dev) = device(|_| {});
+    assert_eq!(dev.xrun_count(), None);
+    dev.open(&setup(48e3, 64)).unwrap();
+    assert_eq!(dev.xrun_count(), Some(0));
+    hal.overload(id);
+    hal.overload(id);
+    assert_eq!(dev.xrun_count(), Some(2));
+    dev.open(&setup(48e3, 64)).unwrap();
+    assert_eq!(dev.xrun_count(), Some(0));
 }
 
 #[test]

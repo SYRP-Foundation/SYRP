@@ -20,9 +20,8 @@ fn b3_open_sets_the_rate_then_the_buffer_size() {
     assert_eq!(requests(&hal, id), [48e3, 128.0]);
     assert_eq!(dev.current_setup(), Some(setup(48e3, 128)));
     assert_eq!(dev.output_latency(), 128);
-    assert_eq!(hal.listeners(), 0);
     dev.close();
-    assert_eq!(dev.current_setup(), None);
+    assert_eq!((dev.current_setup(), hal.listeners()), (None, 0));
 }
 
 #[test]

@@ -19,6 +19,7 @@ syrp-device-api = { version = "0.0.1", path = "../../contracts/device-api" }
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
 
 [dev-dependencies]
+syrp-loop-api = { version = "0.0.1", path = "../../contracts/loop-api" }
 syrp-rt = { version = "0.0.1", path = "../../foundation/rt" }
 
 [target.'cfg(target_os = "macos")'.dependencies]

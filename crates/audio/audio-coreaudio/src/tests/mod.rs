@@ -9,6 +9,7 @@ use crate::hal::ObjectId;
 use crate::mock::{MockDevice, MockHal};
 use crate::{CoreAudioDevice, CoreAudioDeviceType};
 
+mod changes;
 mod enumerate;
 mod open;
 mod run;

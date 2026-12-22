@@ -6,14 +6,22 @@ use std::time::Duration;
 
 use syrp_device_api::{AudioCallback, AudioDevice, AudioDeviceSetup, DeviceError, DeviceInfo};
 
-use crate::hal::{Direction, Hal, HalResult, ObjectId, Subscription};
+use crate::hal::{Direction, Event, Hal, HalResult, Listener, ObjectId, Subscription};
 use crate::io::{IoBuffers, IoGate};
+use crate::session::{Run, Session};
+use crate::xruns::Xruns;
 use crate::{CoreAudioError, caps, negotiate};
 
 /// One CoreAudio device, made by [`CoreAudioDeviceType`](crate::CoreAudioDeviceType).
 ///
 /// Its channels, rates, sizes and latency are read from the HAL on every call, so they follow
 /// changes made in Audio MIDI Setup. They are empty or 0 once the device has gone.
+///
+/// A device that is unplugged, or whose nominal rate another app changes, while it is open is
+/// lost: a running callback gets `stopped` on a thread of the backend's own and
+/// [`is_running`](AudioDevice::is_running) turns false. [`start`](AudioDevice::start) then fails
+/// with [`DeviceError::Disconnected`] until the device is opened again, and
+/// [`stop`](AudioDevice::stop) returns the callback.
 /// ```
 /// use syrp_device_api::{AudioDevice, AudioDeviceType};
 /// if let Ok(ty) = syrp_audio_coreaudio::CoreAudioDeviceType::new()
@@ -30,19 +38,51 @@ pub struct CoreAudioDevice {
     /// How long the device may take to confirm each setting.
     pub(crate) confirm_timeout: Duration,
     open: Option<Open>,
-    run: Option<Run>,
 }
 
 /// What `open` set up.
 struct Open {
     object: ObjectId,
     setup: AudioDeviceSetup,
+    /// `None` if the HAL does not report overloads for this device.
+    xruns: Option<Xruns>,
+    session: Arc<Session>,
+    /// Ends the session when the device goes away or changes its rate.
+    _watching: [Subscription; 2],
 }
 
-/// A running callback.
-struct Run {
-    io: Subscription,
-    gate: Arc<IoGate>,
+impl Open {
+    fn new(
+        hal: &Arc<dyn Hal>,
+        object: ObjectId,
+        setup: AudioDeviceSetup,
+    ) -> Result<Self, CoreAudioError> {
+        let session = Arc::<Session>::default();
+        let (watched, hal_then) = (Arc::downgrade(&session), Arc::clone(hal));
+        // Looks at the device instead of trusting the event, so that a late notification about
+        // the change `open` made itself does nothing.
+        let check: Listener = Arc::new(move || {
+            let fits = hal_then.is_alive(object) == Ok(true)
+                && hal_then.nominal_rate(object) == Ok(setup.sample_rate());
+            if let (false, Some(session)) = (fits, watched.upgrade()) {
+                session.lose();
+            }
+        });
+        let listen = |event| hal.listen(object, event, Arc::clone(&check));
+        let watching = [listen(Event::Alive)?, listen(Event::NominalRate)?];
+        // The device may have changed before the listeners were in place.
+        check();
+        if session.is_lost() {
+            return Err(DeviceError::Disconnected.into());
+        }
+        Ok(Open {
+            object,
+            setup,
+            xruns: Xruns::watch(&**hal, object).ok(),
+            session,
+            _watching: watching,
+        })
+    }
 }
 
 impl CoreAudioDevice {
@@ -52,7 +92,6 @@ impl CoreAudioDevice {
             info,
             confirm_timeout: negotiate::CONFIRM_TIMEOUT,
             open: None,
-            run: None,
         }
     }
 
@@ -85,10 +124,7 @@ impl CoreAudioDevice {
         let object = self.hal.find(self.info.id().as_str())?;
         let object = object.ok_or(DeviceError::Disconnected)?;
         negotiate::apply(&*self.hal, object, setup, self.confirm_timeout)?;
-        self.open = Some(Open {
-            object,
-            setup: *setup,
-        });
+        self.open = Some(Open::new(&self.hal, object, *setup)?);
         Ok(())
     }
 
@@ -100,7 +136,7 @@ impl CoreAudioDevice {
     ///
     /// # Errors
     /// The callback is dropped after any error. It has seen `about_to_start` and `stopped` only
-    /// if the HAL refused to start the device.
+    /// if the HAL refused to start the device or the device was lost while it started.
     /// - [`DeviceError::NotOpen`], [`DeviceError::AlreadyRunning`] or
     ///   [`DeviceError::Disconnected`], as [`CoreAudioError::Device`].
     /// - [`CoreAudioError::NotFloat`] if a stream in use does not carry float samples.
@@ -123,7 +159,10 @@ impl CoreAudioDevice {
         mut callback: Box<dyn AudioCallback>,
     ) -> Result<(), CoreAudioError> {
         let open = self.open.as_ref().ok_or(DeviceError::NotOpen)?;
-        if self.run.is_some() {
+        if open.session.is_lost() {
+            return Err(DeviceError::Disconnected.into());
+        }
+        if open.session.is_running() {
             return Err(DeviceError::AlreadyRunning.into());
         }
         // A replugged device has a new object, which this setup was never applied to.
@@ -141,14 +180,18 @@ impl CoreAudioDevice {
         let buffers = IoBuffers::new(&open.setup)?;
         callback.about_to_start(&open.setup);
         let gate = Arc::new(IoGate::new(buffers, callback));
-        match self.hal.start_io(open.object, Arc::clone(&gate)) {
-            Ok(io) => self.run = Some(Run { io, gate }),
+        let io = match self.hal.start_io(open.object, Arc::clone(&gate)) {
+            Ok(io) => io,
             Err(e) => {
                 if let Some(mut callback) = gate.close() {
                     callback.stopped();
                 }
                 return Err(e.into());
             }
+        };
+        if let Err(run) = open.session.begin(Run { io, gate }) {
+            drop(run.end());
+            return Err(DeviceError::Disconnected.into());
         }
         Ok(())
     }
@@ -213,15 +256,11 @@ impl AudioDevice for CoreAudioDevice {
     }
 
     fn stop(&mut self) -> Option<Box<dyn AudioCallback>> {
-        let Run { io, gate } = self.run.take()?;
-        drop(io);
-        let mut callback = gate.close()?;
-        callback.stopped();
-        Some(callback)
+        self.open.as_ref()?.session.stop()
     }
 
     fn is_running(&self) -> bool {
-        self.run.is_some()
+        self.open.as_ref().is_some_and(|o| o.session.is_running())
     }
 
     fn input_latency(&self) -> u32 {
@@ -232,9 +271,8 @@ impl AudioDevice for CoreAudioDevice {
         self.latency(Direction::Output)
     }
 
-    /// `None` until overload counting lands.
     fn xrun_count(&self) -> Option<u64> {
-        None
+        self.open.as_ref()?.xruns.as_ref().map(Xruns::count)
     }
 }
 

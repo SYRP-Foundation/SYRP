@@ -1,10 +1,13 @@
 //! A scripted [`Hal`] for tests on every OS.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use crate::hal::{Direction, Event, Hal, HalError, HalResult, Listener, ObjectId, Subscription};
+use crate::hal::{
+    Direction, Event, Hal, HalError, HalResult, Listener, ObjectId, SYSTEM_OBJECT, Subscription,
+};
 use crate::io::{IoGate, RawBuffer};
 
 /// `kAudioHardwareBadObjectError`, what the real HAL answers for an id that has gone.
@@ -105,9 +108,11 @@ struct Registration {
 struct State {
     devices: Vec<(ObjectId, MockDevice)>,
     default_output: Option<ObjectId>,
+    /// Devices plugged in so far.
     last_id: ObjectId,
     fail_list: Option<i32>,
     listeners: Vec<Registration>,
+    overloads: Vec<(u64, ObjectId, &'static AtomicU64)>,
     io: Vec<(u64, ObjectId, Arc<IoGate>)>,
     last_token: u64,
 }
@@ -129,24 +134,31 @@ impl MockHal {
 
     /// Plugs `device` in under a fresh object id, as the HAL does on every connection.
     pub(crate) fn plug(&self, device: MockDevice) -> ObjectId {
-        let mut st = self.state();
-        st.last_id += 1;
-        let id = st.last_id;
-        st.devices.push((id, device));
+        let id = {
+            let mut st = self.state();
+            st.last_id += 1;
+            let id = SYSTEM_OBJECT + st.last_id;
+            st.devices.push((id, device));
+            id
+        };
+        self.notify(SYSTEM_OBJECT, Event::DeviceList);
         id
     }
 
     pub(crate) fn unplug(&self, id: ObjectId) {
         self.state().devices.retain(|(d, _)| *d != id);
+        self.notify(id, Event::Alive);
+        self.notify(SYSTEM_OBJECT, Event::DeviceList);
     }
 
     pub(crate) fn set_default(&self, id: Option<ObjectId>) {
         self.state().default_output = id;
+        self.notify(SYSTEM_OBJECT, Event::DefaultOutput);
     }
 
     /// Makes reading the device list fail with `status`.
-    pub(crate) fn fail_list(&self, status: i32) {
-        self.state().fail_list = Some(status);
+    pub(crate) fn fail_list(&self, status: impl Into<Option<i32>>) {
+        self.state().fail_list = status.into();
     }
 
     /// How many listeners are registered.
@@ -156,9 +168,13 @@ impl MockHal {
 
     /// Changes a device and calls the listeners of `event`, as the HAL does.
     pub(crate) fn change(&self, id: ObjectId, event: Event, f: impl FnOnce(&mut MockDevice)) {
-        if self.with(id, f).is_err() {
-            return;
+        if self.with(id, f).is_ok() {
+            self.notify(id, event);
         }
+    }
+
+    /// Calls the listeners of `event` on this thread.
+    pub(crate) fn notify(&self, id: ObjectId, event: Event) {
         let matches = |r: &&Registration| r.device == id && r.event == event;
         let call: Vec<Listener> = {
             let st = self.state();
@@ -166,6 +182,15 @@ impl MockHal {
             found.map(|r| Arc::clone(&r.listener)).collect()
         };
         call.iter().for_each(|listener| listener());
+    }
+
+    /// Reports one processor overload.
+    pub(crate) fn overload(&self, id: ObjectId) {
+        let st = self.state();
+        let watching = st.overloads.iter().filter(|(_, d, _)| *d == id);
+        watching.for_each(|(_, _, counter)| {
+            counter.fetch_add(1, Ordering::Relaxed);
+        });
     }
 
     /// The running IO procedures of a device.
@@ -185,6 +210,7 @@ impl MockHal {
         Subscription::new(move || {
             let mut st = hal.state();
             st.listeners.retain(|r| r.token != token);
+            st.overloads.retain(|(t, ..)| *t != token);
             st.io.retain(|(t, ..)| *t != token);
         })
     }
@@ -259,6 +285,10 @@ impl Hal for MockHal {
         self.with(device, |d| d.name.clone())
     }
 
+    fn is_alive(&self, device: ObjectId) -> HalResult<bool> {
+        self.with(device, |_| true)
+    }
+
     fn stream_channels(&self, device: ObjectId, side: Direction) -> HalResult<Vec<u32>> {
         self.with(device, |d| d.side(side).streams.clone())
     }
@@ -317,6 +347,14 @@ impl Hal for MockHal {
                 listener,
             });
         }))
+    }
+
+    fn watch_overloads(
+        &self,
+        device: ObjectId,
+        counter: &'static AtomicU64,
+    ) -> HalResult<Subscription> {
+        Ok(self.subscribe(|st, token| st.overloads.push((token, device, counter))))
     }
 
     fn is_float(&self, device: ObjectId, _side: Direction) -> HalResult<bool> {

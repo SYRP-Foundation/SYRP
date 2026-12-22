@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::ffi::c_void;
 use std::mem::{MaybeUninit, offset_of, size_of};
 use std::ptr::{self, NonNull};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use objc2_core_audio::{
@@ -12,17 +12,18 @@ use objc2_core_audio::{
     AudioDeviceStop, AudioObjectAddPropertyListener, AudioObjectGetPropertyData,
     AudioObjectGetPropertyDataSize, AudioObjectPropertyAddress, AudioObjectPropertyElement,
     AudioObjectPropertyListenerProc, AudioObjectPropertyScope, AudioObjectPropertySelector,
-    AudioObjectRemovePropertyListener, AudioObjectSetPropertyData,
+    AudioObjectRemovePropertyListener, AudioObjectSetPropertyData, kAudioDeviceProcessorOverload,
     kAudioDevicePropertyAvailableNominalSampleRates, kAudioDevicePropertyBufferFrameSize,
-    kAudioDevicePropertyBufferFrameSizeRange, kAudioDevicePropertyDeviceUID,
-    kAudioDevicePropertyLatency, kAudioDevicePropertyNominalSampleRate,
-    kAudioDevicePropertySafetyOffset, kAudioDevicePropertyStreamConfiguration,
-    kAudioDevicePropertyStreams, kAudioHardwareBadPropertySizeError,
-    kAudioHardwarePropertyDefaultOutputDevice, kAudioHardwarePropertyDevices,
-    kAudioHardwarePropertyTranslateUIDToDevice, kAudioObjectPropertyElementMain,
-    kAudioObjectPropertyElementName, kAudioObjectPropertyName, kAudioObjectPropertyScopeGlobal,
-    kAudioObjectPropertyScopeInput, kAudioObjectPropertyScopeOutput, kAudioObjectSystemObject,
-    kAudioObjectUnknown, kAudioStreamPropertyLatency, kAudioStreamPropertyVirtualFormat,
+    kAudioDevicePropertyBufferFrameSizeRange, kAudioDevicePropertyDeviceIsAlive,
+    kAudioDevicePropertyDeviceUID, kAudioDevicePropertyLatency,
+    kAudioDevicePropertyNominalSampleRate, kAudioDevicePropertySafetyOffset,
+    kAudioDevicePropertyStreamConfiguration, kAudioDevicePropertyStreams,
+    kAudioHardwareBadPropertySizeError, kAudioHardwarePropertyDefaultOutputDevice,
+    kAudioHardwarePropertyDevices, kAudioHardwarePropertyTranslateUIDToDevice,
+    kAudioObjectPropertyElementMain, kAudioObjectPropertyElementName, kAudioObjectPropertyName,
+    kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyScopeInput,
+    kAudioObjectPropertyScopeOutput, kAudioObjectSystemObject, kAudioObjectUnknown,
+    kAudioStreamPropertyLatency, kAudioStreamPropertyVirtualFormat,
 };
 use objc2_core_audio_types::{
     AudioBuffer, AudioBufferList, AudioStreamBasicDescription, AudioTimeStamp, AudioTimeStampFlags,
@@ -30,10 +31,12 @@ use objc2_core_audio_types::{
 };
 use objc2_core_foundation::{CFRetained, CFString};
 
-use crate::hal::{Direction, Event, Hal, HalError, HalResult, Listener, ObjectId, Subscription};
+use crate::hal::{
+    Direction, Event, Hal, HalError, HalResult, Listener, ObjectId, SYSTEM_OBJECT, Subscription,
+};
 use crate::io::{IoGate, RawBuffer};
 
-const SYSTEM: ObjectId = kAudioObjectSystemObject as ObjectId;
+const _: () = assert!(SYSTEM_OBJECT == kAudioObjectSystemObject as ObjectId);
 
 /// Core Audio itself.
 pub(crate) struct MacHal;
@@ -250,6 +253,22 @@ extern "C-unwind" fn property_changed(
     0
 }
 
+/// The listener procedure of processor overloads. The HAL may call it on the IO thread.
+///
+/// # Safety
+/// `counter` must be the `&'static AtomicU64` it was registered with.
+unsafe extern "C-unwind" fn overloaded(
+    _object: ObjectId,
+    _count: u32,
+    _addresses: NonNull<AudioObjectPropertyAddress>,
+    counter: *mut c_void,
+) -> i32 {
+    // SAFETY: a `'static` counter (caller), shared as an atomic.
+    let counter = unsafe { &*counter.cast::<AtomicU64>() };
+    counter.fetch_add(1, Ordering::Relaxed);
+    0
+}
+
 /// Registers `listener`, and unregisters it when the subscription is dropped.
 ///
 /// # Safety
@@ -341,7 +360,7 @@ fn known(device: ObjectId) -> Option<ObjectId> {
 impl Hal for MacHal {
     fn devices(&self) -> HalResult<Vec<ObjectId>> {
         Property::new(
-            SYSTEM,
+            SYSTEM_OBJECT,
             kAudioHardwarePropertyDevices,
             "read the device list",
         )
@@ -350,14 +369,14 @@ impl Hal for MacHal {
 
     fn default_output(&self) -> HalResult<Option<ObjectId>> {
         let selector = kAudioHardwarePropertyDefaultOutputDevice;
-        Property::new(SYSTEM, selector, "read the default output device")
+        Property::new(SYSTEM_OBJECT, selector, "read the default output device")
             .get()
             .map(known)
     }
 
     fn find(&self, uid: &str) -> HalResult<Option<ObjectId>> {
         let selector = kAudioHardwarePropertyTranslateUIDToDevice;
-        Property::new(SYSTEM, selector, "look up a device UID")
+        Property::new(SYSTEM_OBJECT, selector, "look up a device UID")
             .get_qualified(Some(&CFString::from_str(uid)))
             .map(known)
     }
@@ -368,6 +387,12 @@ impl Hal for MacHal {
 
     fn name(&self, device: ObjectId) -> HalResult<String> {
         Property::new(device, kAudioObjectPropertyName, "read a device's name").get_string()
+    }
+
+    fn is_alive(&self, device: ObjectId) -> HalResult<bool> {
+        let selector = kAudioDevicePropertyDeviceIsAlive;
+        let alive: u32 = Property::new(device, selector, "check that a device is there").get()?;
+        Ok(alive != 0)
     }
 
     fn stream_channels(&self, device: ObjectId, side: Direction) -> HalResult<Vec<u32>> {
@@ -454,8 +479,11 @@ impl Hal for MacHal {
         let selector = match event {
             Event::NominalRate => kAudioDevicePropertyNominalSampleRate,
             Event::BufferSize => kAudioDevicePropertyBufferFrameSize,
+            Event::Alive => kAudioDevicePropertyDeviceIsAlive,
+            Event::DeviceList => kAudioHardwarePropertyDevices,
+            Event::DefaultOutput => kAudioHardwarePropertyDefaultOutputDevice,
         };
-        let property = Property::new(device, selector, "listen for a device's changes");
+        let property = Property::new(device, selector, "listen for changes");
         let token = LAST_TOKEN.fetch_add(1, Ordering::Relaxed) + 1;
         listeners().insert(token, listener);
         let forget = move || {
@@ -478,6 +506,18 @@ impl Hal for MacHal {
                 Err(e)
             }
         }
+    }
+
+    fn watch_overloads(
+        &self,
+        device: ObjectId,
+        counter: &'static AtomicU64,
+    ) -> HalResult<Subscription> {
+        let selector = kAudioDeviceProcessorOverload;
+        let property = Property::new(device, selector, "listen for a device's overloads");
+        let client = ptr::from_ref(counter).cast_mut().cast();
+        // SAFETY: `client` is a `'static` counter, which `overloaded` accepts at any time.
+        unsafe { add_listener(property, Some(overloaded), client) }
     }
 
     fn is_float(&self, device: ObjectId, side: Direction) -> HalResult<bool> {
