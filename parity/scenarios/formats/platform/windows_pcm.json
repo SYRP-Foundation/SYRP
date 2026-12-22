@@ -1,0 +1,18 @@
+{
+  "id": "formats/platform/windows_pcm",
+  "title": "WAV decodes exactly through Media Foundation",
+  "juce_tag": "9.0.4",
+  "os": "windows",
+  "tolerance": "exact",
+  "wp": "WP-2.2-04",
+  "ledger_rows": ["juce_audio_formats/WindowsMediaAudioFormat"],
+  "docs": [
+    {"page": "WindowsMediaAudioFormat", "member": "WindowsMediaAudioFormat", "says": "Reads audio files through the codecs that Windows provides."},
+    {"page": "AudioFormatReader", "member": "read", "says": "Samples requested outside the file come back as zero."}
+  ],
+  "steps": [
+    {"op": "encode_and_read", "format": "WindowsMediaAudioFormat", "encoder": "wav", "file": "wav_i16", "channels": 1, "frames": 50001, "quantize": 16, "ranges": [[0, 50001], [49990, 20], [20000, 3000], [7, 1], [-10, 20]]},
+    {"op": "encode_and_read", "format": "WindowsMediaAudioFormat", "encoder": "wav", "file": "wav_i16", "channels": 2, "frames": 50001, "quantize": 16, "ranges": [[0, 50001], [49990, 20], [20000, 3000], [7, 1], [-10, 20]]},
+    {"op": "encode_and_read", "format": "WindowsMediaAudioFormat", "encoder": "wav", "file": "wav_i16", "channels": 6, "frames": 50001, "quantize": 16, "ranges": [[0, 50001], [49990, 20], [20000, 3000], [7, 1], [-10, 20]]}
+  ]
+}

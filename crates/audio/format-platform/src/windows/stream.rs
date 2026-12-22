@@ -16,38 +16,47 @@ use windows::core::{HRESULT, Ref, Result, implement};
 
 use crate::bridge::StreamBridge;
 
-struct Inner {
-    bridge: StreamBridge,
-    /// The COM stream's position; it may be past the end.
-    pos: u64,
-}
-
-/// The bridge, shared by the COM stream (called on Media Foundation's worker threads) and the
+/// The bridge, shared by the COM streams (called on Media Foundation's worker threads) and the
 /// reader, which collects the stream's error from it.
 #[derive(Clone)]
-pub(super) struct SharedBridge(Arc<Mutex<Inner>>);
+pub(super) struct SharedBridge(Arc<Mutex<StreamBridge>>);
 
 impl SharedBridge {
     pub(super) fn new(bridge: StreamBridge) -> Self {
-        Self(Arc::new(Mutex::new(Inner { bridge, pos: 0 })))
+        Self(Arc::new(Mutex::new(bridge)))
     }
 
-    fn lock(&self) -> MutexGuard<'_, Inner> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    fn lock(&self) -> MutexGuard<'_, StreamBridge> {
+        lock(&self.0)
     }
 
     pub(super) fn take_error(&self) -> Option<std::io::Error> {
-        self.lock().bridge.take_error()
+        self.lock().take_error()
     }
 
-    /// A COM stream over this bridge.
+    /// A COM stream over this bridge, at position 0. Every stream has its own position.
     pub(super) fn stream(&self) -> IStream {
-        ComStream(self.clone()).into()
+        ComStream::at(self, 0)
     }
 }
 
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 #[implement(IStream)]
-struct ComStream(SharedBridge);
+struct ComStream {
+    bridge: SharedBridge,
+    /// The next byte to read; it may be past the end.
+    pos: Mutex<u64>,
+}
+
+impl ComStream {
+    fn at(bridge: &SharedBridge, pos: u64) -> IStream {
+        let (bridge, pos) = (bridge.clone(), Mutex::new(pos));
+        Self { bridge, pos }.into()
+    }
+}
 
 impl ISequentialStream_Impl for ComStream_Impl {
     fn Read(&self, pv: *mut c_void, cb: u32, pcbread: *mut u32) -> HRESULT {
@@ -60,13 +69,12 @@ impl ISequentialStream_Impl for ComStream_Impl {
             pv.cast::<u8>().write_bytes(0, cb as usize);
             std::slice::from_raw_parts_mut(pv.cast::<u8>(), cb as usize)
         };
-        let mut inner = self.0.lock();
-        let pos = inner.pos;
-        let (n, result) = match inner.bridge.read_at(pos, buf) {
+        let mut pos = lock(&self.pos);
+        let (n, result) = match self.bridge.lock().read_at(*pos, buf) {
             Ok(n) => (n, S_OK),
             Err(_) => (0, STG_E_READFAULT),
         };
-        inner.pos = pos + n as u64;
+        *pos += n as u64;
         if !pcbread.is_null() {
             // SAFETY: a non-null out-pointer from the caller.
             unsafe { pcbread.write(n as u32) };
@@ -81,19 +89,19 @@ impl ISequentialStream_Impl for ComStream_Impl {
 
 impl IStream_Impl for ComStream_Impl {
     fn Seek(&self, offset: i64, origin: STREAM_SEEK, new_position: *mut u64) -> Result<()> {
-        let mut inner = self.0.lock();
+        let mut pos = lock(&self.pos);
         let base = match origin {
             STREAM_SEEK_SET => 0,
-            STREAM_SEEK_CUR => inner.pos,
-            STREAM_SEEK_END => inner.bridge.len(),
+            STREAM_SEEK_CUR => *pos,
+            STREAM_SEEK_END => self.bridge.lock().len(),
             _ => return Err(STG_E_INVALIDFUNCTION.into()),
         };
-        inner.pos = base
+        *pos = base
             .checked_add_signed(offset)
             .ok_or(STG_E_INVALIDFUNCTION)?;
         if !new_position.is_null() {
             // SAFETY: a non-null out-pointer from the caller.
-            unsafe { new_position.write(inner.pos) };
+            unsafe { new_position.write(*pos) };
         }
         Ok(())
     }
@@ -129,7 +137,7 @@ impl IStream_Impl for ComStream_Impl {
         // Mode 0 is "read"; there is no name to report.
         let value = STATSTG {
             r#type: STGTY_STREAM.0 as u32,
-            cbSize: self.0.lock().bridge.len(),
+            cbSize: self.bridge.lock().len(),
             ..Default::default()
         };
         // SAFETY: a non-null out-pointer from the caller, which may be uninitialised.
@@ -138,7 +146,7 @@ impl IStream_Impl for ComStream_Impl {
     }
 
     fn Clone(&self) -> Result<IStream> {
-        Err(E_NOTIMPL.into())
+        Ok(ComStream::at(&self.bridge, *lock(&self.pos)))
     }
 }
 
@@ -170,6 +178,13 @@ mod tests {
             let mut stat = STATSTG::default();
             stream.Stat(&mut stat, STATFLAG(1)).unwrap();
             assert_eq!(stat.cbSize, 100);
+            // A clone starts where the original is, then moves by itself.
+            stream.Seek(10, STREAM_SEEK_SET, None).unwrap();
+            let copy = stream.Clone().unwrap();
+            copy.Read(data, 8, None).unwrap();
+            assert_eq!(buf, [10, 11, 12, 13, 14, 15, 16, 17]);
+            stream.Read(data, 1, None).unwrap();
+            assert_eq!(buf[0], 10);
         }
     }
 }

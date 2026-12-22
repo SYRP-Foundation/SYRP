@@ -108,7 +108,11 @@ fn number(attributes: &IMFAttributes, key: &GUID) -> Option<u32> {
 
 impl WindowsMediaReader {
     pub(super) fn open(input: Box<dyn ReadSeek>) -> Result<Self, PlatformError> {
-        let bridge = SharedBridge::new(StreamBridge::new(input).map_err(PlatformError::Io)?);
+        let mut bridge = StreamBridge::new(input).map_err(PlatformError::Io)?;
+        let mut header = [0; 16];
+        let read = bridge.read_at(0, &mut header).unwrap_or(0);
+        let extension = super::kind_of(&header[..read]);
+        let bridge = SharedBridge::new(bridge);
         let session = Session::start()?;
         let source = session
             .byte_stream(&bridge.stream())
@@ -173,8 +177,12 @@ impl WindowsMediaReader {
             .ok()
             .and_then(|d| i64::try_from(d).ok())
             .ok_or(shape("its length is unknown"))?;
+        let metadata = extension.map_or_else(Metadata::new, |e| tags::read(&bridge.stream(), e));
+        if let Some(e) = bridge.take_error() {
+            return Err(PlatformError::Io(e));
+        }
         Ok(Self {
-            metadata: tags::read(&source),
+            metadata,
             source,
             bridge,
             _session: session,

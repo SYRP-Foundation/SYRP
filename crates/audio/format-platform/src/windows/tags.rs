@@ -1,27 +1,33 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! The source's property store to `Tag`s.
+//! The file's Windows property store to `Tag`s.
+//!
+//! Media Foundation offers a property store only for sources opened from a path, so the
+//! property handler Windows registers for the kind of file is opened on the stream directly.
 
-use std::ptr;
+use std::mem::transmute;
+use std::path::Path;
 
 use syrp_format_api::{Metadata, Tag};
 use windows::Win32::Foundation::PROPERTYKEY;
-use windows::Win32::Media::MediaFoundation::{
-    IMFSourceReader, MF_PROPERTY_HANDLER_SERVICE, MF_SOURCE_READER_MEDIASOURCE,
-};
 use windows::Win32::Storage::EnhancedStorage::{
     PKEY_Comment, PKEY_Copyright, PKEY_Media_EncodedBy, PKEY_Media_EncodingSettings,
     PKEY_Media_Year, PKEY_Music_AlbumTitle, PKEY_Music_Artist, PKEY_Music_Genre,
     PKEY_Music_TrackNumber, PKEY_Title,
 };
-use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::System::Com::StructuredStorage::PropVariantToStringAlloc;
-use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
-use windows::core::Interface;
+use windows::Win32::System::Com::{
+    CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree, IStream, STGM_READ,
+};
+use windows::Win32::UI::Shell::PropertiesSystem::{IInitializeWithStream, IPropertyStore};
+use windows::core::{GUID, HRESULT, HSTRING, Interface, PCWSTR, Result, s, w};
 
-/// Reads the tags the source offers; a source without a property store has none.
-pub(super) fn read(reader: &IMFSourceReader) -> Metadata {
+use super::api::find;
+
+/// Reads the tags of the file in `stream`, whose kind `extension` names; a kind of file
+/// without a property handler has none.
+pub(super) fn read(stream: &IStream, extension: &str) -> Metadata {
     let mut metadata = Metadata::new();
-    let Some(store) = property_store(reader) else {
+    let Ok(store) = property_store(stream, extension) else {
         return metadata;
     };
     // The first non-empty value of a tag wins.
@@ -47,20 +53,20 @@ pub(super) fn read(reader: &IMFSourceReader) -> Metadata {
     metadata
 }
 
-fn property_store(reader: &IMFSourceReader) -> Option<IPropertyStore> {
-    let mut out = ptr::null_mut();
-    // SAFETY: the ids are live for the call, and `out` receives an owned interface of the type
-    // whose id is passed.
+fn property_store(stream: &IStream, extension: &str) -> Result<IPropertyStore> {
+    type Lookup = unsafe extern "system" fn(PCWSTR, *mut GUID) -> HRESULT;
+    // Only the extension of this made-up name matters: no file is opened.
+    let name = HSTRING::from(Path::new("audio").with_extension(extension).as_path());
+    let mut class = GUID::zeroed();
+    // SAFETY: the function has the documented signature `Lookup` declares; `name` and `class`
+    // are live for the call. The other calls take live interfaces.
     unsafe {
-        reader
-            .GetServiceForStream(
-                MF_SOURCE_READER_MEDIASOURCE.0 as u32,
-                &MF_PROPERTY_HANDLER_SERVICE,
-                &IPropertyStore::IID,
-                &mut out,
-            )
-            .ok()?;
-        (!out.is_null()).then(|| IPropertyStore::from_raw(out))
+        let lookup = find(w!("propsys.dll"), s!("PSLookupPropertyHandlerCLSID"))?;
+        let lookup = transmute::<super::api::Proc, Lookup>(lookup);
+        lookup(PCWSTR(name.as_ptr()), &mut class).ok()?;
+        let handler: IInitializeWithStream = CoCreateInstance(&class, None, CLSCTX_INPROC_SERVER)?;
+        handler.Initialize(stream, STGM_READ.0)?;
+        handler.cast()
     }
 }
 

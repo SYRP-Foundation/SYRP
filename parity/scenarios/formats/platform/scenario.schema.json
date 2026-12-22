@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "parity/scenarios/formats/platform/scenario.schema.json",
+  "title": "Operating-system audio decoder scenario",
+  "description": "Inputs only; expected outputs come solely from harness runs. A scenario runs only on the OS it names, for both sides on the same machine, because the decoder is the OS's own. The signal has, at frame i of channel c (both from 0), the value 0.5 * sin(2 pi (440 + 110 c) i / 48000), computed in 64-bit floating point; with `quantize` 16 it is then rounded, half away from zero, to a multiple of 2^-15. An `encode_and_read` step first encodes `frames` frames of the signal at 48 kHz with the OS's encoder (`audio_toolbox`: ExtAudioFile with its default bit rate; `media_foundation`: a sink writer at 192 kbit/s, fed 4,800 frames at a time) or stores them as a plain RIFF WAVE file with 16-bit integers (`wav`; more than two channels use the extensible header and the canonical speaker mask). `info` lists info dictionary entries set before the audio, `markers` lists [id, frame, name], `regions` lists [id, flags, first frame, last frame], and `midi_hex` is the body of a `midi` chunk. The step then opens the file with the `format` class and records its sample rate, channel count, bit depth, length in frames and metadata values, then the samples of each range (start frame, frame count) as floats, channel after channel, zero outside the file. Ranges are read in the order given, from one reader. `tolerance` applies to the samples; the other values are compared exactly.",
+  "type": "object",
+  "required": [
+    "id",
+    "title",
+    "juce_tag",
+    "os",
+    "tolerance",
+    "wp",
+    "ledger_rows",
+    "docs",
+    "steps"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "juce_tag": {
+      "const": "9.0.4"
+    },
+    "os": {
+      "enum": [
+        "macos",
+        "windows"
+      ]
+    },
+    "tolerance": {
+      "enum": [
+        "exact",
+        "lossy-decode"
+      ]
+    },
+    "wp": {
+      "const": "WP-2.2-04"
+    },
+    "ledger_rows": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "docs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "page",
+          "member",
+          "says"
+        ]
+      }
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/encode_and_read"
+      }
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "$defs": {
+    "encode_and_read": {
+      "type": "object",
+      "required": [
+        "op",
+        "format",
+        "encoder",
+        "file",
+        "channels",
+        "frames",
+        "ranges"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "encode_and_read"
+        },
+        "format": {
+          "enum": [
+            "CoreAudioFormat",
+            "WindowsMediaAudioFormat"
+          ]
+        },
+        "encoder": {
+          "enum": [
+            "audio_toolbox",
+            "media_foundation",
+            "wav"
+          ]
+        },
+        "file": {
+          "enum": [
+            "m4a_aac",
+            "m4a_alac16",
+            "caf_f32",
+            "mp4_aac",
+            "wav_i16"
+          ]
+        },
+        "channels": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6
+        },
+        "frames": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "quantize": {
+          "const": 16
+        },
+        "ranges": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer",
+                "minimum": 1
+              }
+            ],
+            "items": false
+          }
+        },
+        "info": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "markers": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "items": false
+          }
+        },
+        "regions": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "items": {
+              "type": "integer"
+            }
+          }
+        },
+        "midi_hex": {
+          "type": "string",
+          "pattern": "^([0-9a-f]{2})*$"
+        }
+      }
+    }
+  }
+}

@@ -89,6 +89,30 @@ fn b4_mpeg4_tags_are_reported() {
     assert_eq!(m.tag(&Tag::TrackNumber), Some("3"), "{m:?}");
 }
 
+#[test]
+fn b4_wav_and_mp3_tags_are_reported() {
+    if !available() {
+        return;
+    }
+    let mut wav = wav16(&tone16(1, 5000));
+    wav.extend(b"LIST\x12\0\0\0INFOINAM\x06\0\0\0Tones\0");
+    let riff = (wav.len() - 8) as u32;
+    wav[4..8].copy_from_slice(&riff.to_le_bytes());
+    assert_eq!(open(wav).metadata().tag(&Tag::Title), Some("Tones"));
+
+    let mut mp3 = b"ID3\x03\0\0\0\0\0\x1ETIT2\0\0\0\x06\0\0\0TonesTPE1\0\0\0\x04\0\0\0Joe".to_vec();
+    assert_eq!(mp3.len(), 10 + 0x1E);
+    // Silent MPEG-1 layer 3 frames: 128 kbit/s at 44.1 kHz.
+    let mut frame = [0u8; 417];
+    frame[..4].copy_from_slice(&[0xFF, 0xFB, 0x90, 0x64]);
+    mp3.extend(frame.repeat(100));
+    let mut r = open(mp3);
+    assert_eq!(r.metadata().tag(&Tag::Title), Some("Tones"));
+    assert_eq!(r.metadata().tag(&Tag::Artist), Some("Joe"));
+    assert_eq!(r.spec().sample_rate(), 44_100.0);
+    assert!(read_at(&mut r, 0, 1000).iter().flatten().all(|&v| v == 0.0));
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(12))]
     #[test]
@@ -128,6 +152,7 @@ fn b4_can_read_knows_the_signatures_syrp_choice() {
         b"ID3\x04",
         &[0xFF, 0xFB],
         &[0xFF, 0xF1],
+        &[0xFF, 0xF9],
     ] {
         assert!(format.can_read(good), "{good:?}");
     }

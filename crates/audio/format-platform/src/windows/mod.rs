@@ -68,6 +68,35 @@ const ASF: [u8; 16] = [
     0x30, 0x26, 0xB2, 0x75, 0x8E, 0x66, 0xCF, 0x11, 0xA6, 0xD9, 0x00, 0xAA, 0x00, 0x62, 0xCE, 0x6C,
 ];
 
+/// The usual extension for a file that starts with `header`, or `None` when the bytes match no
+/// signature this crate knows.
+fn kind_of(header: &[u8]) -> Option<&'static str> {
+    match header {
+        h if h.starts_with(&ASF) => Some("wma"),
+        [
+            b'R',
+            b'I',
+            b'F',
+            b'F',
+            _,
+            _,
+            _,
+            _,
+            b'W',
+            b'A',
+            b'V',
+            b'E',
+            ..,
+        ] => Some("wav"),
+        [_, _, _, _, b'f', b't', b'y', b'p', ..] => Some("m4a"),
+        [b'I', b'D', b'3', ..] => Some("mp3"),
+        // The MPEG frame sync; layer bits of 0 mean ADTS.
+        [0xFF, b, ..] if b & 0xF6 == 0xF0 => Some("aac"),
+        [0xFF, b, ..] if b & 0xE0 == 0xE0 && *b != 0xFF => Some("mp3"),
+        _ => None,
+    }
+}
+
 impl AudioFormat for WindowsMediaAudioFormat {
     fn name(&self) -> &str {
         "Windows Media audio file"
@@ -92,12 +121,7 @@ impl AudioFormat for WindowsMediaAudioFormat {
     /// True for the signatures of ASF, WAV, MPEG-4 (`ftyp`), an ID3v2 tag, or an MPEG audio or
     /// ADTS frame. It does not start Media Foundation.
     fn can_read(&self, header: &[u8]) -> bool {
-        let mpeg_frame = matches!(header, [0xFF, b, ..] if b & 0xE0 == 0xE0 && *b != 0xFF);
-        header.starts_with(&ASF)
-            || (header.starts_with(b"RIFF") && header.get(8..12) == Some(b"WAVE"))
-            || header.get(4..8) == Some(b"ftyp")
-            || header.starts_with(b"ID3")
-            || mpeg_frame
+        kind_of(header).is_some()
     }
 
     fn create_reader(&self, input: Box<dyn ReadSeek>) -> Result<Box<dyn AudioReader>, FormatError> {
