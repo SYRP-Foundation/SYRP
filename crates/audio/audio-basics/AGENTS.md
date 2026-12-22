@@ -30,7 +30,8 @@ juce_audio_basics/AudioBuffer, juce_audio_basics/FloatVectorOperations (WP-2.1-0
 juce_audio_basics/AudioData (WP-2.1-02).
 juce_audio_basics/AudioSource, juce_audio_basics/AudioSourceChannelInfo,
 juce_audio_basics/PositionableAudioSource (WP-2.1-04 B1); juce_audio_basics/MemoryAudioSource,
-juce_audio_basics/ToneGeneratorAudioSource (WP-2.1-04 B2).
+juce_audio_basics/ToneGeneratorAudioSource, juce_audio_basics/ChannelRemappingAudioSource,
+juce_audio_basics/IIRFilterAudioSource, juce_audio_basics/ReverbAudioSource (WP-2.1-04 B2).
 
 ## Invariants
 - `Interpolator<K, S>` keeps history inline and shares one fractional position across lanes.
@@ -64,7 +65,9 @@ juce_audio_basics/ToneGeneratorAudioSource (WP-2.1-04 B2).
   input at every level (`tests/convert_simd.rs`); `Level::Scalar` runs the codec. Kernels are
   `#[inline(always)]` down from `dispatch!` and avoid `array::from_fn` (not always inlined).
 - `sources`: an `AudioSource` reads and writes only the active region; `AudioSourceChannelInfo`
-  exposes nothing else. Output never depends on block sizes.
+  exposes nothing else. Output never depends on block sizes. A block longer than the prepared
+  size is processed in pieces of the scratch buffer, never by growing it. Channel counts a user
+  can set are capped at `MAX_CHANNELS` (`SYRP-AUDIO-0016`), which bounds every allocation.
 - Cleared flag (B3): set by `new`/`clear`, reset by any mutable access. Kernels see `frames`.
 
 ## Parity notes
@@ -81,8 +84,9 @@ juce_audio_basics/ToneGeneratorAudioSource (WP-2.1-04 B2).
 - Deliberate divergence: JUCE's sources may be changed from another thread while they play, and
   hold their input by pointer. Syrp's own their input and their setters take `&mut self`; to steer
   a playing source, apply `syrp_rt::RtHandoff` values at the start of a block in a wrapping source.
-- Observed on JUCE 9.0.4 (issue #283) and matched: the tone generator's defaults, and how a memory
-  source's position moves and which channels it leaves silent.
+- Observed on JUCE 9.0.4 (issue #283) and matched: the tone generator's defaults, how a memory
+  source's position moves and which channels it leaves silent, and that a remapping source
+  produces 2 channels by default and adds outputs that share a destination.
 - Deliberate divergence: filter designs and reverb sample rates return coded errors
   (`SYRP-AUDIO-0003`, `0011`..`0015`) for invalid arguments.
 - Design sources for the harness: the Audio EQ Cookbook for `iir` (`filter` profile), and public
@@ -93,7 +97,8 @@ JUCE's documentation does not state these, so they are Syrp's choice, to confirm
 - `iir`: the default `Q` is `1/sqrt(2)`; the band-pass has 0 dB peak gain; shelves use `Q` as the
   cookbook does.
 - `sources`: leaving a loop wraps a memory source's position into the buffer; an unprepared tone
-  generator is silent (JUCE 9.0.4 then plays as if at 44.1 kHz).
+  generator is silent (JUCE 9.0.4 then plays as if at 44.1 kHz); a reverb source passes channels
+  past the second through, and bypassing it drops the tail.
 - `reverb`: wet and dry levels use Freeverb's scales (3 and 2); delays scale with the sample
   rate but the damping coefficient does not; changes ramp over 10 ms; mono equals the left side
   of a centred stereo signal at full width.
@@ -121,8 +126,8 @@ fits, designing and running IIR filters, `Reverb` parameters, reset and processi
 everything in `convert` (no allocation, locks or I/O). `channel_set`: any thread;
 `wave_channel_mask`, `from_wave_channel_mask` and `canonical_for_count` are RT-safe, the
 string and `Vec` helpers allocate. `sources`: `get_next_audio_block`, read positions, looping and
-the tone setters are RT-safe; `prepare_to_play`, `release_resources`,
-constructors and drops are for other threads. `AudioBuffer` implements `syrp_rt::RtSafe` for those methods. Not RT-safe: `Reverb::new`,
+the tone, IIR and reverb setters are RT-safe; `prepare_to_play`, `release_resources`,
+constructors, remapping setters and drops are for other threads. `AudioBuffer` implements `syrp_rt::RtSafe` for those methods. Not RT-safe: `Reverb::new`,
 `Reverb::set_sample_rate` and dropping a `Reverb`; `AudioBuffer`'s `new`, `clone`, dropping a buffer, and resizes that reallocate.
 
 ## Stability
@@ -146,8 +151,7 @@ Tests install `syrp_rt::GuardedAllocator` so `no_alloc` proves allocation-free p
 `IirFilter` applies one response to every lane. `f32` filters within a few hertz of half the
 sample rate lose precision; use `f64`. `Reverb` is scalar `f32` and has no benchmark. Windowed sinc uses a fixed bandwidth
 and requires separate anti-alias filtering for downsampling.
-`sources`: the remapping, IIR, reverb, mixer and resampling sources are WP-2.1-04's next
-increments; `BufferingAudioSource` is `syrp-formats`' job.
+`sources`: the mixer and resampling sources are WP-2.1-04's next increments; remapping cannot save its mappings to XML yet; `BufferingAudioSource` is `syrp-formats`' job.
 `channel_set` covers only the contract's layouts (mono to 7.1.4 and discrete): ambisonic and
 larger layouts (7.1.6, 9.1.6, Atmos beds) need new `Speaker`/`ChannelSet` variants, which is a
 contract-change WP. Reordering WAV channels from mask-bit order to Syrp's canonical order is
