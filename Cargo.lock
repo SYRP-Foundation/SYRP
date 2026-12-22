@@ -1880,6 +1880,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "syrp-image"
+version = "0.0.1"
+dependencies = [
+ "proptest",
+ "syrp-error",
+ "syrp-geom",
+ "syrp-gfx-api",
+]
+
+[[package]]
 name = "syrp-io"
 version = "0.0.1"
 dependencies = [

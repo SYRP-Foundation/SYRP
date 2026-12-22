@@ -1,0 +1,1 @@
+{"wp": "WP-3.1-03", "kind": "added", "summary": "syrp-image: Image with ARGB, RGB and single-channel pixels, BitmapData access, copy-on-write sharing, and an ImageRegistry that gives renderers handles."}
