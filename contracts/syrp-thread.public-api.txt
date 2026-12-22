@@ -12,8 +12,12 @@ pub syrp_thread::priority::SchedulingStatus::Granted
 pub syrp_thread::priority::SchedulingStatus::NotRequested
 #[non_exhaustive] pub syrp_thread::priority::SchedulingStatus::Refused
 pub syrp_thread::priority::SchedulingStatus::Refused::os_error: core::option::Option<i32>
+pub struct syrp_thread::priority::RealtimeGuard
+impl core::fmt::Debug for syrp_thread::priority::RealtimeGuard
+pub fn syrp_thread::priority::RealtimeGuard::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct syrp_thread::priority::RealtimeOptions
 impl syrp_thread::priority::RealtimeOptions
+pub fn syrp_thread::priority::RealtimeOptions::check(&self) -> core::result::Result<(), syrp_thread::ThreadError>
 pub const fn syrp_thread::priority::RealtimeOptions::expected_work_time(&self) -> core::option::Option<core::time::Duration>
 pub const fn syrp_thread::priority::RealtimeOptions::new() -> Self
 pub const fn syrp_thread::priority::RealtimeOptions::priority(&self) -> u8
@@ -24,6 +28,7 @@ pub const fn syrp_thread::priority::RealtimeOptions::with_processing_period(self
 impl core::default::Default for syrp_thread::priority::RealtimeOptions
 pub fn syrp_thread::priority::RealtimeOptions::default() -> Self
 pub const syrp_thread::priority::MAX_REALTIME_PRIORITY: u8
+pub fn syrp_thread::priority::promote_current_thread(&syrp_thread::priority::RealtimeOptions) -> core::result::Result<syrp_thread::priority::RealtimeGuard, syrp_thread::ThreadError>
 pub fn syrp_thread::priority::set_current_thread_affinity_mask(u64) -> core::result::Result<(), syrp_thread::ThreadError>
 pub fn syrp_thread::priority::set_current_thread_priority(syrp_thread::priority::Priority) -> core::result::Result<(), syrp_thread::ThreadError>
 #[non_exhaustive] pub enum syrp_thread::JobStatus
@@ -86,8 +91,12 @@ pub struct syrp_thread::JobContext
 impl syrp_thread::JobContext
 pub fn syrp_thread::JobContext::should_exit(&self) -> bool
 pub struct syrp_thread::JobHandle(_)
+pub struct syrp_thread::RealtimeGuard
+impl core::fmt::Debug for syrp_thread::priority::RealtimeGuard
+pub fn syrp_thread::priority::RealtimeGuard::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct syrp_thread::RealtimeOptions
 impl syrp_thread::priority::RealtimeOptions
+pub fn syrp_thread::priority::RealtimeOptions::check(&self) -> core::result::Result<(), syrp_thread::ThreadError>
 pub const fn syrp_thread::priority::RealtimeOptions::expected_work_time(&self) -> core::option::Option<core::time::Duration>
 pub const fn syrp_thread::priority::RealtimeOptions::new() -> Self
 pub const fn syrp_thread::priority::RealtimeOptions::priority(&self) -> u8
@@ -200,6 +209,7 @@ impl<F: core::ops::function::FnMut() -> syrp_thread::Slice> syrp_thread::TimeSli
 pub fn F::use_time_slice(&mut self) -> syrp_thread::Slice
 pub fn syrp_thread::current_thread_id() -> std::thread::id::ThreadId
 pub fn syrp_thread::current_thread_name() -> core::option::Option<alloc::string::String>
+pub fn syrp_thread::promote_current_thread(&syrp_thread::priority::RealtimeOptions) -> core::result::Result<syrp_thread::priority::RealtimeGuard, syrp_thread::ThreadError>
 pub fn syrp_thread::set_current_thread_affinity_mask(u64) -> core::result::Result<(), syrp_thread::ThreadError>
 pub fn syrp_thread::set_current_thread_priority(syrp_thread::priority::Priority) -> core::result::Result<(), syrp_thread::ThreadError>
 pub fn syrp_thread::sleep(core::time::Duration)
