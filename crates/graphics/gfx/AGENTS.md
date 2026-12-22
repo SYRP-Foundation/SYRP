@@ -12,10 +12,12 @@ shape building; queries follow), `stroke` and `graphics` (the `Graphics` front-e
 |---|---|
 | `colour`, `colours`, `gradient`, `fill` | WP-3.1-02's value types |
 | `path` | `PathExt` (building, in `path/shapes.rs`), `PathQuery` (`path/query.rs`), `PathFlattener` (`path/flatten.rs`) and the per-subpath edits (`path/segments.rs`) |
+| `stroke` | `stroke_to_path`; the outline is built in `stroke/outline.rs`, whose header explains why it never leaves holes |
 
 ## Ledger rows
 juce_graphics/Colour, juce_graphics/ColourGradient, juce_graphics/FillType (WP-3.1-02);
-juce_graphics/Path and juce_graphics/PathFlatteningIterator (WP-3.1-01).
+juce_graphics/Path and juce_graphics/PathFlatteningIterator, juce_graphics/PathStrokeType and
+juce_graphics/StrokeOptions (WP-3.1-01).
 
 ## Invariants
 - The contract owns `Colour` storage; this crate never wraps it, it extends it with a trait.
@@ -26,6 +28,9 @@ juce_graphics/Path and juce_graphics/PathFlatteningIterator (WP-3.1-01).
 - `PathFlattener` allocates nothing and cuts each curve into equal steps of `t`, with the count
   from the control points' second differences: the error bound is proven, not sampled. `kurbo` is
   not used for paths; the bound and the lazy iterator are simpler without it.
+- The stroker is ours, not `kurbo`'s: it works on the flattened path, keeps true tangents at caps
+  and corners, and its outline has a winding number of at least 1 everywhere in the stroke (two
+  property tests compare it with the definition of a stroke). Fill it with the non-zero rule.
 - Closed shapes wind clockwise on screen. Cubics span at most 45 degrees of arc.
 - Colour names are JUCE's spelling (`grey`, not `gray`) and match case-insensitively.
 - Named values come from the W3C CSS Color Level 4 list, never from JUCE.
@@ -71,6 +76,8 @@ names the constants but not their values; every closed subpath flattens to a las
 closes it, even one with no length; `contains` closes open subpaths, as filling does;
 `scale_to_fit` measures `tight_bounds`; `clip_line_to_fill` trims the two ends and never splits;
 `with_rounded_corners` uses true arcs that take at most half of each line.
+Strokes: a transform moves the points, not the width; a cusp inside a curve is rounded whatever
+the join; a dot with a square cap is upright; segments without length are ignored by joins.
 
 ## Gradient and fill notes
 `ColourGradient` keeps stops sorted by proportion, equal proportions in insertion order (a hard
