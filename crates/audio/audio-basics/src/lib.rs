@@ -11,6 +11,7 @@
 //!   contract's `ChannelSet` (WP-2.1-02).
 //! - [`control`]: control-rate DSP (WP-2.1-03).
 //! - [`voice`]: the `VoicePool` (WP-2.1-05).
+//! - [`interpolators`]: streaming scalar and SIMD resampling (WP-2.1-16).
 //!
 //! ```
 //! use syrp_audio_basics::AudioBuffer;
@@ -24,6 +25,7 @@ pub mod buffer;
 pub mod channel_set;
 pub mod control;
 pub mod convert;
+pub mod interpolators;
 mod sealed;
 pub mod vector_ops;
 pub mod voice;

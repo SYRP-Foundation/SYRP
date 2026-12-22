@@ -28,6 +28,16 @@ pub enum StateErrorKind {
     IndexOutOfRange,
     /// `SYRP-STATE-0007`: an `UndoManager` bound to one store was used with another.
     ForeignUndoManager,
+    /// `SYRP-STATE-0008`: invalid XML tag or attribute name.
+    InvalidXmlName,
+    /// `SYRP-STATE-0009`: XML cannot represent an array, object or binary property.
+    UnsupportedXmlValue,
+    /// `SYRP-STATE-0010`: invalid state tree in JSON.
+    InvalidJsonTree,
+    /// `SYRP-STATE-0011`: JSON cannot represent a binary property.
+    BinaryJsonValue,
+    /// `SYRP-STATE-0012`: JSON properties exceed the nesting limit or contain a cycle.
+    JsonTooDeep,
 }
 
 impl StateErrorKind {
@@ -47,6 +57,11 @@ impl StateErrorKind {
             Self::NotAChild => "SYRP-STATE-0005",
             Self::IndexOutOfRange => "SYRP-STATE-0006",
             Self::ForeignUndoManager => "SYRP-STATE-0007",
+            Self::InvalidXmlName => "SYRP-STATE-0008",
+            Self::UnsupportedXmlValue => "SYRP-STATE-0009",
+            Self::InvalidJsonTree => "SYRP-STATE-0010",
+            Self::BinaryJsonValue => "SYRP-STATE-0011",
+            Self::JsonTooDeep => "SYRP-STATE-0012",
         })
     }
 
@@ -59,6 +74,11 @@ impl StateErrorKind {
             Self::NotAChild => "the node is not a child of this parent",
             Self::IndexOutOfRange => "the child index is out of range",
             Self::ForeignUndoManager => "the undo manager belongs to another store",
+            Self::InvalidXmlName => "invalid XML tag or attribute name",
+            Self::UnsupportedXmlValue => "XML cannot represent an array, object or binary property",
+            Self::InvalidJsonTree => "invalid state tree in JSON",
+            Self::BinaryJsonValue => "JSON cannot represent a binary property",
+            Self::JsonTooDeep => "JSON properties exceed the nesting limit or contain a cycle",
         }
     }
 }
