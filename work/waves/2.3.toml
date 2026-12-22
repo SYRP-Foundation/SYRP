@@ -1,0 +1,17 @@
+id = "2.3"
+phase = 2
+title = "Processors and hosting, first slice: the processor runtime with typed parameters, and AudioWorkgroup with real-time priority"
+# Numbers follow the master plan's Wave 2.3 list (§7.2). Only items 2 and 11 have specs so far;
+# the spec room adds the rest (midi-ci, ParamTree, ProcessorGraph, scanning, hosts, CLI) here as
+# they are written. ParamTree (03) and ProcessorGraph (04) will depend on WP-2.3-02 and take over
+# its crate, syrp-processors.
+# Ready now: 02 needs syrp-plugin-api and SmoothedValue (WP-2.1-03), 11 needs syrp-thread, all
+# merged. They run in parallel.
+# AudioWorkgroup gets its own crate (syrp-audio-workgroup) instead of syrp-audio-basics, so it
+# does not wait for that crate's open WPs; syrp-audio-basics may re-export it later.
+# Error codes: 02 owns SYRP-PROCESSOR-0001..0099 (new errors/processor.toml), 11 owns
+# SYRP-THREAD-0100..0149 (errors/thread.toml).
+enabled = true
+packages = [
+  "WP-2.3-02", "WP-2.3-11",
+]
