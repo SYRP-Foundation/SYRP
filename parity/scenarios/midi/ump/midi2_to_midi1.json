@@ -1,0 +1,23 @@
+{
+  "id": "midi/ump/midi2_to_midi1",
+  "title": "MIDI 2.0 channel voice packets to MIDI 1.0",
+  "juce_tag": "9.0.4",
+  "tolerance": "exact",
+  "wp": "WP-2.1-09",
+  "ledger_rows": [],
+  "docs": [
+    {
+      "source": "M2-104-UM",
+      "says": "The default translation of MIDI 2.0 channel voice messages; a note on velocity that narrows to 0 becomes 1."
+    }
+  ],
+  "cases": [
+    {"name": "note on at the quiet end", "op": "midi2ToMidi1", "words": [["40903c00", "00000000", "40903c00", "00010000", "40903c00", "01ff0000", "40903c00", "02000000", "40903c00", "80000000", "40903c00", "ffff0000"]]},
+    {"name": "note with a pitch 7.9 attribute", "op": "midi2ToMidi1", "words": [["40903c03", "80007900", "40803c03", "80007900"]]},
+    {"name": "pressure, controller and pitch bend", "op": "midi2ToMidi1", "words": [["42a33c00", "ffffffff", "42d30000", "80000000", "42b30700", "81ffffff", "42e30000", "80000000", "42e30000", "8003ffff"]]},
+    {"name": "program change without and with a bank", "op": "midi2ToMidi1", "words": [["40c00000", "05000102", "40c00001", "07000102"]]},
+    {"name": "registered and assignable controllers", "op": "midi2ToMidi1", "words": [["40200006", "30000000", "40300102", "ffffffff"]]},
+    {"name": "messages without an equivalent", "op": "midi2ToMidi1", "words": [["40003c01", "00000001", "40103c01", "00000001", "40400001", "00000001", "40500001", "00000001", "40603c00", "80000000", "40f03c03", "00000000"]]},
+    {"name": "controllers that MIDI 2.0 replaces", "op": "midi2ToMidi1", "words": [["40b00000", "80000000", "40b00600", "80000000", "40b02000", "80000000", "40b02600", "80000000", "40b06200", "80000000", "40b06300", "80000000", "40b06400", "80000000", "40b06500", "80000000"]]}
+  ]
+}

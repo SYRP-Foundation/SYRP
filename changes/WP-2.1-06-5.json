@@ -1,0 +1,1 @@
+{"wp": "WP-2.1-06", "kind": "added", "summary": "syrp-mpe: MpeMessages (zone configuration builders that round-trip through MpeZoneLayout), MpeChannelAssigner and MpeChannelRemapper (increment 5, final: B4, B5, B6)."}

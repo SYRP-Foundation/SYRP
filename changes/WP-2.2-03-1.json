@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-03", "kind": "added", "summary": "syrp-format-opus: OpusAudioFormat opens Ogg Opus streams (families 0, 1, 255): Ogg page and OpusHead parsing, granule-based length, error codes SYRP-FORMAT-0300 to 0305 (increment 1 of 4: B1 and the stream shape of B2)."}

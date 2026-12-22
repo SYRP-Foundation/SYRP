@@ -499,11 +499,13 @@ fn close_open_notes(
     Ok(())
 }
 
-/// Builds a sequence from events in time order.
+/// Builds a sequence from events, keeping the order of those at equal times.
 ///
 /// Adding an event costs time proportional to the sequence's length, so this fills short
 /// runs and merges runs of similar length, which keeps large tracks near linear.
-fn into_sequence(events: Vec<MidiMessage>) -> Result<MidiMessageSequence, MidiFileError> {
+pub(super) fn into_sequence(
+    events: Vec<MidiMessage>,
+) -> Result<MidiMessageSequence, MidiFileError> {
     const RUN: usize = 256;
     let mut runs: Vec<MidiMessageSequence> = Vec::new();
     let mut events = events.into_iter().peekable();

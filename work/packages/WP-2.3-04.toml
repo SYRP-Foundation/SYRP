@@ -1,0 +1,11 @@
+id = "WP-2.3-04"
+title = "syrp-processors: ProcessorGraph with compiled render plans, latency compensation and graph I/O nodes"
+crate = "crates/audio/processors"
+depends_on = ["WP-2.3-02", "WP-1.1-06"]
+ledger_rows = ["juce_audio_processors_headless/AudioProcessorGraph"]
+spec = "work/specs/WP-2.3-04.md"
+risk = ["public-api", "rt-safety"]
+acceptance = "cargo syrp wp check WP-2.3-04 --json"
+platforms = ["linux", "macos", "windows"]
+role = "implementer"
+budget = { agent_hours = 40, max_review_rounds = 3, max_restarts = 2 }

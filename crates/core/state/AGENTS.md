@@ -10,7 +10,8 @@ semantics; the JUCE-shaped `ValueTree` lives in `syrp-compat-state` (WP-1.9-01),
 `syrp-compat-state` passes JUCE's `UndoManager*` arguments straight through to it.
 
 ## Ledger rows
-juce_data_structures/UndoManager, juce_data_structures/UndoableAction (WP-1.2-04).
+juce_data_structures/UndoManager, juce_data_structures/UndoableAction (WP-1.2-04),
+juce_data_structures/ValueTreeSynchroniser (WP-1.2-07).
 `syrp-compat-state` owns the `juce_data_structures/ValueTree` rows.
 
 ## Invariants
@@ -72,6 +73,18 @@ juce_data_structures/UndoManager, juce_data_structures/UndoableAction (WP-1.2-04
   Transaction items are dropped outside the store borrow (actions may own handles).
 - `Store::is_performing_undo_redo` is set by a guard for the length of a replay, so listeners
   can tell replayed changes; a panicking listener cannot leave it set.
+- Synchronisers (`sync.rs`): `Inner::push` encodes each message as the record is logged, while
+  the tree is exactly as that change left it, and `flush` sends it when the record is delivered,
+  after the listeners. So every mutation must finish its change to the tree before it calls
+  `push`. Messages never depend on what listeners do later. The layout is documented in the
+  `sync` rustdoc and pinned by `b2_every_kind_has_the_documented_layout`; any change to it needs
+  a new version.
+- A change that cannot be encoded stops its synchroniser until the next full sync, because the
+  copy would no longer match later paths. A full sync drops the messages still pending.
+- `apply_change` decodes and checks a whole message, then makes one mutation. It sets
+  `Inner::mute` just before that mutation and `flush` clears it before any listener runs, so
+  only the applied change itself is kept from the synchronisers of the same root (or, through
+  `Synchroniser::apply_change`, from that one). A full sync is one `replace_contents` step.
 
 ## Thread affinity
 `Store`, `NodeRef` and `Properties` are `!Send` and `!Sync` (they hold `Rc<RefCell<_>>`).
@@ -100,7 +113,12 @@ Instructions per operation from `cargo bench -p syrp-state` (Callgrind, release,
 | `set_property` (`f64`), listener on node and parent | 902 | 922 | 942 |
 
 ## Known gaps
-WP-1.2-13 (B1-B6) is complete. The next free state code is 0019. Reading an object with n
+WP-1.2-07 (B1-B5) is complete. Messages are read with the default `ReadLimits`, so a larger
+subtree cannot be synchronised. Two sides that change the same tree at once can diverge; nothing
+detects it until a path does not fit. The message format is Syrp's own: the JUCE documentation does not describe `ValueTreeSynchroniser`'s bytes, so Syrp
+cannot exchange messages with a JUCE program. Finding a node's path costs a scan of the
+children at each level.
+WP-1.2-13 (B1-B6) is complete. The next free state code is 0023. Reading an object with n
 properties takes O(n^2) time, because `DynamicObject` looks names up linearly (syrp-var).
 WP-1.2-03 (B1-B8) and WP-1.2-04 (B1-B6) are complete. The CLI catalogue entry for the new
 `errors/state.toml` domain needs a change request (the CLI crate is not owned here).

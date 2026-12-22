@@ -42,10 +42,14 @@
 //!   track, before its end-of-track event, by channel and then note.
 //! - The writer rounds timestamps to whole ticks and refuses negative ones. It writes exactly
 //!   one end-of-track event, at the track's latest event time, whatever the sequence holds.
+//! - Without a tempo event a file plays at 120 quarter notes per minute; of several tempo
+//!   events at one tick the last (in track order) wins; a tempo of 0 and tempo events
+//!   without exactly three data bytes are ignored. 29 frames per second is 30000/1001.
 //! - A new file has 480 ticks per quarter note.
 
 mod error;
 mod read;
+mod times;
 mod write;
 
 use crate::sequence::MidiMessageSequence;
@@ -161,7 +165,8 @@ impl TimeFormat {
 }
 
 /// A Standard MIDI File in memory: a time format and a list of tracks, in the role of JUCE's
-/// `MidiFile`. Timestamps are in ticks of the [`time_format`](Self::time_format).
+/// `MidiFile`. Timestamps are in ticks of the [`time_format`](Self::time_format) until
+/// [`convert_timestamp_ticks_to_seconds`](Self::convert_timestamp_ticks_to_seconds).
 /// ```
 /// let file = syrp_midi_utils::file::MidiFile::new();
 /// assert_eq!((file.num_tracks(), file.last_timestamp()), (0, None));
