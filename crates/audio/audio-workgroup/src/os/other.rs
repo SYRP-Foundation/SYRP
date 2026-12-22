@@ -3,7 +3,7 @@
 
 use syrp_thread::RealtimeOptions;
 
-use crate::SchedulingGrant;
+use crate::{Refusal, SchedulingGrant};
 
 /// Has no values: nothing is ever changed, so nothing needs undoing.
 #[derive(Debug)]
@@ -11,6 +11,6 @@ pub(crate) enum Restore {}
 
 pub(crate) fn enter_realtime(
     _: &RealtimeOptions,
-) -> Result<(SchedulingGrant, Option<Restore>), Option<i32>> {
-    Err(None)
+) -> Result<(SchedulingGrant, Option<Restore>), Refusal> {
+    Err(Refusal::new(None))
 }

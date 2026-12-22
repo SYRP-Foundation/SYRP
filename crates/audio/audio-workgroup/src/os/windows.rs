@@ -8,7 +8,7 @@ use windows_sys::Win32::Foundation::HANDLE;
 use windows_sys::Win32::System::Threading as w;
 
 use super::last_error;
-use crate::SchedulingGrant;
+use crate::{Refusal, SchedulingGrant};
 
 /// The MMCSS registration of the calling thread, reverted on drop.
 #[derive(Debug)]
@@ -34,19 +34,19 @@ fn mmcss_priority(options: &RealtimeOptions) -> w::AVRT_PRIORITY {
 
 pub(crate) fn enter_realtime(
     options: &RealtimeOptions,
-) -> Result<(SchedulingGrant, Option<Restore>), Option<i32>> {
+) -> Result<(SchedulingGrant, Option<Restore>), Refusal> {
     let task = windows_sys::w!("Pro Audio");
     let mut task_index = 0u32;
     // SAFETY: `task` is a static NUL-terminated UTF-16 string, and `task_index` a valid,
     // aligned, writable u32 that outlives the call; 0 asks MMCSS to pick an index.
     let handle = unsafe { w::AvSetMmThreadCharacteristicsW(task, &mut task_index) };
     if handle.is_null() {
-        return Err(last_error());
+        return Err(Refusal::new(last_error()));
     }
     let restore = Restore(handle);
     // SAFETY: `restore.0` is the live MMCSS handle registered just above on this thread.
     if unsafe { w::AvSetMmThreadPriority(restore.0, mmcss_priority(options)) } == 0 {
-        return Err(last_error());
+        return Err(Refusal::new(last_error()));
     }
     Ok((SchedulingGrant::Mmcss { task_index }, Some(restore)))
 }

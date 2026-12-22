@@ -20,6 +20,10 @@ syrp-thread = { version = "0.0.1", path = "../../core/thread" }
 [target.'cfg(unix)'.dependencies]
 libc = { version = "0.2.186", default-features = false }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+serde = { version = "1.0.219", default-features = false }
+zbus = { version = "6.8.0", default-features = false, features = ["comms", "default-rt"] }
+
 [target.'cfg(windows)'.dependencies.windows-sys]
 version = "0.61.2"
 features = ["Win32_Foundation", "Win32_System_Threading"]

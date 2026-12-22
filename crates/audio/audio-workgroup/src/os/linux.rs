@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! Linux and Android: `SCHED_FIFO` for the calling thread.
+//! Linux and Android: `SCHED_FIFO` for the calling thread, then rtkit on Linux if the process
+//! lacks the privilege.
 //!
 //! `syrp_thread::promote_current_thread` is not used here: it clears `SCHED_RESET_ON_FORK`,
 //! which the kernel refuses without a privilege, and it lowers a higher real-time priority.
@@ -12,7 +13,7 @@ use std::ffi::c_int;
 use syrp_thread::RealtimeOptions;
 
 use super::last_error;
-use crate::SchedulingGrant;
+use crate::{Refusal, SchedulingGrant};
 
 /// A thread's policy, without flags, and static priority.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -65,14 +66,34 @@ impl Scheduling {
     }
 }
 
-/// Puts the calling thread's previous scheduling back on drop.
+/// The calling thread's kernel id.
+fn thread_id() -> libc::pid_t {
+    // SAFETY: gettid takes no arguments, has no preconditions and cannot fail.
+    unsafe { libc::gettid() }
+}
+
+/// The calling thread's nice level.
+fn nice() -> Option<c_int> {
+    // SAFETY: getpriority takes two integers; id 0 names the calling thread.
+    let raw = unsafe { libc::syscall(libc::SYS_getpriority, libc::PRIO_PROCESS, 0) };
+    // The system call returns 20 minus the level, so that a level is never negative.
+    (raw > 0).then_some(20 - raw as c_int)
+}
+
+/// Puts the calling thread's previous scheduling and nice level back on drop.
 #[derive(Debug)]
-pub(crate) struct Restore(Scheduling);
+pub(crate) struct Restore {
+    scheduling: Scheduling,
+    nice: Option<c_int>,
+}
 
 impl Drop for Restore {
     fn drop(&mut self) {
-        let flags = Scheduling::current().map_or(self.0.flags, |now| now.flags);
-        let previous = Scheduling { flags, ..self.0 };
+        let flags = Scheduling::current().map_or(self.scheduling.flags, |now| now.flags);
+        let previous = Scheduling {
+            flags,
+            ..self.scheduling
+        };
         if previous.apply().is_err() {
             // The previous policy may need a privilege the process has since lost; the
             // ordinary one never does. If even this fails there is nothing left to try.
@@ -82,6 +103,13 @@ impl Drop for Restore {
                 priority: 0,
             }
             .apply();
+        }
+        if let Some(level) = self.nice
+            && nice() != Some(level)
+        {
+            // SAFETY: setpriority takes three integers; id 0 names the calling thread. Going
+            // back to a higher (weaker) level is always allowed.
+            unsafe { libc::syscall(libc::SYS_setpriority, libc::PRIO_PROCESS, 0, level) };
         }
     }
 }
@@ -105,12 +133,12 @@ fn fifo_priority(options: &RealtimeOptions) -> Result<c_int, Option<i32>> {
 
 pub(crate) fn enter_realtime(
     options: &RealtimeOptions,
-) -> Result<(SchedulingGrant, Option<Restore>), Option<i32>> {
-    let previous = Scheduling::current()?;
+) -> Result<(SchedulingGrant, Option<Restore>), Refusal> {
+    let previous = Scheduling::current().map_err(Refusal::new)?;
     let wanted = Scheduling {
         policy: libc::SCHED_FIFO,
         flags: previous.flags,
-        priority: fifo_priority(options)?,
+        priority: fifo_priority(options).map_err(Refusal::new)?,
     };
     // A thread its host already made real-time keeps the higher priority.
     let had = previous.grant();
@@ -119,15 +147,47 @@ pub(crate) fn enter_realtime(
     {
         return Ok((grant, None));
     }
+    let restore = Restore {
+        scheduling: previous,
+        nice: nice(),
+    };
     match (wanted.apply(), had) {
         (Ok(()), _) => {
             let priority = wanted.priority;
-            let grant = SchedulingGrant::Fifo { priority };
-            Ok((grant, Some(Restore(previous))))
+            Ok((SchedulingGrant::Fifo { priority }, Some(restore)))
         }
         (Err(_), Some(grant)) => Ok((grant, None)),
-        (Err(os_error), None) => Err(os_error),
+        (Err(Some(libc::EPERM)), None) => ask_rtkit(wanted.priority, restore),
+        (Err(os_error), None) => Err(Refusal::new(os_error)),
     }
+}
+
+#[cfg(target_os = "linux")]
+fn ask_rtkit(
+    priority: c_int,
+    restore: Restore,
+) -> Result<(SchedulingGrant, Option<Restore>), Refusal> {
+    use super::rtkit::Outcome;
+
+    let refused = |why| Refusal::new(Some(libc::EPERM)).with_rtkit(why);
+    let grant = match super::rtkit_bus::promote(thread_id().unsigned_abs().into(), priority) {
+        Outcome::Realtime { priority } => SchedulingGrant::RtKit { priority },
+        Outcome::HighPriority { nice, why } => SchedulingGrant::HighPriority {
+            nice,
+            why: refused(why),
+        },
+        Outcome::Refused(why) => {
+            // After a timeout rtkit may still act; `restore` drops here and undoes what it did.
+            return Err(refused(why));
+        }
+    };
+    Ok((grant, Some(restore)))
+}
+
+/// Android has no rtkit.
+#[cfg(not(target_os = "linux"))]
+fn ask_rtkit(_: c_int, _: Restore) -> Result<(SchedulingGrant, Option<Restore>), Refusal> {
+    Err(Refusal::new(Some(libc::EPERM)))
 }
 
 #[cfg(test)]
@@ -234,12 +294,53 @@ mod tests {
             let promotion = promote_current_thread(&request(5)).unwrap();
             drop(promotion);
             // An out-of-range priority stands in for a policy the OS no longer allows.
-            drop(Restore(Scheduling {
-                policy: libc::SCHED_FIFO,
-                flags: 0,
-                priority: 1_000,
-            }));
+            drop(Restore {
+                scheduling: Scheduling {
+                    policy: libc::SCHED_FIFO,
+                    flags: 0,
+                    priority: 1_000,
+                },
+                nice: nice(),
+            });
             assert_eq!(Scheduling::current().unwrap(), PLAIN);
         });
+    }
+
+    /// Needs a system bus with rtkit, and skips with a message without one.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn b4_a_real_rtkit_promotes_and_restore_undoes_it() {
+        std::thread::spawn(|| {
+            let before = (Scheduling::current().unwrap(), nice());
+            let restore = Restore {
+                scheduling: before.0,
+                nice: before.1,
+            };
+            let (grant, restore) = match ask_rtkit(40, restore) {
+                Ok(granted) => granted,
+                Err(why) => {
+                    eprintln!("skipped: {why}");
+                    return;
+                }
+            };
+            let now = Scheduling::current().unwrap();
+            match grant {
+                SchedulingGrant::RtKit { priority } => {
+                    assert_eq!((now.policy, now.priority), (libc::SCHED_RR, priority));
+                }
+                SchedulingGrant::HighPriority { nice: level, .. } => {
+                    assert_eq!(nice(), Some(level));
+                }
+                other => panic!("unexpected grant {other}"),
+            }
+            println!("rtkit: {grant}");
+            drop(restore);
+            let after = Scheduling::current().unwrap();
+            // rtkit sets SCHED_RESET_ON_FORK, which an ordinary process cannot clear.
+            assert_eq!((after.policy, after.priority), (before.0.policy, 0));
+            assert_eq!(nice(), before.1);
+        })
+        .join()
+        .unwrap();
     }
 }

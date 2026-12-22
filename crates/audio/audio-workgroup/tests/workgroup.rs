@@ -108,6 +108,7 @@ fn b3_a_running_thread_is_promoted_or_told_why_not() {
                 assert!(!promotion.grant().is_realtime());
                 assert!(why.os_error().is_some(), "{why}");
             }
+            SchedulingGrant::HighPriority { .. } => assert!(!promotion.grant().is_realtime()),
             grant => assert!(grant.is_realtime()),
         }
         println!("grant: {}", promotion.grant());
