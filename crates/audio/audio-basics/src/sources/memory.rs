@@ -6,10 +6,11 @@ use crate::AudioBuffer;
 
 /// Plays an [`AudioBuffer`] it owns, once or in a loop.
 ///
-/// Outside a loop, positions before the start and past the end are silent, and the read
-/// position keeps counting past the end, so `next_read_position() >= total_length()` means the
-/// clip has finished. In a loop, positions wrap into the buffer. Channels the buffer does not
-/// have are silent. Preparing does not move the read position.
+/// Outside a loop, positions before the start and past the end are silent, and playing stops the
+/// read position at the end, so `next_read_position() >= total_length()` means the clip has
+/// finished. In a loop the audio wraps while the position keeps counting; leaving the loop wraps
+/// the position too, so the clip plays on to its end. Channels the buffer does not have are
+/// silent. Preparing does not move the read position.
 ///
 /// ```
 /// use syrp_audio_basics::AudioBuffer;
@@ -26,7 +27,6 @@ use crate::AudioBuffer;
 #[derive(Debug)]
 pub struct MemoryAudioSource {
     buffer: AudioBuffer<f32>,
-    /// Always inside the buffer while a non-empty buffer loops.
     position: i64,
     looping: bool,
 }
@@ -50,13 +50,26 @@ impl MemoryAudioSource {
         }
     }
 
-    fn move_to(&mut self, position: i64) {
+    /// Where the read position is in the buffer: wrapped into it while looping.
+    fn place(&self) -> i64 {
         let length = self.total_length();
-        self.position = if self.looping && length > 0 {
-            position.rem_euclid(length)
+        if self.looping && length > 0 {
+            self.position.rem_euclid(length)
         } else {
-            position
-        };
+            self.position
+        }
+    }
+
+    fn advance(&mut self, frames: usize) {
+        let frames = frames as i64;
+        let length = self.total_length();
+        if self.looping {
+            // At the end of the range, continue from the same place near its middle.
+            let next = self.position.checked_add(frames);
+            self.position = next.unwrap_or_else(|| self.place() + frames);
+        } else if self.position < length {
+            self.position = self.position.saturating_add(frames).min(length);
+        }
     }
 }
 
@@ -72,11 +85,12 @@ impl AudioSource for MemoryAudioSource {
         while done < frames {
             // One run of frames that are contiguous in the buffer, or silent.
             let wanted = frames - done;
-            let (run, from) = match usize::try_from(self.position) {
+            let place = self.place();
+            let (run, from) = match usize::try_from(place) {
                 Ok(start) if start < length => (wanted.min(length - start), Some(start)),
                 Ok(_) => (wanted, None),
                 Err(_) => {
-                    let lead = usize::try_from(self.position.unsigned_abs()).unwrap_or(usize::MAX);
+                    let lead = usize::try_from(place.unsigned_abs()).unwrap_or(usize::MAX);
                     (wanted.min(lead), None)
                 }
             };
@@ -90,7 +104,7 @@ impl AudioSource for MemoryAudioSource {
                     _ => out.fill(0.0),
                 }
             }
-            self.move_to(self.position.saturating_add(run as i64));
+            self.advance(run);
             done += run;
         }
     }
@@ -98,7 +112,7 @@ impl AudioSource for MemoryAudioSource {
 
 impl PositionableAudioSource for MemoryAudioSource {
     fn set_next_read_position(&mut self, position: i64) {
-        self.move_to(position);
+        self.position = position;
     }
 
     fn next_read_position(&self) -> i64 {
@@ -114,7 +128,9 @@ impl PositionableAudioSource for MemoryAudioSource {
     }
 
     fn set_looping(&mut self, should_loop: bool) {
+        if self.looping && !should_loop {
+            self.position = self.place();
+        }
         self.looping = should_loop;
-        self.move_to(self.position);
     }
 }

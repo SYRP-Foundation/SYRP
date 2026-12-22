@@ -5,19 +5,19 @@ use core::f64::consts::TAU;
 
 use super::{AudioSource, AudioSourceChannelInfo};
 
-/// The frequency of a new [`ToneGeneratorAudioSource`]: 440 Hz (Syrp's choice).
+/// The frequency of a new [`ToneGeneratorAudioSource`]: 1 kHz, as in JUCE 9.0.4.
 ///
 /// ```
-/// assert_eq!(syrp_audio_basics::sources::DEFAULT_FREQUENCY, 440.0);
+/// assert_eq!(syrp_audio_basics::sources::DEFAULT_FREQUENCY, 1_000.0);
 /// ```
-pub const DEFAULT_FREQUENCY: f64 = 440.0;
+pub const DEFAULT_FREQUENCY: f64 = 1_000.0;
 
-/// The amplitude of a new [`ToneGeneratorAudioSource`]: 0.25, about -12 dB (Syrp's choice).
+/// The amplitude of a new [`ToneGeneratorAudioSource`]: 0.5, as in JUCE 9.0.4.
 ///
 /// ```
-/// assert_eq!(syrp_audio_basics::sources::DEFAULT_AMPLITUDE, 0.25);
+/// assert_eq!(syrp_audio_basics::sources::DEFAULT_AMPLITUDE, 0.5);
 /// ```
-pub const DEFAULT_AMPLITUDE: f32 = 0.25;
+pub const DEFAULT_AMPLITUDE: f32 = 0.5;
 
 /// Generates one sine wave on every channel.
 ///

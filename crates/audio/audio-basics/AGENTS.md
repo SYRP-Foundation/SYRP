@@ -81,6 +81,8 @@ juce_audio_basics/ToneGeneratorAudioSource (WP-2.1-04 B2).
 - Deliberate divergence: JUCE's sources may be changed from another thread while they play, and
   hold their input by pointer. Syrp's own their input and their setters take `&mut self`; to steer
   a playing source, apply `syrp_rt::RtHandoff` values at the start of a block in a wrapping source.
+- Observed on JUCE 9.0.4 (issue #283) and matched: the tone generator's defaults, and how a memory
+  source's position moves and which channels it leaves silent.
 - Deliberate divergence: filter designs and reverb sample rates return coded errors
   (`SYRP-AUDIO-0003`, `0011`..`0015`) for invalid arguments.
 - Design sources for the harness: the Audio EQ Cookbook for `iir` (`filter` profile), and public
@@ -90,9 +92,8 @@ juce_audio_basics/ToneGeneratorAudioSource (WP-2.1-04 B2).
 JUCE's documentation does not state these, so they are Syrp's choice, to confirm by black-box runs:
 - `iir`: the default `Q` is `1/sqrt(2)`; the band-pass has 0 dB peak gain; shelves use `Q` as the
   cookbook does.
-- `sources`: a tone generator starts at 440 Hz and 0.25, with the phase at zero after each
-  prepare; a memory source's position keeps counting past the end, and channels its buffer lacks
-  are silent.
+- `sources`: leaving a loop wraps a memory source's position into the buffer; an unprepared tone
+  generator is silent (JUCE 9.0.4 then plays as if at 44.1 kHz).
 - `reverb`: wet and dry levels use Freeverb's scales (3 and 2); delays scale with the sample
   rate but the damping coefficient does not; changes ramp over 10 ms; mono equals the left side
   of a centred stereo signal at full width.

@@ -138,7 +138,7 @@ fn b1_boxed_sources_forward_every_call() {
         assert!(source.is_looping());
         assert_eq!(
             (source.next_read_position(), source.total_length()),
-            (2, 10)
+            (12, 10)
         );
         let out = pull(source, 1, &[3]);
         assert_eq!(out.channel(0), &ramp(1, 10).channel(0)[2..5]);
@@ -163,7 +163,7 @@ fn b2_memory_plays_once_then_silence() {
         assert_eq!(out.channel(c)[100..], [0.0; 28]);
     }
     assert_eq!(out.channel(2), &[0.0; 128]); // the clip has no third channel
-    assert_eq!(source.next_read_position(), 128);
+    assert_eq!(source.next_read_position(), 100); // it stops at the end
 }
 
 #[test]
@@ -174,7 +174,7 @@ fn b2_memory_seeks_loops_and_accepts_any_position() {
         let mut looped = MemoryAudioSource::new(clip.clone(), true);
         looped.set_next_read_position(start);
         let first = start.rem_euclid(10);
-        assert_eq!(looped.next_read_position(), first);
+        assert_eq!(looped.next_read_position(), start);
         let out = pull(&mut looped, 1, &[25]);
         for (i, y) in out.channel(0).iter().enumerate() {
             assert_eq!(*y, at(first + i as i64), "loop from {start}, frame {i}");
@@ -188,25 +188,35 @@ fn b2_memory_seeks_loops_and_accepts_any_position() {
             let want = if (0..10).contains(&p) { at(p) } else { 0.0 };
             assert_eq!(*y, want, "once from {start}, frame {i}");
         }
-        assert_eq!(once.next_read_position(), start.saturating_add(25));
+        // Positions count up to the end, and one past it stays put.
+        let end = start.max(start.saturating_add(25).min(10));
+        assert_eq!(once.next_read_position(), end);
     }
-    // Looping an already finished clip wraps its position; an empty clip is only silence.
-    let mut source = MemoryAudioSource::new(clip, false);
-    source.set_next_read_position(23);
-    source.set_looping(true);
-    assert_eq!(source.next_read_position(), 3);
+    // A loop keeps counting; leaving it wraps, so the clip plays on to its end.
+    let mut source = MemoryAudioSource::new(clip.clone(), true);
+    for position in [4, 8, 12, 16] {
+        pull(&mut source, 1, &[4]);
+        assert_eq!(source.next_read_position(), position);
+    }
+    source.set_looping(false);
+    assert_eq!(source.next_read_position(), 6);
+    let out = pull(&mut source, 1, &[6]);
+    assert_eq!(out.channel(0)[..4], clip.channel(0)[6..]);
+    assert_eq!(out.channel(0)[4..], [0.0; 2]);
+    // An empty clip is only silence.
     let mut empty = MemoryAudioSource::new(AudioBuffer::new(1, 0).unwrap(), true);
     assert_eq!(pull(&mut empty, 1, &[9]).channel(0), &[0.0; 9]);
 }
 
 #[test]
 fn b2_tone_is_a_sine_on_every_channel() {
+    assert_eq!((DEFAULT_FREQUENCY, DEFAULT_AMPLITUDE), (1_000.0, 0.5)); // as JUCE 9.0.4
     let sine = |i: usize, f: f64, a: f64| a * (std::f64::consts::TAU * f * i as f64 / RATE).sin();
     let mut tone = ToneGeneratorAudioSource::default();
     let out = pull(&mut tone, 3, &[480]);
     for (i, y) in out.channel(0).iter().enumerate() {
         let want = sine(i, DEFAULT_FREQUENCY, DEFAULT_AMPLITUDE.into());
-        assert!((f64::from(*y) - want).abs() < 1e-7);
+        assert!((f64::from(*y) - want).abs() < 2e-7);
     }
     assert_eq!(out.channel(0), out.channel(1));
     assert_eq!(out.channel(0), out.channel(2));
