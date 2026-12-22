@@ -6,6 +6,7 @@
 //!   callbacks on it, and follows it through changes of settings and hot-plugging.
 //!   It does the same for MIDI inputs and a default MIDI output.
 //! - [`DeviceSetup`] names a device and how to open it.
+//! - [`MidiMessageCollector`] turns the messages of MIDI inputs into blocks for the audio thread.
 //!
 //! The crate knows only the traits of [`syrp_device_api`]. The app, or the `syrp` facade,
 //! registers the platform's backends.
@@ -36,6 +37,7 @@
 //! # Ok::<(), syrp_devices::DevicesError>(())
 //! ```
 
+mod collector;
 mod error;
 mod manager;
 mod midi;
@@ -44,6 +46,7 @@ mod monitor;
 mod setup;
 mod wildcard;
 
+pub use collector::{MidiCollectorReader, MidiMessageCollector};
 pub use error::DevicesError;
 pub use manager::AudioDeviceManager;
 pub use midi::MidiCallbackId;
