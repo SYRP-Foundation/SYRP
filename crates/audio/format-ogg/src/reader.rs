@@ -17,10 +17,37 @@ use syrp_format_api::{
 
 use crate::error::OggError;
 use crate::page::{Assembler, FLAG_BOS, FLAG_EOS, Page, PageHead, find_page, head_at, read_page};
+use crate::setup_check::codebooks_fit;
 use crate::tags::tag_for;
 
 /// A forward gap of fewer frames than this is decoded through; a larger one seeks.
 const FORWARD_WINDOW: u64 = 1 << 16;
+
+/// Whether every length in a comment header fits the packet. `lewton` allocates a field before
+/// it reads it, so a damaged length of gigabytes would abort the process instead of failing.
+fn comment_lengths_fit(packet: &[u8]) -> bool {
+    let u32_at = |at: usize| {
+        let bytes = packet.get(at..at.checked_add(4)?)?;
+        usize::try_from(u32::from_le_bytes(bytes.try_into().ok()?)).ok()
+    };
+    let Some(vendor) = u32_at(7) else {
+        return false;
+    };
+    let Some(count) = vendor.checked_add(11).and_then(u32_at) else {
+        return false;
+    };
+    let mut at = vendor + 15;
+    for _ in 0..count {
+        match u32_at(at).and_then(|n| at.checked_add(4)?.checked_add(n)) {
+            Some(next) if next <= packet.len() => at = next,
+            _ => return false,
+        }
+        if at > packet.len() {
+            return false;
+        }
+    }
+    at <= packet.len()
+}
 
 /// `lewton` is written to return errors, but a panic on hostile input must still never
 /// reach the caller.
@@ -143,6 +170,9 @@ impl OggReader {
         let ident = read_header_ident(&packets[0])
             .map_err(|e| header_error(&e, "identification header"))?;
         // Fields keep file order; the vendor string comes first (Syrp's choice).
+        if !comment_lengths_fit(&packets[1]) {
+            return Err(OggError::header("comment header"));
+        }
         let comments =
             read_header_comment(&packets[1]).map_err(|_| OggError::header("comment header"))?;
         let mut metadata = Metadata::default();
@@ -152,6 +182,9 @@ impl OggReader {
         ));
         for (name, value) in comments.comment_list {
             metadata.push(MetadataItem::Tag(tag_for(&name), value));
+        }
+        if !codebooks_fit(&packets[2]) {
+            return Err(OggError::header("setup header codebooks"));
         }
         let setup = guarded(|| {
             read_header_setup(

@@ -16,7 +16,10 @@ written as `Tag`s. Opus, FLAC in Ogg and the format manager are out of scope.
 | `error.rs` | `OggError` (`SYRP-FORMAT-0100` to `0111`), converts to `FormatError` |
 
 ## Ledger rows
-juce_audio_formats/OggVorbisAudioFormat (scenarios arrive with B6).
+juce_audio_formats/OggVorbisAudioFormat. Scenarios: `parity/scenarios/formats/ogg/` (`read.json`
+reads the writer-made files in `inputs/`; `write.json` has the reference write at quality
+indices 0 to 11 and both implementations decode the result), at the `lossy-decode` profile with
+length and tags compared exactly.
 
 ## Invariants
 - Errors are `OggError` values carrying a code in `SYRP-FORMAT-0100..=0149` (or `0001` for I/O);
@@ -56,12 +59,15 @@ experimental
 ## How to test
 ```sh
 cargo syrp test --crate syrp-format-ogg
+SYRP_BLESS=1 cargo test -p syrp-format-ogg --test scenarios   # after a writer change
 ```
+`tests/props.rs` (seeks), `tests/damaged.rs` (byte flips and truncation, with a counting global
+allocator, so its own binary) and `tests/quality.rs` (SNR per quality) are the B5 tests.
 Test streams come from `vorbis_rs` (dev-dependency) or RFC 3533's page layout.
 
 ## Dependencies
 - `lewton` 0.10.2, MIT OR Apache-2.0 (decoding), default features off.
-- `vorbis_rs` 0.5.6, BSD-3-Clause (encoding); builds libvorbis (aoTuV/Lancer) and libogg from C
+- `vorbis_rs` 0.5.6, BSD-3-Clause (encoding; its `-sys` crates `aotuv_lancer_vorbis_sys` and `ogg_next_sys` are BSD-3-Clause); builds libvorbis (aoTuV/Lancer) and libogg from C
   sources through BSD-3-Clause `-sys` crates, so a C compiler is needed on every CI OS.
 
 ## Open questions (Syrp's choices, for the parity harness)
@@ -72,6 +78,7 @@ Test streams come from `vorbis_rs` (dev-dependency) or RFC 3533's page layout.
 - Chained streams: only the first logical stream is read (`b2_chained_streams_read_the_first_only_syrp_choice`).
 
 ## Known gaps
-- Property tests with SNR figures (B5) and parity scenarios (B6).
+- `lewton` sizes some setup tables from header fields; the damaged-input test bounds the total
+  (16 MiB plus 64 times the input) but this crate cannot cap `lewton`'s own allocations.
 - A page whose granule position is -1 (a packet spanning the whole page) is not used as a
   seek start; the bisection skips it.
