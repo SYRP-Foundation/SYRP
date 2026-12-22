@@ -1,8 +1,8 @@
 # syrp-audio-alsa
 
 ## Purpose
-The Linux ALSA audio backend (master plan §6): an implementation of the `syrp-device-api`
-audio traits over the system's alsa-lib. Covers the ALSA type that JUCE's
+The Linux ALSA audio backend (master plan §6): `AlsaDeviceType` and `AlsaDevice` implement the
+`syrp-device-api` audio traits over the system's alsa-lib. Covers the ALSA type that JUCE's
 `AudioIODeviceType` documentation describes. Behaviour comes from that documentation, the
 `AudioIODevice` page, and the public alsa-lib documentation.
 
@@ -10,9 +10,9 @@ audio traits over the system's alsa-lib. Covers the ALSA type that JUCE's
 None of its own; it implements juce_audio_devices/AudioIODeviceType and AudioIODevice.
 
 ## Invariants
-- Device logic is written against the private `Backend` and `Pcm` traits (`src/pcm.rs`), so
-  `src/tests/mock.rs` can run it on every OS. Only `src/linux/`
-  calls alsa-lib or has `unsafe`.
+- Device logic is written against the private `Backend` and `Pcm` traits (`src/pcm.rs`); only
+  `src/linux/` calls alsa-lib or has `unsafe`. `src/tests/mock.rs` implements the traits on
+  every OS with a simulated clock.
 - `Engine::begin` and everything it and `Engine::run` call neither allocate nor lock. The tests
   run both under `syrp_rt::no_alloc`.
 - A restart prepares capture, then playback, then prefills: preparing one linked PCM empties
@@ -23,7 +23,7 @@ None of its own; it implements juce_audio_devices/AudioIODeviceType and AudioIOD
 - Error codes are SYRP-DEVICE-0400 to 0499 in `errors/device.toml`; a test counts them.
 
 ## Thread affinity
-`Device` methods: any thread but the audio thread. A running device has two threads:
+`AlsaDevice` methods: any thread but the audio thread. A running device has two threads:
 `syrp-alsa-audio` (real-time if allowed) and `syrp-alsa-keeper` (waits for it).
 
 ## Stability
@@ -33,6 +33,8 @@ experimental
 ```sh
 sudo apt-get install libasound2-dev   # Linux only; without it alsa-sys does not build
 cargo syrp test --crate syrp-audio-alsa
+# Device lab: input 1 wired to output 1 for the latency test.
+SYRP_LAB_ALSA_DEVICE=hw:CARD=X,DEV=0 cargo test -p syrp-audio-alsa lab -- --ignored --nocapture --test-threads=1
 ```
 
 ## Third-party crates
@@ -40,6 +42,7 @@ cargo syrp test --crate syrp-audio-alsa
   through pkg-config; nothing of alsa-lib is copied or linked statically. The project owner
   approved this on PR #213. The `alsa` wrapper crate is not used: it cannot open a PCM from a
   configuration text, which the `file` plugin tests need.
+- `libc` (MIT OR Apache-2.0), Linux only, for `free`.
 
 ## Open questions
 Where the documentation is silent, these are Syrp's choices, each pinned by a test:
@@ -56,7 +59,9 @@ Where the documentation is silent, these are Syrp's choices, each pinned by a te
   This is sample hold and drop, not resampling; a resampler would be the improvement.
 
 ## Known gaps
-- Increment 3 of 5: the public types, card listing, hot-plug (B4) and the real alsa-lib tests
-  (B5) come last. Until then nothing in this crate opens a real PCM.
-- Contract: `DeviceError` has no OS error, and one `DeviceId` cannot name separate input and
-  output devices.
+- Increment 4 of 5: hot-plug (B4) comes last. Until then `set_change_notifier` only logs.
+- Contract: `DeviceError` has no OS error (use `last_error` and the `try_` methods), and one
+  `DeviceId` cannot name separate input and output devices (use `create_duplex`).
+- Not run on hardware yet: the device-lab tests have never been executed.
+- alsa-lib prints its own messages to stderr when a PCM cannot be opened.
+- Memory-mapped access, the mixer and `SystemAudioVolume` are out of scope. MIDI is WP-2.2-14.
