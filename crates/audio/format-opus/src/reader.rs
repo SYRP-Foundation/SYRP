@@ -12,6 +12,7 @@ use syrp_format_api::{
 use crate::error::{OpusError, alloc};
 use crate::head::Head;
 use crate::ogg::{self, Next, Packets};
+use crate::tags;
 use crate::toc;
 
 /// The rate libopus decodes to, and the rate this reader reports (Syrp's choice).
@@ -75,13 +76,14 @@ impl OpusReader {
         let mut packets = Packets::new(serial, first.end, len, MAX_HEADER);
         let mut tags = Vec::new();
         match packets.next(&mut *input, &mut tags)? {
-            Next::Packet { .. } if tags.starts_with(b"OpusTags") => {}
+            Next::Packet { .. } if tags.starts_with(tags::MAGIC) => {}
             _ => {
                 return Err(OpusError::BadPages {
                     reason: "no OpusTags packet follows OpusHead",
                 });
             }
         }
+        let metadata = tags::parse(&tags)?;
         if !packets.at_page_end() {
             return Err(OpusError::BadPages {
                 reason: "audio packets share a page with the headers",
@@ -121,7 +123,7 @@ impl OpusReader {
             len,
             serial,
             spec,
-            metadata: Metadata::new(),
+            metadata,
             length,
             audio_start,
             start_offset,

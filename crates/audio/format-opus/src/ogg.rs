@@ -37,6 +37,29 @@ fn crc_update(crc: u32, bytes: &[u8]) -> u32 {
     })
 }
 
+/// Builds a page from its lacing table and body, with the checksum filled in.
+pub(crate) fn page_bytes(
+    flags: u8,
+    granule: u64,
+    serial: u32,
+    seq: u32,
+    lacing: &[u8],
+    body: &[u8],
+) -> Vec<u8> {
+    let mut out = b"OggS\0".to_vec();
+    out.push(flags);
+    out.extend_from_slice(&granule.to_le_bytes());
+    out.extend_from_slice(&serial.to_le_bytes());
+    out.extend_from_slice(&seq.to_le_bytes());
+    out.extend_from_slice(&[0; 4]);
+    out.push(lacing.len() as u8);
+    out.extend_from_slice(lacing);
+    out.extend_from_slice(body);
+    let sum = crc_update(0, &out);
+    out[22..26].copy_from_slice(&sum.to_le_bytes());
+    out
+}
+
 /// One checked Ogg page.
 pub(crate) struct Page {
     /// Byte offset of the page in the input.

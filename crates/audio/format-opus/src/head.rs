@@ -23,7 +23,7 @@ pub(crate) struct Head {
 }
 
 /// (streams, coupled streams) RFC 7845 section 5.1.1.2 fixes for family 1 with 1 to 8 channels.
-const FAMILY1: [(u8, u8); 8] = [
+pub(crate) const FAMILY1: [(u8, u8); 8] = [
     (1, 0),
     (1, 1),
     (2, 1),
@@ -36,7 +36,7 @@ const FAMILY1: [(u8, u8); 8] = [
 
 /// For family 1 with `n` channels, where each channel of Vorbis order lands in a
 /// [`ChannelSet`] of the same size (Syrp's canonical speaker order).
-const VORBIS_TO_SYRP: [&[usize]; 8] = [
+pub(crate) const VORBIS_TO_SYRP: [&[usize]; 8] = [
     &[0],
     &[0, 1],
     &[0, 2, 1],
@@ -46,6 +46,20 @@ const VORBIS_TO_SYRP: [&[usize]; 8] = [
     &[0, 2, 1, 4, 5, 6, 3],
     &[0, 2, 1, 4, 5, 6, 7, 3],
 ];
+
+/// The layout Opus family 0 and 1 give `n` channels (1 to 8).
+pub(crate) fn canonical(n: u8) -> ChannelSet {
+    match n {
+        1 => ChannelSet::mono(),
+        2 => ChannelSet::stereo(),
+        3 => ChannelSet::lcr(),
+        4 => ChannelSet::quadraphonic(),
+        5 => ChannelSet::surround_5_0(),
+        6 => ChannelSet::surround_5_1(),
+        7 => ChannelSet::surround_6_1(),
+        _ => ChannelSet::surround_7_1(),
+    }
+}
 
 impl Head {
     /// Parses and checks an `OpusHead` packet.
@@ -117,17 +131,9 @@ impl Head {
     /// The channel layout the decoded audio has.
     pub(crate) fn channel_set(&self) -> ChannelSet {
         if self.family == 255 {
-            return ChannelSet::discrete(u32::from(self.channels));
-        }
-        match self.channels {
-            1 => ChannelSet::mono(),
-            2 => ChannelSet::stereo(),
-            3 => ChannelSet::lcr(),
-            4 => ChannelSet::quadraphonic(),
-            5 => ChannelSet::surround_5_0(),
-            6 => ChannelSet::surround_5_1(),
-            7 => ChannelSet::surround_6_1(),
-            _ => ChannelSet::surround_7_1(),
+            ChannelSet::discrete(u32::from(self.channels))
+        } else {
+            canonical(self.channels)
         }
     }
 
