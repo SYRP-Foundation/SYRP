@@ -64,7 +64,15 @@ pub enum FormatsError {
         /// The frames that are mapped.
         mapped: Range<u64>,
     },
-    /// The format could not open the content; carries the format's own code.
+    /// The memory for a sampler sound could not be allocated (`SYRP-FORMAT-0506`).
+    #[non_exhaustive]
+    SoundTooLarge {
+        /// The number of channels to load.
+        channels: usize,
+        /// The number of frames to load.
+        frames: u64,
+    },
+    /// A format could not open or read the content; carries the format's own code.
     Format(FormatError),
 }
 
@@ -92,7 +100,11 @@ impl fmt::Display for FormatsError {
                 f,
                 "frames {wanted:?} were asked for, but only {mapped:?} are mapped"
             ),
-            Self::Format(source) => write!(f, "cannot open the audio file: {source}"),
+            Self::SoundTooLarge { channels, frames } => write!(
+                f,
+                "cannot allocate a sampler sound of {channels} channels and {frames} frames"
+            ),
+            Self::Format(source) => write!(f, "cannot read the audio file: {source}"),
         }
     }
 }
@@ -103,7 +115,9 @@ impl std::error::Error for FormatsError {
             Self::OpenFile { source, .. } | Self::Stream(source) => Some(source),
             Self::Unreadable { source, .. } | Self::Format(source) => Some(source),
             Self::Map { source, .. } => Some(&**source),
-            Self::BufferTooLarge { .. } | Self::NotMapped { .. } => None,
+            Self::BufferTooLarge { .. } | Self::NotMapped { .. } | Self::SoundTooLarge { .. } => {
+                None
+            }
         }
     }
 }
@@ -117,6 +131,7 @@ impl Diagnostic for FormatsError {
             Self::BufferTooLarge { .. } => "SYRP-FORMAT-0503",
             Self::Map { .. } => "SYRP-FORMAT-0504",
             Self::NotMapped { .. } => "SYRP-FORMAT-0505",
+            Self::SoundTooLarge { .. } => "SYRP-FORMAT-0506",
             Self::Format(source) => return source.code(),
         })
     }

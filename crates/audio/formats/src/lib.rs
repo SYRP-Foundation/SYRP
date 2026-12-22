@@ -8,6 +8,8 @@
 //! - [`MemoryMappedReader`] reads a file through a memory mapping.
 //! - [`ReaderSource`] plays a reader, and [`BufferingAudioSource`] makes it (or any other
 //!   positionable source) fit for the audio thread.
+//! - [`Sampler`] plays [`SamplerSound`]s from a
+//!   [`VoicePool`](syrp_audio_basics::voice::VoicePool) of [`SamplerVoice`]s.
 //!
 //! ```
 //! use syrp_formats::AudioFormatManager;
@@ -27,6 +29,7 @@ mod error;
 mod manager;
 mod mapped;
 mod reader_source;
+mod sampler;
 mod subsection;
 
 pub use buffering_reader::BufferingReader;
@@ -35,4 +38,5 @@ pub use error::FormatsError;
 pub use manager::{AudioFormatManager, HEADER_PREFIX};
 pub use mapped::MemoryMappedReader;
 pub use reader_source::ReaderSource;
+pub use sampler::{NoteSet, Sampler, SamplerSound, SamplerVoice};
 pub use subsection::SubsectionReader;
