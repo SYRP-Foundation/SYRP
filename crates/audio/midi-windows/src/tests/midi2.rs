@@ -75,8 +75,14 @@ fn b3_slots_of_midi_endpoint_connection() {
     check(
         WINRT,
         "get_LogMessageDataValidationErrorDetails put_LogMessageDataValidationErrorDetails \
-         Open",
-        &[("Open", offset_of!(IMidiEndpointConnection_Vtbl, Open))],
+         Open get_MessageProcessingPlugins AddMessageProcessingPlugin",
+        &[
+            ("Open", offset_of!(IMidiEndpointConnection_Vtbl, Open)),
+            (
+                "AddMessageProcessingPlugin",
+                offset_of!(IMidiEndpointConnection_Vtbl, AddMessageProcessingPlugin),
+            ),
+        ],
     );
 }
 
@@ -164,6 +170,24 @@ fn b3_slots_of_midi_endpoint_device_information() {
                 "GetGroupTerminalBlocks",
                 offset_of!(IMidiEndpointDeviceInformation_Vtbl, GetGroupTerminalBlocks),
             ),
+            (
+                "GetDeclaredEndpointInfo",
+                offset_of!(IMidiEndpointDeviceInformation_Vtbl, GetDeclaredEndpointInfo),
+            ),
+            (
+                "GetDeclaredDeviceIdentity",
+                offset_of!(
+                    IMidiEndpointDeviceInformation_Vtbl,
+                    GetDeclaredDeviceIdentity
+                ),
+            ),
+            (
+                "GetDeclaredStreamConfiguration",
+                offset_of!(
+                    IMidiEndpointDeviceInformation_Vtbl,
+                    GetDeclaredStreamConfiguration
+                ),
+            ),
         ],
     );
 }
@@ -174,7 +198,8 @@ fn b3_slots_of_midi_function_block() {
         WINRT,
         "get_IsReadOnly get_Number put_Number get_Name put_Name get_IsActive put_IsActive \
          get_Direction put_Direction get_UIHint put_UIHint get_RepresentsMidi10Connection \
-         put_RepresentsMidi10Connection get_FirstGroup put_FirstGroup get_GroupCount",
+         put_RepresentsMidi10Connection get_FirstGroup put_FirstGroup get_GroupCount \
+         put_GroupCount",
         &[
             ("get_Name", offset_of!(IMidiFunctionBlock_Vtbl, get_Name)),
             (
@@ -192,6 +217,35 @@ fn b3_slots_of_midi_function_block() {
             (
                 "get_GroupCount",
                 offset_of!(IMidiFunctionBlock_Vtbl, get_GroupCount),
+            ),
+            (
+                "put_Number",
+                offset_of!(IMidiFunctionBlock_Vtbl, put_Number),
+            ),
+            ("put_Name", offset_of!(IMidiFunctionBlock_Vtbl, put_Name)),
+            (
+                "put_IsActive",
+                offset_of!(IMidiFunctionBlock_Vtbl, put_IsActive),
+            ),
+            (
+                "put_Direction",
+                offset_of!(IMidiFunctionBlock_Vtbl, put_Direction),
+            ),
+            (
+                "put_UIHint",
+                offset_of!(IMidiFunctionBlock_Vtbl, put_UIHint),
+            ),
+            (
+                "put_RepresentsMidi10Connection",
+                offset_of!(IMidiFunctionBlock_Vtbl, put_RepresentsMidi10Connection),
+            ),
+            (
+                "put_FirstGroup",
+                offset_of!(IMidiFunctionBlock_Vtbl, put_FirstGroup),
+            ),
+            (
+                "put_GroupCount",
+                offset_of!(IMidiFunctionBlock_Vtbl, put_GroupCount),
             ),
         ],
     );
@@ -342,6 +396,281 @@ fn b3_slots_of_vector_view() {
 }
 
 #[test]
+fn b4_slots_of_midi_group_factory() {
+    check(
+        WINRT,
+        "CreateInstance",
+        &[(
+            "CreateInstance",
+            offset_of!(IMidiGroupFactory_Vtbl, CreateInstance),
+        )],
+    );
+}
+
+#[test]
+fn b4_slots_of_midi_declared_endpoint_info() {
+    check(
+        WINRT,
+        "get_IsReadOnly get_Name put_Name get_ProductInstanceId put_ProductInstanceId \
+         get_SupportsMidi10Protocol put_SupportsMidi10Protocol get_SupportsMidi20Protocol \
+         put_SupportsMidi20Protocol get_SupportsReceivingJitterReductionTimestamps \
+         put_SupportsReceivingJitterReductionTimestamps \
+         get_SupportsSendingJitterReductionTimestamps \
+         put_SupportsSendingJitterReductionTimestamps get_HasStaticFunctionBlocks \
+         put_HasStaticFunctionBlocks get_DeclaredFunctionBlockCount \
+         put_DeclaredFunctionBlockCount get_SpecificationVersionMajor",
+        &[
+            (
+                "get_ProductInstanceId",
+                offset_of!(IMidiDeclaredEndpointInfo_Vtbl, get_ProductInstanceId),
+            ),
+            (
+                "get_SupportsMidi20Protocol",
+                offset_of!(IMidiDeclaredEndpointInfo_Vtbl, get_SupportsMidi20Protocol),
+            ),
+            (
+                "get_HasStaticFunctionBlocks",
+                offset_of!(IMidiDeclaredEndpointInfo_Vtbl, get_HasStaticFunctionBlocks),
+            ),
+            (
+                "get_SpecificationVersionMajor",
+                offset_of!(
+                    IMidiDeclaredEndpointInfo_Vtbl,
+                    get_SpecificationVersionMajor
+                ),
+            ),
+        ],
+    );
+}
+
+#[test]
+fn b4_slots_of_midi_declared_endpoint_info_factory() {
+    check(
+        WINRT,
+        "CreateInstance",
+        &[(
+            "CreateInstance",
+            offset_of!(IMidiDeclaredEndpointInfoFactory_Vtbl, CreateInstance),
+        )],
+    );
+}
+
+#[test]
+fn b4_slots_of_midi_declared_device_identity() {
+    check(
+        WINRT,
+        "get_IsReadOnly get_SystemExclusiveId SetSystemExclusiveId get_DeviceFamilyLsb \
+         get_DeviceFamilyMsb SetDeviceFamily get_DeviceFamilyModelNumberLsb \
+         get_DeviceFamilyModelNumberMsb SetDeviceFamilyModelNumber get_SoftwareRevisionLevel",
+        &[
+            (
+                "get_SystemExclusiveId",
+                offset_of!(IMidiDeclaredDeviceIdentity_Vtbl, get_SystemExclusiveId),
+            ),
+            (
+                "get_DeviceFamilyLsb",
+                offset_of!(IMidiDeclaredDeviceIdentity_Vtbl, get_DeviceFamilyLsb),
+            ),
+            (
+                "get_DeviceFamilyMsb",
+                offset_of!(IMidiDeclaredDeviceIdentity_Vtbl, get_DeviceFamilyMsb),
+            ),
+            (
+                "get_DeviceFamilyModelNumberLsb",
+                offset_of!(
+                    IMidiDeclaredDeviceIdentity_Vtbl,
+                    get_DeviceFamilyModelNumberLsb
+                ),
+            ),
+            (
+                "get_DeviceFamilyModelNumberMsb",
+                offset_of!(
+                    IMidiDeclaredDeviceIdentity_Vtbl,
+                    get_DeviceFamilyModelNumberMsb
+                ),
+            ),
+            (
+                "get_SoftwareRevisionLevel",
+                offset_of!(IMidiDeclaredDeviceIdentity_Vtbl, get_SoftwareRevisionLevel),
+            ),
+        ],
+    );
+}
+
+#[test]
+fn b4_slots_of_midi_declared_device_identity_factory() {
+    check(
+        WINRT,
+        "CreateInstance",
+        &[(
+            "CreateInstance",
+            offset_of!(IMidiDeclaredDeviceIdentityFactory_Vtbl, CreateInstance),
+        )],
+    );
+}
+
+#[test]
+fn b4_slots_of_midi_declared_stream_configuration() {
+    check(
+        WINRT,
+        "get_IsReadOnly get_Protocol",
+        &[(
+            "get_Protocol",
+            offset_of!(IMidiDeclaredStreamConfiguration_Vtbl, get_Protocol),
+        )],
+    );
+}
+
+#[test]
+fn b4_slots_of_midi_message_received_event_source() {
+    check(
+        WINRT,
+        "add_MessageReceived remove_MessageReceived",
+        &[
+            (
+                "add_MessageReceived",
+                offset_of!(IMidiMessageReceivedEventSource_Vtbl, add_MessageReceived),
+            ),
+            (
+                "remove_MessageReceived",
+                offset_of!(IMidiMessageReceivedEventSource_Vtbl, remove_MessageReceived),
+            ),
+        ],
+    );
+}
+
+#[test]
+fn b4_slots_of_midi_message_received_event_args() {
+    check(
+        WINRT,
+        "get_Timestamp get_PacketType get_MessageType PeekFirstWord GetMessagePacket \
+         FillWords",
+        &[
+            (
+                "get_Timestamp",
+                offset_of!(IMidiMessageReceivedEventArgs_Vtbl, get_Timestamp),
+            ),
+            (
+                "FillWords",
+                offset_of!(IMidiMessageReceivedEventArgs_Vtbl, FillWords),
+            ),
+        ],
+    );
+}
+
+#[test]
+fn b4_slots_of_midi_virtual_device_creation_config() {
+    check(
+        WINRT,
+        "get_Name put_Name get_Description put_Description get_Manufacturer put_Manufacturer \
+         get_CreateOnlyUmpEndpoints put_CreateOnlyUmpEndpoints get_AssociationId \
+         get_DeclaredDeviceIdentity put_DeclaredDeviceIdentity get_DeclaredEndpointInfo \
+         put_DeclaredEndpointInfo get_UserSuppliedInfo put_UserSuppliedInfo \
+         get_FunctionBlocks",
+        &[
+            (
+                "get_AssociationId",
+                offset_of!(IMidiVirtualDeviceCreationConfig_Vtbl, get_AssociationId),
+            ),
+            (
+                "get_FunctionBlocks",
+                offset_of!(IMidiVirtualDeviceCreationConfig_Vtbl, get_FunctionBlocks),
+            ),
+        ],
+    );
+}
+
+#[test]
+fn b4_slots_of_midi_virtual_device_creation_config_factory() {
+    check(
+        WINRT,
+        "CreateInstance CreateInstanceWithIdentity",
+        &[(
+            "CreateInstanceWithIdentity",
+            offset_of!(
+                IMidiVirtualDeviceCreationConfigFactory_Vtbl,
+                CreateInstanceWithIdentity
+            ),
+        )],
+    );
+}
+
+#[test]
+fn b4_slots_of_midi_virtual_device_manager_statics() {
+    check(
+        WINRT,
+        "get_IsTransportAvailable get_TransportId CreateVirtualDevice \
+         GetAssociatedClientEndpointDeviceId",
+        &[
+            (
+                "get_IsTransportAvailable",
+                offset_of!(
+                    IMidiVirtualDeviceManagerStatics_Vtbl,
+                    get_IsTransportAvailable
+                ),
+            ),
+            (
+                "CreateVirtualDevice",
+                offset_of!(IMidiVirtualDeviceManagerStatics_Vtbl, CreateVirtualDevice),
+            ),
+            (
+                "GetAssociatedClientEndpointDeviceId",
+                offset_of!(
+                    IMidiVirtualDeviceManagerStatics_Vtbl,
+                    GetAssociatedClientEndpointDeviceId
+                ),
+            ),
+        ],
+    );
+}
+
+#[test]
+fn b4_slots_of_midi_virtual_device() {
+    check(
+        WINRT,
+        "get_DeviceEndpointDeviceId get_AssociationId get_FunctionBlocks UpdateFunctionBlock \
+         UpdateEndpointName get_IsClientEndpointInUse get_CapabilityInquiry \
+         get_SuppressHandledMessages put_SuppressHandledMessages \
+         add_StreamConfigRequestReceived remove_StreamConfigRequestReceived",
+        &[
+            (
+                "get_DeviceEndpointDeviceId",
+                offset_of!(IMidiVirtualDevice_Vtbl, get_DeviceEndpointDeviceId),
+            ),
+            (
+                "add_StreamConfigRequestReceived",
+                offset_of!(IMidiVirtualDevice_Vtbl, add_StreamConfigRequestReceived),
+            ),
+            (
+                "remove_StreamConfigRequestReceived",
+                offset_of!(IMidiVirtualDevice_Vtbl, remove_StreamConfigRequestReceived),
+            ),
+        ],
+    );
+}
+
+#[test]
+fn b4_slots_of_activation_factory() {
+    check(
+        WINRT,
+        "ActivateInstance",
+        &[(
+            "ActivateInstance",
+            offset_of!(IActivationFactory_Vtbl, ActivateInstance),
+        )],
+    );
+}
+
+#[test]
+fn b4_slots_of_vector() {
+    check(
+        WINRT,
+        "GetAt get_Size GetView IndexOf SetAt InsertAt RemoveAt Append",
+        &[("Append", offset_of!(IVector_Vtbl, Append))],
+    );
+}
+
+#[test]
 fn b3_event_handler_ids_follow_from_their_type_arguments() {
     const PREFIX: &str = "Windows.Devices.Midi2.Enumeration.MidiEndpointDevice";
     let handler = |event: &str, id: &str| {
@@ -355,4 +684,25 @@ fn b3_event_handler_ids_follow_from_their_type_arguments() {
     assert_eq!(IAddedHandler::IID, handler("Added", "dd004000b000"));
     assert_eq!(IRemovedHandler::IID, handler("Removed", "dd004000c000"));
     assert_eq!(IUpdatedHandler::IID, handler("Updated", "dd004000d000"));
+}
+
+#[test]
+fn b4_event_handler_ids_follow_from_their_type_arguments() {
+    let handler = |arguments: &str| {
+        let signature = format!("pinterface({{9de1c534-6ae1-11e0-84e1-18a905bcc53f}};{arguments})");
+        GUID::from_signature(ConstBuffer::from_slice(signature.as_bytes()))
+    };
+    let received = handler(
+        "{8087b303-0519-c0de-31d1-cc001000f050};\
+         rc(Windows.Devices.Midi2.MidiMessageReceivedEventArgs;\
+         {8087b303-0519-c0de-31d1-dd0010008000})",
+    );
+    assert_eq!(IMessageReceivedHandler::IID, received);
+    let requested = handler(
+        "rc(Windows.Devices.Midi2.Transports.Virtual.MidiVirtualDevice;\
+         {8087b303-0519-c0de-31d1-dd00f0402000});\
+         rc(Windows.Devices.Midi2.Transports.Virtual.MidiStreamConfigRequestReceivedEventArgs;\
+         {8087b303-0519-c0de-31d1-dd00f0401000})",
+    );
+    assert_eq!(IStreamConfigRequestHandler::IID, requested);
 }

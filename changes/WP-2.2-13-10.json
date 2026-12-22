@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-13", "kind": "added", "summary": "syrp-midi-windows: hand-declared Windows.Devices.Midi2 interfaces for endpoint details and virtual devices, with slot-order tests (increment 10: B4 declarations)."}
