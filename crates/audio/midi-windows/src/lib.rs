@@ -22,6 +22,8 @@ mod driver;
 mod endpoints;
 mod error;
 mod input;
+#[cfg(windows)]
+mod midi2;
 mod ports;
 #[allow(dead_code)] // as for `ump`
 mod services;

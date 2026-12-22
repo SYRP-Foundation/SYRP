@@ -18,6 +18,9 @@ syrp-device-api = { version = "0.0.1", path = "../../contracts/device-api" }
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
 syrp-midi = { version = "0.0.1", path = "../../contracts/midi" }
 
+[target.'cfg(windows)'.dependencies]
+windows-core = "0.62.2"
+
 [target.'cfg(windows)'.dependencies.windows-sys]
 version = "0.61.2"
 features = [
