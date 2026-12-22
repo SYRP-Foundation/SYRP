@@ -1,0 +1,20 @@
+{
+  "id": "gfx/images/decode",
+  "title": "PNG, JPEG, GIF and WebP files decode to the same pixels",
+  "juce_tag": "9.0.4",
+  "tolerance": "exact",
+  "wp": "WP-3.1-03",
+  "ledger_rows": ["juce_graphics/ImageFileFormat", "juce_graphics/PNGImageFormat", "juce_graphics/JPEGImageFormat", "juce_graphics/GIFImageFormat", "juce_graphics/WebPImageFormat"],
+  "docs": [
+    {"page": "ImageFileFormat", "member": "loadFrom", "says": "Tries the built-in formats to see if it can find one to read this stream."},
+    {"page": "GIFImageFormat", "member": "GIFImageFormat", "says": "A subclass of ImageFileFormat for reading GIF files."}
+  ],
+  "steps": [
+    {"op": "decode", "file": "inputs/rgba_5x4.png"},
+    {"op": "decode", "file": "inputs/rgb_5x4.png"},
+    {"op": "decode", "file": "inputs/photo_16x16.jpg"},
+    {"op": "decode", "file": "inputs/four_colours_2x2.gif"},
+    {"op": "decode", "file": "inputs/lossless_6x4.webp"}
+  ],
+  "notes": "Inputs are written by Syrp's encoders (or byte by byte for the GIF); tests/scenarios.rs in syrp-image regenerates them and checks they decode to the expected pixels. The JPEG is compared across implementations only after both decoders have run, so its pixels may differ by decoder; the scenario records what JUCE reports."
+}

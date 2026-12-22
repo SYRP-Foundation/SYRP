@@ -1,0 +1,104 @@
+{
+  "id": "gfx/images/convolution",
+  "title": "Gaussian and custom kernels applied to a single pixel",
+  "juce_tag": "9.0.4",
+  "tolerance": "within_2",
+  "wp": "WP-3.1-03",
+  "ledger_rows": [
+    "juce_graphics/ImageConvolutionKernel"
+  ],
+  "docs": [
+    {
+      "page": "ImageConvolutionKernel",
+      "member": "createGaussianBlur",
+      "says": "Initialises the kernel to a gaussian blur."
+    },
+    {
+      "page": "ImageConvolutionKernel",
+      "member": "applyToImage",
+      "says": "Applies the kernel to an image."
+    }
+  ],
+  "steps": [
+    {
+      "op": "convolve",
+      "size": 5,
+      "gaussian_radius": 2.0,
+      "source": {
+        "width": 9,
+        "height": 9,
+        "format": "argb",
+        "fill": [
+          {
+            "rect": [
+              4,
+              4,
+              1,
+              1
+            ],
+            "argb": "ffffffff"
+          }
+        ]
+      }
+    },
+    {
+      "op": "convolve",
+      "size": 9,
+      "gaussian_radius": 3.0,
+      "source": {
+        "width": 9,
+        "height": 9,
+        "format": "argb",
+        "fill": [
+          {
+            "rect": [
+              4,
+              4,
+              1,
+              1
+            ],
+            "argb": "ffffffff"
+          }
+        ]
+      }
+    },
+    {
+      "op": "convolve",
+      "size": 3,
+      "values": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "source": {
+        "width": 9,
+        "height": 9,
+        "format": "argb",
+        "fill": [
+          {
+            "rect": [
+              4,
+              4,
+              1,
+              1
+            ],
+            "argb": "ffffffff"
+          }
+        ]
+      }
+    }
+  ],
+  "notes": "Inputs only. Syrp assumes the Gaussian's deviation is half the radius and that pixels outside the source count as transparent; the harness shows how JUCE differs."
+}

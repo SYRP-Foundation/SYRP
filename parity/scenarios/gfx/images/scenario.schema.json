@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "parity/scenarios/gfx/images/scenario.schema.json",
+  "title": "Image decode, convolution and effect scenario",
+  "description": "Inputs only; expected outputs come solely from harness runs. A `decode` step loads a file under this directory with ImageFileFormat::loadFrom (by content, never by extension) and records its width, height and whether it has an alpha channel, then getPixelAt of every pixel, row by row from the top, as 8 lowercase hex digits of the unpremultiplied ARGB. A `convolve` step builds the `source` image (an ARGB image of the given size, cleared to transparent black, then each `fill` rectangle set to its ARGB colour), makes an ImageConvolutionKernel of `size` and applies createGaussianBlur(`radius`) when given, applies it to a same-sized transparent ARGB destination over the whole image, and records every destination pixel like `decode`. An `effect` step builds the source the same way, applies the named effect (`drop_shadow` with its colour, radius and offset, or `glow` with its colour and radius) at scale 1.0 and alpha 1.0 and records every pixel of the result. Pixels are compared exactly in the decode steps and within 2 channel steps where `tolerance` says within_2, because blur arithmetic differs between implementations.",
+  "type": "object",
+  "required": ["id", "title", "juce_tag", "tolerance", "wp", "ledger_rows", "docs", "steps"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string" },
+    "title": { "type": "string" },
+    "juce_tag": { "const": "9.0.4" },
+    "tolerance": { "enum": ["exact", "within_2"] },
+    "wp": { "type": "string" },
+    "ledger_rows": { "type": "array", "items": { "type": "string" } },
+    "docs": { "type": "array", "items": { "type": "object", "required": ["page", "member", "says"] } },
+    "steps": { "type": "array", "items": { "type": "object", "required": ["op"] } },
+    "notes": { "type": "string" }
+  }
+}
