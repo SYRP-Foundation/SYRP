@@ -53,8 +53,8 @@ fix = "Pass interrupt = true and make the job check JobContext::should_exit and 
 code = "SYRP-THREAD-0100"
 title = "Thread already in a workgroup"
 severity = "error"
-cause = "AudioWorkgroup::join ran on a thread that already belongs to a workgroup, the same one or another. The OS allows one at a time. The existing membership is unchanged."
-fix = "Drop the thread's current WorkgroupToken before joining again."
+cause = "AudioWorkgroup::join, or promote_current_thread with a workgroup, ran on a thread that already belongs to a workgroup, the same one or another. The OS allows one at a time. The existing membership is unchanged."
+fix = "Drop the thread's current WorkgroupToken or RtPromotion before joining again."
 
 [[error]]
 code = "SYRP-THREAD-0101"
@@ -69,3 +69,10 @@ title = "Workgroup join failed"
 severity = "error"
 cause = "The OS refused to add the thread to the workgroup for a reason other than an existing membership or a cancelled workgroup. The message carries the error number."
 fix = "Run the thread without the workgroup, and check that it already has real-time scheduling when it joins."
+
+[[error]]
+code = "SYRP-THREAD-0103"
+title = "Invalid real-time request"
+severity = "error"
+cause = "A RealtimeRequest is inconsistent: a zero period or work time, a work time longer than the period, or RealtimeRequest::for_audio with an empty block or a sample rate that is not a positive finite number."
+fix = "Pass the stream's real sample rate and block size, or keep the period and work time non-zero with the work inside the period."

@@ -1,0 +1,1 @@
+{"wp": "WP-2.3-11", "kind": "added", "summary": "syrp-audio-workgroup: promote_current_thread gives a running thread SCHED_FIFO, the Mach time-constraint policy or MMCSS, joins its workgroup, and undoes both on drop (increment 2: B3, B5)."}
