@@ -1,0 +1,50 @@
+# Error catalogue: MIDI Capability Inquiry (syrp-midi-ci). Never renumber.
+
+[[error]]
+code = "SYRP-MIDICI-0001"
+title = "Not a MIDI-CI message"
+severity = "error"
+cause = "The payload does not start with the Universal System Exclusive id 0x7E, a device id byte and the MIDI-CI sub-id 0x0D. It is some other System Exclusive message."
+fix = "Pass one whole SysEx payload, with or without its 0xF0 and 0xF7. Messages of other kinds can be ignored; route them to their own handler."
+
+[[error]]
+code = "SYRP-MIDICI-0002"
+title = "Malformed MIDI-CI message"
+severity = "error"
+cause = "The message ends before all the fields its type and version define, carries a byte of 0x80 or above, has 0xF0 without 0xF7 (or the reverse), or uses a reserved device id (0x10 to 0x7D)."
+fix = "Check that the transport delivers whole SysEx messages: reassemble UMP SysEx7 packets first (syrp_midi_utils::ump). If the sender is at fault, answer with a NAK of status 0x41."
+
+[[error]]
+code = "SYRP-MIDICI-0003"
+title = "Unsupported MIDI-CI message version"
+severity = "error"
+cause = "The message format version is 0, which the specification forbids, or has one of its reserved major-version bits (0x10 to 0x40) set. Such a message may have an incompatible layout."
+fix = "Answer with a NAK of status 0x02. The sender must use message format version 1 or later within the same major version."
+
+[[error]]
+code = "SYRP-MIDICI-0004"
+title = "Value does not fit its MIDI-CI field"
+severity = "error"
+cause = "A MIDI-CI field holds 7, 14 or 28 bits. A byte was 0x80 or above, a number or a length was too large for its field, a channel was outside 1 to 16, or a message format version was not between 1 and 15."
+fix = "Clamp the value into range. Encode 8-bit data with syrp_midi_ci::Encoding first, and split property bodies into chunks."
+
+[[error]]
+code = "SYRP-MIDICI-0005"
+title = "Unsupported property encoding"
+severity = "error"
+cause = "The mutualEncoding name is not ASCII, Mcoded7 or zlib+Mcoded7, or the data uses zlib+Mcoded7 and syrp-midi-ci was built without its zlib feature."
+fix = "Use an encoding that both devices list for the resource, or enable the `zlib` feature of syrp-midi-ci (on by default)."
+
+[[error]]
+code = "SYRP-MIDICI-0006"
+title = "Invalid encoded property data"
+severity = "error"
+cause = "The bytes are not valid in the named encoding: a byte of 0x80 or above, an Mcoded7 group with a header byte but no data, header bits set for bytes that are not there, or a damaged zlib stream."
+fix = "Check that the mutualEncoding header names the encoding really used and that all chunks arrived in order. ASCII cannot carry 8-bit data: use Mcoded7."
+
+[[error]]
+code = "SYRP-MIDICI-0007"
+title = "Decoded property data too large"
+severity = "error"
+cause = "The data decodes to more bytes than the limit the caller gave. A small zlib body can expand to a very large one, so decoding always has a limit."
+fix = "Raise the limit if the resource is really that large. Otherwise treat the message as hostile or damaged and drop it."

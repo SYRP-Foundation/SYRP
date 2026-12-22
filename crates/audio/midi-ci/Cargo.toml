@@ -1,0 +1,30 @@
+[package]
+name = "syrp-midi-ci"
+description = "Syrp MIDI Capability Inquiry (MIDI-CI 1.2): messages, discovery, profile configuration and property exchange."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "AGPL-3.0-only OR BUSL-1.1"
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[package.metadata.syrp]
+layer = "L3"
+wp = "WP-2.3-01"
+
+[features]
+default = ["zlib"]
+# The `zlib+Mcoded7` property encoding. Without it such bodies are an "unsupported encoding" error.
+zlib = ["dep:miniz_oxide"]
+
+[dependencies]
+miniz_oxide = { version = "0.9", optional = true }
+syrp-error = { version = "0.0.1", path = "../../foundation/error" }
+syrp-maths = { version = "0.0.1", path = "../../core/maths" }
+
+[dev-dependencies]
+proptest = { version = "1.5", default-features = false, features = ["std"] }
+
+[lints]
+workspace = true
