@@ -1,0 +1,1 @@
+{"wp": "WP-3.1-07", "kind": "added", "summary": "syrp-render-cpu: golden images of 21 scenes at four scales, and the golden module that compares renders with PNG files."}

@@ -2655,11 +2655,13 @@ dependencies = [
 name = "syrp-render-cpu"
 version = "0.0.1"
 dependencies = [
+ "png",
  "proptest",
  "serde_json",
  "syrp-error",
  "syrp-geom",
  "syrp-gfx-api",
+ "syrp-render-cpu",
  "vello_cpu",
 ]
 

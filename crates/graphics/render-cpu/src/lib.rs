@@ -28,6 +28,8 @@ mod choices;
 mod convert;
 mod error;
 mod glyphs;
+#[cfg(feature = "golden")]
+pub mod golden;
 mod images;
 mod lower;
 mod renderer;

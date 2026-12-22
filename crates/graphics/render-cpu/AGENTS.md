@@ -14,6 +14,7 @@ renders use it.
 | `images` | `ImageStore`: checked, premultiplied pixels by `ImageHandle` |
 | `glyphs` | `GlyphOutlines`, the trait fonts come in by, and the LRU cache in front of it |
 | `choices` | `GradientSpace` and `ClipEdges`, the settings the parity scenarios will decide |
+| `golden` | Feature `golden`: tolerance comparison with PNG files, diff pictures, updates |
 | `convert` | Contract types to `kurbo`/`peniko` types; what a degenerate gradient paints |
 | `error` | `CpuRenderError` (`SYRP-GFX-0200` to `0249`) and its mapping onto `RenderError` |
 
@@ -44,6 +45,11 @@ experimental
 ## How to test
 `cargo syrp test --crate syrp-render-cpu`; `cargo syrp wp check WP-3.1-07`.
 
+Goldens: `tests/goldens/<scene>@<scale>x.png`, drawn from `tests/scenes/mod.rs`. A mismatch writes
+`<scene>@<scale>x.diff.png` and `.actual.png` to `target/tmp/golden-diffs/`. After an intended
+change, run `SYRP_UPDATE_GOLDENS=1 cargo test -p syrp-render-cpu --test b6_goldens`, look at every
+changed file, and commit them in a PR that says why they moved.
+
 ## Open questions (Syrp's choices; the public documentation is silent)
 Each is pinned by a `*_syrp_choice` test.
 - Strokes are at least 0.25 physical pixels wide, measured along the direction the transform
@@ -73,6 +79,8 @@ Each is pinned by a `*_syrp_choice` test.
 ## Known gaps
 - `syrp-text` has no `GlyphOutlines` adapter yet; it goes where the two crates meet.
 - Images shrunk to less than half their size alias.
-- B6 (goldens) and B7 (cross-check, bench) follow.
+- A golden mismatch makes `cargo syrp test` exit with 1, not 6: the CLI does not yet look for
+  `SYRP-GFX-0204` in the test output, and it belongs to another WP.
+- B7 (cross-check, bench) follows.
 - A side may be at most 65,408 pixels, the backend's limit; render larger images in tiles.
 - Filters such as drop shadow and glow are not in the frozen display-list contract yet.
