@@ -83,6 +83,44 @@ impl WinMmDeviceType {
     }
 }
 
+/// Virtual ports, which WinMM does not have.
+impl WinMmDeviceType {
+    /// Always fails.
+    /// [`MidiServicesDeviceType`](crate::MidiServicesDeviceType::create_virtual_input) can.
+    ///
+    /// # Errors
+    /// [`WindowsMidiError::VirtualUnsupported`].
+    /// ```
+    /// use syrp_midi_windows::{WinMmDeviceType, WindowsMidiError};
+    /// let made = WinMmDeviceType::new().create_virtual_input("Synth", Box::new(|_: &_| {}));
+    /// assert_eq!(made.err(), Some(WindowsMidiError::VirtualUnsupported));
+    /// ```
+    pub fn create_virtual_input(
+        &self,
+        _name: &str,
+        _callback: Box<dyn MidiInputCallback>,
+    ) -> std::result::Result<Box<dyn MidiInput>, WindowsMidiError> {
+        Err(WindowsMidiError::VirtualUnsupported)
+    }
+
+    /// Always fails.
+    /// [`MidiServicesDeviceType`](crate::MidiServicesDeviceType::create_virtual_output) can.
+    ///
+    /// # Errors
+    /// [`WindowsMidiError::VirtualUnsupported`].
+    /// ```
+    /// use syrp_midi_windows::{WinMmDeviceType, WindowsMidiError};
+    /// let made = WinMmDeviceType::new().create_virtual_output("Synth");
+    /// assert_eq!(made.err(), Some(WindowsMidiError::VirtualUnsupported));
+    /// ```
+    pub fn create_virtual_output(
+        &self,
+        _name: &str,
+    ) -> std::result::Result<Box<dyn MidiOutput>, WindowsMidiError> {
+        Err(WindowsMidiError::VirtualUnsupported)
+    }
+}
+
 impl Default for WinMmDeviceType {
     fn default() -> Self {
         Self::new()

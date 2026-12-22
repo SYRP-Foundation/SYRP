@@ -18,6 +18,7 @@ MIDI Services. Written from Microsoft's public documentation.
 | `src/midi_services.rs` | Windows only: the driver and `MidiServicesDeviceType` (B3) |
 | `src/midi2.rs` | Windows only: the interfaces of `Windows.Devices.Midi2` in use, declared by hand |
 | `src/ump_info.rs` | What a UMP endpoint says about itself, named as in `syrp-midi-coremidi` and `syrp-midi-alsa` (B4) |
+| `src/ump_ports.rs` | `UmpInput`, `UmpOutput`, `VirtualUmpEndpoint` (B4) |
 | `src/error.rs` | `WindowsMidiError`, `SYRP-DEVICE-0800` to `0899` in `errors/device.toml` |
 
 ## Ledger rows
@@ -77,6 +78,11 @@ Syrp's choices, where the documentation is silent:
   delivered to MIDI 1.0 inputs (translation is WP-2.1-09).
 - Hot-plug: any device-interface change triggers rescans after 100 ms, then 500 ms, 2 s and 5 s more.
 - A function block of undefined direction counts as two-way.
+- UMP names and signatures are those of `syrp-midi-coremidi` and `syrp-midi-alsa`, except that
+  `UmpEndpointInfo` has no MIDI 1.0 port ids, as an endpoint has a port for every group.
+- A virtual endpoint without a product instance id gets a hash of the program's and its own name.
+  Windows keeps each id it sees for good, so it must not vary between runs.
+- Virtual MIDI 1.0 ports are endpoints of one group. Their id is that of the port others see.
 - A SysEx has the timestamp of its first buffer. It is dropped if the driver ran out of
   buffers during it (data may be missing) or it passes 16 MiB.
 - A SysEx send waits for the driver, up to about three times the DIN cable time plus 1 s.

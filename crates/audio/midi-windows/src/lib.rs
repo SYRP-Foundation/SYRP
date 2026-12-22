@@ -36,8 +36,8 @@ mod midi_services;
 mod ports;
 mod services;
 mod ump;
-#[cfg_attr(windows, allow(dead_code))] // until virtual endpoints use the checks
 mod ump_info;
+mod ump_ports;
 #[cfg(windows)]
 mod winmm;
 
@@ -53,5 +53,7 @@ pub use ump_info::{
     UmpDeviceIdentity, UmpDirection, UmpEndpointDetails, UmpEndpointInfo, UmpFunctionBlock,
     UmpProtocol,
 };
+#[cfg(windows)]
+pub use ump_ports::{UmpInput, UmpInputCallback, UmpOutput, VirtualUmpEndpoint};
 #[cfg(windows)]
 pub use winmm::WinMmDeviceType;

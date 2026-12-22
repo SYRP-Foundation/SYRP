@@ -7,7 +7,7 @@
 use syrp_device_api::{DeviceId, DeviceInfo};
 
 use crate::driver::Direction;
-use crate::{UmpDirection, UmpEndpointDetails, UmpFunctionBlock, UmpProtocol};
+use crate::{UmpDirection, UmpEndpointDetails, UmpEndpointInfo, UmpFunctionBlock, UmpProtocol};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Endpoint {
@@ -29,6 +29,20 @@ impl Endpoint {
             _ => &self.terminal_blocks,
         }
     }
+
+    pub(crate) fn info(&self) -> UmpEndpointInfo {
+        UmpEndpointInfo {
+            id: ump_id(&self.id),
+            name: self.name.clone(),
+            protocol: self.protocol,
+            details: self.details.clone(),
+        }
+    }
+}
+
+/// The public id of an endpoint as a whole.
+pub(crate) fn ump_id(endpoint: &str) -> DeviceId {
+    DeviceId::new(format!("wms-ump:{endpoint}"))
 }
 
 /// The public id of one group of an endpoint.

@@ -18,8 +18,14 @@ use crate::backend::{Backend, lock};
 use crate::driver::{ChangeSignal, Result};
 use crate::endpoints::Endpoint;
 use crate::midi2::*;
-use crate::services::{Connection, MidiService, RESCAN_DELAYS, ServicePorts, WordSink};
-use crate::{UmpDirection, UmpEndpointDetails, UmpFunctionBlock, UmpProtocol, WindowsMidiError};
+use crate::services::{
+    Connection, MidiService, RESCAN_DELAYS, ServicePorts, WordSink, program_name,
+};
+use crate::ump_ports::{UmpInput, UmpInputCallback, UmpOutput, VirtualUmpEndpoint};
+use crate::{
+    UmpDirection, UmpEndpointDetails, UmpEndpointInfo, UmpFunctionBlock, UmpProtocol,
+    WindowsMidiError,
+};
 
 windows_link::link!("combase.dll" "system" fn RoGetActivationFactory(class: *mut c_void, iid: *const GUID, factory: *mut *mut c_void) -> HRESULT);
 
@@ -65,6 +71,7 @@ const E_POINTER: HRESULT = HRESULT(0x8000_4003_u32.cast_signed());
 #[doc(alias = "MidiOutput")]
 pub struct MidiServicesDeviceType {
     service: Arc<Service>,
+    ports: Arc<ServicePorts>,
     backend: Backend,
 }
 
@@ -79,9 +86,11 @@ impl MidiServicesDeviceType {
     pub fn new() -> Self {
         let service = Arc::new(Service::default());
         let ports = ServicePorts::new(Arc::clone(&service) as Arc<dyn MidiService>);
+        let ports = Arc::new(ports);
         MidiServicesDeviceType {
             service,
-            backend: Backend::new(Box::new(ports), &RESCAN_DELAYS),
+            backend: Backend::new(Box::new(Arc::clone(&ports)), &RESCAN_DELAYS),
+            ports,
         }
     }
 
@@ -124,6 +133,129 @@ impl MidiServicesDeviceType {
     #[must_use]
     pub fn last_error(&self) -> Option<WindowsMidiError> {
         self.backend.last_error()
+    }
+}
+
+/// MIDI 2.0 and virtual ports.
+impl MidiServicesDeviceType {
+    /// The UMP endpoints present now. Every device of the service is one, MIDI 1.0 devices too.
+    /// ```
+    /// for endpoint in syrp_midi_windows::MidiServicesDeviceType::new().ump_endpoints() {
+    ///     println!("{} {:?}", endpoint.name(), endpoint.protocol());
+    /// }
+    /// ```
+    #[must_use]
+    pub fn ump_endpoints(&self) -> Vec<UmpEndpointInfo> {
+        self.ports.ump_endpoints()
+    }
+
+    /// Opens a UMP endpoint, stopped, to receive its packets unchanged.
+    ///
+    /// # Errors
+    /// [`WindowsMidiError::PortNotFound`] if no endpoint has `id`,
+    /// [`WindowsMidiError::ServicesUnavailable`], or [`WindowsMidiError::System`].
+    /// ```
+    /// # use syrp_device_api::DeviceId;
+    /// let midi = syrp_midi_windows::MidiServicesDeviceType::new();
+    /// assert!(midi.open_ump_input(&DeviceId::new("none"), Box::new(|_, _| {})).is_err());
+    /// ```
+    pub fn open_ump_input(
+        &self,
+        id: &DeviceId,
+        callback: Box<UmpInputCallback>,
+    ) -> std::result::Result<UmpInput, WindowsMidiError> {
+        let removed = self.backend.track(id);
+        self.ports.open_ump_input(id, callback, removed)
+    }
+
+    /// Opens a UMP endpoint to send packets to it unchanged.
+    ///
+    /// # Errors
+    /// As for [`open_ump_input`](Self::open_ump_input).
+    /// ```
+    /// # use syrp_device_api::DeviceId;
+    /// let midi = syrp_midi_windows::MidiServicesDeviceType::new();
+    /// assert!(midi.open_ump_output(&DeviceId::new("none")).is_err());
+    /// ```
+    pub fn open_ump_output(
+        &self,
+        id: &DeviceId,
+    ) -> std::result::Result<UmpOutput, WindowsMidiError> {
+        self.ports.open_ump_output(id, self.backend.track(id))
+    }
+
+    /// Creates a UMP endpoint called `name` that other programs can send to and receive from,
+    /// and that describes itself with `details`. What they send goes to `callback`, from now
+    /// until the endpoint is dropped. Programs that use older MIDI APIs see a port for each
+    /// group of its active function blocks, so give it at least one.
+    ///
+    /// Set a [product instance id](UmpEndpointDetails::with_product_instance_id) that is the
+    /// same on every run.
+    ///
+    /// # Errors
+    /// - [`WindowsMidiError::ServicesUnavailable`] or [`WindowsMidiError::VirtualUnsupported`]
+    ///   if Windows cannot do this.
+    /// - [`WindowsMidiError::InvalidUmpDetails`] if `name` or `details` break a limit.
+    /// - [`WindowsMidiError::VirtualRefused`] or [`WindowsMidiError::System`] if Windows refuses.
+    /// ```
+    /// use syrp_midi_windows::{MidiServicesDeviceType, UmpEndpointDetails, UmpFunctionBlock};
+    /// let details = UmpEndpointDetails::new()
+    ///     .with_product_instance_id("syrp-doc-example")
+    ///     .with_function_block(UmpFunctionBlock::new("Main", 0, 1));
+    /// let midi = MidiServicesDeviceType::new();
+    /// let print = Box::new(|packet: &syrp_midi::UmpPacket, _: f64| println!("{packet:?}"));
+    /// match midi.create_virtual_ump_endpoint("My synth", &details, print) {
+    ///     Ok(endpoint) => println!("created {}", endpoint.info().id()),
+    ///     Err(error) => println!("{error}"),
+    /// }
+    /// ```
+    pub fn create_virtual_ump_endpoint(
+        &self,
+        name: &str,
+        details: &UmpEndpointDetails,
+        callback: Box<UmpInputCallback>,
+    ) -> std::result::Result<VirtualUmpEndpoint, WindowsMidiError> {
+        let ports = &self.ports;
+        ports.create_virtual_ump_endpoint(name, details, callback)
+    }
+
+    /// Creates a MIDI input for other programs to send to, stopped. They see an output called
+    /// `name`, whose id is the one in the input's `info`. Dropping the input removes it.
+    ///
+    /// # Errors
+    /// As for [`create_virtual_ump_endpoint`](Self::create_virtual_ump_endpoint).
+    /// ```
+    /// let midi = syrp_midi_windows::MidiServicesDeviceType::new();
+    /// let print = |message: &syrp_midi::MidiMessage| println!("{message:?}");
+    /// if let Ok(mut input) = midi.create_virtual_input("My synth", Box::new(print)) {
+    ///     input.start().unwrap();
+    /// }
+    /// ```
+    pub fn create_virtual_input(
+        &self,
+        name: &str,
+        callback: Box<dyn MidiInputCallback>,
+    ) -> std::result::Result<Box<dyn MidiInput>, WindowsMidiError> {
+        self.ports.create_virtual_input(name, callback)
+    }
+
+    /// Creates a MIDI output for other programs to receive from. They see an input called
+    /// `name`, whose id is the one in the output's `info`. Dropping the output removes it.
+    ///
+    /// # Errors
+    /// As for [`create_virtual_ump_endpoint`](Self::create_virtual_ump_endpoint).
+    /// ```
+    /// let midi = syrp_midi_windows::MidiServicesDeviceType::new();
+    /// if let Ok(mut output) = midi.create_virtual_output("My sequencer") {
+    ///     output.send(&syrp_midi::MidiMessage::note_on(1, 60, 100).unwrap()).unwrap();
+    /// }
+    /// ```
+    pub fn create_virtual_output(
+        &self,
+        name: &str,
+    ) -> std::result::Result<Box<dyn MidiOutput>, WindowsMidiError> {
+        let (info, sender) = self.ports.create_virtual_output(name)?;
+        Ok(self.backend.output(info, sender, Arc::default()))
     }
 }
 
@@ -329,9 +461,7 @@ impl Service {
             return Ok(Arc::clone(session));
         }
         // Windows shows the name to the user, so use the program's.
-        let program = std::env::current_exe().ok();
-        let name = program.as_deref().and_then(|p| p.file_stem());
-        let name = HSTRING::from(name.map_or("Syrp".into(), |n| n.to_string_lossy()).as_ref());
+        let name = HSTRING::from(program_name());
         let new = object("MidiSession.Create", |s| {
             // SAFETY: `name` lives through the call and `s` is writable.
             unsafe { api.sessions.0.Create(handle(&name), s) }
@@ -395,6 +525,15 @@ impl MidiService for Service {
             ok(call, E_FAIL)?;
         }
         Ok(Box::new(open))
+    }
+
+    fn create_virtual(
+        &self,
+        _name: &str,
+        _details: &UmpEndpointDetails,
+        _sink: Arc<WordSink>,
+    ) -> Result<(String, Box<dyn Connection>)> {
+        Err(WindowsMidiError::VirtualUnsupported) // the next increment of WP-2.2-13
     }
 
     fn watch(&self, signal: ChangeSignal) -> Result<Box<dyn Send>> {

@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-13", "kind": "added", "summary": "syrp-midi-windows: UMP inputs and outputs, virtual UMP endpoints and virtual MIDI 1.0 ports over the MidiService seam (increment 9: B4 ports)."}

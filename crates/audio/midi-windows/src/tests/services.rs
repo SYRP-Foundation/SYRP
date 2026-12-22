@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
 //! B1 and B3: UMP conversion, and ports over a mock of Windows MIDI Services, on every OS.
 
+use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -10,15 +11,16 @@ use syrp_device_api::{
     DeviceChange, DeviceChangeNotifier, DeviceError, DeviceId, MidiDeviceType, MidiInput,
 };
 use syrp_loop_api::{ManualLoop, MessageLoop};
-use syrp_midi::{MidiData, MidiMessage, UmpPacket};
+use syrp_midi::{MidiData, MidiMessage, SysExStatus, UmpPacket};
 
 use super::core::any_message;
 use crate::backend::Backend;
 use crate::driver::{ChangeSignal, Direction};
-use crate::endpoints::{Endpoint, group_ports};
+use crate::endpoints::{Endpoint, group_ports, ump_id};
 use crate::mock::wait_until;
-use crate::services::{Connection, MidiService, ServicePorts, WordSink};
+use crate::services::{Connection, MidiService, ServicePorts, WordSink, with_instance_id};
 use crate::ump::{GroupReceiver, message_to_packets, split_packets};
+use crate::ump_ports::UmpInputCallback;
 use crate::{UmpDirection, UmpEndpointDetails, UmpFunctionBlock, UmpProtocol, WindowsMidiError};
 
 fn words(message: &MidiMessage, group: u8) -> Vec<u32> {
@@ -239,6 +241,22 @@ impl MidiService for MockService {
         }))
     }
 
+    /// The endpoint others see is listed until the connection is dropped, as in Windows.
+    fn create_virtual(
+        &self,
+        name: &str,
+        details: &UmpEndpointDetails,
+        sink: Arc<WordSink>,
+    ) -> Result<(String, Box<dyn Connection>), WindowsMidiError> {
+        let id = format!("app-{}", details.product_instance_id());
+        let mut made = endpoint(vec![], vec![]);
+        made.id.clone_from(&id);
+        made.name = name.into();
+        made.details = Some(details.clone());
+        self.endpoints.lock().unwrap().push(made);
+        Ok((id.clone(), self.connect(&id, sink)?))
+    }
+
     fn watch(&self, signal: ChangeSignal) -> Result<Box<dyn Send>, WindowsMidiError> {
         *self.signal.lock().unwrap() = Some(signal);
         Ok(Box::new(MockWatch(Arc::clone(&self.signal))))
@@ -268,12 +286,19 @@ const DELAYS: [Duration; 1] = [Duration::from_millis(1); 1];
 
 /// One endpoint with two two-way groups.
 fn two_groups() -> (Arc<MockService>, Backend) {
+    let (service, _, backend) = with_ports();
+    (service, backend)
+}
+
+fn with_ports() -> (Arc<MockService>, Arc<ServicePorts>, Backend) {
     let service = Arc::new(MockService::default());
     let blocks = vec![block("", UmpDirection::Bidirectional, 0, 2)];
     *service.endpoints.lock().unwrap() = vec![endpoint(blocks, vec![])];
-    let ports = ServicePorts::new(Arc::clone(&service) as Arc<dyn MidiService>);
-    let backend = Backend::new(Box::new(ports), &DELAYS);
-    (service, backend)
+    let ports = Arc::new(ServicePorts::new(
+        Arc::clone(&service) as Arc<dyn MidiService>
+    ));
+    let backend = Backend::new(Box::new(Arc::clone(&ports)), &DELAYS);
+    (service, ports, backend)
 }
 
 type Received = Arc<Mutex<Vec<MidiMessage>>>;
@@ -364,4 +389,135 @@ fn b3_endpoint_updates_reach_the_notifier() {
     assert_eq!(*seen.lock().unwrap(), gone);
     let clock = MidiMessage::from_bytes(&[0xF8]).unwrap();
     assert_eq!(out.send(&clock), Err(DeviceError::Disconnected));
+}
+
+type Packets = Arc<Mutex<Vec<(UmpPacket, f64)>>>;
+
+fn collect_packets() -> (Packets, Box<UmpInputCallback>) {
+    let packets = Packets::default();
+    let sink = Arc::clone(&packets);
+    let callback = move |p: &UmpPacket, t: f64| sink.lock().unwrap().push((*p, t));
+    (packets, Box::new(callback))
+}
+
+/// Packets of every length, with a group and without.
+fn assorted() -> [UmpPacket; 4] {
+    [
+        UmpPacket::midi1_channel_voice(1, 0x90, 60, 1).unwrap(),
+        UmpPacket::midi2_note_on(9, 1, 60, 0xFFFF, 1, 2).unwrap(),
+        UmpPacket::sysex8(0, SysExStatus::Complete, 0, &[0x80, 0xFF]).unwrap(),
+        UmpPacket::stream(0, 0, 0x101, [1, 2, 3]).unwrap(),
+    ]
+}
+
+#[test]
+fn b4_ump_ports_pass_every_packet_unchanged() {
+    let (service, ports, backend) = with_ports();
+    let listed = ports.ump_endpoints();
+    assert_eq!((listed.len(), listed[0].name()), (1, "Synth"));
+    assert_eq!(listed[0].protocol(), UmpProtocol::Midi2);
+    assert_eq!(listed[0].details().unwrap().function_blocks().len(), 1);
+    let id = listed[0].id();
+
+    let (got, callback) = collect_packets();
+    let mut input = ports
+        .open_ump_input(id, callback, backend.track(id))
+        .unwrap();
+    let mut out = ports.open_ump_output(id, backend.track(id)).unwrap();
+    assert_eq!((input.info(), out.info()), (&listed[0], &listed[0]));
+    assert_eq!(service.sinks.lock().unwrap().len(), 1, "one connection");
+    out.send(&assorted()[0]).unwrap();
+    assert!(got.lock().unwrap().is_empty(), "not started");
+    input.start().unwrap();
+    assorted().iter().for_each(|p| out.send(p).unwrap());
+    assert_eq!(*got.lock().unwrap(), assorted().map(|p| (p, 2.0)));
+    input.stop();
+    out.send(&assorted()[0]).unwrap();
+    assert_eq!(got.lock().unwrap().len(), 4, "stopped");
+
+    let (_, callback) = collect_packets();
+    let none = ports.open_ump_input(&DeviceId::new("ep"), callback, Arc::default());
+    assert_eq!(none.err(), Some(WindowsMidiError::PortNotFound));
+
+    service.endpoints.lock().unwrap().clear();
+    service.signal.lock().unwrap().as_ref().unwrap()();
+    wait_until("removal", || input.start().is_err());
+    assert_eq!(input.start(), Err(WindowsMidiError::PortRemoved));
+    assert_eq!(out.send(&assorted()[0]), Err(WindowsMidiError::PortRemoved));
+}
+
+#[test]
+fn b4_a_virtual_endpoint_receives_from_creation_to_drop() {
+    let (service, ports, _backend) = with_ports();
+    let details = UmpEndpointDetails::new()
+        .with_product_instance_id("synth-1")
+        .with_function_block(UmpFunctionBlock::new("Main", 0, 1));
+    let (got, callback) = collect_packets();
+    let made = ports.create_virtual_ump_endpoint("Mine", &details, callback);
+    let mut made = made.unwrap();
+    assert_eq!(*made.info().id(), ump_id("app-synth-1"));
+    assert_eq!(made.info().details(), Some(&details));
+    assert!(ports.ump_endpoints().contains(&{
+        let mut info = made.info().clone();
+        info.protocol = UmpProtocol::Midi2;
+        info
+    }));
+    assorted().iter().for_each(|p| made.send(p).unwrap());
+    assert_eq!(*got.lock().unwrap(), assorted().map(|p| (p, 2.0)));
+    drop(made);
+    assert!(service.sinks.lock().unwrap().is_empty(), "removed");
+
+    let (_, callback) = collect_packets();
+    let refused = ports.create_virtual_ump_endpoint("", &details, callback);
+    assert_eq!(refused.err(), Some(WindowsMidiError::InvalidUmpDetails));
+}
+
+#[test]
+fn b4_virtual_midi1_ports_have_the_id_that_others_open() {
+    let (service, ports, backend) = with_ports();
+    let received = Received::default();
+    let sink = Arc::clone(&received);
+    let callback = Box::new(move |m: &MidiMessage| sink.lock().unwrap().push(m.clone()));
+    let mut input = ports.create_virtual_input("In", callback).unwrap();
+    let other_side = backend.outputs().pop().unwrap();
+    assert_eq!(
+        (input.info().id(), input.info().name()),
+        (other_side.id(), "In")
+    );
+    assert_eq!(backend.inputs().len(), 2, "others cannot receive from it");
+    input.start().unwrap();
+    let note = MidiMessage::note_on(1, 60, 100).unwrap();
+    backend
+        .open_output(other_side.id())
+        .unwrap()
+        .send(&note)
+        .unwrap();
+    assert_eq!(
+        *received.lock().unwrap(),
+        [note.clone().with_timestamp(2.0)]
+    );
+    drop(input);
+
+    let (info, mut sender) = ports.create_virtual_output("Out").unwrap();
+    assert_eq!(info.id(), backend.inputs().pop().unwrap().id());
+    service.sends.lock().unwrap().clear();
+    sender.send(&note).unwrap();
+    assert_eq!(*service.sends.lock().unwrap(), [1]);
+}
+
+#[test]
+fn b4_made_up_instance_ids_are_stable_and_distinct_syrp_choice() {
+    let id = |kind, name| {
+        let details = with_instance_id(kind, name, UmpEndpointDetails::new());
+        details.product_instance_id().to_owned()
+    };
+    assert_eq!(id("ump", "Synth"), id("ump", "Synth"));
+    let ids = HashSet::from([id("ump", "Synth"), id("in", "Synth"), id("ump", "Synth2")]);
+    assert_eq!(ids.len(), 3);
+    for id in ids {
+        assert!(id.len() <= 32, "Windows compares the first 32 characters");
+        assert!(id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'));
+    }
+    let own = UmpEndpointDetails::new().with_product_instance_id("own");
+    assert_eq!(with_instance_id("ump", "Synth", own.clone()), own);
 }

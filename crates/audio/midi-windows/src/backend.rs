@@ -21,6 +21,10 @@ pub(crate) trait PortSource: Send + Sync {
     fn name(&self) -> &'static str;
     /// The ports present now, with unique ids.
     fn list(&self, direction: Direction) -> Vec<DeviceInfo>;
+    /// Ids of what can be opened besides the listed ports.
+    fn other_ids(&self) -> Vec<DeviceId> {
+        Vec::new()
+    }
     /// Opens an input, stopped. `removed` is set when its device goes away.
     fn open_input(
         &self,
@@ -52,8 +56,8 @@ struct Shared {
     source: Box<dyn PortSource>,
     notifier: Mutex<Option<DeviceChangeNotifier>>,
     last_error: Arc<Mutex<Option<WindowsMidiError>>>,
-    /// Ids at the last scan.
-    known: Mutex<Vec<DeviceId>>,
+    /// What the last scan found.
+    known: Mutex<Scan>,
     /// The "device was removed" flags of ports opened here.
     open: Mutex<Vec<(DeviceId, Weak<AtomicBool>)>>,
 }
@@ -73,13 +77,27 @@ impl Drop for Watcher {
     }
 }
 
+#[derive(Default)]
+struct Scan {
+    ports: Vec<DeviceId>,
+    others: Vec<DeviceId>,
+}
+
+impl Scan {
+    fn ids(&self) -> impl Iterator<Item = &DeviceId> {
+        self.ports.iter().chain(&self.others)
+    }
+}
+
 impl Shared {
-    fn scan(&self) -> Vec<DeviceId> {
-        [Direction::Input, Direction::Output]
+    fn scan(&self) -> Scan {
+        let ports = [Direction::Input, Direction::Output]
             .into_iter()
             .flat_map(|d| self.source.list(d))
             .map(|info| info.id().clone())
-            .collect()
+            .collect();
+        let others = self.source.other_ids();
+        Scan { ports, others }
     }
 
     fn track(&self, id: &DeviceId) -> Arc<AtomicBool> {
@@ -92,24 +110,27 @@ impl Shared {
 
     fn rescan(&self) {
         let now = self.scan();
-        let before = std::mem::replace(&mut *lock(&self.known), now.clone());
+        let mut known = lock(&self.known);
+        for gone in known.ids().filter(|id| !now.ids().any(|n| n == *id)) {
+            for (_, flag) in lock(&self.open).iter().filter(|(open, _)| open == gone) {
+                if let Some(flag) = flag.upgrade() {
+                    flag.store(true, Ordering::Release);
+                }
+            }
+        }
         let notifier = lock(&self.notifier).clone();
         let notify = |change| {
             if let Some(n) = &notifier {
                 n.notify(change);
             }
         };
-        for id in before.iter().filter(|id| !now.contains(id)) {
-            for (_, flag) in lock(&self.open).iter().filter(|(open, _)| open == id) {
-                if let Some(flag) = flag.upgrade() {
-                    flag.store(true, Ordering::Release);
-                }
-            }
+        for id in known.ports.iter().filter(|id| !now.ports.contains(id)) {
             notify(DeviceChange::Removed(id.clone()));
         }
-        for id in now.iter().filter(|id| !before.contains(id)) {
+        for id in now.ports.iter().filter(|id| !known.ports.contains(id)) {
             notify(DeviceChange::Added(id.clone()));
         }
+        *known = now;
     }
 
     fn record<T>(&self, result: Result<T>) -> std::result::Result<T, DeviceError> {
@@ -156,6 +177,27 @@ impl Backend {
         *lock(&self.shared.last_error)
     }
 
+    /// The flag that is set when the device with `id` goes away.
+    pub(crate) fn track(&self, id: &DeviceId) -> Arc<AtomicBool> {
+        self.ensure_watcher();
+        self.shared.track(id)
+    }
+
+    /// An output that reports its errors here.
+    pub(crate) fn output(
+        &self,
+        info: DeviceInfo,
+        sender: Box<dyn Sender>,
+        removed: Arc<AtomicBool>,
+    ) -> Box<dyn MidiOutput> {
+        Box::new(OpenOutput {
+            info,
+            sender,
+            removed,
+            last_error: Arc::clone(&self.shared.last_error),
+        })
+    }
+
     /// Starts watching for device changes, once. Without it ports still work, but report a
     /// removed device only when a call fails, so an error is recorded and not returned.
     fn ensure_watcher(&self) {
@@ -200,23 +242,15 @@ impl MidiDeviceType for Backend {
         id: &DeviceId,
         callback: Box<dyn MidiInputCallback>,
     ) -> std::result::Result<Box<dyn MidiInput>, DeviceError> {
-        self.ensure_watcher();
-        let shared = &self.shared;
-        let removed = shared.track(id);
-        shared.record(shared.source.open_input(id, callback, removed))
+        let removed = self.track(id);
+        let opened = self.shared.source.open_input(id, callback, removed);
+        self.shared.record(opened)
     }
 
     fn open_output(&self, id: &DeviceId) -> std::result::Result<Box<dyn MidiOutput>, DeviceError> {
-        self.ensure_watcher();
-        let shared = &self.shared;
-        let removed = shared.track(id);
-        let (info, sender) = shared.record(shared.source.open_output(id))?;
-        Ok(Box::new(OpenOutput {
-            info,
-            sender,
-            removed,
-            last_error: Arc::clone(&shared.last_error),
-        }))
+        let removed = self.track(id);
+        let (info, sender) = self.shared.record(self.shared.source.open_output(id))?;
+        Ok(self.output(info, sender, removed))
     }
 
     fn set_change_notifier(&self, notifier: Option<DeviceChangeNotifier>) {
