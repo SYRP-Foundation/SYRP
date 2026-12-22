@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
 //! Ogg pages (RFC 3533): header parsing, resynchronisation, checksums, packet assembly.
 
-// The reader that uses the whole page layer arrives in the next increment of WP-2.2-01.
-#![allow(dead_code)]
-
 use std::io::SeekFrom;
 
 use syrp_format_api::ReadSeek;
