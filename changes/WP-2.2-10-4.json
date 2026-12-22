@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-10", "kind": "added", "summary": "syrp-audio-alsa: public AlsaDeviceType and AlsaDevice, card and PCM name listing, and tests on the real alsa-lib null and file plugins (increment 4: B1 public types, B2 list, B5 alsa-lib tests)."}
