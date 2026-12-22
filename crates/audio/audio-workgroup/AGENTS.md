@@ -9,6 +9,7 @@ promotes threads that `syrp-thread` did not spawn, with a way back.
 |---|---|
 | `workgroup.rs` | `AudioWorkgroup`, `WorkgroupToken` |
 | `promote.rs` | `RealtimeRequest`, `promote_current_thread`, `RtPromotion`, `SchedulingGrant` |
+| `worker.rs` | `spawn_audio_worker`, `AudioWorkgroupContext`, `WorkgroupSubscription`, `WorkgroupMembership` |
 | `os/rtkit.rs`, `os/rtkit_bus.rs` | What to ask rtkit, over the private `RtKitBus` trait; its D-Bus client |
 | `os/` | One backend per OS: the only `unsafe` code |
 
@@ -31,11 +32,15 @@ juce_audio_basics/AudioWorkgroup, juce_audio_basics/WorkgroupToken
   of its own because `zbus::block_on` panics inside zbus's runtime.
 - rtkit refuses a process whose soft or hard `RLIMIT_RTTIME` is above its maximum, so both are
   lowered first, for good.
+- A worker changes workgroup only in `WorkgroupMembership::refresh`, never by itself: leave, then
+  join. `Shared::generation` changes only under the lock, so a refresh cannot miss a change.
 - The priority mappings are `syrp_thread::priority`'s; keep them in step.
 
 ## Thread affinity
 Any thread; a token or promotion belongs to the thread that made it. Joining, leaving, promoting
-and undoing are not RT-safe. Cloning an `AudioWorkgroup` does not allocate.
+and undoing are not RT-safe, though only joining and promoting may allocate (`tests/no_alloc.rs`).
+`AudioWorkgroupContext` changes on the message thread; `refresh` is one atomic load when nothing
+changed.
 
 ## Stability
 experimental
@@ -50,6 +55,8 @@ Scheduling tests skip with a message where the OS refuses real-time scheduling. 
 they all run, with `SCHED_FIFO` rather than rtkit. `b4_a_real_rtkit_...` needs a system bus with
 rtkit and a policy that allows the user; without them it skips with the reason.
 `tests/apple_workgroup.rs` needs macOS but no audio device.
+
+On a real machine: `cargo test -p syrp-audio-workgroup --test device_lab -- --ignored`.
 
 ## Dependencies
 - `libc` (MIT OR Apache-2.0): scheduler calls, Mach thread policies and `dlsym`.
@@ -69,8 +76,7 @@ rtkit and a policy that allows the user; without them it skips with the reason.
 ## Known gaps
 - In a container with its own process ids rtkit does not know the thread, and refuses. The
   desktop portal's Realtime interface, for sandboxed apps, is not used.
-- The last increment of WP-2.3-11: worker threads and `AudioWorkgroupContext` (B6), allocation and
-  device-lab tests (B7).
+- WP-2.3-11 is complete (B1-B7). The device-lab tests have not run on real hardware yet.
 - `syrp-device-api` and `syrp-plugin-api` cannot hand a workgroup to a callback or processor yet;
   backends expose it inherently until a contract-change WP adds it.
 - macOS drops the QoS class of a promoted thread, and it does not come back.

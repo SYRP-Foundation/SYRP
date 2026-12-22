@@ -392,7 +392,8 @@ impl RtPromotion {
 /// rtkit over the system D-Bus, which grants `SCHED_RR` at a lower maximum priority, or failing
 /// that a raised nice level. rtkit insists on a CPU-time limit, so this first lowers
 /// `RLIMIT_RTTIME`, soft and hard, for the whole process to rtkit's maximum (0.2 s by default).
-/// An ordinary process cannot raise it again, so it outlives the promotion: any real-time thread of the process that then computes for that long
+/// An ordinary process cannot raise it again, so it outlives the promotion, and it stays lowered
+/// even when rtkit refuses: any real-time thread of the process that then computes for that long
 /// without blocking gets `SIGXCPU`, which ends the process by default. Asking blocks the thread
 /// for a few milliseconds, or for seconds if rtkit hangs.
 ///

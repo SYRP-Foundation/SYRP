@@ -1,0 +1,1 @@
+{"wp": "WP-2.3-11", "kind": "added", "summary": "syrp-audio-workgroup: spawn_audio_worker promotes a new thread before its body runs, and AudioWorkgroupContext moves workers to the device's new workgroup (increment 4, final: B6, B7)."}

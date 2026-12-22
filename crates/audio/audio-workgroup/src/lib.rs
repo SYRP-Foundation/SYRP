@@ -8,7 +8,9 @@
 //!   drop.
 //! - [`promote_current_thread`] gives real-time scheduling to a thread that already runs, such
 //!   as a backend's callback thread or a host's worker, and undoes it when the returned
-//!   [`RtPromotion`] drops. `syrp-thread` does the same for threads it spawns.
+//!   [`RtPromotion`] drops.
+//! - [`spawn_audio_worker`] spawns a thread that is promoted before its body runs, and
+//!   [`AudioWorkgroupContext`] keeps workers in the device's workgroup when it changes.
 //!
 //! Joining, leaving, promoting and undoing a promotion call into the OS: do them when a thread
 //! starts, ends or idles, never inside an audio callback.
@@ -32,6 +34,7 @@
 mod error;
 mod os;
 mod promote;
+mod worker;
 mod workgroup;
 
 pub use error::WorkgroupError;
@@ -39,4 +42,7 @@ pub use promote::{
     RealtimeRequest, Refusal, RtKitFailure, RtPromotion, SchedulingGrant, promote_current_thread,
 };
 pub use syrp_error::Diagnostic;
+pub use worker::{
+    AudioWorkgroupContext, WorkgroupMembership, WorkgroupSubscription, spawn_audio_worker,
+};
 pub use workgroup::{AudioWorkgroup, WorkgroupToken};

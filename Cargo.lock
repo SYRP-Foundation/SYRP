@@ -2259,6 +2259,8 @@ dependencies = [
  "libc",
  "serde",
  "syrp-error",
+ "syrp-loop-api",
+ "syrp-rt",
  "syrp-thread",
  "windows-sys 0.61.2",
  "zbus",
