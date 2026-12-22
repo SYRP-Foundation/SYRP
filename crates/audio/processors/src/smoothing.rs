@@ -153,8 +153,7 @@ impl ParamSmoothers {
     /// Advances parameter `index` by one sample and returns its value there. RT-safe.
     ///
     /// # Panics
-    /// If `index` is not in the layout the smoothers were built from; so do the other methods
-    /// that take an index.
+    /// If `index` is not in the layout the smoothers were built from.
     /// ```
     /// # fn f(smoothers: &mut syrp_processors::ParamSmoothers, gain: syrp_plugin_api::ParamIndex, audio: &mut [f32]) {
     /// for sample in audio {
@@ -172,6 +171,9 @@ impl ParamSmoothers {
     }
 
     /// Advances parameter `index` by `n` samples and returns its value there. RT-safe.
+    ///
+    /// # Panics
+    /// If `index` is not in the layout the smoothers were built from.
     /// ```
     /// # fn f(smoothers: &mut syrp_processors::ParamSmoothers, cutoff: syrp_plugin_api::ParamIndex) {
     /// let once_per_16_samples = smoothers.skip(cutoff, 16);
@@ -186,6 +188,9 @@ impl ParamSmoothers {
     }
 
     /// Writes the next `ramp.len()` values of parameter `index`. RT-safe.
+    ///
+    /// # Panics
+    /// If `index` is not in the layout the smoothers were built from.
     /// ```
     /// # fn f(smoothers: &mut syrp_processors::ParamSmoothers, gain: syrp_plugin_api::ParamIndex) {
     /// let mut ramp = [0.0; 32];
@@ -201,6 +206,9 @@ impl ParamSmoothers {
     }
 
     /// Whether parameter `index` is still on its way to a new value. RT-safe.
+    ///
+    /// # Panics
+    /// If `index` is not in the layout the smoothers were built from.
     /// ```
     /// # fn f(smoothers: &syrp_processors::ParamSmoothers, cutoff: syrp_plugin_api::ParamIndex) {
     /// if smoothers.is_smoothing(cutoff) { println!("update the coefficients"); }

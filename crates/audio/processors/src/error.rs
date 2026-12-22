@@ -37,6 +37,8 @@ pub enum ProcessorError {
     TooManyEvents,
     /// Memory for processing could not be allocated (`SYRP-PROCESSOR-0007`).
     OutOfMemory,
+    /// A parameter group's id is empty or already used (`SYRP-PROCESSOR-0008`).
+    InvalidGroupId,
     /// The processor or the plugin contract failed; the code is the inner error's.
     Plugin(PluginError),
 }
@@ -59,6 +61,7 @@ impl fmt::Display for ProcessorError {
                 "a block above the prepared size carries too many events to split"
             }
             ProcessorError::OutOfMemory => "out of memory while preparing the processor",
+            ProcessorError::InvalidGroupId => "a parameter group id is empty or already used",
             ProcessorError::Plugin(inner) => return inner.fmt(f),
         })
     }
@@ -76,6 +79,7 @@ impl Diagnostic for ProcessorError {
             ProcessorError::TooFewChannels => "SYRP-PROCESSOR-0005",
             ProcessorError::TooManyEvents => "SYRP-PROCESSOR-0006",
             ProcessorError::OutOfMemory => "SYRP-PROCESSOR-0007",
+            ProcessorError::InvalidGroupId => "SYRP-PROCESSOR-0008",
             ProcessorError::Plugin(inner) => return inner.code(),
         })
     }
@@ -84,5 +88,18 @@ impl Diagnostic for ProcessorError {
 impl From<PluginError> for ProcessorError {
     fn from(error: PluginError) -> Self {
         ProcessorError::Plugin(error)
+    }
+}
+
+/// For `?` inside [`register_params`](syrp_plugin_api::Processor::register_params), which can
+/// only return contract errors. A wrapped error is unwrapped; any other becomes
+/// [`PluginError::InvalidParamSpec`], the only one that can come up there being
+/// [`InvalidGroupId`](ProcessorError::InvalidGroupId).
+impl From<ProcessorError> for PluginError {
+    fn from(error: ProcessorError) -> Self {
+        match error {
+            ProcessorError::Plugin(inner) => inner,
+            _ => PluginError::InvalidParamSpec,
+        }
     }
 }

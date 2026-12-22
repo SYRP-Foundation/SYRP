@@ -148,6 +148,7 @@ fn b1_every_error_code_is_catalogued() {
         ProcessorError::TooFewChannels,
         ProcessorError::TooManyEvents,
         ProcessorError::OutOfMemory,
+        ProcessorError::InvalidGroupId,
     ] {
         let line = format!("code = \"{}\"", error.code().as_str());
         assert!(catalogue.lines().any(|l| l == line), "{line}");
