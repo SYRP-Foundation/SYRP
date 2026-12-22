@@ -1,6 +1,6 @@
 [package]
 name = "syrp-events"
-description = "Owned desktop message loops for Syrp: the EventLoop that implements syrp-loop-api's MessageLoop on epoll (Linux), CFRunLoop (macOS) and Win32."
+description = "Owned desktop message loops for Syrp: the EventLoop that implements syrp-loop-api's MessageLoop on epoll (Linux), CFRunLoop (macOS) and Win32, plus timers, updaters and broadcasters that work on any MessageLoop."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
