@@ -3,6 +3,7 @@
 use std::fmt;
 
 use syrp_error::{Diagnostic, ErrorCode};
+use syrp_io::IoError;
 
 /// What went wrong in a [`Store`](crate::Store) call. Each kind has its own catalogued code.
 ///
@@ -150,5 +151,67 @@ impl std::error::Error for StateError {}
 impl Diagnostic for StateError {
     fn code(&self) -> ErrorCode {
         self.kind.code()
+    }
+}
+
+/// An error from [`persist::write_to`](crate::persist::write_to) or
+/// [`persist::read_from`](crate::persist::read_from): either the state or the stream failed.
+/// The code, message and source are those of the error inside.
+///
+/// ```
+/// use syrp_state::{Diagnostic, Store, StreamError, persist};
+/// syrp_loop_api::ManualLoop::new().with_token(|mt| {
+///     let mut empty = syrp_io::MemoryInputStream::new(&[]);
+///     let limits = persist::ReadLimits::new();
+///     let err = persist::read_from(&Store::new(), mt, &mut empty, limits).unwrap_err();
+///     assert!(matches!(err, StreamError::State(_)));
+///     assert_eq!(err.code().as_str(), "SYRP-STATE-0013");
+/// });
+/// ```
+#[derive(Debug)]
+#[non_exhaustive]
+pub enum StreamError {
+    /// The tree cannot be written, or the bytes read are not a valid tree.
+    State(StateError),
+    /// The stream failed.
+    Io(IoError),
+}
+
+impl From<StateError> for StreamError {
+    fn from(error: StateError) -> Self {
+        Self::State(error)
+    }
+}
+
+impl From<IoError> for StreamError {
+    fn from(error: IoError) -> Self {
+        Self::Io(error)
+    }
+}
+
+impl fmt::Display for StreamError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::State(error) => error.fmt(f),
+            Self::Io(error) => write!(f, "{}: {error}", error.code()),
+        }
+    }
+}
+
+impl std::error::Error for StreamError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::State(error) => error.source(),
+            Self::Io(error) => error.source(),
+        }
+    }
+}
+
+impl Diagnostic for StreamError {
+    fn code(&self) -> ErrorCode {
+        match self {
+            Self::State(error) => error.code(),
+            Self::Io(error) => error.code(),
+        }
     }
 }

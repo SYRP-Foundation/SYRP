@@ -15,7 +15,7 @@
 //! ```
 //!
 //! # Binary layout
-//! [`to_bytes`] uses this layout, version 1, which is Syrp's own.
+//! [`to_bytes`] and [`write_to`] use this layout, version 1, which is Syrp's own.
 //! Fixed-width numbers are little-endian. A *count* is an unsigned LEB128 number in its
 //! shortest form, and a *blob* is a count followed by that many bytes.
 //!
@@ -55,7 +55,7 @@ use crate::node::NodeKey;
 use crate::store::Node;
 use crate::{NodeRef, StateError, StateErrorKind, Store};
 
-pub use crate::binary::{MAX_VALUE_DEPTH, ReadLimits, from_bytes, to_bytes};
+pub use crate::binary::{MAX_VALUE_DEPTH, ReadLimits, from_bytes, read_from, to_bytes, write_to};
 
 pub(crate) fn ordered(node: &Node) -> Vec<&(Identifier, Var)> {
     let mut props: Vec<_> = node.props.iter().collect();
