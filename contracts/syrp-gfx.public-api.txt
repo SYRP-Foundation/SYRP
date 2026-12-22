@@ -1,0 +1,821 @@
+pub mod syrp_gfx
+pub mod syrp_gfx::colour
+#[non_exhaustive] pub enum syrp_gfx::colour::ColourError
+pub syrp_gfx::colour::ColourError::BadDigit
+pub syrp_gfx::colour::ColourError::BadLength(usize)
+impl core::error::Error for syrp_gfx::colour::ColourError
+impl core::fmt::Display for syrp_gfx::colour::ColourError
+pub fn syrp_gfx::colour::ColourError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_gfx::colour::ColourError
+pub fn syrp_gfx::colour::ColourError::code(&self) -> syrp_error::ErrorCode
+pub trait syrp_gfx::colour::ColourExt: core::marker::Sized + core::marker::Copy
+pub fn syrp_gfx::colour::ColourExt::alpha(self) -> u8
+pub fn syrp_gfx::colour::ColourExt::blue(self) -> u8
+pub fn syrp_gfx::colour::ColourExt::brighter(self, f32) -> Self
+pub fn syrp_gfx::colour::ColourExt::brightness(self) -> f32
+pub fn syrp_gfx::colour::ColourExt::contrasting(self, f32) -> Self
+pub fn syrp_gfx::colour::ColourExt::contrasting_both(Self, Self) -> Self
+pub fn syrp_gfx::colour::ColourExt::contrasting_with(self, Self, f32) -> Self
+pub fn syrp_gfx::colour::ColourExt::darker(self, f32) -> Self
+pub fn syrp_gfx::colour::ColourExt::float_alpha(self) -> f32
+pub fn syrp_gfx::colour::ColourExt::float_blue(self) -> f32
+pub fn syrp_gfx::colour::ColourExt::float_green(self) -> f32
+pub fn syrp_gfx::colour::ColourExt::float_red(self) -> f32
+pub fn syrp_gfx::colour::ColourExt::from_float_rgba(f32, f32, f32, f32) -> Self
+pub fn syrp_gfx::colour::ColourExt::from_hsb(f32, f32, f32, f32) -> Self
+pub fn syrp_gfx::colour::ColourExt::from_hsl(f32, f32, f32, f32) -> Self
+pub fn syrp_gfx::colour::ColourExt::from_rgb(u8, u8, u8) -> Self
+pub fn syrp_gfx::colour::ColourExt::from_rgb_float_alpha(u8, u8, u8, f32) -> Self
+pub fn syrp_gfx::colour::ColourExt::from_string(&str) -> core::result::Result<Self, syrp_gfx::colour::ColourError>
+pub fn syrp_gfx::colour::ColourExt::from_string_lenient(&str) -> Self
+pub fn syrp_gfx::colour::ColourExt::green(self) -> u8
+pub fn syrp_gfx::colour::ColourExt::grey_level(f32) -> Self
+pub fn syrp_gfx::colour::ColourExt::greyscale(self) -> Self
+pub fn syrp_gfx::colour::ColourExt::hsb(self) -> (f32, f32, f32)
+pub fn syrp_gfx::colour::ColourExt::hsl(self) -> (f32, f32, f32)
+pub fn syrp_gfx::colour::ColourExt::hue(self) -> f32
+pub fn syrp_gfx::colour::ColourExt::interpolated_with(self, Self, f32) -> Self
+pub fn syrp_gfx::colour::ColourExt::is_opaque(self) -> bool
+pub fn syrp_gfx::colour::ColourExt::is_transparent(self) -> bool
+pub fn syrp_gfx::colour::ColourExt::lightness(self) -> f32
+pub fn syrp_gfx::colour::ColourExt::overlaid_with(self, Self) -> Self
+pub fn syrp_gfx::colour::ColourExt::perceived_brightness(self) -> f32
+pub fn syrp_gfx::colour::ColourExt::red(self) -> u8
+pub fn syrp_gfx::colour::ColourExt::saturation(self) -> f32
+pub fn syrp_gfx::colour::ColourExt::saturation_hsl(self) -> f32
+pub fn syrp_gfx::colour::ColourExt::to_display_string(self, bool) -> alloc::string::String
+pub fn syrp_gfx::colour::ColourExt::to_string_hex(self) -> alloc::string::String
+pub fn syrp_gfx::colour::ColourExt::with_alpha(self, f32) -> Self
+pub fn syrp_gfx::colour::ColourExt::with_alpha_u8(self, u8) -> Self
+pub fn syrp_gfx::colour::ColourExt::with_brightness(self, f32) -> Self
+pub fn syrp_gfx::colour::ColourExt::with_hue(self, f32) -> Self
+pub fn syrp_gfx::colour::ColourExt::with_lightness(self, f32) -> Self
+pub fn syrp_gfx::colour::ColourExt::with_multiplied_alpha(self, f32) -> Self
+pub fn syrp_gfx::colour::ColourExt::with_multiplied_brightness(self, f32) -> Self
+pub fn syrp_gfx::colour::ColourExt::with_multiplied_saturation(self, f32) -> Self
+pub fn syrp_gfx::colour::ColourExt::with_rotated_hue(self, f32) -> Self
+pub fn syrp_gfx::colour::ColourExt::with_saturation(self, f32) -> Self
+pub fn syrp_gfx::colour::ColourExt::with_saturation_hsl(self, f32) -> Self
+impl syrp_gfx::colour::ColourExt for syrp_gfx_api::brush::Colour
+pub fn syrp_gfx_api::brush::Colour::alpha(self) -> u8
+pub fn syrp_gfx_api::brush::Colour::blue(self) -> u8
+pub fn syrp_gfx_api::brush::Colour::brighter(self, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::brightness(self) -> f32
+pub fn syrp_gfx_api::brush::Colour::contrasting(self, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::contrasting_both(Self, Self) -> Self
+pub fn syrp_gfx_api::brush::Colour::contrasting_with(self, Self, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::darker(self, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::float_alpha(self) -> f32
+pub fn syrp_gfx_api::brush::Colour::float_blue(self) -> f32
+pub fn syrp_gfx_api::brush::Colour::float_green(self) -> f32
+pub fn syrp_gfx_api::brush::Colour::float_red(self) -> f32
+pub fn syrp_gfx_api::brush::Colour::from_float_rgba(f32, f32, f32, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::from_hsb(f32, f32, f32, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::from_hsl(f32, f32, f32, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::from_rgb(u8, u8, u8) -> Self
+pub fn syrp_gfx_api::brush::Colour::from_rgb_float_alpha(u8, u8, u8, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::from_string(&str) -> core::result::Result<Self, syrp_gfx::colour::ColourError>
+pub fn syrp_gfx_api::brush::Colour::from_string_lenient(&str) -> Self
+pub fn syrp_gfx_api::brush::Colour::green(self) -> u8
+pub fn syrp_gfx_api::brush::Colour::grey_level(f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::greyscale(self) -> Self
+pub fn syrp_gfx_api::brush::Colour::hsb(self) -> (f32, f32, f32)
+pub fn syrp_gfx_api::brush::Colour::hsl(self) -> (f32, f32, f32)
+pub fn syrp_gfx_api::brush::Colour::hue(self) -> f32
+pub fn syrp_gfx_api::brush::Colour::interpolated_with(self, Self, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::is_opaque(self) -> bool
+pub fn syrp_gfx_api::brush::Colour::is_transparent(self) -> bool
+pub fn syrp_gfx_api::brush::Colour::lightness(self) -> f32
+pub fn syrp_gfx_api::brush::Colour::overlaid_with(self, Self) -> Self
+pub fn syrp_gfx_api::brush::Colour::perceived_brightness(self) -> f32
+pub fn syrp_gfx_api::brush::Colour::red(self) -> u8
+pub fn syrp_gfx_api::brush::Colour::saturation(self) -> f32
+pub fn syrp_gfx_api::brush::Colour::saturation_hsl(self) -> f32
+pub fn syrp_gfx_api::brush::Colour::to_display_string(self, bool) -> alloc::string::String
+pub fn syrp_gfx_api::brush::Colour::to_string_hex(self) -> alloc::string::String
+pub fn syrp_gfx_api::brush::Colour::with_alpha(self, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::with_alpha_u8(self, u8) -> Self
+pub fn syrp_gfx_api::brush::Colour::with_brightness(self, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::with_hue(self, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::with_lightness(self, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::with_multiplied_alpha(self, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::with_multiplied_brightness(self, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::with_multiplied_saturation(self, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::with_rotated_hue(self, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::with_saturation(self, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::with_saturation_hsl(self, f32) -> Self
+pub fn syrp_gfx::colour::colour_from_name(&str, syrp_gfx_api::brush::Colour) -> syrp_gfx_api::brush::Colour
+pub mod syrp_gfx::colours
+pub const syrp_gfx::colours::ALICEBLUE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::ALL: [(&str, syrp_gfx_api::brush::Colour); 143]
+pub const syrp_gfx::colours::ANTIQUEWHITE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::AQUA: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::AQUAMARINE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::AZURE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::BEIGE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::BISQUE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::BLACK: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::BLANCHEDALMOND: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::BLUE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::BLUEVIOLET: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::BROWN: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::BURLYWOOD: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::CADETBLUE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::CHARTREUSE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::CHOCOLATE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::CORAL: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::CORNFLOWERBLUE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::CORNSILK: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::CRIMSON: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::CYAN: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::DARKBLUE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::DARKCYAN: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::DARKGOLDENROD: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::DARKGREEN: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::DARKGREY: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::DARKKHAKI: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::DARKMAGENTA: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::DARKOLIVEGREEN: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::DARKORANGE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::DARKORCHID: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::DARKRED: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::DARKSALMON: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::DARKSEAGREEN: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::DARKSLATEBLUE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::DARKSLATEGREY: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::DARKTURQUOISE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::DARKVIOLET: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::DEEPPINK: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::DEEPSKYBLUE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::DIMGREY: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::DODGERBLUE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::FIREBRICK: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::FLORALWHITE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::FORESTGREEN: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::FUCHSIA: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::GAINSBORO: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::GHOSTWHITE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::GOLD: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::GOLDENROD: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::GREEN: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::GREENYELLOW: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::GREY: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::HONEYDEW: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::HOTPINK: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::INDIANRED: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::INDIGO: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::IVORY: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::KHAKI: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::LAVENDER: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::LAVENDERBLUSH: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::LAWNGREEN: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::LEMONCHIFFON: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::LIGHTBLUE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::LIGHTCORAL: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::LIGHTCYAN: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::LIGHTGOLDENRODYELLOW: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::LIGHTGREEN: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::LIGHTGREY: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::LIGHTPINK: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::LIGHTSALMON: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::LIGHTSEAGREEN: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::LIGHTSKYBLUE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::LIGHTSLATEGREY: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::LIGHTSTEELBLUE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::LIGHTYELLOW: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::LIME: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::LIMEGREEN: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::LINEN: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::MAGENTA: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::MAROON: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::MEDIUMAQUAMARINE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::MEDIUMBLUE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::MEDIUMORCHID: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::MEDIUMPURPLE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::MEDIUMSEAGREEN: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::MEDIUMSLATEBLUE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::MEDIUMSPRINGGREEN: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::MEDIUMTURQUOISE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::MEDIUMVIOLETRED: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::MIDNIGHTBLUE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::MINTCREAM: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::MISTYROSE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::MOCCASIN: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::NAVAJOWHITE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::NAVY: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::OLDLACE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::OLIVE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::OLIVEDRAB: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::ORANGE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::ORANGERED: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::ORCHID: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::PALEGOLDENROD: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::PALEGREEN: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::PALETURQUOISE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::PALEVIOLETRED: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::PAPAYAWHIP: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::PEACHPUFF: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::PERU: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::PINK: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::PLUM: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::POWDERBLUE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::PURPLE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::REBECCAPURPLE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::RED: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::ROSYBROWN: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::ROYALBLUE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::SADDLEBROWN: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::SALMON: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::SANDYBROWN: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::SEAGREEN: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::SEASHELL: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::SIENNA: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::SILVER: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::SKYBLUE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::SLATEBLUE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::SLATEGREY: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::SNOW: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::SPRINGGREEN: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::STEELBLUE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::TAN: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::TEAL: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::THISTLE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::TOMATO: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::TRANSPARENT_BLACK: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::TRANSPARENT_WHITE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::TURQUOISE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::VIOLET: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::WHEAT: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::WHITE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::WHITESMOKE: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::YELLOW: syrp_gfx_api::brush::Colour
+pub const syrp_gfx::colours::YELLOWGREEN: syrp_gfx_api::brush::Colour
+pub fn syrp_gfx::colours::find_by_name(&str) -> core::option::Option<syrp_gfx_api::brush::Colour>
+pub mod syrp_gfx::fill
+pub struct syrp_gfx::fill::FillType
+impl syrp_gfx::fill::FillType
+pub fn syrp_gfx::fill::FillType::as_brush(&self) -> core::option::Option<syrp_gfx_api::brush::Brush>
+pub fn syrp_gfx::fill::FillType::colour(&self) -> core::option::Option<syrp_gfx_api::brush::Colour>
+pub fn syrp_gfx::fill::FillType::from_colour(syrp_gfx_api::brush::Colour) -> Self
+pub fn syrp_gfx::fill::FillType::from_gradient(syrp_gfx::gradient::ColourGradient) -> Self
+pub fn syrp_gfx::fill::FillType::from_tiled_image(syrp_gfx_api::ImageHandle, syrp_geom::transform::AffineTransform) -> Self
+pub fn syrp_gfx::fill::FillType::gradient(&self) -> core::option::Option<&syrp_gfx::gradient::ColourGradient>
+pub fn syrp_gfx::fill::FillType::is_colour(&self) -> bool
+pub fn syrp_gfx::fill::FillType::is_gradient(&self) -> bool
+pub fn syrp_gfx::fill::FillType::is_invisible(&self) -> bool
+pub fn syrp_gfx::fill::FillType::is_tiled_image(&self) -> bool
+pub fn syrp_gfx::fill::FillType::opacity(&self) -> f32
+pub fn syrp_gfx::fill::FillType::tile_size(&self) -> core::option::Option<(f32, f32)>
+pub fn syrp_gfx::fill::FillType::tiled_image(&self) -> core::option::Option<(syrp_gfx_api::ImageHandle, syrp_geom::transform::AffineTransform)>
+pub fn syrp_gfx::fill::FillType::transformed(self, &syrp_geom::transform::AffineTransform) -> Self
+pub fn syrp_gfx::fill::FillType::with_opacity(self, f32) -> Self
+pub fn syrp_gfx::fill::FillType::with_tile_size(self, f32, f32) -> Self
+pub mod syrp_gfx::gradient
+pub struct syrp_gfx::gradient::ColourGradient
+impl syrp_gfx::gradient::ColourGradient
+pub fn syrp_gfx::gradient::ColourGradient::add_colour(&mut self, f32, syrp_gfx_api::brush::Colour) -> usize
+pub fn syrp_gfx::gradient::ColourGradient::colour_at(&self, usize) -> core::option::Option<syrp_gfx_api::brush::Colour>
+pub fn syrp_gfx::gradient::ColourGradient::colour_at_position(&self, f32) -> syrp_gfx_api::brush::Colour
+pub fn syrp_gfx::gradient::ColourGradient::horizontal(syrp_gfx_api::brush::Colour, f32, syrp_gfx_api::brush::Colour, f32) -> Self
+pub fn syrp_gfx::gradient::ColourGradient::is_invisible(&self) -> bool
+pub fn syrp_gfx::gradient::ColourGradient::is_opaque(&self) -> bool
+pub fn syrp_gfx::gradient::ColourGradient::is_radial(&self) -> bool
+pub fn syrp_gfx::gradient::ColourGradient::linear(syrp_gfx_api::brush::Colour, syrp_geom::point::Point<f32>, syrp_gfx_api::brush::Colour, syrp_geom::point::Point<f32>) -> Self
+pub fn syrp_gfx::gradient::ColourGradient::multiply_opacity(&mut self, f32)
+pub fn syrp_gfx::gradient::ColourGradient::num_colours(&self) -> usize
+pub fn syrp_gfx::gradient::ColourGradient::proportion_at(&self, usize) -> core::option::Option<f32>
+pub fn syrp_gfx::gradient::ColourGradient::radial(syrp_gfx_api::brush::Colour, syrp_geom::point::Point<f32>, syrp_gfx_api::brush::Colour, syrp_geom::point::Point<f32>) -> Self
+pub fn syrp_gfx::gradient::ColourGradient::remove_colour(&mut self, usize) -> bool
+pub fn syrp_gfx::gradient::ColourGradient::set_colour(&mut self, usize, syrp_gfx_api::brush::Colour) -> bool
+pub fn syrp_gfx::gradient::ColourGradient::to_brush(&self) -> syrp_gfx_api::brush::Brush
+pub fn syrp_gfx::gradient::ColourGradient::vertical(syrp_gfx_api::brush::Colour, f32, syrp_gfx_api::brush::Colour, f32) -> Self
+pub fn syrp_gfx::gradient::ColourGradient::with_transform(&self, &syrp_geom::transform::AffineTransform) -> Self
+pub mod syrp_gfx::graphics
+#[non_exhaustive] pub enum syrp_gfx::graphics::GraphicsError
+pub syrp_gfx::graphics::GraphicsError::NoLayerToEnd
+pub syrp_gfx::graphics::GraphicsError::NothingToRestore
+pub syrp_gfx::graphics::GraphicsError::TooManyTiles
+pub syrp_gfx::graphics::GraphicsError::UnusableTile
+impl core::error::Error for syrp_gfx::GraphicsError
+impl core::fmt::Display for syrp_gfx::GraphicsError
+pub fn syrp_gfx::GraphicsError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_gfx::GraphicsError
+pub fn syrp_gfx::GraphicsError::code(&self) -> syrp_error::ErrorCode
+pub struct syrp_gfx::graphics::Graphics<'a>
+impl syrp_gfx::graphics::Graphics<'_>
+pub fn syrp_gfx::graphics::Graphics<'_>::draw_arrow(&mut self, syrp_geom::line::Line<f32>, f32, f32, f32)
+pub fn syrp_gfx::graphics::Graphics<'_>::draw_dashed_line(&mut self, syrp_geom::line::Line<f32>, &[f32], f32, usize)
+pub fn syrp_gfx::graphics::Graphics<'_>::draw_ellipse<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>, f32)
+pub fn syrp_gfx::graphics::Graphics<'_>::draw_horizontal_line(&mut self, i32, f32, f32)
+pub fn syrp_gfx::graphics::Graphics<'_>::draw_image<T: syrp_geom::coord::Coord>(&mut self, syrp_gfx_api::ImageHandle, syrp_geom::rect::Rect<T>, syrp_geom::placement::RectanglePlacement, syrp_gfx_api::list::ResamplingQuality)
+pub fn syrp_gfx::graphics::Graphics<'_>::draw_line(&mut self, syrp_geom::line::Line<f32>, f32)
+pub fn syrp_gfx::graphics::Graphics<'_>::draw_rect<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>, T)
+pub fn syrp_gfx::graphics::Graphics<'_>::draw_rounded_rectangle<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>, f32, f32)
+pub fn syrp_gfx::graphics::Graphics<'_>::draw_vertical_line(&mut self, i32, f32, f32)
+pub fn syrp_gfx::graphics::Graphics<'_>::fill_ellipse<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>)
+pub fn syrp_gfx::graphics::Graphics<'_>::fill_path<'p>(&mut self, impl core::convert::Into<syrp_gfx_api::path::PathView<'p>>, &syrp_geom::transform::AffineTransform)
+pub fn syrp_gfx::graphics::Graphics<'_>::fill_rect<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>)
+pub fn syrp_gfx::graphics::Graphics<'_>::fill_rect_list<T: syrp_geom::coord::Coord>(&mut self, &syrp_geom::rect_list::RectList<T>)
+pub fn syrp_gfx::graphics::Graphics<'_>::fill_rounded_rectangle<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>, f32)
+pub fn syrp_gfx::graphics::Graphics<'_>::stroke_path<'p, 's>(&mut self, impl core::convert::Into<syrp_gfx_api::path::PathView<'p>>, impl core::convert::Into<syrp_gfx_api::path::StrokeRef<'s>>, &syrp_geom::transform::AffineTransform)
+impl syrp_gfx::graphics::Graphics<'_>
+pub fn syrp_gfx::graphics::Graphics<'_>::fill_checker_board(&mut self, syrp_geom::rect::Rect<f32>, f32, f32, syrp_gfx_api::brush::Colour, syrp_gfx_api::brush::Colour)
+impl<'a> syrp_gfx::graphics::Graphics<'a>
+pub fn syrp_gfx::graphics::Graphics<'a>::add_transform(&mut self, &syrp_geom::transform::AffineTransform)
+pub fn syrp_gfx::graphics::Graphics<'a>::begin_transparency_layer(&mut self, f32)
+pub fn syrp_gfx::graphics::Graphics<'a>::clip_bounds(&self) -> syrp_geom::rect::Rect<f32>
+pub fn syrp_gfx::graphics::Graphics<'a>::clip_region_intersects<T: syrp_geom::coord::Coord>(&self, syrp_geom::rect::Rect<T>) -> bool
+pub fn syrp_gfx::graphics::Graphics<'a>::end_transparency_layer(&mut self) -> core::result::Result<(), syrp_gfx::GraphicsError>
+pub fn syrp_gfx::graphics::Graphics<'a>::exclude_clip_region<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>)
+pub fn syrp_gfx::graphics::Graphics<'a>::is_clip_empty(&self) -> bool
+pub fn syrp_gfx::graphics::Graphics<'a>::reduce_clip_region<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>) -> bool
+pub fn syrp_gfx::graphics::Graphics<'a>::reduce_clip_region_to_image(&mut self, syrp_gfx_api::ImageHandle, &syrp_geom::transform::AffineTransform) -> bool
+pub fn syrp_gfx::graphics::Graphics<'a>::reduce_clip_region_to_list<T: syrp_geom::coord::Coord>(&mut self, &syrp_geom::rect_list::RectList<T>) -> bool
+pub fn syrp_gfx::graphics::Graphics<'a>::reduce_clip_region_to_path<'p>(&mut self, impl core::convert::Into<syrp_gfx_api::path::PathView<'p>>, &syrp_geom::transform::AffineTransform) -> bool
+pub fn syrp_gfx::graphics::Graphics<'a>::restore_state(&mut self) -> core::result::Result<(), syrp_gfx::GraphicsError>
+pub fn syrp_gfx::graphics::Graphics<'a>::save_state(&mut self)
+pub fn syrp_gfx::graphics::Graphics<'a>::scoped_save_state(&mut self) -> syrp_gfx::ScopedSaveState<'_, 'a>
+pub fn syrp_gfx::graphics::Graphics<'a>::set_origin<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::point::Point<T>)
+impl<'a> syrp_gfx::graphics::Graphics<'a>
+pub fn syrp_gfx::graphics::Graphics<'a>::error(&self) -> core::option::Option<syrp_gfx::GraphicsError>
+pub fn syrp_gfx::graphics::Graphics<'a>::fill_all(&mut self)
+pub fn syrp_gfx::graphics::Graphics<'a>::fill_all_with(&mut self, syrp_gfx_api::brush::Colour)
+pub fn syrp_gfx::graphics::Graphics<'a>::new<T: syrp_geom::coord::Coord>(&'a mut syrp_gfx_api::list::DisplayList, syrp_geom::rect::Rect<T>) -> Self
+pub fn syrp_gfx::graphics::Graphics<'a>::set_colour(&mut self, syrp_gfx_api::brush::Colour)
+pub fn syrp_gfx::graphics::Graphics<'a>::set_fill_type(&mut self, &syrp_gfx::fill::FillType) -> core::result::Result<(), syrp_gfx::GraphicsError>
+pub fn syrp_gfx::graphics::Graphics<'a>::set_gradient_fill(&mut self, &syrp_gfx::gradient::ColourGradient)
+pub fn syrp_gfx::graphics::Graphics<'a>::set_opacity(&mut self, f32)
+impl core::ops::drop::Drop for syrp_gfx::graphics::Graphics<'_>
+pub fn syrp_gfx::graphics::Graphics<'_>::drop(&mut self)
+pub struct syrp_gfx::graphics::ScopedSaveState<'g, 'a>
+impl core::ops::drop::Drop for syrp_gfx::ScopedSaveState<'_, '_>
+pub fn syrp_gfx::ScopedSaveState<'_, '_>::drop(&mut self)
+impl<'a> core::ops::deref::Deref for syrp_gfx::ScopedSaveState<'_, 'a>
+pub type syrp_gfx::ScopedSaveState<'_, 'a>::Target = syrp_gfx::graphics::Graphics<'a>
+pub fn syrp_gfx::ScopedSaveState<'_, 'a>::deref(&self) -> &syrp_gfx::graphics::Graphics<'a>
+impl<'a> core::ops::deref::DerefMut for syrp_gfx::ScopedSaveState<'_, 'a>
+pub fn syrp_gfx::ScopedSaveState<'_, 'a>::deref_mut(&mut self) -> &mut syrp_gfx::graphics::Graphics<'a>
+pub mod syrp_gfx::path
+pub struct syrp_gfx::path::FlatSegment
+impl syrp_gfx::FlatSegment
+pub fn syrp_gfx::FlatSegment::closes_sub_path(self) -> bool
+pub fn syrp_gfx::FlatSegment::end(self) -> syrp_geom::point::Point<f32>
+pub fn syrp_gfx::FlatSegment::index_in_sub_path(self) -> u32
+pub fn syrp_gfx::FlatSegment::is_last_in_sub_path(self) -> bool
+pub fn syrp_gfx::FlatSegment::line(self) -> syrp_geom::line::Line<f32>
+pub fn syrp_gfx::FlatSegment::start(self) -> syrp_geom::point::Point<f32>
+pub struct syrp_gfx::path::NearestPoint
+impl syrp_gfx::NearestPoint
+pub fn syrp_gfx::NearestPoint::distance_along(self) -> f32
+pub fn syrp_gfx::NearestPoint::point(self) -> syrp_geom::point::Point<f32>
+pub struct syrp_gfx::path::PathFlattener<'a>
+impl core::iter::traits::iterator::Iterator for syrp_gfx::PathFlattener<'_>
+pub type syrp_gfx::PathFlattener<'_>::Item = syrp_gfx::FlatSegment
+pub fn syrp_gfx::PathFlattener<'_>::next(&mut self) -> core::option::Option<syrp_gfx::FlatSegment>
+impl core::iter::traits::marker::FusedIterator for syrp_gfx::PathFlattener<'_>
+pub struct syrp_gfx::path::RectCorners(_)
+impl syrp_gfx::path::RectCorners
+pub const syrp_gfx::path::RectCorners::ALL: Self
+pub const syrp_gfx::path::RectCorners::BOTTOM_LEFT: Self
+pub const syrp_gfx::path::RectCorners::BOTTOM_RIGHT: Self
+pub const syrp_gfx::path::RectCorners::NONE: Self
+pub const syrp_gfx::path::RectCorners::TOP_LEFT: Self
+pub const syrp_gfx::path::RectCorners::TOP_RIGHT: Self
+pub const fn syrp_gfx::path::RectCorners::contains(self, Self) -> bool
+impl core::ops::bit::BitOr for syrp_gfx::path::RectCorners
+pub type syrp_gfx::path::RectCorners::Output = syrp_gfx::path::RectCorners
+pub fn syrp_gfx::path::RectCorners::bitor(self, Self) -> Self
+pub const syrp_gfx::path::TOLERANCE_FOR_MEASUREMENT: f32
+pub const syrp_gfx::path::TOLERANCE_FOR_TESTING: f32
+pub trait syrp_gfx::path::PathExt
+pub fn syrp_gfx::path::PathExt::add_arc<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>, f32, f32, bool)
+pub fn syrp_gfx::path::PathExt::add_arrow(&mut self, syrp_geom::line::Line<f32>, f32, f32, f32)
+pub fn syrp_gfx::path::PathExt::add_centred_arc(&mut self, syrp_geom::point::Point<f32>, f32, f32, f32, f32, f32, bool)
+pub fn syrp_gfx::path::PathExt::add_ellipse<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>)
+pub fn syrp_gfx::path::PathExt::add_line_segment(&mut self, syrp_geom::line::Line<f32>, f32)
+pub fn syrp_gfx::path::PathExt::add_path<'p>(&mut self, impl core::convert::Into<syrp_gfx_api::path::PathView<'p>>, &syrp_geom::transform::AffineTransform)
+pub fn syrp_gfx::path::PathExt::add_pie_segment<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>, f32, f32, f32)
+pub fn syrp_gfx::path::PathExt::add_polygon(&mut self, syrp_geom::point::Point<f32>, usize, f32, f32)
+pub fn syrp_gfx::path::PathExt::add_quadrilateral(&mut self, syrp_geom::point::Point<f32>, syrp_geom::point::Point<f32>, syrp_geom::point::Point<f32>, syrp_geom::point::Point<f32>)
+pub fn syrp_gfx::path::PathExt::add_rectangle<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>)
+pub fn syrp_gfx::path::PathExt::add_rounded_rectangle<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>, f32)
+pub fn syrp_gfx::path::PathExt::add_rounded_rectangle_corners<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>, f32, f32, syrp_gfx::path::RectCorners)
+pub fn syrp_gfx::path::PathExt::add_star(&mut self, syrp_geom::point::Point<f32>, usize, f32, f32, f32)
+pub fn syrp_gfx::path::PathExt::add_triangle(&mut self, syrp_geom::point::Point<f32>, syrp_geom::point::Point<f32>, syrp_geom::point::Point<f32>)
+pub fn syrp_gfx::path::PathExt::apply_transform(&mut self, &syrp_geom::transform::AffineTransform)
+pub fn syrp_gfx::path::PathExt::scale_to_fit(&mut self, syrp_geom::rect::Rect<f32>, bool)
+impl syrp_gfx::path::PathExt for syrp_gfx_api::path::Path
+pub fn syrp_gfx_api::path::Path::add_arc<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>, f32, f32, bool)
+pub fn syrp_gfx_api::path::Path::add_arrow(&mut self, syrp_geom::line::Line<f32>, f32, f32, f32)
+pub fn syrp_gfx_api::path::Path::add_centred_arc(&mut self, syrp_geom::point::Point<f32>, f32, f32, f32, f32, f32, bool)
+pub fn syrp_gfx_api::path::Path::add_ellipse<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>)
+pub fn syrp_gfx_api::path::Path::add_line_segment(&mut self, syrp_geom::line::Line<f32>, f32)
+pub fn syrp_gfx_api::path::Path::add_path<'p>(&mut self, impl core::convert::Into<syrp_gfx_api::path::PathView<'p>>, &syrp_geom::transform::AffineTransform)
+pub fn syrp_gfx_api::path::Path::add_pie_segment<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>, f32, f32, f32)
+pub fn syrp_gfx_api::path::Path::add_polygon(&mut self, syrp_geom::point::Point<f32>, usize, f32, f32)
+pub fn syrp_gfx_api::path::Path::add_quadrilateral(&mut self, syrp_geom::point::Point<f32>, syrp_geom::point::Point<f32>, syrp_geom::point::Point<f32>, syrp_geom::point::Point<f32>)
+pub fn syrp_gfx_api::path::Path::add_rectangle<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>)
+pub fn syrp_gfx_api::path::Path::add_rounded_rectangle<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>, f32)
+pub fn syrp_gfx_api::path::Path::add_rounded_rectangle_corners<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>, f32, f32, syrp_gfx::path::RectCorners)
+pub fn syrp_gfx_api::path::Path::add_star(&mut self, syrp_geom::point::Point<f32>, usize, f32, f32, f32)
+pub fn syrp_gfx_api::path::Path::add_triangle(&mut self, syrp_geom::point::Point<f32>, syrp_geom::point::Point<f32>, syrp_geom::point::Point<f32>)
+pub fn syrp_gfx_api::path::Path::apply_transform(&mut self, &syrp_geom::transform::AffineTransform)
+pub fn syrp_gfx_api::path::Path::scale_to_fit(&mut self, syrp_geom::rect::Rect<f32>, bool)
+pub trait syrp_gfx::path::PathQuery
+pub fn syrp_gfx::path::PathQuery::bounds_transformed(&self, &syrp_geom::transform::AffineTransform) -> core::option::Option<syrp_geom::rect::Rect<f32>>
+pub fn syrp_gfx::path::PathQuery::clip_line_to_fill(&self, syrp_geom::line::Line<f32>, bool) -> core::option::Option<syrp_geom::line::Line<f32>>
+pub fn syrp_gfx::path::PathQuery::contains(&self, syrp_geom::point::Point<f32>, f32) -> bool
+pub fn syrp_gfx::path::PathQuery::flatten(&self, &syrp_geom::transform::AffineTransform, f32) -> syrp_gfx::PathFlattener<'_>
+pub fn syrp_gfx::path::PathQuery::intersects_line(&self, syrp_geom::line::Line<f32>, f32) -> bool
+pub fn syrp_gfx::path::PathQuery::length(&self) -> f32
+pub fn syrp_gfx::path::PathQuery::length_with(&self, &syrp_geom::transform::AffineTransform, f32) -> f32
+pub fn syrp_gfx::path::PathQuery::nearest_point(&self, syrp_geom::point::Point<f32>) -> core::option::Option<syrp_gfx::NearestPoint>
+pub fn syrp_gfx::path::PathQuery::nearest_point_with(&self, syrp_geom::point::Point<f32>, &syrp_geom::transform::AffineTransform, f32) -> core::option::Option<syrp_gfx::NearestPoint>
+pub fn syrp_gfx::path::PathQuery::point_along(&self, f32) -> core::option::Option<syrp_geom::point::Point<f32>>
+pub fn syrp_gfx::path::PathQuery::point_along_with(&self, f32, &syrp_geom::transform::AffineTransform, f32) -> core::option::Option<syrp_geom::point::Point<f32>>
+pub fn syrp_gfx::path::PathQuery::reversed(&self) -> syrp_gfx_api::path::Path
+pub fn syrp_gfx::path::PathQuery::tight_bounds(&self) -> core::option::Option<syrp_geom::rect::Rect<f32>>
+pub fn syrp_gfx::path::PathQuery::transform_to_scale_to_fit(&self, syrp_geom::rect::Rect<f32>, bool, syrp_geom::placement::Justification) -> syrp_geom::transform::AffineTransform
+pub fn syrp_gfx::path::PathQuery::transformed(&self, &syrp_geom::transform::AffineTransform) -> syrp_gfx_api::path::Path
+pub fn syrp_gfx::path::PathQuery::view(&self) -> syrp_gfx_api::path::PathView<'_>
+pub fn syrp_gfx::path::PathQuery::with_rounded_corners(&self, f32) -> syrp_gfx_api::path::Path
+impl syrp_gfx::PathQuery for syrp_gfx_api::path::Path
+pub fn syrp_gfx_api::path::Path::bounds_transformed(&self, &syrp_geom::transform::AffineTransform) -> core::option::Option<syrp_geom::rect::Rect<f32>>
+pub fn syrp_gfx_api::path::Path::clip_line_to_fill(&self, syrp_geom::line::Line<f32>, bool) -> core::option::Option<syrp_geom::line::Line<f32>>
+pub fn syrp_gfx_api::path::Path::contains(&self, syrp_geom::point::Point<f32>, f32) -> bool
+pub fn syrp_gfx_api::path::Path::flatten(&self, &syrp_geom::transform::AffineTransform, f32) -> syrp_gfx::PathFlattener<'_>
+pub fn syrp_gfx_api::path::Path::intersects_line(&self, syrp_geom::line::Line<f32>, f32) -> bool
+pub fn syrp_gfx_api::path::Path::length(&self) -> f32
+pub fn syrp_gfx_api::path::Path::length_with(&self, &syrp_geom::transform::AffineTransform, f32) -> f32
+pub fn syrp_gfx_api::path::Path::nearest_point(&self, syrp_geom::point::Point<f32>) -> core::option::Option<syrp_gfx::NearestPoint>
+pub fn syrp_gfx_api::path::Path::nearest_point_with(&self, syrp_geom::point::Point<f32>, &syrp_geom::transform::AffineTransform, f32) -> core::option::Option<syrp_gfx::NearestPoint>
+pub fn syrp_gfx_api::path::Path::point_along(&self, f32) -> core::option::Option<syrp_geom::point::Point<f32>>
+pub fn syrp_gfx_api::path::Path::point_along_with(&self, f32, &syrp_geom::transform::AffineTransform, f32) -> core::option::Option<syrp_geom::point::Point<f32>>
+pub fn syrp_gfx_api::path::Path::reversed(&self) -> syrp_gfx_api::path::Path
+pub fn syrp_gfx_api::path::Path::tight_bounds(&self) -> core::option::Option<syrp_geom::rect::Rect<f32>>
+pub fn syrp_gfx_api::path::Path::transform_to_scale_to_fit(&self, syrp_geom::rect::Rect<f32>, bool, syrp_geom::placement::Justification) -> syrp_geom::transform::AffineTransform
+pub fn syrp_gfx_api::path::Path::transformed(&self, &syrp_geom::transform::AffineTransform) -> syrp_gfx_api::path::Path
+pub fn syrp_gfx_api::path::Path::view(&self) -> syrp_gfx_api::path::PathView<'_>
+pub fn syrp_gfx_api::path::Path::with_rounded_corners(&self, f32) -> syrp_gfx_api::path::Path
+impl syrp_gfx::PathQuery for syrp_gfx_api::path::PathView<'_>
+pub fn syrp_gfx_api::path::PathView<'_>::bounds_transformed(&self, &syrp_geom::transform::AffineTransform) -> core::option::Option<syrp_geom::rect::Rect<f32>>
+pub fn syrp_gfx_api::path::PathView<'_>::clip_line_to_fill(&self, syrp_geom::line::Line<f32>, bool) -> core::option::Option<syrp_geom::line::Line<f32>>
+pub fn syrp_gfx_api::path::PathView<'_>::contains(&self, syrp_geom::point::Point<f32>, f32) -> bool
+pub fn syrp_gfx_api::path::PathView<'_>::flatten(&self, &syrp_geom::transform::AffineTransform, f32) -> syrp_gfx::PathFlattener<'_>
+pub fn syrp_gfx_api::path::PathView<'_>::intersects_line(&self, syrp_geom::line::Line<f32>, f32) -> bool
+pub fn syrp_gfx_api::path::PathView<'_>::length(&self) -> f32
+pub fn syrp_gfx_api::path::PathView<'_>::length_with(&self, &syrp_geom::transform::AffineTransform, f32) -> f32
+pub fn syrp_gfx_api::path::PathView<'_>::nearest_point(&self, syrp_geom::point::Point<f32>) -> core::option::Option<syrp_gfx::NearestPoint>
+pub fn syrp_gfx_api::path::PathView<'_>::nearest_point_with(&self, syrp_geom::point::Point<f32>, &syrp_geom::transform::AffineTransform, f32) -> core::option::Option<syrp_gfx::NearestPoint>
+pub fn syrp_gfx_api::path::PathView<'_>::point_along(&self, f32) -> core::option::Option<syrp_geom::point::Point<f32>>
+pub fn syrp_gfx_api::path::PathView<'_>::point_along_with(&self, f32, &syrp_geom::transform::AffineTransform, f32) -> core::option::Option<syrp_geom::point::Point<f32>>
+pub fn syrp_gfx_api::path::PathView<'_>::reversed(&self) -> syrp_gfx_api::path::Path
+pub fn syrp_gfx_api::path::PathView<'_>::tight_bounds(&self) -> core::option::Option<syrp_geom::rect::Rect<f32>>
+pub fn syrp_gfx_api::path::PathView<'_>::transform_to_scale_to_fit(&self, syrp_geom::rect::Rect<f32>, bool, syrp_geom::placement::Justification) -> syrp_geom::transform::AffineTransform
+pub fn syrp_gfx_api::path::PathView<'_>::transformed(&self, &syrp_geom::transform::AffineTransform) -> syrp_gfx_api::path::Path
+pub fn syrp_gfx_api::path::PathView<'_>::view(&self) -> syrp_gfx_api::path::PathView<'_>
+pub fn syrp_gfx_api::path::PathView<'_>::with_rounded_corners(&self, f32) -> syrp_gfx_api::path::Path
+pub mod syrp_gfx::stroke
+pub struct syrp_gfx::stroke::Arrowhead
+impl syrp_gfx::Arrowhead
+pub const syrp_gfx::Arrowhead::NONE: Self
+pub fn syrp_gfx::Arrowhead::length(self) -> f32
+pub fn syrp_gfx::Arrowhead::new(f32, f32) -> Self
+pub fn syrp_gfx::Arrowhead::width(self) -> f32
+pub fn syrp_gfx::stroke::dashed<'p>(impl core::convert::Into<syrp_gfx_api::path::PathView<'p>>, &[f32], f32, &syrp_geom::transform::AffineTransform, f32) -> syrp_gfx_api::path::Path
+pub fn syrp_gfx::stroke::stroke_to_path<'p, 's>(impl core::convert::Into<syrp_gfx_api::path::PathView<'p>>, impl core::convert::Into<syrp_gfx_api::path::StrokeRef<'s>>, &syrp_geom::transform::AffineTransform, f32) -> syrp_gfx_api::path::Path
+pub fn syrp_gfx::stroke::stroke_with_arrowheads<'p, 's>(impl core::convert::Into<syrp_gfx_api::path::PathView<'p>>, impl core::convert::Into<syrp_gfx_api::path::StrokeRef<'s>>, syrp_gfx::Arrowhead, syrp_gfx::Arrowhead, &syrp_geom::transform::AffineTransform, f32) -> syrp_gfx_api::path::Path
+#[non_exhaustive] pub enum syrp_gfx::ColourError
+pub syrp_gfx::ColourError::BadDigit
+pub syrp_gfx::ColourError::BadLength(usize)
+impl core::error::Error for syrp_gfx::colour::ColourError
+impl core::fmt::Display for syrp_gfx::colour::ColourError
+pub fn syrp_gfx::colour::ColourError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_gfx::colour::ColourError
+pub fn syrp_gfx::colour::ColourError::code(&self) -> syrp_error::ErrorCode
+#[non_exhaustive] pub enum syrp_gfx::GraphicsError
+pub syrp_gfx::GraphicsError::NoLayerToEnd
+pub syrp_gfx::GraphicsError::NothingToRestore
+pub syrp_gfx::GraphicsError::TooManyTiles
+pub syrp_gfx::GraphicsError::UnusableTile
+impl core::error::Error for syrp_gfx::GraphicsError
+impl core::fmt::Display for syrp_gfx::GraphicsError
+pub fn syrp_gfx::GraphicsError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_gfx::GraphicsError
+pub fn syrp_gfx::GraphicsError::code(&self) -> syrp_error::ErrorCode
+pub struct syrp_gfx::Arrowhead
+impl syrp_gfx::Arrowhead
+pub const syrp_gfx::Arrowhead::NONE: Self
+pub fn syrp_gfx::Arrowhead::length(self) -> f32
+pub fn syrp_gfx::Arrowhead::new(f32, f32) -> Self
+pub fn syrp_gfx::Arrowhead::width(self) -> f32
+pub struct syrp_gfx::ColourGradient
+impl syrp_gfx::gradient::ColourGradient
+pub fn syrp_gfx::gradient::ColourGradient::add_colour(&mut self, f32, syrp_gfx_api::brush::Colour) -> usize
+pub fn syrp_gfx::gradient::ColourGradient::colour_at(&self, usize) -> core::option::Option<syrp_gfx_api::brush::Colour>
+pub fn syrp_gfx::gradient::ColourGradient::colour_at_position(&self, f32) -> syrp_gfx_api::brush::Colour
+pub fn syrp_gfx::gradient::ColourGradient::horizontal(syrp_gfx_api::brush::Colour, f32, syrp_gfx_api::brush::Colour, f32) -> Self
+pub fn syrp_gfx::gradient::ColourGradient::is_invisible(&self) -> bool
+pub fn syrp_gfx::gradient::ColourGradient::is_opaque(&self) -> bool
+pub fn syrp_gfx::gradient::ColourGradient::is_radial(&self) -> bool
+pub fn syrp_gfx::gradient::ColourGradient::linear(syrp_gfx_api::brush::Colour, syrp_geom::point::Point<f32>, syrp_gfx_api::brush::Colour, syrp_geom::point::Point<f32>) -> Self
+pub fn syrp_gfx::gradient::ColourGradient::multiply_opacity(&mut self, f32)
+pub fn syrp_gfx::gradient::ColourGradient::num_colours(&self) -> usize
+pub fn syrp_gfx::gradient::ColourGradient::proportion_at(&self, usize) -> core::option::Option<f32>
+pub fn syrp_gfx::gradient::ColourGradient::radial(syrp_gfx_api::brush::Colour, syrp_geom::point::Point<f32>, syrp_gfx_api::brush::Colour, syrp_geom::point::Point<f32>) -> Self
+pub fn syrp_gfx::gradient::ColourGradient::remove_colour(&mut self, usize) -> bool
+pub fn syrp_gfx::gradient::ColourGradient::set_colour(&mut self, usize, syrp_gfx_api::brush::Colour) -> bool
+pub fn syrp_gfx::gradient::ColourGradient::to_brush(&self) -> syrp_gfx_api::brush::Brush
+pub fn syrp_gfx::gradient::ColourGradient::vertical(syrp_gfx_api::brush::Colour, f32, syrp_gfx_api::brush::Colour, f32) -> Self
+pub fn syrp_gfx::gradient::ColourGradient::with_transform(&self, &syrp_geom::transform::AffineTransform) -> Self
+pub struct syrp_gfx::FillType
+impl syrp_gfx::fill::FillType
+pub fn syrp_gfx::fill::FillType::as_brush(&self) -> core::option::Option<syrp_gfx_api::brush::Brush>
+pub fn syrp_gfx::fill::FillType::colour(&self) -> core::option::Option<syrp_gfx_api::brush::Colour>
+pub fn syrp_gfx::fill::FillType::from_colour(syrp_gfx_api::brush::Colour) -> Self
+pub fn syrp_gfx::fill::FillType::from_gradient(syrp_gfx::gradient::ColourGradient) -> Self
+pub fn syrp_gfx::fill::FillType::from_tiled_image(syrp_gfx_api::ImageHandle, syrp_geom::transform::AffineTransform) -> Self
+pub fn syrp_gfx::fill::FillType::gradient(&self) -> core::option::Option<&syrp_gfx::gradient::ColourGradient>
+pub fn syrp_gfx::fill::FillType::is_colour(&self) -> bool
+pub fn syrp_gfx::fill::FillType::is_gradient(&self) -> bool
+pub fn syrp_gfx::fill::FillType::is_invisible(&self) -> bool
+pub fn syrp_gfx::fill::FillType::is_tiled_image(&self) -> bool
+pub fn syrp_gfx::fill::FillType::opacity(&self) -> f32
+pub fn syrp_gfx::fill::FillType::tile_size(&self) -> core::option::Option<(f32, f32)>
+pub fn syrp_gfx::fill::FillType::tiled_image(&self) -> core::option::Option<(syrp_gfx_api::ImageHandle, syrp_geom::transform::AffineTransform)>
+pub fn syrp_gfx::fill::FillType::transformed(self, &syrp_geom::transform::AffineTransform) -> Self
+pub fn syrp_gfx::fill::FillType::with_opacity(self, f32) -> Self
+pub fn syrp_gfx::fill::FillType::with_tile_size(self, f32, f32) -> Self
+pub struct syrp_gfx::FlatSegment
+impl syrp_gfx::FlatSegment
+pub fn syrp_gfx::FlatSegment::closes_sub_path(self) -> bool
+pub fn syrp_gfx::FlatSegment::end(self) -> syrp_geom::point::Point<f32>
+pub fn syrp_gfx::FlatSegment::index_in_sub_path(self) -> u32
+pub fn syrp_gfx::FlatSegment::is_last_in_sub_path(self) -> bool
+pub fn syrp_gfx::FlatSegment::line(self) -> syrp_geom::line::Line<f32>
+pub fn syrp_gfx::FlatSegment::start(self) -> syrp_geom::point::Point<f32>
+pub struct syrp_gfx::Graphics<'a>
+impl syrp_gfx::graphics::Graphics<'_>
+pub fn syrp_gfx::graphics::Graphics<'_>::draw_arrow(&mut self, syrp_geom::line::Line<f32>, f32, f32, f32)
+pub fn syrp_gfx::graphics::Graphics<'_>::draw_dashed_line(&mut self, syrp_geom::line::Line<f32>, &[f32], f32, usize)
+pub fn syrp_gfx::graphics::Graphics<'_>::draw_ellipse<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>, f32)
+pub fn syrp_gfx::graphics::Graphics<'_>::draw_horizontal_line(&mut self, i32, f32, f32)
+pub fn syrp_gfx::graphics::Graphics<'_>::draw_image<T: syrp_geom::coord::Coord>(&mut self, syrp_gfx_api::ImageHandle, syrp_geom::rect::Rect<T>, syrp_geom::placement::RectanglePlacement, syrp_gfx_api::list::ResamplingQuality)
+pub fn syrp_gfx::graphics::Graphics<'_>::draw_line(&mut self, syrp_geom::line::Line<f32>, f32)
+pub fn syrp_gfx::graphics::Graphics<'_>::draw_rect<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>, T)
+pub fn syrp_gfx::graphics::Graphics<'_>::draw_rounded_rectangle<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>, f32, f32)
+pub fn syrp_gfx::graphics::Graphics<'_>::draw_vertical_line(&mut self, i32, f32, f32)
+pub fn syrp_gfx::graphics::Graphics<'_>::fill_ellipse<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>)
+pub fn syrp_gfx::graphics::Graphics<'_>::fill_path<'p>(&mut self, impl core::convert::Into<syrp_gfx_api::path::PathView<'p>>, &syrp_geom::transform::AffineTransform)
+pub fn syrp_gfx::graphics::Graphics<'_>::fill_rect<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>)
+pub fn syrp_gfx::graphics::Graphics<'_>::fill_rect_list<T: syrp_geom::coord::Coord>(&mut self, &syrp_geom::rect_list::RectList<T>)
+pub fn syrp_gfx::graphics::Graphics<'_>::fill_rounded_rectangle<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>, f32)
+pub fn syrp_gfx::graphics::Graphics<'_>::stroke_path<'p, 's>(&mut self, impl core::convert::Into<syrp_gfx_api::path::PathView<'p>>, impl core::convert::Into<syrp_gfx_api::path::StrokeRef<'s>>, &syrp_geom::transform::AffineTransform)
+impl syrp_gfx::graphics::Graphics<'_>
+pub fn syrp_gfx::graphics::Graphics<'_>::fill_checker_board(&mut self, syrp_geom::rect::Rect<f32>, f32, f32, syrp_gfx_api::brush::Colour, syrp_gfx_api::brush::Colour)
+impl<'a> syrp_gfx::graphics::Graphics<'a>
+pub fn syrp_gfx::graphics::Graphics<'a>::add_transform(&mut self, &syrp_geom::transform::AffineTransform)
+pub fn syrp_gfx::graphics::Graphics<'a>::begin_transparency_layer(&mut self, f32)
+pub fn syrp_gfx::graphics::Graphics<'a>::clip_bounds(&self) -> syrp_geom::rect::Rect<f32>
+pub fn syrp_gfx::graphics::Graphics<'a>::clip_region_intersects<T: syrp_geom::coord::Coord>(&self, syrp_geom::rect::Rect<T>) -> bool
+pub fn syrp_gfx::graphics::Graphics<'a>::end_transparency_layer(&mut self) -> core::result::Result<(), syrp_gfx::GraphicsError>
+pub fn syrp_gfx::graphics::Graphics<'a>::exclude_clip_region<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>)
+pub fn syrp_gfx::graphics::Graphics<'a>::is_clip_empty(&self) -> bool
+pub fn syrp_gfx::graphics::Graphics<'a>::reduce_clip_region<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>) -> bool
+pub fn syrp_gfx::graphics::Graphics<'a>::reduce_clip_region_to_image(&mut self, syrp_gfx_api::ImageHandle, &syrp_geom::transform::AffineTransform) -> bool
+pub fn syrp_gfx::graphics::Graphics<'a>::reduce_clip_region_to_list<T: syrp_geom::coord::Coord>(&mut self, &syrp_geom::rect_list::RectList<T>) -> bool
+pub fn syrp_gfx::graphics::Graphics<'a>::reduce_clip_region_to_path<'p>(&mut self, impl core::convert::Into<syrp_gfx_api::path::PathView<'p>>, &syrp_geom::transform::AffineTransform) -> bool
+pub fn syrp_gfx::graphics::Graphics<'a>::restore_state(&mut self) -> core::result::Result<(), syrp_gfx::GraphicsError>
+pub fn syrp_gfx::graphics::Graphics<'a>::save_state(&mut self)
+pub fn syrp_gfx::graphics::Graphics<'a>::scoped_save_state(&mut self) -> syrp_gfx::ScopedSaveState<'_, 'a>
+pub fn syrp_gfx::graphics::Graphics<'a>::set_origin<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::point::Point<T>)
+impl<'a> syrp_gfx::graphics::Graphics<'a>
+pub fn syrp_gfx::graphics::Graphics<'a>::error(&self) -> core::option::Option<syrp_gfx::GraphicsError>
+pub fn syrp_gfx::graphics::Graphics<'a>::fill_all(&mut self)
+pub fn syrp_gfx::graphics::Graphics<'a>::fill_all_with(&mut self, syrp_gfx_api::brush::Colour)
+pub fn syrp_gfx::graphics::Graphics<'a>::new<T: syrp_geom::coord::Coord>(&'a mut syrp_gfx_api::list::DisplayList, syrp_geom::rect::Rect<T>) -> Self
+pub fn syrp_gfx::graphics::Graphics<'a>::set_colour(&mut self, syrp_gfx_api::brush::Colour)
+pub fn syrp_gfx::graphics::Graphics<'a>::set_fill_type(&mut self, &syrp_gfx::fill::FillType) -> core::result::Result<(), syrp_gfx::GraphicsError>
+pub fn syrp_gfx::graphics::Graphics<'a>::set_gradient_fill(&mut self, &syrp_gfx::gradient::ColourGradient)
+pub fn syrp_gfx::graphics::Graphics<'a>::set_opacity(&mut self, f32)
+impl core::ops::drop::Drop for syrp_gfx::graphics::Graphics<'_>
+pub fn syrp_gfx::graphics::Graphics<'_>::drop(&mut self)
+pub struct syrp_gfx::NearestPoint
+impl syrp_gfx::NearestPoint
+pub fn syrp_gfx::NearestPoint::distance_along(self) -> f32
+pub fn syrp_gfx::NearestPoint::point(self) -> syrp_geom::point::Point<f32>
+pub struct syrp_gfx::PathFlattener<'a>
+impl core::iter::traits::iterator::Iterator for syrp_gfx::PathFlattener<'_>
+pub type syrp_gfx::PathFlattener<'_>::Item = syrp_gfx::FlatSegment
+pub fn syrp_gfx::PathFlattener<'_>::next(&mut self) -> core::option::Option<syrp_gfx::FlatSegment>
+impl core::iter::traits::marker::FusedIterator for syrp_gfx::PathFlattener<'_>
+pub struct syrp_gfx::RectCorners(_)
+impl syrp_gfx::path::RectCorners
+pub const syrp_gfx::path::RectCorners::ALL: Self
+pub const syrp_gfx::path::RectCorners::BOTTOM_LEFT: Self
+pub const syrp_gfx::path::RectCorners::BOTTOM_RIGHT: Self
+pub const syrp_gfx::path::RectCorners::NONE: Self
+pub const syrp_gfx::path::RectCorners::TOP_LEFT: Self
+pub const syrp_gfx::path::RectCorners::TOP_RIGHT: Self
+pub const fn syrp_gfx::path::RectCorners::contains(self, Self) -> bool
+impl core::ops::bit::BitOr for syrp_gfx::path::RectCorners
+pub type syrp_gfx::path::RectCorners::Output = syrp_gfx::path::RectCorners
+pub fn syrp_gfx::path::RectCorners::bitor(self, Self) -> Self
+pub struct syrp_gfx::ScopedSaveState<'g, 'a>
+impl core::ops::drop::Drop for syrp_gfx::ScopedSaveState<'_, '_>
+pub fn syrp_gfx::ScopedSaveState<'_, '_>::drop(&mut self)
+impl<'a> core::ops::deref::Deref for syrp_gfx::ScopedSaveState<'_, 'a>
+pub type syrp_gfx::ScopedSaveState<'_, 'a>::Target = syrp_gfx::graphics::Graphics<'a>
+pub fn syrp_gfx::ScopedSaveState<'_, 'a>::deref(&self) -> &syrp_gfx::graphics::Graphics<'a>
+impl<'a> core::ops::deref::DerefMut for syrp_gfx::ScopedSaveState<'_, 'a>
+pub fn syrp_gfx::ScopedSaveState<'_, 'a>::deref_mut(&mut self) -> &mut syrp_gfx::graphics::Graphics<'a>
+pub const syrp_gfx::TOLERANCE_FOR_MEASUREMENT: f32
+pub const syrp_gfx::TOLERANCE_FOR_TESTING: f32
+pub trait syrp_gfx::ColourExt: core::marker::Sized + core::marker::Copy
+pub fn syrp_gfx::ColourExt::alpha(self) -> u8
+pub fn syrp_gfx::ColourExt::blue(self) -> u8
+pub fn syrp_gfx::ColourExt::brighter(self, f32) -> Self
+pub fn syrp_gfx::ColourExt::brightness(self) -> f32
+pub fn syrp_gfx::ColourExt::contrasting(self, f32) -> Self
+pub fn syrp_gfx::ColourExt::contrasting_both(Self, Self) -> Self
+pub fn syrp_gfx::ColourExt::contrasting_with(self, Self, f32) -> Self
+pub fn syrp_gfx::ColourExt::darker(self, f32) -> Self
+pub fn syrp_gfx::ColourExt::float_alpha(self) -> f32
+pub fn syrp_gfx::ColourExt::float_blue(self) -> f32
+pub fn syrp_gfx::ColourExt::float_green(self) -> f32
+pub fn syrp_gfx::ColourExt::float_red(self) -> f32
+pub fn syrp_gfx::ColourExt::from_float_rgba(f32, f32, f32, f32) -> Self
+pub fn syrp_gfx::ColourExt::from_hsb(f32, f32, f32, f32) -> Self
+pub fn syrp_gfx::ColourExt::from_hsl(f32, f32, f32, f32) -> Self
+pub fn syrp_gfx::ColourExt::from_rgb(u8, u8, u8) -> Self
+pub fn syrp_gfx::ColourExt::from_rgb_float_alpha(u8, u8, u8, f32) -> Self
+pub fn syrp_gfx::ColourExt::from_string(&str) -> core::result::Result<Self, syrp_gfx::colour::ColourError>
+pub fn syrp_gfx::ColourExt::from_string_lenient(&str) -> Self
+pub fn syrp_gfx::ColourExt::green(self) -> u8
+pub fn syrp_gfx::ColourExt::grey_level(f32) -> Self
+pub fn syrp_gfx::ColourExt::greyscale(self) -> Self
+pub fn syrp_gfx::ColourExt::hsb(self) -> (f32, f32, f32)
+pub fn syrp_gfx::ColourExt::hsl(self) -> (f32, f32, f32)
+pub fn syrp_gfx::ColourExt::hue(self) -> f32
+pub fn syrp_gfx::ColourExt::interpolated_with(self, Self, f32) -> Self
+pub fn syrp_gfx::ColourExt::is_opaque(self) -> bool
+pub fn syrp_gfx::ColourExt::is_transparent(self) -> bool
+pub fn syrp_gfx::ColourExt::lightness(self) -> f32
+pub fn syrp_gfx::ColourExt::overlaid_with(self, Self) -> Self
+pub fn syrp_gfx::ColourExt::perceived_brightness(self) -> f32
+pub fn syrp_gfx::ColourExt::red(self) -> u8
+pub fn syrp_gfx::ColourExt::saturation(self) -> f32
+pub fn syrp_gfx::ColourExt::saturation_hsl(self) -> f32
+pub fn syrp_gfx::ColourExt::to_display_string(self, bool) -> alloc::string::String
+pub fn syrp_gfx::ColourExt::to_string_hex(self) -> alloc::string::String
+pub fn syrp_gfx::ColourExt::with_alpha(self, f32) -> Self
+pub fn syrp_gfx::ColourExt::with_alpha_u8(self, u8) -> Self
+pub fn syrp_gfx::ColourExt::with_brightness(self, f32) -> Self
+pub fn syrp_gfx::ColourExt::with_hue(self, f32) -> Self
+pub fn syrp_gfx::ColourExt::with_lightness(self, f32) -> Self
+pub fn syrp_gfx::ColourExt::with_multiplied_alpha(self, f32) -> Self
+pub fn syrp_gfx::ColourExt::with_multiplied_brightness(self, f32) -> Self
+pub fn syrp_gfx::ColourExt::with_multiplied_saturation(self, f32) -> Self
+pub fn syrp_gfx::ColourExt::with_rotated_hue(self, f32) -> Self
+pub fn syrp_gfx::ColourExt::with_saturation(self, f32) -> Self
+pub fn syrp_gfx::ColourExt::with_saturation_hsl(self, f32) -> Self
+impl syrp_gfx::colour::ColourExt for syrp_gfx_api::brush::Colour
+pub fn syrp_gfx_api::brush::Colour::alpha(self) -> u8
+pub fn syrp_gfx_api::brush::Colour::blue(self) -> u8
+pub fn syrp_gfx_api::brush::Colour::brighter(self, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::brightness(self) -> f32
+pub fn syrp_gfx_api::brush::Colour::contrasting(self, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::contrasting_both(Self, Self) -> Self
+pub fn syrp_gfx_api::brush::Colour::contrasting_with(self, Self, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::darker(self, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::float_alpha(self) -> f32
+pub fn syrp_gfx_api::brush::Colour::float_blue(self) -> f32
+pub fn syrp_gfx_api::brush::Colour::float_green(self) -> f32
+pub fn syrp_gfx_api::brush::Colour::float_red(self) -> f32
+pub fn syrp_gfx_api::brush::Colour::from_float_rgba(f32, f32, f32, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::from_hsb(f32, f32, f32, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::from_hsl(f32, f32, f32, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::from_rgb(u8, u8, u8) -> Self
+pub fn syrp_gfx_api::brush::Colour::from_rgb_float_alpha(u8, u8, u8, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::from_string(&str) -> core::result::Result<Self, syrp_gfx::colour::ColourError>
+pub fn syrp_gfx_api::brush::Colour::from_string_lenient(&str) -> Self
+pub fn syrp_gfx_api::brush::Colour::green(self) -> u8
+pub fn syrp_gfx_api::brush::Colour::grey_level(f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::greyscale(self) -> Self
+pub fn syrp_gfx_api::brush::Colour::hsb(self) -> (f32, f32, f32)
+pub fn syrp_gfx_api::brush::Colour::hsl(self) -> (f32, f32, f32)
+pub fn syrp_gfx_api::brush::Colour::hue(self) -> f32
+pub fn syrp_gfx_api::brush::Colour::interpolated_with(self, Self, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::is_opaque(self) -> bool
+pub fn syrp_gfx_api::brush::Colour::is_transparent(self) -> bool
+pub fn syrp_gfx_api::brush::Colour::lightness(self) -> f32
+pub fn syrp_gfx_api::brush::Colour::overlaid_with(self, Self) -> Self
+pub fn syrp_gfx_api::brush::Colour::perceived_brightness(self) -> f32
+pub fn syrp_gfx_api::brush::Colour::red(self) -> u8
+pub fn syrp_gfx_api::brush::Colour::saturation(self) -> f32
+pub fn syrp_gfx_api::brush::Colour::saturation_hsl(self) -> f32
+pub fn syrp_gfx_api::brush::Colour::to_display_string(self, bool) -> alloc::string::String
+pub fn syrp_gfx_api::brush::Colour::to_string_hex(self) -> alloc::string::String
+pub fn syrp_gfx_api::brush::Colour::with_alpha(self, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::with_alpha_u8(self, u8) -> Self
+pub fn syrp_gfx_api::brush::Colour::with_brightness(self, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::with_hue(self, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::with_lightness(self, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::with_multiplied_alpha(self, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::with_multiplied_brightness(self, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::with_multiplied_saturation(self, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::with_rotated_hue(self, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::with_saturation(self, f32) -> Self
+pub fn syrp_gfx_api::brush::Colour::with_saturation_hsl(self, f32) -> Self
+pub trait syrp_gfx::PathExt
+pub fn syrp_gfx::PathExt::add_arc<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>, f32, f32, bool)
+pub fn syrp_gfx::PathExt::add_arrow(&mut self, syrp_geom::line::Line<f32>, f32, f32, f32)
+pub fn syrp_gfx::PathExt::add_centred_arc(&mut self, syrp_geom::point::Point<f32>, f32, f32, f32, f32, f32, bool)
+pub fn syrp_gfx::PathExt::add_ellipse<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>)
+pub fn syrp_gfx::PathExt::add_line_segment(&mut self, syrp_geom::line::Line<f32>, f32)
+pub fn syrp_gfx::PathExt::add_path<'p>(&mut self, impl core::convert::Into<syrp_gfx_api::path::PathView<'p>>, &syrp_geom::transform::AffineTransform)
+pub fn syrp_gfx::PathExt::add_pie_segment<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>, f32, f32, f32)
+pub fn syrp_gfx::PathExt::add_polygon(&mut self, syrp_geom::point::Point<f32>, usize, f32, f32)
+pub fn syrp_gfx::PathExt::add_quadrilateral(&mut self, syrp_geom::point::Point<f32>, syrp_geom::point::Point<f32>, syrp_geom::point::Point<f32>, syrp_geom::point::Point<f32>)
+pub fn syrp_gfx::PathExt::add_rectangle<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>)
+pub fn syrp_gfx::PathExt::add_rounded_rectangle<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>, f32)
+pub fn syrp_gfx::PathExt::add_rounded_rectangle_corners<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>, f32, f32, syrp_gfx::path::RectCorners)
+pub fn syrp_gfx::PathExt::add_star(&mut self, syrp_geom::point::Point<f32>, usize, f32, f32, f32)
+pub fn syrp_gfx::PathExt::add_triangle(&mut self, syrp_geom::point::Point<f32>, syrp_geom::point::Point<f32>, syrp_geom::point::Point<f32>)
+pub fn syrp_gfx::PathExt::apply_transform(&mut self, &syrp_geom::transform::AffineTransform)
+pub fn syrp_gfx::PathExt::scale_to_fit(&mut self, syrp_geom::rect::Rect<f32>, bool)
+impl syrp_gfx::path::PathExt for syrp_gfx_api::path::Path
+pub fn syrp_gfx_api::path::Path::add_arc<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>, f32, f32, bool)
+pub fn syrp_gfx_api::path::Path::add_arrow(&mut self, syrp_geom::line::Line<f32>, f32, f32, f32)
+pub fn syrp_gfx_api::path::Path::add_centred_arc(&mut self, syrp_geom::point::Point<f32>, f32, f32, f32, f32, f32, bool)
+pub fn syrp_gfx_api::path::Path::add_ellipse<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>)
+pub fn syrp_gfx_api::path::Path::add_line_segment(&mut self, syrp_geom::line::Line<f32>, f32)
+pub fn syrp_gfx_api::path::Path::add_path<'p>(&mut self, impl core::convert::Into<syrp_gfx_api::path::PathView<'p>>, &syrp_geom::transform::AffineTransform)
+pub fn syrp_gfx_api::path::Path::add_pie_segment<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>, f32, f32, f32)
+pub fn syrp_gfx_api::path::Path::add_polygon(&mut self, syrp_geom::point::Point<f32>, usize, f32, f32)
+pub fn syrp_gfx_api::path::Path::add_quadrilateral(&mut self, syrp_geom::point::Point<f32>, syrp_geom::point::Point<f32>, syrp_geom::point::Point<f32>, syrp_geom::point::Point<f32>)
+pub fn syrp_gfx_api::path::Path::add_rectangle<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>)
+pub fn syrp_gfx_api::path::Path::add_rounded_rectangle<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>, f32)
+pub fn syrp_gfx_api::path::Path::add_rounded_rectangle_corners<T: syrp_geom::coord::Coord>(&mut self, syrp_geom::rect::Rect<T>, f32, f32, syrp_gfx::path::RectCorners)
+pub fn syrp_gfx_api::path::Path::add_star(&mut self, syrp_geom::point::Point<f32>, usize, f32, f32, f32)
+pub fn syrp_gfx_api::path::Path::add_triangle(&mut self, syrp_geom::point::Point<f32>, syrp_geom::point::Point<f32>, syrp_geom::point::Point<f32>)
+pub fn syrp_gfx_api::path::Path::apply_transform(&mut self, &syrp_geom::transform::AffineTransform)
+pub fn syrp_gfx_api::path::Path::scale_to_fit(&mut self, syrp_geom::rect::Rect<f32>, bool)
+pub trait syrp_gfx::PathQuery
+pub fn syrp_gfx::PathQuery::bounds_transformed(&self, &syrp_geom::transform::AffineTransform) -> core::option::Option<syrp_geom::rect::Rect<f32>>
+pub fn syrp_gfx::PathQuery::clip_line_to_fill(&self, syrp_geom::line::Line<f32>, bool) -> core::option::Option<syrp_geom::line::Line<f32>>
+pub fn syrp_gfx::PathQuery::contains(&self, syrp_geom::point::Point<f32>, f32) -> bool
+pub fn syrp_gfx::PathQuery::flatten(&self, &syrp_geom::transform::AffineTransform, f32) -> syrp_gfx::PathFlattener<'_>
+pub fn syrp_gfx::PathQuery::intersects_line(&self, syrp_geom::line::Line<f32>, f32) -> bool
+pub fn syrp_gfx::PathQuery::length(&self) -> f32
+pub fn syrp_gfx::PathQuery::length_with(&self, &syrp_geom::transform::AffineTransform, f32) -> f32
+pub fn syrp_gfx::PathQuery::nearest_point(&self, syrp_geom::point::Point<f32>) -> core::option::Option<syrp_gfx::NearestPoint>
+pub fn syrp_gfx::PathQuery::nearest_point_with(&self, syrp_geom::point::Point<f32>, &syrp_geom::transform::AffineTransform, f32) -> core::option::Option<syrp_gfx::NearestPoint>
+pub fn syrp_gfx::PathQuery::point_along(&self, f32) -> core::option::Option<syrp_geom::point::Point<f32>>
+pub fn syrp_gfx::PathQuery::point_along_with(&self, f32, &syrp_geom::transform::AffineTransform, f32) -> core::option::Option<syrp_geom::point::Point<f32>>
+pub fn syrp_gfx::PathQuery::reversed(&self) -> syrp_gfx_api::path::Path
+pub fn syrp_gfx::PathQuery::tight_bounds(&self) -> core::option::Option<syrp_geom::rect::Rect<f32>>
+pub fn syrp_gfx::PathQuery::transform_to_scale_to_fit(&self, syrp_geom::rect::Rect<f32>, bool, syrp_geom::placement::Justification) -> syrp_geom::transform::AffineTransform
+pub fn syrp_gfx::PathQuery::transformed(&self, &syrp_geom::transform::AffineTransform) -> syrp_gfx_api::path::Path
+pub fn syrp_gfx::PathQuery::view(&self) -> syrp_gfx_api::path::PathView<'_>
+pub fn syrp_gfx::PathQuery::with_rounded_corners(&self, f32) -> syrp_gfx_api::path::Path
+impl syrp_gfx::PathQuery for syrp_gfx_api::path::Path
+pub fn syrp_gfx_api::path::Path::bounds_transformed(&self, &syrp_geom::transform::AffineTransform) -> core::option::Option<syrp_geom::rect::Rect<f32>>
+pub fn syrp_gfx_api::path::Path::clip_line_to_fill(&self, syrp_geom::line::Line<f32>, bool) -> core::option::Option<syrp_geom::line::Line<f32>>
+pub fn syrp_gfx_api::path::Path::contains(&self, syrp_geom::point::Point<f32>, f32) -> bool
+pub fn syrp_gfx_api::path::Path::flatten(&self, &syrp_geom::transform::AffineTransform, f32) -> syrp_gfx::PathFlattener<'_>
+pub fn syrp_gfx_api::path::Path::intersects_line(&self, syrp_geom::line::Line<f32>, f32) -> bool
+pub fn syrp_gfx_api::path::Path::length(&self) -> f32
+pub fn syrp_gfx_api::path::Path::length_with(&self, &syrp_geom::transform::AffineTransform, f32) -> f32
+pub fn syrp_gfx_api::path::Path::nearest_point(&self, syrp_geom::point::Point<f32>) -> core::option::Option<syrp_gfx::NearestPoint>
+pub fn syrp_gfx_api::path::Path::nearest_point_with(&self, syrp_geom::point::Point<f32>, &syrp_geom::transform::AffineTransform, f32) -> core::option::Option<syrp_gfx::NearestPoint>
+pub fn syrp_gfx_api::path::Path::point_along(&self, f32) -> core::option::Option<syrp_geom::point::Point<f32>>
+pub fn syrp_gfx_api::path::Path::point_along_with(&self, f32, &syrp_geom::transform::AffineTransform, f32) -> core::option::Option<syrp_geom::point::Point<f32>>
+pub fn syrp_gfx_api::path::Path::reversed(&self) -> syrp_gfx_api::path::Path
+pub fn syrp_gfx_api::path::Path::tight_bounds(&self) -> core::option::Option<syrp_geom::rect::Rect<f32>>
+pub fn syrp_gfx_api::path::Path::transform_to_scale_to_fit(&self, syrp_geom::rect::Rect<f32>, bool, syrp_geom::placement::Justification) -> syrp_geom::transform::AffineTransform
+pub fn syrp_gfx_api::path::Path::transformed(&self, &syrp_geom::transform::AffineTransform) -> syrp_gfx_api::path::Path
+pub fn syrp_gfx_api::path::Path::view(&self) -> syrp_gfx_api::path::PathView<'_>
+pub fn syrp_gfx_api::path::Path::with_rounded_corners(&self, f32) -> syrp_gfx_api::path::Path
+impl syrp_gfx::PathQuery for syrp_gfx_api::path::PathView<'_>
+pub fn syrp_gfx_api::path::PathView<'_>::bounds_transformed(&self, &syrp_geom::transform::AffineTransform) -> core::option::Option<syrp_geom::rect::Rect<f32>>
+pub fn syrp_gfx_api::path::PathView<'_>::clip_line_to_fill(&self, syrp_geom::line::Line<f32>, bool) -> core::option::Option<syrp_geom::line::Line<f32>>
+pub fn syrp_gfx_api::path::PathView<'_>::contains(&self, syrp_geom::point::Point<f32>, f32) -> bool
+pub fn syrp_gfx_api::path::PathView<'_>::flatten(&self, &syrp_geom::transform::AffineTransform, f32) -> syrp_gfx::PathFlattener<'_>
+pub fn syrp_gfx_api::path::PathView<'_>::intersects_line(&self, syrp_geom::line::Line<f32>, f32) -> bool
+pub fn syrp_gfx_api::path::PathView<'_>::length(&self) -> f32
+pub fn syrp_gfx_api::path::PathView<'_>::length_with(&self, &syrp_geom::transform::AffineTransform, f32) -> f32
+pub fn syrp_gfx_api::path::PathView<'_>::nearest_point(&self, syrp_geom::point::Point<f32>) -> core::option::Option<syrp_gfx::NearestPoint>
+pub fn syrp_gfx_api::path::PathView<'_>::nearest_point_with(&self, syrp_geom::point::Point<f32>, &syrp_geom::transform::AffineTransform, f32) -> core::option::Option<syrp_gfx::NearestPoint>
+pub fn syrp_gfx_api::path::PathView<'_>::point_along(&self, f32) -> core::option::Option<syrp_geom::point::Point<f32>>
+pub fn syrp_gfx_api::path::PathView<'_>::point_along_with(&self, f32, &syrp_geom::transform::AffineTransform, f32) -> core::option::Option<syrp_geom::point::Point<f32>>
+pub fn syrp_gfx_api::path::PathView<'_>::reversed(&self) -> syrp_gfx_api::path::Path
+pub fn syrp_gfx_api::path::PathView<'_>::tight_bounds(&self) -> core::option::Option<syrp_geom::rect::Rect<f32>>
+pub fn syrp_gfx_api::path::PathView<'_>::transform_to_scale_to_fit(&self, syrp_geom::rect::Rect<f32>, bool, syrp_geom::placement::Justification) -> syrp_geom::transform::AffineTransform
+pub fn syrp_gfx_api::path::PathView<'_>::transformed(&self, &syrp_geom::transform::AffineTransform) -> syrp_gfx_api::path::Path
+pub fn syrp_gfx_api::path::PathView<'_>::view(&self) -> syrp_gfx_api::path::PathView<'_>
+pub fn syrp_gfx_api::path::PathView<'_>::with_rounded_corners(&self, f32) -> syrp_gfx_api::path::Path
+pub fn syrp_gfx::colour_from_name(&str, syrp_gfx_api::brush::Colour) -> syrp_gfx_api::brush::Colour
+pub fn syrp_gfx::dashed<'p>(impl core::convert::Into<syrp_gfx_api::path::PathView<'p>>, &[f32], f32, &syrp_geom::transform::AffineTransform, f32) -> syrp_gfx_api::path::Path
+pub fn syrp_gfx::stroke_to_path<'p, 's>(impl core::convert::Into<syrp_gfx_api::path::PathView<'p>>, impl core::convert::Into<syrp_gfx_api::path::StrokeRef<'s>>, &syrp_geom::transform::AffineTransform, f32) -> syrp_gfx_api::path::Path
+pub fn syrp_gfx::stroke_with_arrowheads<'p, 's>(impl core::convert::Into<syrp_gfx_api::path::PathView<'p>>, impl core::convert::Into<syrp_gfx_api::path::StrokeRef<'s>>, syrp_gfx::Arrowhead, syrp_gfx::Arrowhead, &syrp_geom::transform::AffineTransform, f32) -> syrp_gfx_api::path::Path
