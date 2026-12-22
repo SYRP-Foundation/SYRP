@@ -3,16 +3,27 @@
 ## Purpose
 Layer L3 colour and fill layer over the frozen `syrp-gfx-api` contract (master plan §4.6, §5.7).
 `ColourExt` adds JUCE's `Colour` behaviour to the contract's `Colour` (straight-alpha ARGB8);
-`colours` holds the named colours of JUCE's `Colours` namespace. Increment 2 (B4–B6) adds
-`ColourGradient` and `FillType`. WP-3.1-01 later takes over the whole crate for `Graphics`.
+`colours` holds the named colours of JUCE's `Colours` namespace; `ColourGradient` and `FillType`
+describe fills. WP-3.1-01 owns the crate now and adds, one increment at a time: `path` (`PathExt`,
+shape building; queries follow), `stroke` and `graphics` (the `Graphics` front-end).
+
+## Modules
+| Module | What |
+|---|---|
+| `colour`, `colours`, `gradient`, `fill` | WP-3.1-02's value types |
+| `path` | `PathExt` and `RectCorners`; the arc and shape geometry is in `path/shapes.rs` |
 
 ## Ledger rows
-juce_graphics/Colour, juce_graphics/ColourGradient, juce_graphics/FillType (WP-3.1-02).
+juce_graphics/Colour, juce_graphics/ColourGradient, juce_graphics/FillType (WP-3.1-02);
+juce_graphics/Path (WP-3.1-01, shape builders so far).
 
 ## Invariants
 - The contract owns `Colour` storage; this crate never wraps it, it extends it with a trait.
 - Floats are clamped to their documented range, NaN is 0. Hue is clamped except in
   `with_rotated_hue`, which wraps. 8-bit results round to nearest.
+- The contract owns `Path` storage too; `PathExt` only calls its public verbs.
+- Path geometry is computed in `f64` and rounded to `f32` once, when a point is recorded.
+- Closed shapes wind clockwise on screen. Cubics span at most 45 degrees of arc.
 - Colour names are JUCE's spelling (`grey`, not `gray`) and match case-insensitively.
 - Named values come from the W3C CSS Color Level 4 list, never from JUCE.
 
@@ -23,7 +34,7 @@ Pure value code: any thread, no allocation except the string forms.
 experimental
 
 ## How to test
-`cargo syrp test --crate syrp-gfx`; `cargo syrp wp check WP-3.1-02`. The golden is
+`cargo syrp test --crate syrp-gfx`; `cargo syrp wp check WP-3.1-01`. The golden is
 `tests/golden/named_colours.json`; the parity scenario is `parity/scenarios/gfx/colours/`.
 
 ## Colour method map (JUCE name -> Syrp name, on `ColourExt`)
@@ -47,6 +58,12 @@ towards black or white; `contrasting_with` nudges linearly in perceived brightne
 straight alpha; `to_string_hex` lower case, `to_display_string` upper case; the lenient parser;
 `transparentBlack` 0x00000000 and `transparentWhite` 0x00ffffff.
 
+Paths, pinned by `b1_..._syrp_choice` tests or the rustdoc: an arc joined to an empty path starts
+at the arc; sweeps above one turn reduce to between one and two turns; a full pie has no seam and
+its hole winds the other way; non-finite angles, zero-length lines and polygons or stars with
+fewer than two points add nothing; corner sizes clamp to half a side; an arrowhead is no longer
+than its line; polygons and stars start at 12 o'clock and run clockwise.
+
 ## Gradient and fill notes
 `ColourGradient` keeps stops sorted by proportion, equal proportions in insertion order (a hard
 edge; the later stop wins at exactly that proportion). Syrp's choices, pinned by tests: an empty
@@ -54,6 +71,7 @@ gradient is transparent black; `vertical`/`horizontal` put the line at `x = 0`/`
 `FillType::with_opacity` replaces rather than multiplies; `as_brush` bakes the opacity into alpha.
 
 ## Known gaps
+JUCE's `Path::addBubble` is not in the WP-3.1-01 spec and has no Syrp form yet.
 A tiled-image `FillType` has no `Brush` form in the frozen contract; its `as_brush()` returns
 `None` and WP-3.1-01's `Graphics` draws it as a clip plus `draw_image`. Radial gradients are
 circular only (the contract's `Brush` has no elliptical form).
