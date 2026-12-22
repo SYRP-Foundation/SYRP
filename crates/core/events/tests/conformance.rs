@@ -10,53 +10,10 @@ use std::time::Duration;
 
 use syrp_error::Diagnostic;
 use syrp_events::EventLoop;
-use syrp_loop_api::{ManualLoop, MessageLoop, Task, TimerGuard};
+use syrp_loop_api::{ManualLoop, Task, TimerGuard};
 
-fn ms(n: u64) -> Duration {
-    Duration::from_millis(n)
-}
-
-/// What the suite needs from a loop beyond the contract.
-trait Driver: MessageLoop + Sized + 'static {
-    fn create() -> Self;
-    /// Loop time on the clock its timers use.
-    fn clock(&self) -> Duration;
-    /// Runs posted tasks, and the tasks they post, until none are left.
-    fn settle(&self);
-    /// Lets `d` pass, firing timers and running tasks.
-    fn pass_time(&self, d: Duration);
-}
-
-impl Driver for ManualLoop {
-    fn create() -> Self {
-        ManualLoop::new()
-    }
-    fn clock(&self) -> Duration {
-        self.now()
-    }
-    fn settle(&self) {
-        self.run_until_idle().unwrap();
-    }
-    fn pass_time(&self, d: Duration) {
-        self.advance(d);
-        self.settle();
-    }
-}
-
-impl Driver for EventLoop {
-    fn create() -> Self {
-        EventLoop::new().unwrap()
-    }
-    fn clock(&self) -> Duration {
-        self.now()
-    }
-    fn settle(&self) {
-        while self.dispatch_pending() > 0 {}
-    }
-    fn pass_time(&self, d: Duration) {
-        self.run_for(d);
-    }
-}
+mod common;
+use common::{Driver, ms};
 
 type Log<T> = Rc<RefCell<Vec<T>>>;
 
