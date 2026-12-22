@@ -13,6 +13,7 @@ pub(crate) struct Layout {
 }
 
 /// An `AudioChannelLayout`'s fields, copied out of the OS's variable-length structure.
+#[cfg(any(target_os = "macos", target_os = "ios", test))]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct RawLayout {
     pub(crate) tag: u32,
@@ -20,6 +21,7 @@ pub(crate) struct RawLayout {
     pub(crate) labels: Vec<u32>,
 }
 
+#[cfg(any(target_os = "macos", target_os = "ios", test))]
 impl RawLayout {
     /// Bytes before the descriptions: tag, bitmap and count, 32 bits each.
     const HEADER: usize = 12;
@@ -87,6 +89,19 @@ fn speaker(label: u32, has_direct: bool) -> Option<Speaker> {
         18 | 54 => Speaker::TopRearRight,
         _ => return None,
     })
+}
+
+/// The labels a `WAVEFORMATEXTENSIBLE` channel mask stands for, in file order. Core Audio
+/// numbers the 18 speaker positions as the mask's bits, counting from 1.
+#[cfg_attr(
+    not(any(windows, test)),
+    allow(dead_code, reason = "Media Foundation only")
+)]
+pub(crate) fn labels_of_mask(mask: u32) -> Vec<u32> {
+    (0..32)
+        .filter(|bit| mask & (1 << bit) != 0)
+        .map(|bit| bit + 1)
+        .collect()
 }
 
 /// Channels in file order: mono and stereo by count, discrete above that.
@@ -158,6 +173,19 @@ mod tests {
         }
         assert_eq!(unlabelled(2).channels, ChannelSet::stereo());
         assert_eq!(unlabelled(6).channels, ChannelSet::discrete(6));
+    }
+
+    #[test]
+    fn b4_channel_masks_map_through_the_same_labels() {
+        let set = |mask| from_labels(&labels_of_mask(mask)).channels;
+        assert_eq!(set(0x3), ChannelSet::stereo());
+        assert_eq!(set(0x4), ChannelSet::mono());
+        assert_eq!(set(0x3F), ChannelSet::surround_5_1());
+        let side_and_back = from_labels(&labels_of_mask(0x63F));
+        assert_eq!(side_and_back.channels, ChannelSet::surround_7_1());
+        // The file holds the back pair before the side pair.
+        assert_eq!(side_and_back.dest, [0, 1, 2, 3, 6, 7, 4, 5]);
+        assert_eq!(set(0x8000_0001), ChannelSet::discrete(2));
     }
 
     #[test]

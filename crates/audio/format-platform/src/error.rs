@@ -14,7 +14,7 @@ use syrp_format_api::FormatError;
 /// reason text. The readers' own `open` functions return the typed error.
 ///
 /// ```
-/// # #[cfg(any(target_os = "macos", target_os = "ios"))] mod example {
+/// # #[cfg(any(target_os = "macos", target_os = "ios", windows))] mod example {
 /// use syrp_error::Diagnostic;
 /// use syrp_format_platform::PlatformError;
 /// fn describe(e: &PlatformError) -> String {
@@ -57,6 +57,12 @@ pub enum PlatformError {
         /// The first frame that could not be decoded.
         frame: u64,
     },
+    /// Media Foundation is not installed or did not start (`SYRP-FORMAT-0406`).
+    #[non_exhaustive]
+    Unavailable {
+        /// The OS status code.
+        status: i32,
+    },
 }
 
 impl PlatformError {
@@ -64,7 +70,7 @@ impl PlatformError {
     /// `HRESULT` on Windows.
     ///
     /// ```
-    /// # #[cfg(any(target_os = "macos", target_os = "ios"))] mod example {
+    /// # #[cfg(any(target_os = "macos", target_os = "ios", windows))] mod example {
     /// use syrp_format_platform::PlatformError;
     /// fn is_os_failure(e: &PlatformError) -> bool { e.status().is_some() }
     /// # }
@@ -72,7 +78,9 @@ impl PlatformError {
     #[must_use]
     pub fn status(&self) -> Option<i32> {
         match self {
-            Self::NotRecognised { status } | Self::Os { status, .. } => Some(*status),
+            Self::NotRecognised { status }
+            | Self::Os { status, .. }
+            | Self::Unavailable { status } => Some(*status),
             _ => None,
         }
     }
@@ -116,6 +124,11 @@ impl fmt::Display for PlatformError {
                     "the audio ends at frame {frame}, before its declared length"
                 )
             }
+            Self::Unavailable { status } => write!(
+                f,
+                "Media Foundation is not available (status {})",
+                Status(*status)
+            ),
         }
     }
 }
@@ -139,6 +152,7 @@ impl Diagnostic for PlatformError {
             Self::OutOfMemory => "SYRP-FORMAT-0403",
             Self::ReadOnly => "SYRP-FORMAT-0404",
             Self::EndsEarly { .. } => "SYRP-FORMAT-0405",
+            Self::Unavailable { .. } => "SYRP-FORMAT-0406",
         })
     }
 }
@@ -148,9 +162,9 @@ impl From<PlatformError> for FormatError {
         let reason = format!("{}: {e}", e.code().as_str());
         match e {
             PlatformError::Io(io) => FormatError::Io(io),
-            PlatformError::Unsupported { .. } | PlatformError::ReadOnly => {
-                FormatError::unsupported(reason)
-            }
+            PlatformError::Unsupported { .. }
+            | PlatformError::ReadOnly
+            | PlatformError::Unavailable { .. } => FormatError::unsupported(reason),
             _ => FormatError::invalid_data(reason),
         }
     }
@@ -175,12 +189,13 @@ mod tests {
             PlatformError::OutOfMemory,
             PlatformError::ReadOnly,
             PlatformError::EndsEarly { frame: 7 },
+            PlatformError::Unavailable { status: -1 },
         ];
         for (i, e) in all.into_iter().enumerate() {
             let code = format!("SYRP-FORMAT-{:04}", 400 + i);
             assert_eq!(e.code().as_str(), code);
             assert!(catalogue.contains(&format!("code = \"{code}\"")), "{code}");
-            assert_eq!(e.status().is_some(), i < 2);
+            assert_eq!(e.status().is_some(), [0, 1, 6].contains(&i));
             assert!(FormatError::from(e).to_string().contains(&code));
         }
         let typ = PlatformError::NotRecognised {

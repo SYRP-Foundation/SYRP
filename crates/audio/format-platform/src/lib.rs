@@ -5,7 +5,7 @@
 //! | Target | Format | Decoder |
 //! |---|---|---|
 //! | macOS, iOS | `CoreAudioFormat` | AudioToolbox (`AudioFile`, `ExtAudioFile`) |
-//! | Windows | `WindowsMediaAudioFormat` (not built yet) | Media Foundation |
+//! | Windows | `WindowsMediaAudioFormat` | Media Foundation |
 //! | others | nothing: this crate is empty | |
 //!
 //! Which files open depends on the OS version's codecs: typically AAC and Apple Lossless in
@@ -24,17 +24,17 @@
 //!   that hit it fails with a status of its own.
 
 #[cfg_attr(
-    not(any(target_os = "macos", target_os = "ios")),
+    not(any(target_os = "macos", target_os = "ios", windows)),
     allow(dead_code, reason = "only the OS backends use it; tested everywhere")
 )]
 mod bridge;
 #[cfg_attr(
-    not(any(target_os = "macos", target_os = "ios")),
+    not(any(target_os = "macos", target_os = "ios", windows)),
     allow(dead_code, reason = "only the OS backends use it; tested everywhere")
 )]
 mod error;
 #[cfg_attr(
-    not(any(target_os = "macos", target_os = "ios")),
+    not(any(target_os = "macos", target_os = "ios", windows)),
     allow(dead_code, reason = "only the OS backends use it; tested everywhere")
 )]
 mod layout;
@@ -44,5 +44,10 @@ mod apple;
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use apple::{CoreAudioFormat, CoreAudioReader, StreamKind};
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(windows)]
+mod windows;
+
+#[cfg(windows)]
+pub use self::windows::{WindowsMediaAudioFormat, WindowsMediaReader};
+#[cfg(any(target_os = "macos", target_os = "ios", windows))]
 pub use error::PlatformError;

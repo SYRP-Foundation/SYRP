@@ -133,3 +133,10 @@ title = "Audio ends before its declared length"
 severity = "error"
 cause = "The operating system's decoder reached the end of the file before the frame count the file declares; the file is truncated or its header is wrong."
 fix = "Re-copy or re-export the file; frames before the one the message names can still be read."
+
+[[error]]
+code = "SYRP-FORMAT-0406"
+title = "Media Foundation is not available"
+severity = "error"
+cause = "Windows could not load or start Media Foundation; the N editions and some Server installations ship without it."
+fix = "Install the Media Feature Pack (N editions) or the Media Foundation feature (Windows Server), or open the file with one of Syrp's own codecs."

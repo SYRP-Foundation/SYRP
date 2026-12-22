@@ -6,7 +6,8 @@ mod common;
 
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
 
-use common::{Kind, RATE, encode, read_at, snr, tone, tone16, wav16};
+use common::apple::{Kind, encode};
+use common::{RATE, read_at, snr, tone, tone16, wav16};
 use proptest::prelude::*;
 use syrp_audio_api::{AudioBlockMut, ChannelSet};
 use syrp_error::Diagnostic;
