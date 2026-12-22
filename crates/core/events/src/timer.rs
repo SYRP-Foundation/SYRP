@@ -190,6 +190,7 @@ fn fire(weak: &Weak<TimerInner>, mt: &MessageThread<'_>) {
 /// assert_eq!(lp.advance(Duration::from_millis(50)), 1);
 /// ```
 #[doc(alias = "callAfterDelay")]
+#[must_use = "dropping the guard cancels the call"]
 pub fn call_after_delay(
     lp: &dyn MessageLoop,
     _mt: &MessageThread<'_>,
