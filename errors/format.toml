@@ -309,6 +309,13 @@ cause = "A MemoryMappedReader was asked for frames of the file that lie outside 
 fix = "Call MemoryMappedReader::map_entire_file, or map_section with a range that covers the read."
 
 [[error]]
+code = "SYRP-FORMAT-0506"
+title = "Sampler sound does not fit in memory"
+severity = "error"
+cause = "The part of the file SamplerSound::new was asked to load needs more memory than is available."
+fix = "Pass a smaller max_seconds, or stream the file with BufferingAudioSource instead."
+
+[[error]]
 code = "SYRP-FORMAT-0306"
 title = "OpusTags packet is malformed"
 severity = "error"

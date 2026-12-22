@@ -36,6 +36,7 @@ syrp-thread = { version = "0.0.1", path = "../../core/thread" }
 [dev-dependencies]
 proptest = { version = "1.5", default-features = false, features = ["std"] }
 syrp-rt = { version = "0.0.1", path = "../../foundation/rt" }
+syrp-simd = { version = "0.0.1", path = "../../foundation/simd" }
 
 [lints]
 workspace = true

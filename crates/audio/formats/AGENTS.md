@@ -3,10 +3,11 @@
 ## Purpose
 Layer L3 (WP-2.2-05, master plan §5.2): turns codecs into something an app plays. Covers JUCE's
 `AudioFormatManager`, `AudioSubsectionReader`, `BufferingAudioReader`,
-`MemoryMappedAudioFormatReader`, `AudioFormatReaderSource` and `BufferingAudioSource`.
+`MemoryMappedAudioFormatReader`, `AudioFormatReaderSource`, `BufferingAudioSource`,
+`SamplerSound` and `SamplerVoice`.
 Delivered in stacked increments: (1) B1 manager; (2) B2 reader wrappers; (3) B4 memory-mapped reader and
-`ReaderSource`; (4) `BufferingAudioSource` (rest of B3); (5) B5–B6 sampler and
-parity scenarios.
+`ReaderSource`; (4) `BufferingAudioSource` (rest of B3); (5) B5 sampler; (6) the
+parity scenarios of B6 (its tests come with each increment).
 
 | Path | What |
 |---|---|
@@ -16,13 +17,15 @@ parity scenarios.
 | `src/mapped.rs` | `MemoryMappedReader` (B4) over `syrp_io::MemoryMappedFile` |
 | `src/reader_source.rs` | `ReaderSource` (B3) |
 | `src/buffering_source.rs` | `BufferingAudioSource` (B3): the same cache as sequence locks over atomics (`Ring`) |
-| `src/error.rs` | `FormatsError` (`SYRP-FORMAT-0500`..`0505`; `0500`..`0549` are reserved here) |
+| `src/sampler.rs` | `NoteSet`, `SamplerSound`, `Sampler`, `SamplerVoice<S>` (B5) for `VoicePool` |
+| `src/error.rs` | `FormatsError` (`SYRP-FORMAT-0500`..`0506`; `0500`..`0549` are reserved here) |
 
 ## Ledger rows
 juce_audio_formats/AudioFormatManager, juce_audio_formats/AudioSubsectionReader,
 juce_audio_formats/BufferingAudioReader, juce_audio_formats/MemoryMappedAudioFormatReader,
 juce_audio_formats/AudioFormatReaderSource,
-juce_audio_basics/BufferingAudioSource
+juce_audio_basics/BufferingAudioSource, juce_audio_formats/SamplerSound,
+juce_audio_formats/SamplerVoice
 
 ## Invariants
 - The only codecs this crate knows are WAV, AIFF and FLAC, each behind a default feature. Others
@@ -36,7 +39,11 @@ juce_audio_basics/BufferingAudioSource
   even, its index is the wanted block, its generation is that of the last prepare, and its loop
   mode matches (or the block lies inside the source). The audio thread checks the sequence again
   after copying and plays silence if it moved. No `unsafe`: samples are `AtomicU32` bits.
-- Sample memory is allocated at construction, and failure is `SYRP-FORMAT-0503`.
+- Sample memory is allocated at construction, and failure is `SYRP-FORMAT-0503` (`0506` for a
+  sampler sound).
+- `SamplerVoice<S>` does the interpolation in `S`. Position (`f64`) and envelope (`Adsr<f32>`) are
+  per lane: an `Adsr` pack cannot return one lane to silence when its voice is stolen. Voices find
+  their sound by index, so starting a note touches no reference count.
 
 ## Open questions (Syrp's choices, compare with the harness)
 - Registering a name twice replaces the format in place and returns the old one
@@ -64,10 +71,16 @@ juce_audio_basics/BufferingAudioSource
 - `BufferingAudioSource` moves its position on past frames that were not loaded in time, and does
   not move it while unprepared. Prefilling waits for the first block, not the whole buffer, and
   for at most five seconds.
+- Sampler: the first sound with the note plays
+  (`b5_the_first_sound_with_the_note_plays_syrp_choice`), only one sound per note; the first two
+  channels of a file are used; a single output gets the mean of a stereo sound
+  (`b5_one_output_gets_the_mean_of_a_stereo_sound_syrp_choice`); the velocity (0 to 1) is the gain;
+  the last frame is interpolated towards silence; the pitch wheel does nothing. JUCE's
+  documentation is silent on all of these.
 
 ## Thread affinity
 - Audio thread: `BufferingAudioSource::{get_next_audio_block, set_next_read_position,
-  set_looping}` and its getters.
+  set_looping}` and its getters; `SamplerVoice` except `prepare`, creation and dropping.
 - Everything else: any thread but the audio thread. Readers and `ReaderSource` do I/O or lock.
 
 ## Stability
@@ -84,5 +97,5 @@ cargo syrp wp check WP-2.2-05
 - The background client polls every 5 ms when idle, because nothing can wake it (the audio
   thread must not lock); a jump is noticed up to that much later.
 - `Ring` has a stress test but no loom model.
-- Later increments of this WP: the sampler and the parity scenarios.
+- Later increments of this WP: the parity scenarios.
   `AudioTransportSource` is WP-2.2-06.
