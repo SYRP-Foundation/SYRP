@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! Audio device management for Syrp (WP-2.2-06): what an app uses to open an audio device and
+//! Audio and MIDI device management for Syrp (WP-2.2-06): what an app uses to open an audio device and
 //! play through it, whatever the platform.
 //!
 //! - [`AudioDeviceManager`] opens a device from any registered backend, runs the app's audio
 //!   callbacks on it, and follows it through changes of settings and hot-plugging.
+//!   It does the same for MIDI inputs and a default MIDI output.
 //! - [`DeviceSetup`] names a device and how to open it.
 //!
 //! The crate knows only the traits of [`syrp_device_api`]. The app, or the `syrp` facade,
@@ -37,6 +38,7 @@
 
 mod error;
 mod manager;
+mod midi;
 mod mixer;
 mod monitor;
 mod setup;
@@ -44,6 +46,7 @@ mod wildcard;
 
 pub use error::DevicesError;
 pub use manager::AudioDeviceManager;
+pub use midi::MidiCallbackId;
 pub use mixer::CallbackId;
 pub use monitor::LevelMeter;
 pub use setup::DeviceSetup;

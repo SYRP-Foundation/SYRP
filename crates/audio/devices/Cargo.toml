@@ -20,6 +20,7 @@ syrp-device-api = { version = "0.0.1", path = "../../contracts/device-api" }
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
 syrp-events = { version = "0.0.1", path = "../../core/events" }
 syrp-loop-api = { version = "0.0.1", path = "../../contracts/loop-api" }
+syrp-midi = { version = "0.0.1", path = "../../contracts/midi" }
 syrp-rt = { version = "0.0.1", path = "../../foundation/rt" }
 
 [lints]

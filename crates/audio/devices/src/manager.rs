@@ -13,6 +13,7 @@ use syrp_device_api::{
 use syrp_events::{Broadcaster, ChangeBroadcaster, Subscription};
 use syrp_loop_api::{MessageThread, TaskSender};
 
+use crate::midi::Midi;
 use crate::mixer::{CallbackId, Mixer};
 use crate::{DeviceSetup, DevicesError, LevelMeter, wildcard};
 
@@ -51,24 +52,31 @@ use crate::{DeviceSetup, DevicesError, LevelMeter, wildcard};
 /// # Ok::<(), syrp_devices::DevicesError>(())
 /// ```
 pub struct AudioDeviceManager {
-    shared: Rc<Shared>,
+    pub(crate) shared: Rc<Shared>,
     /// Tells listeners that a setting or the list of devices changed.
     changes: Arc<ChangeBroadcaster>,
-    /// Brings the backends' hot-plug changes to `shared`, with the index of the type.
-    hot_plug: Arc<Broadcaster<(usize, DeviceChange)>>,
+    /// Brings the backends' hot-plug changes to `shared`.
+    hot_plug: Arc<Broadcaster<(Source, DeviceChange)>>,
     sender: TaskSender,
     _hot_plug: Subscription,
 }
 
+/// Which backend a hot-plug change comes from: an index into the types of its kind.
+#[derive(Clone, Copy)]
+pub(crate) enum Source {
+    Audio(usize),
+    Midi(usize),
+}
+
 /// What the manager's methods and the hot-plug listener both reach.
-struct Shared {
-    state: RefCell<State>,
+pub(crate) struct Shared {
+    pub(crate) state: RefCell<State>,
     /// Hot-plug changes that arrived while `state` was borrowed.
-    unhandled: RefCell<VecDeque<(usize, DeviceChange)>>,
+    unhandled: RefCell<VecDeque<(Source, DeviceChange)>>,
 }
 
 impl Shared {
-    fn edit<R>(&self, f: impl FnOnce(&mut State) -> R) -> R {
+    pub(crate) fn edit<R>(&self, f: impl FnOnce(&mut State) -> R) -> R {
         let mut state = self.state.borrow_mut();
         self.catch_up(&mut state);
         f(&mut state)
@@ -76,8 +84,12 @@ impl Shared {
 
     fn catch_up(&self, state: &mut State) {
         let next = || self.unhandled.borrow_mut().pop_front();
-        while let Some((ty, change)) = next() {
-            state.hot_plug(ty, &change);
+        while let Some((source, change)) = next() {
+            match source {
+                Source::Audio(ty) => state.hot_plug(ty, &change),
+                Source::Midi(ty) => state.midi.hot_plug(ty, &change),
+            }
+            state.changes.send(());
         }
     }
 }
@@ -89,7 +101,7 @@ struct Choice {
     setup: DeviceSetup,
 }
 
-struct State {
+pub(crate) struct State {
     types: Vec<Box<dyn AudioDeviceType>>,
     /// Index into `types`.
     current_type: Option<usize>,
@@ -104,7 +116,8 @@ struct State {
     /// The chosen device was open and got unplugged, so it is reopened when it comes back.
     chosen_is_missing: bool,
     mixer: Arc<Mixer>,
-    changes: Arc<ChangeBroadcaster>,
+    pub(crate) midi: Midi,
+    pub(crate) changes: Arc<ChangeBroadcaster>,
 }
 
 impl State {
@@ -185,7 +198,6 @@ impl State {
             }
             _ => {}
         }
-        self.changes.send(());
     }
 
     /// The device `initialise` opens when nothing else is asked for: the one whose name matches
@@ -270,12 +282,13 @@ impl AudioDeviceManager {
                 chosen: None,
                 chosen_is_missing: false,
                 mixer: Mixer::new(),
+                midi: Midi::default(),
                 changes: Arc::clone(&changes),
             }),
             unhandled: RefCell::default(),
         });
         let weak = Rc::downgrade(&shared);
-        let subscription = hot_plug.subscribe(mt, move |_, change: &(usize, DeviceChange)| {
+        let subscription = hot_plug.subscribe(mt, move |_, change: &(Source, DeviceChange)| {
             let Some(shared) = weak.upgrade() else { return };
             shared.unhandled.borrow_mut().push_back(change.clone());
             // Busy only if this runs inside a loop that the holder of `current_device` spins;
@@ -291,6 +304,14 @@ impl AudioDeviceManager {
             sender,
             _hot_plug: subscription,
         }
+    }
+
+    /// Brings a backend's hot-plug changes here.
+    pub(crate) fn notifier(&self, source: Source) -> DeviceChangeNotifier {
+        let hot_plug = Arc::clone(&self.hot_plug);
+        DeviceChangeNotifier::new(self.sender.clone(), move |mt, change| {
+            hot_plug.send_now(mt, (source, change.clone()));
+        })
     }
 
     /// Registers a backend. The manager follows its hot-plug changes from now on, through the
@@ -320,11 +341,8 @@ impl AudioDeviceManager {
                 let name = device_type.name().to_owned();
                 return Err(DevicesError::DuplicateDeviceType { name });
             }
-            let (ty, hot_plug) = (state.types.len(), Arc::clone(&self.hot_plug));
-            device_type.set_change_notifier(Some(DeviceChangeNotifier::new(
-                self.sender.clone(),
-                move |mt, change| hot_plug.send_now(mt, (ty, change.clone())),
-            )));
+            let source = Source::Audio(state.types.len());
+            device_type.set_change_notifier(Some(self.notifier(source)));
             state.types.push(device_type);
             Ok(())
         })
@@ -801,6 +819,7 @@ impl Drop for AudioDeviceManager {
         if let Some(device) = state.device.take() {
             drop(stopped_and_closed(device));
         }
+        state.midi.shut_down();
     }
 }
 
