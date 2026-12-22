@@ -1,0 +1,30 @@
+# Error catalogue: fonts and text (syrp-text). Never renumber.
+# 0001-0049: typefaces, fonts and fallback (WP-3.1-04). WP-3.1-05 and WP-3.1-06 take later blocks.
+
+[[error]]
+code = "SYRP-TEXT-0001"
+title = "Malformed font data"
+severity = "error"
+cause = "The bytes are not a TrueType, OpenType or font collection file, or a table every font needs is truncated or holds an impossible value. The message names what was wrong."
+fix = "Check that the data is the whole .ttf, .otf or .ttc file and was not altered on the way (text-mode transfer, partial download). WOFF and WOFF2 files must be unpacked to .ttf or .otf first."
+
+[[error]]
+code = "SYRP-TEXT-0002"
+title = "Font face index out of range"
+severity = "error"
+cause = "A face index was given that the font file does not hold. A single font has only face 0; a collection has one face per member."
+fix = "Pass an index below the face count in the message, or 0 for a file that is not a collection."
+
+[[error]]
+code = "SYRP-TEXT-0003"
+title = "Font file could not be read"
+severity = "error"
+cause = "The operating system refused to open or read the font file. The message holds the path and the system's own reason."
+fix = "Check that the path exists and that the process may read it. In a sandboxed plugin, load the font from embedded bytes instead."
+
+[[error]]
+code = "SYRP-TEXT-0004"
+title = "Font is missing a required table"
+severity = "error"
+cause = "The font file is well formed but has no table that Syrp needs from every font: cmap, head, hhea, hmtx or maxp."
+fix = "Use a complete font. A font subset for embedding in a document often drops cmap; build the subset again with its character map kept."
