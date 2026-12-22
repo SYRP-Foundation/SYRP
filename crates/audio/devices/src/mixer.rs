@@ -4,10 +4,8 @@
 //! [`Mixer`] is the manager's side and lives as long as it. [`Engine`] is the callback itself:
 //! a device drops the callback of a failed start, so each start gets a new one.
 
-use std::cell::UnsafeCell;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::thread;
 use std::time::Instant;
 
 use syrp_audio_api::{AudioBlock, AudioBlockMut};
@@ -15,11 +13,8 @@ use syrp_audio_basics::AudioBuffer;
 use syrp_device_api::{AudioCallback, AudioDeviceSetup, DeviceRtCtx};
 use syrp_rt::{Collector, HandoffReader, RtHandoff};
 
+use crate::exclusive::{Exclusive, RETIRED};
 use crate::monitor::{Monitor, TestSound};
-
-/// Every change empties the collector first, and the audio thread retires at most one list per
-/// change, so this never fills up.
-const RETIRED_LISTS: usize = 4;
 
 /// Identifies a callback registered with
 /// [`add_audio_callback`](crate::AudioDeviceManager::add_audio_callback). No two registrations
@@ -46,60 +41,11 @@ pub struct CallbackId(u64);
 
 type BoxedCallback = Box<dyn AudioCallback>;
 
-/// One registered callback, shared by the message thread and the audio thread.
-///
-/// `busy` gives whoever set it sole use of `callback`. The audio thread only ever tries once,
-/// and leaves the callback out of the block if that fails; the message thread waits, which
-/// takes one call of `process` at the most. The callback is `None` once removed.
+/// One registered callback, shared by the message thread and the audio thread, which leaves it
+/// out of a block while the message thread uses it. The callback is `None` once removed.
 struct Slot {
     id: CallbackId,
-    busy: AtomicBool,
-    callback: UnsafeCell<Option<BoxedCallback>>,
-}
-
-// SAFETY: a shared `Slot` gives access to `callback` in one place only, `try_with`, which lets
-// one thread in at a time and orders their accesses with the Acquire and Release of `busy`. The
-// callback thus only moves between threads, and it is `Send`. The other fields are `Sync`.
-unsafe impl Sync for Slot {}
-
-impl Slot {
-    fn new(id: CallbackId, callback: BoxedCallback) -> Self {
-        Slot {
-            id,
-            busy: AtomicBool::new(false),
-            callback: UnsafeCell::new(Some(callback)),
-        }
-    }
-
-    /// Runs `f` on the callback, or returns `None` if another thread is using it. Wait-free
-    /// apart from `f`.
-    fn try_with<R>(&self, f: impl FnOnce(&mut Option<BoxedCallback>) -> R) -> Option<R> {
-        /// Clears the flag, also when `f` panics.
-        struct Release<'a>(&'a AtomicBool);
-        impl Drop for Release<'_> {
-            fn drop(&mut self) {
-                self.0.store(false, Ordering::Release);
-            }
-        }
-        if self.busy.swap(true, Ordering::Acquire) {
-            return None;
-        }
-        let _release = Release(&self.busy);
-        // SAFETY: `busy` was clear and is now set, and every access goes through here, so no
-        // other reference to the callback exists until `_release` clears it again. A nested
-        // call for the same slot finds the flag set and does not get here.
-        Some(f(unsafe { &mut *self.callback.get() }))
-    }
-
-    /// As `try_with`, but waits for the other thread. Not for the audio thread.
-    fn with<R>(&self, mut f: impl FnMut(&mut Option<BoxedCallback>) -> R) -> R {
-        loop {
-            if let Some(result) = self.try_with(&mut f) {
-                return result;
-            }
-            thread::yield_now();
-        }
-    }
+    callback: Exclusive<Option<BoxedCallback>>,
 }
 
 type Slots = Vec<Arc<Slot>>;
@@ -151,7 +97,7 @@ impl Mixer {
     pub(crate) fn engine(self: &Arc<Self>) -> Box<dyn AudioCallback> {
         let mut control = self.control();
         control.collector.collect();
-        let retired = control.collector.handle(RETIRED_LISTS);
+        let retired = control.collector.handle(RETIRED);
         let (writer, slots) = RtHandoff::new(Box::new(control.slots.clone()), retired);
         control.writer = Some(writer);
         Box::new(Engine {
@@ -169,7 +115,10 @@ impl Mixer {
         if let Some(setup) = &control.running {
             callback.about_to_start(setup);
         }
-        control.slots.push(Arc::new(Slot::new(id, callback)));
+        control.slots.push(Arc::new(Slot {
+            id,
+            callback: Exclusive::new(Some(callback)),
+        }));
         control.publish();
         id
     }
@@ -180,7 +129,7 @@ impl Mixer {
         let slot = control.slots.remove(index);
         control.publish();
         // The audio thread may still hold the old list, but finds the slot empty from here on.
-        let mut callback = slot.with(Option::take)?;
+        let mut callback = slot.callback.with(Option::take)?;
         if control.running.is_some() {
             callback.stopped();
         }
@@ -206,7 +155,7 @@ impl AudioCallback for Engine {
         control.running = Some(*setup);
         self.mixer.monitor.reset();
         for slot in &control.slots {
-            slot.with(|callback| {
+            slot.callback.with(|callback| {
                 if let Some(callback) = callback {
                     callback.about_to_start(setup);
                 }
@@ -229,7 +178,7 @@ impl AudioCallback for Engine {
         let fits = self.scratch.frames() >= frames && self.scratch.channels() == output.channels();
         let mut first = true;
         for slot in self.slots.latest() {
-            slot.try_with(|callback| {
+            slot.callback.try_with(|callback| {
                 let Some(callback) = callback else { return };
                 if first {
                     // The output is still silent, so this one can render straight into it.
@@ -256,7 +205,7 @@ impl AudioCallback for Engine {
         control.running = None;
         self.mixer.monitor.reset();
         for slot in &control.slots {
-            slot.with(|callback| {
+            slot.callback.with(|callback| {
                 if let Some(callback) = callback {
                     callback.stopped();
                 }

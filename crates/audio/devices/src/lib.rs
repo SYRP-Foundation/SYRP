@@ -6,6 +6,8 @@
 //!   callbacks on it, and follows it through changes of settings and hot-plugging.
 //!   It does the same for MIDI inputs and a default MIDI output.
 //! - [`DeviceSetup`] names a device and how to open it.
+//! - [`AudioSourcePlayer`] is a callback that plays an
+//!   [`AudioSource`](syrp_audio_basics::sources::AudioSource).
 //! - [`MidiMessageCollector`] turns the messages of MIDI inputs into blocks for the audio thread.
 //!
 //! The crate knows only the traits of [`syrp_device_api`]. The app, or the `syrp` facade,
@@ -39,10 +41,12 @@
 
 mod collector;
 mod error;
+mod exclusive;
 mod manager;
 mod midi;
 mod mixer;
 mod monitor;
+mod player;
 mod saved;
 mod setup;
 mod wildcard;
@@ -53,4 +57,5 @@ pub use manager::AudioDeviceManager;
 pub use midi::MidiCallbackId;
 pub use mixer::CallbackId;
 pub use monitor::LevelMeter;
+pub use player::{AudioSourcePlayer, PlayerHandle};
 pub use setup::DeviceSetup;
