@@ -35,6 +35,57 @@ severity = "error"
 cause = "The device was unplugged or its driver went away while it was in use."
 fix = "Close it, list devices again, and open the same DeviceId when it comes back or choose another device."
 
+# 0800-0899: Windows MIDI (syrp-midi-windows).
+
+[[error]]
+code = "SYRP-DEVICE-0800"
+title = "WinMM call failed"
+severity = "error"
+cause = "A Windows multimedia MIDI function returned an error. MMRESULT 4 means another program has the port open, 6 that its driver has gone."
+fix = "Look the MMRESULT up in Microsoft's mmsyserr documentation. Close other programs using the port, or list the ports again."
+
+[[error]]
+code = "SYRP-DEVICE-0801"
+title = "Windows call failed"
+severity = "error"
+cause = "A Windows function other than WinMM's failed, such as registering for device notifications."
+fix = "Look the HRESULT up in Microsoft's documentation. Ports still work without device notifications, but list them again to see changes."
+
+[[error]]
+code = "SYRP-DEVICE-0802"
+title = "MIDI port not found"
+severity = "error"
+cause = "No WinMM port has that id now. The device may have been unplugged, or the id belongs to another backend or the other direction."
+fix = "List inputs or outputs again and use an id from that list."
+
+[[error]]
+code = "SYRP-DEVICE-0803"
+title = "MIDI port removed"
+severity = "error"
+cause = "The device behind an open port was unplugged. The handle stays unusable even if the device comes back."
+fix = "Drop the port, wait for the Added change with the same id, and open it again."
+
+[[error]]
+code = "SYRP-DEVICE-0804"
+title = "Message cannot be sent over MIDI 1.0"
+severity = "error"
+cause = "The message exists only in MIDI files, such as a tempo or end-of-track meta event."
+fix = "Skip meta events when playing a sequence to a port."
+
+[[error]]
+code = "SYRP-DEVICE-0805"
+title = "SysEx send timed out"
+severity = "error"
+cause = "The driver did not finish a system-exclusive message in about three times the time a MIDI cable needs. The rest of the message was cancelled."
+fix = "Check the device and its driver, then reopen the port and send the message again."
+
+[[error]]
+code = "SYRP-DEVICE-0806"
+title = "No memory for a MIDI message"
+severity = "error"
+cause = "A buffer for an outgoing system-exclusive message could not be allocated, or the message is over 4 GiB."
+fix = "Send the data as several smaller messages."
+
 [[error]]
 code = "SYRP-DEVICE-0100"
 title = "CoreAudio not available"
