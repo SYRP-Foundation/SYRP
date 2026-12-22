@@ -5,6 +5,9 @@
 //! [`RenderTarget`](syrp_gfx_api::RenderTarget). It is the reference renderer: pixel goldens and
 //! headless renders use it, so its default [`RenderMode`] gives the same bytes on every run.
 //!
+//! Handles are resolved by the renderer's own stores: put pixels into its [`ImageStore`], and give
+//! it a [`GlyphOutlines`] for text.
+//!
 //! # Pixel layout
 //! Eight-bit RGBA with **premultiplied** alpha, rows of `width * 4` bytes without padding, top
 //! row first. Half-transparent pure red is therefore stored as `[128, 0, 0, 128]`:
@@ -23,8 +26,12 @@
 
 mod convert;
 mod error;
+mod glyphs;
+mod images;
 mod lower;
 mod renderer;
 
 pub use error::CpuRenderError;
+pub use glyphs::GlyphOutlines;
+pub use images::ImageStore;
 pub use renderer::{CpuRenderer, RenderMode, RenderStats};
