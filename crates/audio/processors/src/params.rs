@@ -458,7 +458,8 @@ pub type ChoiceHandle = ParamHandle<Choice>;
 
 impl<K: ParamKind> ParamHandle<K> {
     /// The handle for `index`, for a parameter registered elsewhere, or to fill a field until
-    /// `register_params` runs.
+    /// `register_params` runs. The kind is not checked: a handle of the wrong kind is harmless
+    /// but reads and writes values that make no sense for the parameter.
     /// ```
     /// use syrp_plugin_api::ParamIndex;
     /// assert_eq!(syrp_processors::IntHandle::new(ParamIndex::new(3)).index(), ParamIndex::new(3));

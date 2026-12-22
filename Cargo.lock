@@ -2367,6 +2367,7 @@ dependencies = [
  "syrp-audio-api",
  "syrp-audio-basics",
  "syrp-error",
+ "syrp-loop-api",
  "syrp-midi",
  "syrp-plugin-api",
  "syrp-rt",

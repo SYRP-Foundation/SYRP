@@ -18,6 +18,7 @@ syrp-audio-api = { version = "0.0.1", path = "../../contracts/audio-api" }
 syrp-audio-basics = { version = "0.0.1", path = "../audio-basics" }
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
 syrp-plugin-api = { version = "0.0.1", path = "../../contracts/plugin-api" }
+syrp-loop-api = { version = "0.0.1", path = "../../contracts/loop-api" }
 syrp-midi = { version = "0.0.1", path = "../../contracts/midi" }
 syrp-rt = { version = "0.0.1", path = "../../foundation/rt" }
 syrp-simd = { version = "0.0.1", path = "../../foundation/simd" }

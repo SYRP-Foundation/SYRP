@@ -10,6 +10,7 @@ use syrp_plugin_api::{
 };
 
 use crate::layout::LayoutState;
+use crate::notify::{ChangeFlags, Details};
 use crate::process::Engine;
 use crate::{BypassSwitch, ProcessorError};
 
@@ -59,6 +60,8 @@ pub struct ProcessorRuntime<P: Processor + ?Sized> {
     pub(crate) param_layout: Arc<ParamLayout>,
     pub(crate) params: Arc<Params>,
     pub(crate) buses: LayoutState,
+    pub(crate) changes: Arc<ChangeFlags>,
+    name: String,
     pub(crate) bypass: BypassSwitch,
     pub(crate) delays_bypass: bool,
     pub(crate) active: Option<Active>,
@@ -91,7 +94,10 @@ impl<P: Processor + ?Sized> ProcessorRuntime<P> {
         processor.register_params(&mut layout)?;
         let params = Arc::new(Params::new(&layout)?);
         let bypass = BypassSwitch::new(processor.bypass_param(), &layout, &params);
+        let changes = ChangeFlags::new(params.len(), &*processor)?;
         Ok(Self {
+            changes: Arc::new(changes),
+            name: String::new(),
             param_layout: Arc::new(layout),
             params,
             buses: LayoutState::new(processor.default_layout()),
@@ -144,6 +150,7 @@ impl<P: Processor + ?Sized> ProcessorRuntime<P> {
             prepared,
             engine: Engine::new(&native, converts, self.layout(), latency, changes)?,
         });
+        self.publish_details();
         Ok(())
     }
 
@@ -223,7 +230,9 @@ impl<P: Processor + ?Sized> ProcessorRuntime<P> {
     }
 
     /// Shared access to the parameters for editors and hosts. It stays valid, and stays
-    /// connected to the same values, wherever the runtime moves.
+    /// connected to the same values, wherever the runtime moves. Its edits and gestures reach
+    /// the listeners of a [`ProcessorNotifier`](crate::ProcessorNotifier); replacing its gesture
+    /// sink ends that for the gestures.
     /// ```
     /// # use syrp_plugin_api::*; use syrp_audio_api::ProcessConfig; struct P; impl Processor for P { fn prepare(&mut self, _: &ProcessConfig, _: &mut PrepareCtx<'_>) -> Result<(), PluginError> { Ok(()) } fn process(&mut self, _: &mut ProcessIo<'_>, _: &Params, _: &mut RtCtx<'_>) {} }
     /// let handles = syrp_processors::ProcessorRuntime::new(P).unwrap().handles();
@@ -232,6 +241,44 @@ impl<P: Processor + ?Sized> ProcessorRuntime<P> {
     #[must_use]
     pub fn handles(&self) -> ParamHandles {
         ParamHandles::shared(Arc::clone(&self.param_layout), Arc::clone(&self.params))
+            .with_gestures(Arc::clone(&self.changes) as _)
+    }
+
+    /// The name hosts show for this processor. Empty until [`set_name`](Self::set_name).
+    /// ```
+    /// # use syrp_plugin_api::*; use syrp_audio_api::ProcessConfig; struct P; impl Processor for P { fn prepare(&mut self, _: &ProcessConfig, _: &mut PrepareCtx<'_>) -> Result<(), PluginError> { Ok(()) } fn process(&mut self, _: &mut ProcessIo<'_>, _: &Params, _: &mut RtCtx<'_>) {} }
+    /// assert_eq!(syrp_processors::ProcessorRuntime::new(P).unwrap().name(), "");
+    /// ```
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Names the processor, and tells listeners if the name is new. Message thread.
+    /// ```
+    /// # use syrp_plugin_api::*; use syrp_audio_api::ProcessConfig; struct P; impl Processor for P { fn prepare(&mut self, _: &ProcessConfig, _: &mut PrepareCtx<'_>) -> Result<(), PluginError> { Ok(()) } fn process(&mut self, _: &mut ProcessIo<'_>, _: &Params, _: &mut RtCtx<'_>) {} }
+    /// let mut runtime = syrp_processors::ProcessorRuntime::new(P).unwrap();
+    /// runtime.set_name("Lead synth");
+    /// assert_eq!(runtime.name(), "Lead synth");
+    /// ```
+    pub fn set_name(&mut self, name: impl Into<String>) {
+        let name = name.into();
+        if name != self.name {
+            self.name = name;
+            self.changes.flag_details(Details::NAME);
+        }
+    }
+
+    /// Notes the processor's present latency and tail for the listeners. `prepare` and every
+    /// processed block do this already; call it after changing them through
+    /// [`processor_mut`](Self::processor_mut). RT-safe if the processor's getters are.
+    /// ```
+    /// # use syrp_plugin_api::*; use syrp_audio_api::ProcessConfig; struct P; impl Processor for P { fn prepare(&mut self, _: &ProcessConfig, _: &mut PrepareCtx<'_>) -> Result<(), PluginError> { Ok(()) } fn process(&mut self, _: &mut ProcessIo<'_>, _: &Params, _: &mut RtCtx<'_>) {} }
+    /// syrp_processors::ProcessorRuntime::new(P).unwrap().publish_details();
+    /// ```
+    #[doc(alias = "updateHostDisplay")]
+    pub fn publish_details(&self) {
+        self.changes.publish(&*self.processor);
     }
 
     /// The latency the processor reports, in samples at the prepared rate.
