@@ -19,6 +19,10 @@ syrp-error = { version = "0.0.1", path = "../../foundation/error" }
 syrp-midi = { version = "0.0.1", path = "../../contracts/midi" }
 syrp-thread = { version = "0.0.1", path = "../../core/thread" }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+alsa-sys = "0.6.1"
+libc = { version = "0.2.186", default-features = false }
+
 [dev-dependencies]
 proptest = { version = "1.5", default-features = false, features = ["std"] }
 syrp-loop-api = { version = "0.0.1", path = "../../contracts/loop-api" }
