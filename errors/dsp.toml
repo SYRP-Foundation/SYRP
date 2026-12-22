@@ -27,3 +27,24 @@ title = "Matrix data does not fit its shape"
 severity = "error"
 cause = "Matrix::from_row_major got a slice whose length is not rows * columns, Matrix::toeplitz a vector shorter than the size, or Matrix::hankel a vector shorter than offset + 2 * (size - 1) + 1."
 fix = "Pass exactly rows * columns elements in row-major order, or a longer vector for the Toeplitz and Hankel builders."
+
+[[error]]
+code = "SYRP-DSP-0005"
+title = "Filter frequency out of range"
+severity = "error"
+cause = "A filter design was asked for a cutoff or centre frequency that is not strictly between 0 Hz and half the sample rate, or for a sample rate that is not finite and positive."
+fix = "Clamp the frequency below the Nyquist frequency, for example to 0.49 * sample_rate, before designing. A parameter with a fixed 20 kHz maximum exceeds Nyquist at sample rates below 40 kHz."
+
+[[error]]
+code = "SYRP-DSP-0006"
+title = "Filter design parameter must be positive"
+severity = "error"
+cause = "A filter design got a Q, gain factor or similar parameter that is zero, negative, infinite or NaN."
+fix = "Pass a finite value above zero. Gain factors are linear: convert decibels with 10^(dB / 20), which is always positive."
+
+[[error]]
+code = "SYRP-DSP-0007"
+title = "Unusable IIR coefficients"
+severity = "error"
+cause = "IirCoefficients::new was given an empty numerator or denominator, more than IirCoefficients::MAX_ORDER + 1 coefficients on one side, a first denominator coefficient of zero, or a value that is not finite after dividing by it."
+fix = "Give b0, b1, ... and a0, a1, ... with a non-zero a0. Split a high-order filter into a cascade of second-order sections, which is also far more accurate."

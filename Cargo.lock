@@ -1518,6 +1518,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "syrp-dsp-filters"
+version = "0.0.1"
+dependencies = [
+ "syrp-dsp-core",
+ "syrp-error",
+]
+
+[[package]]
 name = "syrp-error"
 version = "0.0.1"
 dependencies = [
