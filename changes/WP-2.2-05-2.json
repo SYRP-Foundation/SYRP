@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-05", "kind": "added", "summary": "syrp-formats: SubsectionReader exposes a window of another reader, and BufferingReader reads ahead on a background thread."}

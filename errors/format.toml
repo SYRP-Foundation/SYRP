@@ -286,3 +286,10 @@ title = "Audio content was recognised but cannot be opened"
 severity = "error"
 cause = "At least one registered format recognised the first bytes of the stream, but every one that did failed to open it: the file is damaged or uses a feature the format does not support."
 fix = "Read the wrapped format error; re-export the file, or register a format that supports it."
+
+[[error]]
+code = "SYRP-FORMAT-0503"
+title = "Read-ahead buffer cannot be allocated"
+severity = "error"
+cause = "The channel count times the number of frames to buffer needs more memory than is available."
+fix = "Ask for fewer frames; a few seconds of audio is usually enough."

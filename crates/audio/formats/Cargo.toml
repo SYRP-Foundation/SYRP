@@ -1,6 +1,6 @@
 [package]
 name = "syrp-formats"
-description = "Syrp audio file playback: the format manager."
+description = "Syrp audio file playback: the format manager, reader wrappers, buffered sources and the sampler."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -23,14 +23,17 @@ aiff = ["dep:syrp-format-aiff"]
 flac = ["dep:syrp-format-flac"]
 
 [dependencies]
+syrp-audio-api = { version = "0.0.1", path = "../../contracts/audio-api" }
+syrp-audio-basics = { version = "0.0.1", path = "../audio-basics" }
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
 syrp-format-aiff = { version = "0.0.1", path = "../format-aiff", optional = true }
 syrp-format-api = { version = "0.0.1", path = "../../contracts/format-api" }
 syrp-format-flac = { version = "0.0.1", path = "../format-flac", optional = true }
 syrp-format-wav = { version = "0.0.1", path = "../format-wav", optional = true }
+syrp-thread = { version = "0.0.1", path = "../../core/thread" }
 
 [dev-dependencies]
-syrp-audio-api = { version = "0.0.1", path = "../../contracts/audio-api" }
+proptest = { version = "1.5", default-features = false, features = ["std"] }
 
 [lints]
 workspace = true

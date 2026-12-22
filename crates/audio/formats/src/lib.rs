@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
 //! Audio file playback for Syrp (WP-2.2-05): from a file on disk to something an app plays.
 //!
-//! [`AudioFormatManager`] holds the known [`AudioFormat`](syrp_format_api::AudioFormat)s and opens a
-//! file with whichever one recognises its content.
+//! - [`AudioFormatManager`] holds the known [`AudioFormat`](syrp_format_api::AudioFormat)s and
+//!   opens a file with whichever one recognises its content.
+//! - [`SubsectionReader`] exposes a window of another reader.
+//! - [`BufferingReader`] reads ahead on a background [`TimeSliceThread`](syrp_thread::TimeSliceThread).
 //!
 //! ```
 //! use syrp_formats::AudioFormatManager;
@@ -16,8 +18,12 @@
 //! # Ok::<(), syrp_formats::FormatsError>(())
 //! ```
 
+mod buffering_reader;
 mod error;
 mod manager;
+mod subsection;
 
+pub use buffering_reader::BufferingReader;
 pub use error::FormatsError;
 pub use manager::{AudioFormatManager, HEADER_PREFIX};
+pub use subsection::SubsectionReader;
