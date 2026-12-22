@@ -1,0 +1,1 @@
+{"wp":"WP-1.1-04","kind":"added","summary":"syrp-io adds RangedDirectoryIterator, File::find_child_files, FileFilter, WildcardFileFilter and FileSearchPath."}
