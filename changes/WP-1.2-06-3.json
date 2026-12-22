@@ -1,0 +1,1 @@
+{"wp": "WP-1.2-06", "kind": "added", "summary": "syrp-state settings, increment 3. PropertiesFile loads a PropertySet from XML, binary or compressed files and saves it atomically: at once, a set time after the last change, or on request, with an optional lock between processes."}

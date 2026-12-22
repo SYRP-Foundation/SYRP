@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::{Arc, OnceLock, PoisonError, RwLock};
 
 use syrp_var::{TextFormat, Var, XmlDocument, XmlElement};
 
@@ -13,7 +13,7 @@ const NAME: &str = "name";
 const VALUE: &str = "value";
 
 /// Keys and values in order.
-type Pairs = Vec<(String, String)>;
+pub(crate) type Pairs = Vec<(String, String)>;
 
 /// The text [`PropertySet::set_value`] stores for a value.
 ///
@@ -206,6 +206,8 @@ struct State {
 #[doc(alias = "juce::PropertySet")]
 pub struct PropertySet {
     state: RwLock<State>,
+    /// Told of each change before the callback; set once by the owning `PropertiesFile`.
+    hook: OnceLock<Box<dyn Fn() + Send + Sync>>,
 }
 
 impl PropertySet {
@@ -229,6 +231,7 @@ impl PropertySet {
                 fallback: None,
                 callback: None,
             }),
+            hook: OnceLock::new(),
         }
     }
 
@@ -240,19 +243,34 @@ impl PropertySet {
         f(&mut self.state.write().unwrap_or_else(PoisonError::into_inner))
     }
 
-    /// Changes the entries, then runs the callback, with no lock held, if `f` returns `true`.
+    /// Changes the entries, then runs the hook and the callback, with no lock held, if `f`
+    /// returns `true`.
     fn change(&self, f: impl FnOnce(&mut Entries) -> bool) -> bool {
         let changed = self.write(|state| f(&mut state.entries));
         if changed {
+            if let Some(hook) = self.hook.get() {
+                hook();
+            }
             self.run_callback();
         }
         changed
     }
 
-    fn run_callback(&self) {
+    pub(crate) fn run_callback(&self) {
         if let Some(callback) = self.read(|state| state.callback.clone()) {
             callback(self);
         }
+    }
+
+    /// Has no effect after the first call.
+    pub(crate) fn set_change_hook(&self, hook: impl Fn() + Send + Sync + 'static) {
+        let _ = self.hook.set(Box::new(hook));
+    }
+
+    /// Replaces every value, runs neither the hook nor the callback, and returns whether anything
+    /// changed. The keys must have passed [`check_keys`].
+    pub(crate) fn replace_quietly(&self, pairs: Pairs) -> bool {
+        self.write(|state| state.entries.replace(pairs))
     }
 
     /// The value of `key`, from this set or else from its fallback sets.
@@ -548,7 +566,7 @@ impl PropertySet {
 }
 
 /// See the layout in the [`PropertySet`] documentation.
-fn pairs_to_xml(pairs: &Pairs, tag: &str) -> Result<XmlElement, StateError> {
+pub(crate) fn pairs_to_xml(pairs: &Pairs, tag: &str) -> Result<XmlElement, StateError> {
     let invalid = |_| StateError::new(StateErrorKind::InvalidXmlName);
     let mut root = XmlElement::new(tag).map_err(invalid)?;
     for (key, value) in pairs {
@@ -561,7 +579,7 @@ fn pairs_to_xml(pairs: &Pairs, tag: &str) -> Result<XmlElement, StateError> {
     Ok(root)
 }
 
-fn pairs_from_xml(xml: &XmlElement) -> Result<Pairs, StateError> {
+pub(crate) fn pairs_from_xml(xml: &XmlElement) -> Result<Pairs, StateError> {
     let invalid = StateError::new(StateErrorKind::InvalidProperties);
     if xml.num_attributes() != 0 {
         return Err(invalid);
@@ -583,7 +601,7 @@ fn pairs_from_xml(xml: &XmlElement) -> Result<Pairs, StateError> {
 }
 
 /// Fails if a key is empty or repeated, which no stored set can have.
-fn check_keys(pairs: &Pairs) -> Result<(), StateError> {
+pub(crate) fn check_keys(pairs: &Pairs) -> Result<(), StateError> {
     let mut keys = HashSet::with_capacity(pairs.len());
     if pairs
         .iter()

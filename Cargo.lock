@@ -2437,6 +2437,7 @@ dependencies = [
  "proptest",
  "slotmap",
  "syrp-error",
+ "syrp-events",
  "syrp-io",
  "syrp-loop-api",
  "syrp-rt",
