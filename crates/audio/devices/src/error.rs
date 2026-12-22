@@ -16,7 +16,14 @@ use syrp_error::{Diagnostic, ErrorCode};
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum DevicesError {
-    /// There is no device to open: no type is registered, or no device was open before a restart (`SYRP-DEVICE-0601`).
+    /// No registered device type has that name (`SYRP-DEVICE-0600`).
+    #[non_exhaustive]
+    UnknownDeviceType {
+        /// The name that was asked for.
+        name: String,
+    },
+    /// There is no device to open: no type is registered, the type lists no devices, or no
+    /// device was open before a restart (`SYRP-DEVICE-0601`).
     NoDevice,
     /// A device type with that name is already registered (`SYRP-DEVICE-0602`).
     #[non_exhaustive]
@@ -37,6 +44,9 @@ impl From<DeviceError> for DevicesError {
 impl fmt::Display for DevicesError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::UnknownDeviceType { name } => {
+                write!(f, "no audio device type is called {name:?}")
+            }
             Self::NoDevice => f.write_str("there is no audio device to open"),
             Self::DuplicateDeviceType { name } => {
                 write!(
@@ -54,6 +64,7 @@ impl std::error::Error for DevicesError {}
 impl Diagnostic for DevicesError {
     fn code(&self) -> ErrorCode {
         match self {
+            Self::UnknownDeviceType { .. } => ErrorCode::new("SYRP-DEVICE-0600"),
             Self::NoDevice => ErrorCode::new("SYRP-DEVICE-0601"),
             Self::DuplicateDeviceType { .. } => ErrorCode::new("SYRP-DEVICE-0602"),
             Self::Device(error) => error.code(),

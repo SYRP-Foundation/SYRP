@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! B1: opening, changing and closing devices.
+//! B1: opening, changing, closing and following devices.
 
 mod common;
 
@@ -33,6 +33,10 @@ fn b1_types_are_listed_in_order_and_their_names_are_unique() {
             .add_device_type(mt, Box::new(backend()))
             .unwrap_err();
         assert_eq!(error.code().as_str(), "SYRP-DEVICE-0602");
+        let error = manager
+            .set_current_device_type(mt, "ASIO", true)
+            .unwrap_err();
+        assert_eq!(error.code().as_str(), "SYRP-DEVICE-0600");
     });
 }
 
@@ -127,6 +131,152 @@ fn b1_close_and_restart() {
         assert!(manager.current_device(mt).is_none());
         manager.restart_last_audio_device(mt).unwrap();
         assert_eq!(manager.audio_device_setup(mt), used);
+    });
+}
+
+#[test]
+fn b1_changing_the_type_opens_its_default_device_syrp_choice() {
+    let (lp, first) = (ManualLoop::new(), backend());
+    let second = Backend::new(common::SECOND, &[("Other", 0, 2)]);
+    let empty = Backend::new("Empty", &[]);
+    let mut manager = with_manager(&lp, &[&first, &second, &empty]);
+    lp.with_token(|mt| {
+        // Nothing is open yet, so this only selects.
+        manager.set_current_device_type(mt, "First", false).unwrap();
+        assert!(manager.current_device(mt).is_none());
+        manager
+            .set_audio_device_setup(mt, &DeviceSetup::new(id("USB")), true)
+            .unwrap();
+
+        manager.set_current_device_type(mt, "Second", true).unwrap();
+        assert_eq!(open_device(&manager, mt).as_deref(), Some("Other"));
+        assert_eq!(
+            first.driver().run_block(&[], &mut []),
+            Err(DeviceError::NotOpen)
+        );
+
+        // A device of another type is not found.
+        let result = manager.set_audio_device_setup(mt, &DeviceSetup::new(id("USB")), true);
+        assert_eq!(result, Err(DevicesError::Device(DeviceError::NotFound)));
+
+        manager.set_current_device_type(mt, "Empty", true).unwrap();
+        assert!(manager.current_device(mt).is_none());
+        assert_eq!(manager.current_device_type(mt).unwrap().name(), "Empty");
+    });
+}
+
+#[test]
+fn b1_the_chosen_device_is_reopened_when_it_comes_back() {
+    let (lp, backend) = (ManualLoop::new(), backend());
+    let mut manager = with_manager(&lp, &[&backend]);
+    let setup = DeviceSetup::new(id("USB"))
+        .with_buffer_size(128)
+        .with_outputs(ChannelMask::first(6));
+    let (changes, _subscription) = lp.with_token(|mt| {
+        manager.set_audio_device_setup(mt, &setup, true).unwrap();
+        let changes = Rc::new(Cell::new(0));
+        let count = Rc::clone(&changes);
+        let subscription = manager.add_change_listener(mt, move |_| count.set(count.get() + 1));
+        (changes, subscription)
+    });
+    lp.run_until_idle().unwrap();
+    changes.set(0);
+    let used = lp.with_token(|mt| manager.audio_device_setup(mt));
+
+    backend.unplug("USB");
+    lp.run_until_idle().unwrap();
+    assert_eq!(changes.get(), 1);
+    lp.with_token(|mt| {
+        assert!(manager.current_device(mt).is_none());
+        // Something else in the meantime, which is not the user's choice.
+        let other = DeviceSetup::new(id("Built-in"));
+        manager.set_audio_device_setup(mt, &other, false).unwrap();
+    });
+    lp.run_until_idle().unwrap();
+    changes.set(0);
+
+    backend.plug("Unrelated", 0, 2);
+    lp.run_until_idle().unwrap();
+    assert_eq!(changes.get(), 1); // the list of devices changed
+    lp.with_token(|mt| assert_eq!(open_device(&manager, mt).as_deref(), Some("Built-in")));
+
+    // Comes back without the channels it had: cannot be opened, and nothing else changes.
+    backend.plug("USB", 0, 0);
+    lp.run_until_idle().unwrap();
+    lp.with_token(|mt| assert_eq!(open_device(&manager, mt).as_deref(), Some("Built-in")));
+    backend.unplug("USB");
+
+    backend.plug("USB", 8, 6);
+    lp.run_until_idle().unwrap();
+    lp.with_token(|mt| {
+        assert_eq!(open_device(&manager, mt).as_deref(), Some("USB"));
+        assert_eq!(manager.audio_device_setup(mt), used);
+    });
+}
+
+#[test]
+fn b1_other_devices_are_not_reopened() {
+    let (lp, backend) = (ManualLoop::new(), backend());
+    let mut manager = with_manager(&lp, &[&backend]);
+    let replug = |closed_by_user: Option<&mut syrp_devices::AudioDeviceManager>| {
+        backend.unplug("USB");
+        lp.run_until_idle().unwrap();
+        if let Some(manager) = closed_by_user {
+            lp.with_token(|mt| manager.close_audio_device(mt));
+        }
+        backend.plug("USB", 8, 6);
+        lp.run_until_idle().unwrap();
+    };
+    // Not chosen by the user.
+    lp.with_token(|mt| {
+        manager
+            .set_audio_device_setup(mt, &DeviceSetup::new(id("USB")), false)
+            .unwrap();
+    });
+    replug(None);
+    lp.with_token(|mt| assert!(manager.current_device(mt).is_none()));
+    // Chosen, but then closed on purpose.
+    lp.with_token(|mt| {
+        manager
+            .set_audio_device_setup(mt, &DeviceSetup::new(id("USB")), true)
+            .unwrap();
+    });
+    replug(Some(&mut manager));
+    lp.with_token(|mt| assert!(manager.current_device(mt).is_none()));
+}
+
+#[test]
+fn b1_a_device_that_went_before_the_news_of_it_still_comes_back() {
+    let (lp, backend) = (ManualLoop::new(), backend());
+    let mut manager = with_manager(&lp, &[&backend]);
+    let setup = DeviceSetup::new(id("USB"));
+    lp.with_token(|mt| manager.set_audio_device_setup(mt, &setup, true).unwrap());
+    backend.unplug("USB");
+    lp.with_token(|mt| {
+        let changed = setup.with_buffer_size(64);
+        let result = manager.set_audio_device_setup(mt, &changed, true);
+        assert_eq!(result, Err(DevicesError::Device(DeviceError::Disconnected)));
+    });
+    backend.plug("USB", 8, 6);
+    lp.run_until_idle().unwrap();
+    lp.with_token(|mt| assert_eq!(open_device(&manager, mt).as_deref(), Some("USB")));
+}
+
+#[test]
+fn b1_changes_that_arrive_while_the_device_is_borrowed_are_not_lost() {
+    let (lp, backend) = (ManualLoop::new(), backend());
+    let mut manager = with_manager(&lp, &[&backend]);
+    lp.with_token(|mt| {
+        manager
+            .set_audio_device_setup(mt, &DeviceSetup::new(id("USB")), true)
+            .unwrap();
+        let device = manager.current_device(mt).unwrap();
+        backend.unplug("USB");
+        lp.run_until_idle().unwrap();
+        assert_eq!(device.info().name(), "USB");
+        drop(device);
+        manager.set_current_device_type(mt, "First", false).unwrap(); // any change
+        assert!(manager.current_device(mt).is_none());
     });
 }
 

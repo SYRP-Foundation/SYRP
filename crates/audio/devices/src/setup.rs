@@ -105,8 +105,8 @@ impl DeviceSetup {
         self
     }
 
-    /// The setup with the device's default channels: as many of its first channels as the app
-    /// needs. An app cannot say so yet, so for now these are none.
+    /// The setup with the device's default channels: as many of its first channels as
+    /// [`initialise`](crate::AudioDeviceManager::initialise) asked for.
     /// ```
     /// use syrp_device_api::ChannelMask;
     /// let setup = syrp_devices::DeviceSetup::default().with_inputs(ChannelMask::first(1));
