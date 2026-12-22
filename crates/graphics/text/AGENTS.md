@@ -4,12 +4,14 @@
 Fonts and text (master plan §4.7, §5.7). WP-3.1-04 covers fonts: JUCE's `Typeface`,
 `TypefaceMetrics`, `FontVariableSetting` (`FontVariation`), `FontOptions`, `Font`, the static
 lookups of `Font` (`FontCollection`), and fallback (`FallbackResolver`). WP-3.1-05 adds
-`FontFeatureSetting` (`FontFeature`) shaping (`shape`), and text in both directions broken
-into lines (`ShapedParagraph`, `break_lines`). Layout is WP-3.1-06.
+`FontFeatureSetting` (`FontFeature`), shaping (`shape`), text in both directions broken into
+lines (`ShapedParagraph`, `break_lines`), justification (`Line::glyph_offsets`) and measurement
+(`Font::string_width`, `Font::glyph_positions`). Layout is WP-3.1-06.
 
 ## Ledger rows
 juce_graphics/Typeface, juce_graphics/TypefaceMetrics, juce_graphics/Font,
-juce_graphics/FontOptions, juce_graphics/FontVariableSetting, juce_graphics/FontFeatureSetting
+juce_graphics/FontOptions, juce_graphics/FontVariableSetting, juce_graphics/FontFeatureSetting,
+juce_graphics/ShapedText, juce_graphics/JustifiedText
 
 ## Invariants
 - A `Typeface` is an immutable shared handle. Equality is identity, never content.
@@ -78,6 +80,10 @@ have no system answer, so tests reach step 3 through `set_script_fallback`.
 - A `Unit` is the least a line can hold. Lines end where UAX 14 allows, else between two units.
 - A line reuses the paragraph's glyphs. Where harfrust says that a cut changes them (kerning,
   joined letters), the item is shaped again with the whole text still as its context.
+- `Line::glyph_offsets` moves glyphs and never reshapes. Only the last glyph of a space between
+  words is widened, so marks, ligatures and joined letters stay together.
+- `Font::string_width` is the width of the whole text as one line, equal to the sum of its shaped
+  advances. Any other way to measure text must give the same number.
 
 ## Thread affinity
 Everything is `Send + Sync` and any-thread. A `FontCollection`'s first lookup lists the installed
@@ -102,7 +108,8 @@ cargo syrp wp check WP-3.1-05
   (MIT-style licence) with `dlopen`, through its `fontconfig-dlopen` feature. Without that
   library the installed-font list is empty. It memory-maps font files.
 - `icu_segmenter` 2.4 (Unicode-3.0, Unicode): grapheme clusters and line breaks. Its `lstm`
-  feature finds words in Thai, Lao, Khmer and Burmese; it adds `core_maths` and `libm` (MIT).
+  feature finds words in Thai, Lao, Khmer and Burmese; it adds `core_maths` and `libm` (MIT),
+  and the models' data to the binary.
   parley was not used: it wants to do fallback and shaping itself.
 - `icu_properties` 2.4 (Unicode-3.0, Unicode): scripts, emoji and invisible characters. Not in the
   spec's list: fontique looks system fallback up by script, but does not say a character's script.
@@ -135,11 +142,14 @@ Pinned by `*_syrp_choice` tests:
 - white space at the end of a line hangs past the width and is not measured. It goes to the far
   side in the paragraph's direction. White space at the start of a text counts;
 - a line break at the end of a text leaves an empty line, and an empty text has one;
+- a justified line is stretched whichever line of its paragraph it is: the caller decides about the
+  last one. A line without spaces between words, or too wide, starts at its paragraph's edge;
 - every paragraph separator starts a new paragraph for `Direction::Auto`.
 
 ## Known gaps
 - No vertical text, no optical size chosen from the font's size, and no `trak` tracking (Apple's
   system fonts have it). A kerning factor pulls joined letters apart. Shape plans are not cached.
+- Justification widens spaces only: Han and kana text without spaces, and Arabic, are not stretched.
 - A line broken at a soft hyphen (`U+00AD`) shows no hyphen.
 - Not covered: named instances, glyph bounds, colour glyph formats and layers (WP-3.1-06),
   hinting (never), WOFF and `.dfont` files.

@@ -13,7 +13,9 @@
 //!   have every character;
 //! - [`shape`]: a text as positioned glyphs ([`ShapedRun`]), with the font's ligatures, kerning
 //!   and mark placement, and the [`FontFeature`]s its options ask for;
-//! - [`ShapedParagraph`] and [`break_lines`]: text that mixes directions, in lines of a width.
+//! - [`ShapedParagraph`] and [`break_lines`]: text that mixes directions, in lines of a width,
+//!   which [`Line::glyph_offsets`] places left, right, centred or justified;
+//! - [`Font::string_width`]: how wide a text is.
 //!
 //! Tables and outlines are read with `skrifa`, so every renderer that asks a [`Typeface`] for
 //! an outline gets the same path.

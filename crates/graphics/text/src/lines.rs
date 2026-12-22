@@ -3,11 +3,12 @@
 
 use std::ops::Range;
 
+use syrp_geom::Justification;
 use unicode_bidi::{BidiInfo, Level};
 
 use crate::bidi::{Break, ShapedItem};
 use crate::shape::{Item, Shaper};
-use crate::{ShapedGlyph, ShapedParagraph, ShapedRun};
+use crate::{Direction, ShapedGlyph, ShapedParagraph, ShapedRun};
 
 /// One line of a [`ShapedParagraph`], with its glyphs in the order they are drawn.
 ///
@@ -86,6 +87,83 @@ impl Line {
     pub fn trailing_width(&self) -> f32 {
         self.trailing_width
     }
+
+    /// Where to draw each glyph of [`shaped`](Self::shaped), from the left edge of an area
+    /// `width` pixels wide, with the line's [`content_range`](Self::content_range) placed in the
+    /// area by the horizontal flags of `justification`. A line wider than the area reaches out
+    /// of it. White space at the end hangs over the edge.
+    ///
+    /// With [`Justification::HORIZONTALLY_JUSTIFIED`], the spaces between words share what is
+    /// left of the width. A line without such spaces, or that is too wide, starts at the edge
+    /// where its paragraph starts. This also stretches the last line of a paragraph: use
+    /// [`Justification::LEFT`] for one that should stay as it is.
+    ///
+    /// ```
+    /// use syrp_geom::Justification;
+    /// # fn f(line: &syrp_text::Line, baseline: f32) {
+    /// let xs = line.glyph_offsets(300.0, Justification::HORIZONTALLY_CENTRED);
+    /// for (glyph, x) in line.shaped().glyphs().iter().zip(xs) {
+    ///     println!("glyph {} at {x}, {}", glyph.id().to_u32(), baseline + glyph.offset().y);
+    /// }
+    /// # }
+    /// ```
+    #[doc(alias = "JustifiedText")]
+    #[doc(alias = "justifyGlyphs")]
+    pub fn glyph_offsets(&self, width: f32, justification: Justification) -> Vec<f32> {
+        let glyphs = self.shaped.glyphs();
+        let rtl = self.shaped.direction() == Direction::RightToLeft;
+        let has = |flag| justification.contains(flag);
+        let left_over = width - self.width;
+
+        // The last glyph of each space between two words.
+        let content =
+            |glyph: &&ShapedGlyph| (self.text.start..self.content_end).contains(&glyph.cluster());
+        let words = glyphs.iter().filter(content).filter(|glyph| !glyph.space());
+        let first_word = words.map(|glyph| glyph.cluster()).min();
+        let is_gap = |index: usize| {
+            let (glyph, next) = (glyphs[index], glyphs.get(index + 1));
+            glyph.space()
+                && content(&&glyph)
+                && first_word.is_some_and(|first| first < glyph.cluster())
+                && next.is_none_or(|next| next.cluster() != glyph.cluster())
+        };
+        let justified = has(Justification::HORIZONTALLY_JUSTIFIED);
+        let gaps = match justified && left_over > 0.0 {
+            true => (0..glyphs.len()).filter(|index| is_gap(*index)).count(),
+            false => 0,
+        };
+        let stretch = match gaps {
+            0 => 0.0,
+            _ => left_over / gaps as f32,
+        };
+
+        let start = if gaps > 0 {
+            0.0
+        } else if justified {
+            if rtl { left_over } else { 0.0 }
+        } else if has(Justification::HORIZONTALLY_CENTRED) {
+            left_over / 2.0
+        } else if has(Justification::RIGHT) {
+            left_over
+        } else {
+            0.0
+        };
+        // Right to left, the white space at the end is what is drawn first.
+        let mut pen = if rtl {
+            start - self.trailing_width
+        } else {
+            start
+        };
+        let place = |(index, glyph): (usize, &ShapedGlyph)| {
+            let x = pen + glyph.offset().x;
+            pen += glyph.advance();
+            if stretch > 0.0 && is_gap(index) {
+                pen += stretch;
+            }
+            x
+        };
+        glyphs.iter().enumerate().map(place).collect()
+    }
 }
 
 /// Breaks a text into lines at most `max_width` pixels wide.
@@ -110,14 +188,7 @@ impl Line {
 pub fn break_lines(paragraph: &ShapedParagraph, max_width: f32) -> Vec<Line> {
     // NaN becomes 0 here. The margin is for sums of the same advances in another order.
     let limit = f64::from(max_width.max(0.0)) * (1.0 + 1e-5);
-    let mut breaker = Breaker {
-        shaper: Shaper::new(
-            &paragraph.font,
-            &paragraph.text,
-            paragraph.language.as_deref(),
-        ),
-        paragraph,
-    };
+    let mut breaker = Breaker::new(paragraph);
     let units = &paragraph.units;
     let mut lines = Vec::new();
     let mut start = 0;
@@ -143,7 +214,20 @@ struct Breaker<'a> {
     shaper: Shaper<'a>,
 }
 
-impl Breaker<'_> {
+/// All of a text as one line, whatever line breaks it has.
+pub(crate) fn single_line(paragraph: &ShapedParagraph) -> Line {
+    Breaker::new(paragraph).line(0, paragraph.units.len())
+}
+
+impl<'a> Breaker<'a> {
+    fn new(paragraph: &'a ShapedParagraph) -> Self {
+        let ShapedParagraph { font, text, .. } = paragraph;
+        Breaker {
+            shaper: Shaper::new(font, text, paragraph.language.as_deref()),
+            paragraph,
+        }
+    }
+
     /// The unit that starts the next line, for a line from unit `start`.
     fn fill(&self, start: usize, limit: f64) -> usize {
         let units = &self.paragraph.units;

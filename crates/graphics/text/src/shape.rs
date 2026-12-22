@@ -114,11 +114,17 @@ pub struct ShapedGlyph {
     offset: Point<f32>,
     /// Whether a line break before the cluster changes its glyphs or those before it.
     joined: bool,
+    /// Whether it stands for a space that a justified line can stretch.
+    space: bool,
 }
 
 impl ShapedGlyph {
     pub(crate) fn joined(self) -> bool {
         self.joined
+    }
+
+    pub(crate) fn space(self) -> bool {
+        self.space
     }
 
     /// The glyph's number in the typeface of its [`GlyphRun`].
@@ -627,6 +633,7 @@ impl<'a> Shaper<'a> {
             advance: at.x_advance as f32 * scale,
             offset: Point::new(at.x_offset as f32 * scale, (0 - at.y_offset) as f32 * scale),
             joined: info.unsafe_to_break(),
+            space: false,
         }));
         true
     }
@@ -644,6 +651,7 @@ impl<'a> Shaper<'a> {
                 advance: self.advance(&item.face, id),
                 offset: Point::default(),
                 joined: false,
+                space: false,
             });
         }
         if rtl {
@@ -681,6 +689,13 @@ impl<'a> Shaper<'a> {
             out.truncate(kept);
         }
 
+        if text.contains(is_space) {
+            for glyph in &mut out[first..] {
+                let text = self.text.get(glyph.cluster()..);
+                glyph.space = text.is_some_and(|text| text.starts_with(is_space));
+            }
+        }
+
         let stretch = self.font.options().horizontal_scale();
         if self.spacing == 0.0 && stretch == 1.0 {
             return;
@@ -706,4 +721,9 @@ impl<'a> Shaper<'a> {
             end = start;
         }
     }
+}
+
+/// Whether `c` is a space between words, of whatever width.
+fn is_space(c: char) -> bool {
+    c.is_whitespace() && !c.is_control() && !matches!(c, '\u{2028}' | '\u{2029}')
 }
