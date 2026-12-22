@@ -181,3 +181,10 @@ title = "No settings folder"
 severity = "error"
 cause = "The platform did not give a folder for application settings, for example because the user has no home folder."
 fix = "Set HOME for the process, or choose the folder yourself with PropertiesFileOptions::with_base_directory."
+
+[[error]]
+code = "SYRP-STATE-0027"
+title = "No storage parameters for the application settings"
+severity = "error"
+cause = "ApplicationProperties was asked for a settings file before it was told how the files are stored."
+fix = "Call ApplicationProperties::set_storage_parameters once, before user_settings or common_settings."
