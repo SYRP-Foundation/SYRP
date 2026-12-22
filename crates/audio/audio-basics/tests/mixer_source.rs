@@ -239,14 +239,16 @@ fn b3_inputs_change_safely_while_another_thread_plays() {
     let (inputs, mut mixer) = MixerAudioSource::new();
     mixer.prepare_to_play(16, RATE);
     let stop = Arc::new(AtomicBool::new(false));
+    let blocks = Arc::new(AtomicUsize::new(0));
     let audio = thread::spawn({
-        let stop = Arc::clone(&stop);
+        let (stop, blocks) = (Arc::clone(&stop), Arc::clone(&blocks));
         move || {
             let mut out = AudioBuffer::new(1, 16).unwrap();
             no_alloc(|| {
                 while !stop.load(SeqCst) {
                     let mut info = AudioSourceChannelInfo::whole(out.as_block_mut());
                     mixer.get_next_audio_block(&mut info);
+                    blocks.fetch_add(1, SeqCst);
                     // Every input plays 1/8, and there are at most four of them.
                     let y = out.channel(0)[0] * 8.0;
                     assert!(y.fract() == 0.0 && y <= 4.0);
@@ -262,6 +264,13 @@ fn b3_inputs_change_safely_while_another_thread_plays() {
         let (source, log) = probe(0.125);
         ids.push_back(inputs.add_input_source(source));
         logs.push(log);
+        if i % 5 == 0 {
+            // Let the audio thread play some of the lists, not only the last one.
+            let before = blocks.load(SeqCst);
+            while blocks.load(SeqCst) == before && !audio.is_finished() {
+                thread::yield_now();
+            }
+        }
         if ids.len() == 4 {
             if i % 50 == 0 {
                 inputs.remove_all_inputs();
@@ -274,6 +283,7 @@ fn b3_inputs_change_safely_while_another_thread_plays() {
     stop.store(true, SeqCst);
     let (audio_thread, mixer) = audio.join().unwrap();
     drop((mixer, inputs));
+    assert!(logs.iter().filter(|log| log.pulls.load(SeqCst) > 0).count() >= rounds / 10);
     for log in logs {
         let on = log
             .dropped_on
