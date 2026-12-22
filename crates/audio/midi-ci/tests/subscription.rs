@@ -6,11 +6,15 @@ mod common;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use common::property::{NOW, tell, with_properties};
+use common::property::{NOW, chunk, tell, with_properties};
 use common::{Station, pump};
-use syrp_midi_ci::property::{PropertyDelegate, PropertySubscriptionHeader, SubscriptionCommand};
+use syrp_midi_ci::property::{
+    PropertyDelegate, PropertyReplyHeader, PropertySubscriptionHeader, SubscriptionCommand,
+};
 use syrp_midi_ci::subscription::SubscriptionKey;
-use syrp_midi_ci::{Acknowledgement, Message, MidiCiError, Muid, Parsed, PropertyChunk, RequestId};
+use syrp_midi_ci::{
+    Acknowledgement, Encoding, Message, MidiCiError, Muid, Parsed, PropertyChunk, RequestId,
+};
 
 /// Accepts subscriptions to "Mode" and notes what happens to them.
 struct Owner(Arc<Mutex<Vec<String>>>);
@@ -166,6 +170,34 @@ fn b7_every_update_arrives_in_order() {
 }
 
 #[test]
+fn b7_updates_reach_only_the_subscribers_of_the_resource() {
+    let (mut pair, _) = Pair::subscribed();
+    let mut other = PropertySubscriptionHeader::new(SubscriptionCommand::Start);
+    other.resource = "Mode".into();
+    other.res_id = "2".into();
+    let muid = pair.b.muid();
+    pair.a.device.begin_subscription(NOW, muid, &other).unwrap();
+    pair.pump(NOW);
+    assert_eq!(pair.noted(), ["s1 started Mode2"]);
+    pair.a.events.take();
+
+    let mut header = about_mode(SubscriptionCommand::Full);
+    header.res_id = "2".into();
+    header.mutual_encoding = Encoding::Mcoded7;
+    let count = pair
+        .b
+        .device
+        .update_subscribers(NOW, &header, "é".as_bytes());
+    assert_eq!(count, Ok(1));
+    let log = pair.pump(NOW);
+    assert!(asked(&log)[0].1.contains(r#""subscribeId":"s1""#));
+    assert_eq!(pair.a.events.take(), ["full é"]);
+    header.command = SubscriptionCommand::End;
+    let count = pair.b.device.update_subscribers(NOW, &header, b"");
+    assert_eq!(count, Err(MidiCiError::ValueOutOfRange));
+}
+
+#[test]
 fn b7_the_owner_can_refuse_and_end() {
     let mut pair = Pair::new();
     pair.begin("Secret").unwrap();
@@ -295,4 +327,63 @@ fn b7_only_known_devices_have_subscriptions_syrp_choice() {
         assert_eq!(pair.b.device.subscribers().count(), usize::from(now == 5));
     }
     assert_eq!(pair.noted(), ["s0 ended"]);
+}
+
+#[test]
+fn b7_one_device_has_128_subscriptions_syrp_choice() {
+    let (mut pair, _) = Pair::subscribed();
+    for _ in 0..200 {
+        let start = PropertyChunk::single(
+            RequestId::default(),
+            br#"{"command":"start","resource":"Mode"}"#,
+        );
+        tell(
+            NOW,
+            &pair.a,
+            &mut pair.b,
+            &Message::PropertySubscribe(start),
+        );
+    }
+    assert_eq!(pair.b.device.subscribers().count(), 128);
+    let sent = pair.b.messages();
+    let Message::PropertySubscribeReply(last) = &sent[199].message else {
+        panic!("{:?}", sent[199])
+    };
+    assert_eq!(last.header, br#"{"status":343}"#);
+}
+
+#[test]
+fn b7_messages_about_unknown_subscriptions_are_refused_syrp_choice() {
+    let (mut pair, _) = Pair::subscribed();
+    let id = RequestId::new(9).unwrap();
+    for (header, status) in [
+        (r#"{"command":"full","subscribeId":"s7"}"#, 404),
+        (r#"{"command":"end","subscribeId":"s7"}"#, 404),
+        (r#"{"command":"full"}"#, 404),
+        (r#"{"command":"start"}"#, 400),
+        (r#"{"command":"start","resource":"Secret"}"#, 405),
+        (r#"{"command":"dance"}"#, 400),
+    ] {
+        let message = PropertyChunk::single(id, header.as_bytes());
+        tell(
+            NOW,
+            &pair.a,
+            &mut pair.b,
+            &Message::PropertySubscribe(message),
+        );
+        let sent = pair.b.messages();
+        let Message::PropertySubscribeReply(chunk) = &sent[0].message else {
+            panic!("{header}: {sent:?}")
+        };
+        let reply = PropertyReplyHeader::parse(&chunk.header).unwrap();
+        assert_eq!((reply.status, chunk.request_id), (status, id), "{header}");
+    }
+    assert_eq!(pair.b.device.subscribers().count(), 1);
+    assert_eq!(pair.ids(), ["s0"]);
+    // A reply that accepts but brings no id is of no use.
+    pair.begin("Mode").unwrap();
+    let id = asked(&pair.a.messages())[0].0;
+    let accepted = Message::PropertySubscribeReply(chunk(id, 1, 1, b""));
+    tell(NOW, &pair.b, &mut pair.a, &accepted);
+    assert_eq!(pair.a.events.take(), ["subscription ended"]);
 }

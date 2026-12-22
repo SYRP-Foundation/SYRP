@@ -13,9 +13,10 @@ gives the roles of the types. The crate works on whole SysEx payloads and owns n
 | `src/message/mod.rs`, `src/message/codec.rs`; `tests/message.rs` | `Message` and its field types; `parse` and `write` (B1) |
 | `src/device/`; `tests/device.rs`, `tests/common/` | `Device`, `DeviceOptions`, `DeviceListener`, `Output`: discovery (B3) and NAK answers (B4) |
 | `src/profile.rs`, `src/device/profiles.rs`; `tests/profile.rs` | `ProfileHost`, `ProfileStates`, `ProfileDelegate` and the profile calls of `Device` (B5) |
-| `src/property/header.rs`; `tests/property_header.rs` | The JSON headers of property exchange (start of B6) |
+| `src/property/header.rs`; `tests/property_header.rs` | The JSON headers of property exchange (B6) |
 | `src/property/`, `src/device/properties.rs`; `tests/property.rs`, `tests/property_request.rs` | Chunks, requests, `PropertyDelegate` and the answers to requests (B6) |
 | `src/subscription.rs`, `src/device/subscriptions.rs`; `tests/subscription.rs` | Subscriptions, for the subscriber and for the owner of a resource (B7) |
+| `tests/loopback.rs` | Everything together, over plain payloads and over UMP, and with random damage (B8) |
 | `src/error.rs`, `errors/midici.toml` | `MidiCiError`, `SYRP-MIDICI-0001` onwards |
 
 ## Ledger rows
@@ -124,7 +125,8 @@ Syrp's choices, where the specifications and JUCE's documentation say nothing:
   without a message.
 - A subscriber gets its next update when it has confirmed the last one, so that a repeated one
   cannot arrive out of order. At most 1024 updates wait for one subscriber.
-- At most 1024 subscriptions of other devices exist at once. More get status 343.
+- At most 1024 subscriptions of other devices exist at once, 128 of each device. More get
+  status 343.
 - A device refuses subscriptions with status 405 unless its delegate accepts them. A
   subscription message with an unknown id gets status 404.
 - Subscriptions survive a new discovery, but end 3 s after it if the other device did not answer.
@@ -142,6 +144,9 @@ Flow control is not supported: a request that asks for it gets status 406.
 All chunks of a message are handed to the `Output` at once, and the 3 s for the reply start then.
 On a slow connection, such as a MIDI cable, a large `set` can time out before it has arrived.
 
+An end of a subscription that does not say who ended it is ambiguous when both devices subscribe
+to each other under the same id. The subscription of the sender then ends.
+
 Process inquiry is only messages: a device refuses it with a NAK.
 
-In progress: the loopback tests (B8) come in the last increment of WP-2.3-01. No behaviour has been compared with JUCE by a parity scenario.
+No behaviour has been compared with JUCE by a parity scenario.
