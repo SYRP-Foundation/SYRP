@@ -1,0 +1,28 @@
+{
+  "id": "formats/opus/write",
+  "title": "Opus written at each quality and rate reads back with the frames written",
+  "juce_tag": "9.0.4",
+  "tolerance": "lossy-decode",
+  "exact_fields": ["sample_rate", "channels", "length"],
+  "wp": "WP-2.2-03",
+  "ledger_rows": ["juce_audio_formats/OpusAudioFormat"],
+  "docs": [
+    {"page": "OpusAudioFormat", "member": "OpusAudioFormat", "says": "Reads and writes the Opus audio format; Opus always decodes at 48000 Hz."},
+    {"page": "OpusAudioFormat", "member": "getQualityOptions", "says": "Returns the list of qualities usable when writing; the index is passed to createWriterFor."}
+  ],
+  "steps": [
+    {"op": "write", "sample_rate": 48000, "channels": 2, "frames": 9600, "quality": 0},
+    {"op": "write", "sample_rate": 48000, "channels": 2, "frames": 9600, "quality": 1},
+    {"op": "write", "sample_rate": 48000, "channels": 2, "frames": 9600, "quality": 2},
+    {"op": "write", "sample_rate": 48000, "channels": 2, "frames": 9600, "quality": 3},
+    {"op": "write", "sample_rate": 48000, "channels": 2, "frames": 9600, "quality": 4},
+    {"op": "write", "sample_rate": 48000, "channels": 2, "frames": 9600, "quality": 5},
+    {"op": "write", "sample_rate": 48000, "channels": 2, "frames": 9600, "quality": 6},
+    {"op": "write", "sample_rate": 48000, "channels": 2, "frames": 9600, "quality": 7},
+    {"op": "write", "sample_rate": 24000, "channels": 1, "frames": 4800, "quality": 4},
+    {"op": "write", "sample_rate": 16000, "channels": 1, "frames": 1, "quality": 4},
+    {"op": "write", "sample_rate": 44100, "channels": 2, "frames": 4410, "quality": 4},
+    {"op": "write", "sample_rate": 48000, "channels": 6, "frames": 4801, "quality": 4}
+  ],
+  "notes": "Quality indices 0 to 7 (24 to 256 kbps) and the rates 8, 12, 16, 24 and 48 kHz are Syrp's lists; the documentation names neither, so the harness records which ones JUCE accepts (44100 is expected to be recorded as unsupported by Syrp). A writer's rate describes its input and Opus decodes at 48 kHz, so the length recorded is the 48 kHz one."
+}
