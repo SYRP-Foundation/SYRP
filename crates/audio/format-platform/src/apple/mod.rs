@@ -99,6 +99,9 @@ impl StreamKind {
 /// The name and the extension list are Syrp's choice, because the public `CoreAudioFormat`
 /// documentation gives neither; the extensions cover the kinds in [`StreamKind`].
 ///
+/// PCM and Apple Lossless decode exactly. The tests hold AAC that AudioToolbox encodes at its
+/// default bit rate to a signal-to-noise ratio above 30 dB against the original.
+///
 /// ```
 /// use syrp_format_api::AudioFormat;
 /// use syrp_format_platform::CoreAudioFormat;

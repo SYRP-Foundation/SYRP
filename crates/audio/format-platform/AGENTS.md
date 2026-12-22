@@ -82,6 +82,7 @@ Foundation is missing.
   (`b3_format_is_read_only_syrp_choice`).
 - `can_read`: any `ftyp` header counts for Core Audio; Media Foundation is not asked, only the
   signatures (`b4_can_read_knows_the_signatures_syrp_choice`).
+- A Core Audio region's last marker is the loop's last frame.
 - Media Foundation's length is the source's duration rounded to the nearest frame
   (`b4_durations_round_to_the_nearest_frame_syrp_choice`).
 
