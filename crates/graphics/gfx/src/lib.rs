@@ -6,7 +6,8 @@
 //!   [`syrp_gfx_api::Colour`], and [`ColourError`].
 //! - `gradient`: [`ColourGradient`].
 //! - `fill`: [`FillType`].
-//! - [`path`]: [`PathExt`], shape building on the contract's [`syrp_gfx_api::Path`].
+//! - [`path`]: [`PathExt`] and [`PathQuery`], building and measuring the contract's
+//!   [`syrp_gfx_api::Path`].
 //! - [`colours`]: the named colours of JUCE's `Colours` namespace.
 //!
 //! ```
@@ -27,4 +28,7 @@ pub mod path;
 pub use colour::{ColourError, ColourExt, colour_from_name};
 pub use fill::FillType;
 pub use gradient::ColourGradient;
-pub use path::{PathExt, RectCorners};
+pub use path::{
+    FlatSegment, PathExt, PathFlattener, PathQuery, RectCorners, TOLERANCE_FOR_MEASUREMENT,
+    TOLERANCE_FOR_TESTING,
+};
