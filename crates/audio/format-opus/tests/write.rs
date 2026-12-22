@@ -182,3 +182,21 @@ fn b3_tags_round_trip_through_writer_and_reader() {
     assert!(vendor.starts_with(b"Syrp syrp-format-opus"));
     assert_eq!(&got.items()[1..], m.items());
 }
+
+#[test]
+fn b4_a_block_with_too_few_channels_is_an_error_not_a_panic() {
+    let options = WriterOptions::new(spec(48_000.0, ChannelSet::canonical(2)));
+    let sink = Sink::default();
+    let mut w = OpusAudioFormat::new()
+        .create_writer(Box::new(sink.clone()), &options)
+        .unwrap();
+    let data = [0.1f32; 100];
+    let block = AudioBlock::new(&data, 1, 100, 100).unwrap();
+    assert!(w.write(AnyBlock::F32(block)).is_err());
+    // Nothing was pushed: a good block of 100 frames still gives exactly 100 frames.
+    let data = [0.1f32; 200];
+    let block = AudioBlock::new(&data, 2, 100, 100).unwrap();
+    w.write(AnyBlock::F32(block)).unwrap();
+    w.finish().unwrap();
+    assert_eq!(reader(sink.bytes()).length(), 100);
+}

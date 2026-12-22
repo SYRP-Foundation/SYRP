@@ -256,6 +256,13 @@ impl AudioWriter for OpusWriter {
         if self.out.is_none() {
             return Err(FormatError::unsupported("Opus: the writer has finished"));
         }
+        if block.channels() < self.order.len() {
+            return Err(FormatError::invalid_data(format!(
+                "Opus: the block has {} channels but the writer takes {}",
+                block.channels(),
+                self.order.len()
+            )));
+        }
         let want = self.frame * self.order.len();
         for i in 0..block.frames() {
             for &ch in &self.order {
