@@ -55,3 +55,17 @@ title = "No transparency layer to end"
 severity = "error"
 cause = "Graphics::end_transparency_layer was called without an open begin_transparency_layer, or while a state saved inside the layer has not been restored."
 fix = "Pair every begin_transparency_layer with one end_transparency_layer, and restore states saved inside the layer before ending it."
+
+[[error]]
+code = "SYRP-GFX-0152"
+title = "Tiled image fill cannot be drawn"
+severity = "error"
+cause = "Graphics::set_fill_type was given a tiled image FillType without a tile size, or whose transform has no inverse. A display list only holds the image's handle, so its size has to be given."
+fix = "Call FillType::with_tile_size with the image's width and height, and check that the transform does not scale to 0."
+
+[[error]]
+code = "SYRP-GFX-0153"
+title = "Too many tiles or squares"
+severity = "error"
+cause = "A fill with a tiled image, or a checkerboard, would have needed more than 100,000 pieces to cover the clip bounds. Nothing was drawn."
+fix = "Use larger tiles or squares, or clip to a smaller area first."

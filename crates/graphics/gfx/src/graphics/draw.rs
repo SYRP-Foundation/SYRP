@@ -7,8 +7,8 @@ use syrp_gfx_api::{
 };
 
 use super::{Graphics, Paint};
-use crate::PathExt;
 use crate::stroke::Pattern;
+use crate::{PathExt, TOLERANCE_FOR_MEASUREMENT, stroke_to_path};
 
 impl Graphics<'_> {
     /// Fills a rectangle with the current fill.
@@ -29,6 +29,10 @@ impl Graphics<'_> {
         match &self.state.paint {
             Paint::Solid(c) => self.list.fill_rect(rect, *c),
             Paint::Gradient(b) => self.list.fill_rect(rect, &**b),
+            Paint::Tiled(tile) => {
+                let tile = *tile;
+                self.fill_with_tiles(tile, rect.cast(), |g| g.list.push_clip_rect(rect));
+            }
         }
     }
 
@@ -228,7 +232,7 @@ impl Graphics<'_> {
     }
 
     /// Fills `path`, moved by `transform`, with the current fill. The transform does not move a
-    /// gradient.
+    /// gradient or a tiled image.
     /// ```
     /// use syrp_geom::{AffineTransform, Rect};
     /// use syrp_gfx::{Graphics, PathExt};
@@ -330,6 +334,10 @@ impl Graphics<'_> {
         match &self.state.paint {
             Paint::Solid(c) => self.list.fill_path(path, *c),
             Paint::Gradient(b) => self.list.fill_path(path, &**b),
+            Paint::Tiled(tile) => {
+                let (tile, bounds) = (*tile, path.bounds().unwrap_or_default());
+                self.fill_with_tiles(tile, bounds, |g| g.list.push_clip_path(path));
+            }
         }
     }
 
@@ -340,11 +348,16 @@ impl Graphics<'_> {
         match &self.state.paint {
             Paint::Solid(c) => self.list.stroke_path(path, stroke, *c),
             Paint::Gradient(b) => self.list.stroke_path(path, stroke, &**b),
+            Paint::Tiled(_) => {
+                let id = AffineTransform::IDENTITY;
+                let outline = stroke_to_path(path, stroke, &id, TOLERANCE_FOR_MEASUREMENT);
+                self.fill_view(outline.as_view());
+            }
         }
     }
 
     /// Runs `draw` inside a layer if `opacity` is below 1, and not at all if it is 0.
-    fn with_opacity(&mut self, opacity: f32, draw: impl FnOnce(&mut Self)) {
+    pub(super) fn with_opacity(&mut self, opacity: f32, draw: impl FnOnce(&mut Self)) {
         if opacity <= 0.0 {
             return;
         }
