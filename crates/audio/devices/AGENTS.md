@@ -14,6 +14,8 @@ changing the type and `initialise` (B1); (3) callback mixing, meters, CPU use an
 | `src/setup.rs` | `DeviceSetup`: the contract's setup plus the device, with open fields; `resolve` fills them in |
 | `src/wildcard.rs` | Device name patterns for `initialise` |
 | `src/collector.rs` | `MidiMessageCollector` (any thread) and `MidiCollectorReader` (audio thread) (B4) |
+| `src/exclusive.rs` | `Exclusive` (a lock the audio thread only tries) and `Swap`, used by the mixer and the player; the crate's only `unsafe` |
+| `src/player.rs` | `AudioSourcePlayer` (the callback) and `PlayerHandle` (any other thread) (B6) |
 | `src/mixer.rs` | `Mixer` (message thread) and `Engine` (the one callback the device gets) (B2) |
 | `src/midi.rs` | `Midi` state, `Forwarder` (the callback of each open input) and the manager's MIDI methods (B3) |
 | `src/monitor.rs` | `Monitor` (CPU use, overruns, levels), `LevelMeter` and the test sound (B2) |
@@ -62,6 +64,9 @@ JUCE's documentation is silent on all of these.
   (`b2_the_test_sound_is_a_short_beep_syrp_choice`). JUCE's documentation only says "a beep".
 - An enabled MIDI input or selected output that is missing or fails to open stays wanted, and is
   opened when a port appears (`b3_wanted_ports_open_when_they_appear_syrp_choice`).
+- `AudioSourcePlayer` hands its source the device's input in the block to fill
+  (`b6_a_source_can_process_the_input_syrp_choice`), and gives a replaced source back released. A
+  gain change moves linearly over one block, and not at all while nothing plays.
 - Collector: a block covers its own length of time up to now. If more has passed since the last
   block, it covers all of it from the first waiting message, compressed
   (`b4_a_backlog_is_compressed_into_the_block_syrp_choice`). A full queue drops the newest message
@@ -90,5 +95,5 @@ cargo syrp wp check WP-2.2-06
 ## Known gaps
 - One device serves input and output, because the contract's `AudioDevice` does. JUCE can name a
   separate input device.
-- Later increments of this WP: the player and the transport.
+- Later increments of this WP: the transport and the parity scenarios.
 - `AudioWorkgroup` access is Wave 2.3's.
