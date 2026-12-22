@@ -66,11 +66,17 @@ impl Driver for EventLoop {
     }
 }
 
-/// Checks a firing count: exactly `exact` on virtual time, within `loose` on real time.
-pub fn assert_count<D: Driver>(got: usize, exact: usize, loose: std::ops::RangeInclusive<usize>) {
+/// Checks the firings of a timer with `period` while `elapsed` loop time passed: exactly
+/// `elapsed / period` on virtual time; on real time at least one and at most one per period
+/// (late timers fire once and keep their phase), measured on the loop's own clock.
+pub fn assert_count<D: Driver>(got: usize, period: Duration, elapsed: Duration) {
+    let periods = (elapsed.as_nanos() / period.as_nanos()) as usize;
     if D::EXACT {
-        assert_eq!(got, exact);
+        assert_eq!(got, periods);
     } else {
-        assert!(loose.contains(&got), "{got} firings, expected {loose:?}");
+        assert!(
+            (1..=periods + 1).contains(&got),
+            "{got} firings in {elapsed:?}"
+        );
     }
 }

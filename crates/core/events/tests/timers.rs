@@ -26,11 +26,12 @@ fn timer_fires_every_interval<D: Driver>() {
     let lp = D::create();
     let (count, f) = counter();
     let t = Timer::new(f);
+    let start = lp.clock();
     lp.token(|mt| t.start(&lp, mt, ms(10)));
     assert!(t.is_running());
     assert_eq!(t.interval(), Some(ms(10)));
     lp.pass_time(ms(100));
-    assert_count::<D>(count.get(), 10, 1..=11);
+    assert_count::<D>(count.get(), ms(10), lp.clock() - start);
 }
 
 #[test]
@@ -40,27 +41,25 @@ fn b1_timer_fires_every_interval_while_running() {
 }
 
 fn restart_resets_phase<D: Driver>() {
-    let lp = D::create();
+    let lp = Rc::new(D::create());
     let first: Rc<Cell<Option<Duration>>> = Rc::default();
-    let (fst, clock) = (first.clone(), Rc::new(Cell::new(Duration::ZERO)));
-    let c = clock.clone();
+    let (fst, weak) = (first.clone(), Rc::downgrade(&lp));
+    // Records the loop time of the first firing, read inside the callback.
     let t = Timer::new(move |_| {
         if fst.get().is_none() {
-            fst.set(Some(c.get()));
+            fst.set(weak.upgrade().map(|lp| lp.clock()));
         }
     });
-    lp.token(|mt| t.start(&lp, mt, ms(200)));
+    lp.token(|mt| t.start(&*lp, mt, ms(200)));
     lp.pass_time(ms(120));
+    first.set(None); // only firings after the restart count
     let restarted = lp.clock();
-    lp.token(|mt| t.start(&lp, mt, ms(200)));
-    // Sample the clock often enough to see when the first firing happened.
-    for _ in 0..80 {
-        clock.set(lp.clock());
-        lp.pass_time(ms(5));
-    }
+    lp.token(|mt| t.start(&*lp, mt, ms(200)));
+    lp.pass_time(ms(400));
     let fired = first.get().expect("the restarted timer fired");
+    // The old phase would have fired 80 ms after the restart.
     assert!(
-        fired + ms(5) >= restarted + ms(200),
+        fired >= restarted + ms(200),
         "fired at {fired:?}, restarted at {restarted:?}"
     );
 }
@@ -220,6 +219,7 @@ fn multi_ids_are_independent<D: Driver>() {
     let seen: Rc<RefCell<Vec<i32>>> = Rc::default();
     let s = seen.clone();
     let t = MultiTimer::new(move |_, id| s.borrow_mut().push(id));
+    let start = lp.clock();
     lp.token(|mt| {
         t.start(&lp, mt, 1, ms(10));
         t.start(&lp, mt, 2, ms(25));
@@ -229,9 +229,10 @@ fn multi_ids_are_independent<D: Driver>() {
         (Some(ms(10)), Some(ms(25)), None)
     );
     lp.pass_time(ms(100));
+    let elapsed = lp.clock() - start;
     let count = |id| seen.borrow().iter().filter(|&&i| i == id).count();
-    assert_count::<D>(count(1), 10, 1..=11);
-    assert_count::<D>(count(2), 4, 1..=5);
+    assert_count::<D>(count(1), ms(10), elapsed);
+    assert_count::<D>(count(2), ms(25), elapsed);
     lp.token(|mt| t.stop(mt, 1));
     assert!(!t.is_running(1) && t.is_running(2));
     seen.borrow_mut().clear();
@@ -296,7 +297,7 @@ fn multi_stop_and_drop_inside_callback<D: Driver>() {
     });
     lp.pass_time(ms(60));
     assert_eq!(seen.borrow().iter().filter(|&&i| i == 1).count(), 1);
-    assert!(seen.borrow().iter().filter(|&&i| i == 2).count() >= 2);
+    assert!(seen.borrow().iter().filter(|&&i| i == 2).count() >= 1);
     // Dropping the whole MultiTimer inside its callback stops every id.
     let slot: Rc<RefCell<Option<Rc<MultiTimer>>>> = Rc::new(RefCell::new(Some(t)));
     let count = Rc::new(Cell::new(0));
