@@ -4,27 +4,45 @@
 //!
 //! | Target | Format | Decoder |
 //! |---|---|---|
-//! | macOS, iOS | `CoreAudioFormat` (not built yet) | AudioToolbox |
+//! | macOS, iOS | `CoreAudioFormat` | AudioToolbox (`AudioFile`, `ExtAudioFile`) |
 //! | Windows | `WindowsMediaAudioFormat` (not built yet) | Media Foundation |
 //! | others | nothing: this crate is empty | |
 //!
-//! So far this crate holds the parts both backends share: the error type, the bridge from a
-//! seekable stream to the OS's read callbacks, and the mapping of channel labels.
+//! Which files open depends on the OS version's codecs: typically AAC and Apple Lossless in
+//! MPEG-4, MP3, CAF, WAV and AIFF on Apple systems. For the same result everywhere, use Syrp's
+//! own codec crates.
 //!
-//! An error of the stream itself is reported as `SYRP-FORMAT-0001`, even though the OS call
-//! that hit it fails with a status of its own.
+//! # Reading
+//! - Samples reach the caller as the OS decodes them to 32-bit float. That is exact for
+//!   integer PCM and Apple Lossless up to 24 bits and for 32-bit float PCM; 32-bit integer and
+//!   64-bit float files are rounded to 32-bit float.
+//! - The length is in frames without the codec's priming and remainder frames.
+//! - Seeks are frame-exact. For codecs whose packets depend on earlier ones the reader starts
+//!   a few packets early and discards, so a read after a seek equals the same part of one
+//!   long read.
+//! - An error of the stream itself is reported as `SYRP-FORMAT-0001`, even though the OS call
+//!   that hit it fails with a status of its own.
 
-// The backends that use these modules arrive with the next increments; the modules are
-// compiled and tested on every OS.
-#[allow(dead_code, reason = "used by the OS backends, which are not built yet")]
+#[cfg_attr(
+    not(any(target_os = "macos", target_os = "ios")),
+    allow(dead_code, reason = "only the OS backends use it; tested everywhere")
+)]
 mod bridge;
 #[cfg_attr(
-    not(any(target_os = "macos", target_os = "ios", windows)),
-    allow(dead_code, reason = "exported only where there is a backend")
+    not(any(target_os = "macos", target_os = "ios")),
+    allow(dead_code, reason = "only the OS backends use it; tested everywhere")
 )]
 mod error;
-#[allow(dead_code, reason = "used by the OS backends, which are not built yet")]
+#[cfg_attr(
+    not(any(target_os = "macos", target_os = "ios")),
+    allow(dead_code, reason = "only the OS backends use it; tested everywhere")
+)]
 mod layout;
 
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+mod apple;
+
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+pub use apple::{CoreAudioFormat, CoreAudioReader, StreamKind};
 #[cfg(any(target_os = "macos", target_os = "ios", windows))]
 pub use error::PlatformError;

@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-04", "kind": "added", "summary": "syrp-format-platform: CoreAudioFormat reads audio files through AudioToolbox on macOS and iOS, with frame-exact seeks (increment 2: B2)."}
