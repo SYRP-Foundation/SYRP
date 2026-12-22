@@ -3,6 +3,7 @@
 
 use std::fmt;
 use std::io;
+use std::ops::Range;
 use std::path::PathBuf;
 
 use syrp_error::{Diagnostic, ErrorCode};
@@ -46,6 +47,25 @@ pub enum FormatsError {
         /// The number of frames to buffer.
         frames: usize,
     },
+    /// A file could not be mapped into memory (`SYRP-FORMAT-0504`).
+    #[non_exhaustive]
+    Map {
+        /// The file that was asked for.
+        path: PathBuf,
+        /// Why it could not be mapped.
+        source: Box<dyn std::error::Error + Send + Sync>,
+    },
+    /// Frames outside the mapped section were asked for (`SYRP-FORMAT-0505`). Readers return
+    /// this as the text of a [`FormatError`], because the reader contract fixes the type.
+    #[non_exhaustive]
+    NotMapped {
+        /// The frames asked for.
+        wanted: Range<u64>,
+        /// The frames that are mapped.
+        mapped: Range<u64>,
+    },
+    /// The format could not open the content; carries the format's own code.
+    Format(FormatError),
 }
 
 impl fmt::Display for FormatsError {
@@ -65,6 +85,14 @@ impl fmt::Display for FormatsError {
                 f,
                 "cannot allocate a read-ahead buffer of {channels} channels and {frames} frames"
             ),
+            Self::Map { path, source } => {
+                write!(f, "cannot map the audio file {}: {source}", path.display())
+            }
+            Self::NotMapped { wanted, mapped } => write!(
+                f,
+                "frames {wanted:?} were asked for, but only {mapped:?} are mapped"
+            ),
+            Self::Format(source) => write!(f, "cannot open the audio file: {source}"),
         }
     }
 }
@@ -73,8 +101,9 @@ impl std::error::Error for FormatsError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::OpenFile { source, .. } | Self::Stream(source) => Some(source),
-            Self::Unreadable { source, .. } => Some(source),
-            Self::BufferTooLarge { .. } => None,
+            Self::Unreadable { source, .. } | Self::Format(source) => Some(source),
+            Self::Map { source, .. } => Some(&**source),
+            Self::BufferTooLarge { .. } | Self::NotMapped { .. } => None,
         }
     }
 }
@@ -86,6 +115,9 @@ impl Diagnostic for FormatsError {
             Self::Stream(_) => "SYRP-FORMAT-0501",
             Self::Unreadable { .. } => "SYRP-FORMAT-0502",
             Self::BufferTooLarge { .. } => "SYRP-FORMAT-0503",
+            Self::Map { .. } => "SYRP-FORMAT-0504",
+            Self::NotMapped { .. } => "SYRP-FORMAT-0505",
+            Self::Format(source) => return source.code(),
         })
     }
 }

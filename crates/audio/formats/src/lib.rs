@@ -5,6 +5,8 @@
 //!   opens a file with whichever one recognises its content.
 //! - [`SubsectionReader`] exposes a window of another reader.
 //! - [`BufferingReader`] reads ahead on a background [`TimeSliceThread`](syrp_thread::TimeSliceThread).
+//! - [`MemoryMappedReader`] reads a file through a memory mapping.
+//! - [`ReaderSource`] plays a reader.
 //!
 //! ```
 //! use syrp_formats::AudioFormatManager;
@@ -21,9 +23,13 @@
 mod buffering_reader;
 mod error;
 mod manager;
+mod mapped;
+mod reader_source;
 mod subsection;
 
 pub use buffering_reader::BufferingReader;
 pub use error::FormatsError;
 pub use manager::{AudioFormatManager, HEADER_PREFIX};
+pub use mapped::MemoryMappedReader;
+pub use reader_source::ReaderSource;
 pub use subsection::SubsectionReader;

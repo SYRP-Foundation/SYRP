@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-05", "kind": "added", "summary": "syrp-formats: MemoryMappedReader reads any format through a memory mapping, and ReaderSource plays an audio reader."}

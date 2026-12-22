@@ -30,6 +30,7 @@ syrp-format-aiff = { version = "0.0.1", path = "../format-aiff", optional = true
 syrp-format-api = { version = "0.0.1", path = "../../contracts/format-api" }
 syrp-format-flac = { version = "0.0.1", path = "../format-flac", optional = true }
 syrp-format-wav = { version = "0.0.1", path = "../format-wav", optional = true }
+syrp-io = { version = "0.0.1", path = "../../core/io" }
 syrp-thread = { version = "0.0.1", path = "../../core/thread" }
 
 [dev-dependencies]
