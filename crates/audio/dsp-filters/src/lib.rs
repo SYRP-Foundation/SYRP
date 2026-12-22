@@ -9,6 +9,8 @@
 //! - [`StateVariableTptFilter`] and [`FirstOrderTptFilter`]: topology-preserving filters whose
 //!   parameters can move at audio rate, and the older [`StateVariableFilter`].
 //! - [`LinkwitzRileyFilter`]: a crossover whose bands sum flat.
+//! - [`LadderFilter`]: a saturating four-pole ladder.
+//! - [`BallisticsFilter`]: an envelope follower with attack and release.
 //! - [`CoefficientsPublisher`] swaps the coefficients of running filters from another thread
 //!   without locking or freeing on the audio thread.
 //!
@@ -32,20 +34,24 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
+mod ballistics;
 mod design;
 mod error;
 mod fir;
 mod iir;
+mod ladder;
 mod lanes;
 mod linkwitz_riley;
 mod response;
 mod shared;
 mod tpt;
 
+pub use ballistics::{BallisticsFilter, BallisticsLevelType};
 pub use design::{FilterDesign, PolyphaseAllpass};
 pub use error::FilterError;
 pub use fir::{FirCoefficients, FirFilter};
 pub use iir::{ArrayCoefficients, BUTTERWORTH_Q, IirCoefficients, IirFilter};
+pub use ladder::{LadderFilter, LadderFilterMode};
 pub use linkwitz_riley::{LinkwitzRileyFilter, LinkwitzRileyFilterType};
 pub use shared::{Coefficients, CoefficientsPublisher, CoefficientsSource};
 pub use tpt::{

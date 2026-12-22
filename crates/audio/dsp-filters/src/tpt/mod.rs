@@ -11,6 +11,7 @@ pub use first_order::{FirstOrderTptFilter, FirstOrderTptFilterType};
 pub use state_variable::{StateVariableFilter, StateVariableParameters};
 pub use svf::{StateVariableTptFilter, StateVariableTptFilterType};
 
+pub(crate) use first_order::{one_pole, one_pole_gain};
 pub(crate) use svf::{Gains, Integrators};
 
 use std::f64::consts::PI;
