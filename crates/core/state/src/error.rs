@@ -73,6 +73,8 @@ pub enum StateErrorKind {
     NoJuceTree,
     /// `SYRP-STATE-0029`: JUCE's layout cannot represent a name or value.
     UnsupportedJuceValue,
+    /// `SYRP-STATE-0030`: XML that JUCE does not write for a `ValueTree`.
+    InvalidJuceXml,
 }
 
 impl StateErrorKind {
@@ -114,6 +116,7 @@ impl StateErrorKind {
             Self::NoStorageParameters => "SYRP-STATE-0027",
             Self::NoJuceTree => "SYRP-STATE-0028",
             Self::UnsupportedJuceValue => "SYRP-STATE-0029",
+            Self::InvalidJuceXml => "SYRP-STATE-0030",
         })
     }
 
@@ -150,6 +153,7 @@ impl StateErrorKind {
             Self::NoStorageParameters => "the application settings have no storage parameters",
             Self::NoJuceTree => "the data holds an invalid JUCE ValueTree, so there is no node",
             Self::UnsupportedJuceValue => "JUCE's layout cannot represent this name or value",
+            Self::InvalidJuceXml => "the XML is not as JUCE writes a ValueTree",
         }
     }
 }

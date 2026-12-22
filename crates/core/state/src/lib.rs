@@ -68,6 +68,10 @@ mod error;
 mod juce_binary;
 #[cfg(feature = "juce-compat")]
 pub mod juce_compat;
+#[cfg(feature = "juce-compat")]
+mod juce_text;
+#[cfg(feature = "juce-compat")]
+mod juce_xml;
 mod log;
 mod node;
 pub mod persist;

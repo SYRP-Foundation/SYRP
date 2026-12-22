@@ -4,13 +4,13 @@ use std::rc::Rc;
 
 use proptest::prelude::*;
 use syrp_loop_api::{ManualLoop, MessageThread};
-use syrp_state::juce_compat::{read_binary, write_binary};
+use syrp_state::juce_compat::{read_binary, read_binary_gzip, write_binary, write_binary_gzip};
 use syrp_state::persist::{ReadLimits, from_bytes, to_bytes};
 use syrp_state::{NodeRef, StateErrorKind, Store, UndoManager};
 use syrp_var::{DynamicObject, Identifier, Var, VarView};
 
 mod juce;
-use juce::{build, field, hex, is_recorded, text, unhex, write_trees};
+use juce::{build, field, is_recorded, text, unhex, write_trees};
 
 const LIMITS: ReadLimits = ReadLimits::new();
 
@@ -20,6 +20,10 @@ fn with_store(test: impl FnOnce(&Store, &MessageThread<'_>)) {
 
 fn id(name: &str) -> Identifier {
     Identifier::new(name)
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 fn read_error(bytes: &[u8], limits: ReadLimits) -> StateErrorKind {
@@ -88,6 +92,53 @@ fn b2_every_fixture_reads_as_the_tree_it_was_written_from() {
             assert_eq!(write_binary(store, &read).unwrap(), bytes, "{name}");
         });
     }
+}
+
+#[test]
+fn b2_compressed_fixtures_read_and_unpack_to_the_plain_form() {
+    for (name, _, written) in write_trees() {
+        let gzip = text(&field(&written, "gzip"));
+        if gzip.starts_with("sha256:") {
+            continue;
+        }
+        with_store(|store, mt| {
+            let read = read_binary_gzip(store, mt, &unhex(&gzip), LIMITS);
+            if name == "invalid" {
+                assert_eq!(read.unwrap_err().kind(), StateErrorKind::NoJuceTree);
+                return;
+            }
+            let read = read.unwrap();
+            let recorded = text(&field(&written, "binary"));
+            let plain = write_binary(store, &read).unwrap();
+            assert!(is_recorded(&plain, &recorded, hex), "{name}");
+            let packed = write_binary_gzip(store, &read).unwrap();
+            assert_eq!(packed[0], 0x78, "a zlib container");
+            let again = read_binary_gzip(store, mt, &packed, LIMITS).unwrap();
+            assert_eq!(write_binary(store, &again).unwrap(), plain, "{name}");
+        });
+    }
+}
+
+#[test]
+fn b2_gzip_reader_limits_what_it_unpacks_and_rejects_damage() {
+    with_store(|store, mt| {
+        let root = store.create(mt, id("T"));
+        store
+            .set_property(mt, &root, id("p"), "x".repeat(100_000))
+            .unwrap();
+        let packed = write_binary_gzip(store, &root).unwrap();
+        assert!(packed.len() < 1_000);
+        let kind = |bytes: &[u8], limits| {
+            let read = read_binary_gzip(store, mt, bytes, limits);
+            read.unwrap_err().kind()
+        };
+        let small = LIMITS.with_max_bytes(1_000);
+        assert_eq!(kind(&packed, small), StateErrorKind::ReadLimitExceeded);
+        let half = &packed[..packed.len() / 2];
+        assert_eq!(kind(half, LIMITS), StateErrorKind::InvalidBinary);
+        let plain = write_binary(store, &root).unwrap();
+        assert_eq!(kind(&plain, LIMITS), StateErrorKind::InvalidBinary);
+    });
 }
 
 /// Names in the order the JUCE layout has them.

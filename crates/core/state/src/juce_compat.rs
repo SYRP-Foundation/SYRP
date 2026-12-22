@@ -34,17 +34,58 @@
 //! Properties are in the order in which they were added to the node (`order_added`). Setting one
 //! again keeps its place (`order_set_again`); removing and adding it moves it to the end
 //! (`order_removed_and_added`), and so does undoing a removal (`undo_removal` in
-//! `edge_cases.json`). The store keeps that order for this module alone.
+//! `edge_cases.json`). The store keeps that order for this module alone: a tree that went through
+//! [`persist`](crate::persist) or a full sync message has its new properties in another order, so
+//! JUCE's files written from it list them differently.
+//!
+//! The compressed form is the same bytes in a zlib container (`gzip` of every step), although
+//! JUCE's function names say GZIP.
+//!
+//! # XML layout
+//! An element per node, named after its type, with an attribute per property in the order they
+//! were added. The text of a value is:
+//!
+//! | Value | Text | Step |
+//! |---|---|---|
+//! | void | empty | `void` |
+//! | undefined | `undefined` | `undefined` |
+//! | `int`, `int64` | decimal | `ints`, `int64s` |
+//! | true, false | `1`, `0` | `bool_true`, `bool_false` |
+//! | `double` | 16 significant digits without trailing zeros, but at least one decimal; with an exponent from 1,000,000 up (`1.0e6`) and from 0.00001 down | `doubles`, `double_text_thresholds` |
+//! | infinity, NaN | `inf`, `-inf`, `nan` | `doubles_special` |
+//! | array | `[Array]` | `array_mixed` |
+//! | memory block | in the attribute `base64:name`: the length, a dot, and the bits, lowest first, six to a digit of `.A-Za-z0-9+` | `binary_one` |
+//!
+//! `& < > "` are written as entities, and everything else that is not printable ASCII as a
+//! decimal reference (`strings_xml`, `strings_unicode`). Between tags, line ends stay as they are
+//! (`text_unicode` in `line_wrapping.json`).
+//!
+//! The text starts with a declaration and an empty line. Lines end in CR LF, and a level is
+//! indented by two spaces (`three_levels`). An attribute goes on a new line, under the end of the
+//! tag name, when the line already has more than 60 bytes after that column (the `wrap_` steps of
+//! `line_wrapping.json`). An element directly after text stays on its line, and so does an end
+//! tag (`nested_text`).
 //!
 //! # What does not survive
 //! - An object is written as void, as JUCE writes it (`object`, `object_between`).
 //! - JUCE reads an undefined value as void. Syrp keeps it undefined, so that writing it again
 //!   gives the same bytes.
+//! - From XML every property is a string, as in JUCE, except memory blocks. Arrays are lost, and
+//!   a string property whose own name starts with `base64:` may be read as a memory block
+//!   (`name_base64_prefix`).
+//! - Objects cannot be written as XML. JUCE writes their memory address.
+//! - Names that XML does not allow are an error. JUCE writes them, and reads back a name that
+//!   starts with a digit (`name_with_digit_first`) but not one with a space (`name_with_space`).
+//! - Names outside ASCII are kept, although JUCE cannot read back the ones it wrote
+//!   (`names_unicode`).
 //!
 //! # Damaged data
 //! JUCE makes something of almost any bytes: it skips an unknown kind, keeps the last of two
 //! properties with one name, and returns half a tree for half a file (the `bin_` steps of
 //! `edge_cases.json`). Here all of those are errors, so that a damaged session is noticed. Bytes
-//! after the end of the tree are ignored, as in JUCE.
+//! after the end of the tree are ignored, as in JUCE. So is text between XML elements. A
+//! `base64:` attribute without a length keeps its name and text (`xml_base64_no_count`); one whose
+//! length does not fit its digits is an error, where JUCE pads or cuts (`xml_base64_count_only`).
 
-pub use crate::juce_binary::{read_binary, write_binary};
+pub use crate::juce_binary::{read_binary, read_binary_gzip, write_binary, write_binary_gzip};
+pub use crate::juce_xml::{from_xml, to_xml, to_xml_string};
