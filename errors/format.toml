@@ -116,7 +116,7 @@ fix = "Split the file at the change or re-encode it with one rate and channel mo
 code = "SYRP-FORMAT-0203"
 title = "MP3 file is MPEG Layer I or II"
 severity = "error"
-cause = "Only Layer III frames were found. Syrp's choice is to read Layer III only."
+cause = "Only Layer I or II frames were found. Syrp reads Layer III only (Syrp's choice)."
 fix = "Convert the file to Layer III, or open it with a tool that reads MP1 or MP2."
 
 [[error]]
