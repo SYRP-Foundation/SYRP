@@ -1,0 +1,1 @@
+{"wp": "WP-3.1-07", "kind": "added", "summary": "syrp-render-cpu draws images, image clip masks and glyph runs, resolved through ImageStore and the GlyphOutlines trait."}

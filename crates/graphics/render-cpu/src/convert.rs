@@ -2,11 +2,13 @@
 //! Contract types to `kurbo`, `peniko` and `vello_cpu` types.
 
 use syrp_geom::{AffineTransform, Point, Rect};
-use syrp_gfx_api::{BlendMode, BrushKind, BrushRef, Cap, Colour, FillRule, Join};
+use syrp_gfx_api::{
+    BlendMode, BrushKind, BrushRef, Cap, Colour, FillRule, Join, ResamplingQuality,
+};
 use vello_cpu::PaintType;
 use vello_cpu::color::{AlphaColor, Srgb};
 use vello_cpu::kurbo::{self, Affine};
-use vello_cpu::peniko::{Fill, Gradient, Mix};
+use vello_cpu::peniko::{Fill, Gradient, ImageQuality, Mix};
 
 /// Gradient geometry closer together than this has no direction (`vello_cpu`'s own threshold).
 const DEGENERATE: f64 = 1.0e-6;
@@ -50,6 +52,14 @@ pub(crate) fn cap(c: Cap) -> kurbo::Cap {
         Cap::Round => kurbo::Cap::Round,
         Cap::Square => kurbo::Cap::Square,
         _ => kurbo::Cap::Butt,
+    }
+}
+
+pub(crate) fn quality(q: ResamplingQuality) -> ImageQuality {
+    match q {
+        ResamplingQuality::Low => ImageQuality::Low,
+        ResamplingQuality::Medium => ImageQuality::Medium,
+        ResamplingQuality::High => ImageQuality::High,
     }
 }
 
