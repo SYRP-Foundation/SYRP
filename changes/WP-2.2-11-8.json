@@ -1,0 +1,1 @@
+{"wp":"WP-2.2-11","kind":"added","summary":"syrp-audio-pipewire: open sinks, sources and duplex pairs with a real-time safe process path, and loopback and daemon-restart tests against a private pipewire."}

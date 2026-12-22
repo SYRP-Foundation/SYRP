@@ -11,10 +11,10 @@ use syrp_device_api::{
 };
 use syrp_thread::{Thread, ThreadHandle};
 
-use crate::PipeWireError;
 use crate::engine::Engine;
 use crate::graph::{Feed, Graph};
 use crate::seam::{PwConnection, PwCore, Signal, lock};
+use crate::{PipeWireDevice, PipeWireError};
 
 /// How often the monitor looks for a daemon while a notifier is installed and none runs.
 const DAEMON_POLL: Duration = Duration::from_secs(2);
@@ -272,7 +272,8 @@ impl Drop for Backend {
 ///
 /// A [`DeviceId`] is the node's `node.name`, which is the same after a restart; the display
 /// name is its description. A sink has only outputs and a source only inputs, because PipeWire
-/// lists the two halves of a sound card separately. The default device follows the
+/// lists the two halves of a sound card separately; use
+/// [`create_duplex`](Self::create_duplex) for both at once. The default device follows the
 /// default sink the session manager sets. libpipewire is loaded at run time; without it, or
 /// without a daemon, the list is empty.
 /// ```
@@ -344,6 +345,57 @@ impl PipeWireDeviceType {
     pub fn probe(&self) -> Result<(), PipeWireError> {
         self.backend.read(|_| ())
     }
+
+    /// Creates a closed device, like [`AudioDeviceType::create`], but keeps the concrete type
+    /// and the full error.
+    ///
+    /// # Errors
+    /// As [`probe`](Self::probe), and [`DeviceError::NotFound`] (wrapped) for an unknown `id`.
+    /// ```
+    /// use syrp_audio_pipewire::PipeWireDeviceType;
+    /// use syrp_device_api::DeviceId;
+    /// let r = PipeWireDeviceType::new().create_pipewire(&DeviceId::new("no such node"));
+    /// assert!(r.is_err());
+    /// ```
+    pub fn create_pipewire(&self, id: &DeviceId) -> Result<PipeWireDevice, PipeWireError> {
+        self.create_pair(id, None)
+    }
+
+    /// Creates a closed device that plays to `output` and records from `input` in the same
+    /// callback, through one PipeWire node. Its [`info`](AudioDevice::info) is `output`'s.
+    /// With a sink as `input` it records what that sink plays.
+    ///
+    /// # Errors
+    /// As [`create_pipewire`](Self::create_pipewire), for either id.
+    /// ```no_run
+    /// use syrp_audio_pipewire::PipeWireDeviceType;
+    /// use syrp_device_api::DeviceId;
+    /// let (speakers, microphone) = (DeviceId::new("alsa_output.usb"), DeviceId::new("alsa_input.usb"));
+    /// let _headset = PipeWireDeviceType::new().create_duplex(&speakers, &microphone)?;
+    /// # Ok::<(), syrp_audio_pipewire::PipeWireError>(())
+    /// ```
+    pub fn create_duplex(
+        &self,
+        output: &DeviceId,
+        input: &DeviceId,
+    ) -> Result<PipeWireDevice, PipeWireError> {
+        self.create_pair(output, Some(input.as_str().to_owned()))
+    }
+
+    fn create_pair(
+        &self,
+        id: &DeviceId,
+        input: Option<String>,
+    ) -> Result<PipeWireDevice, PipeWireError> {
+        let label = self.backend.read(|g| {
+            let known = input.as_deref().is_none_or(|n| g.node(n).is_some());
+            let node = g.node(id.as_str()).filter(|_| known);
+            node.map(|n| n.label.clone())
+        })?;
+        let info = DeviceInfo::new(id.clone(), label.ok_or(DeviceError::NotFound)?);
+        self.backend.start_monitor();
+        Ok(PipeWireDevice::new(Arc::clone(&self.backend), info, input))
+    }
 }
 
 impl Default for PipeWireDeviceType {
@@ -380,9 +432,8 @@ impl AudioDeviceType for PipeWireDeviceType {
         name.ok().flatten()
     }
 
-    /// Always fails until this backend can open devices.
-    fn create(&self, _id: &DeviceId) -> Result<Box<dyn AudioDevice>, DeviceError> {
-        Err(DeviceError::NotFound)
+    fn create(&self, id: &DeviceId) -> Result<Box<dyn AudioDevice>, DeviceError> {
+        Ok(Box::new(self.create_pipewire(id)?))
     }
 
     fn set_change_notifier(&self, notifier: Option<DeviceChangeNotifier>) {

@@ -41,7 +41,10 @@ experimental
 ```sh
 cargo syrp test --crate syrp-audio-pipewire
 ```
-The tests use the mock daemon and need no PipeWire. Tests against a real daemon follow.
+The unit tests use the mock daemon and need no PipeWire. `tests/loopback.rs` starts private
+daemons with a null sink and skips when `pipewire` is not installed. Its `device-lab` tests are
+ignored; they need the default sink's output 1 cabled to the first source's input 1:
+`cargo test -p syrp-audio-pipewire --test loopback -- --ignored`.
 
 ## Third-party crates
 `libloading` 0.9 (ISC, maintained, no build script), Linux only. It opens
@@ -54,5 +57,6 @@ and links the library, so programs would not start without it.
   The device-lab test decides.
 
 ## Known gaps
-- `PipeWireDevice` is not here yet: `create` always fails.
+- `DeviceError` has no room for backend codes, so trait methods return the nearest variant; use
+  `probe`, `create_pipewire`, `create_duplex` and `open_pipewire` for `SYRP-DEVICE-055x` errors.
 - PipeWire MIDI is not covered.
