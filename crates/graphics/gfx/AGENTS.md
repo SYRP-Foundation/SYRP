@@ -3,7 +3,7 @@
 ## Purpose
 Layer L3 colour and fill layer over the frozen `syrp-gfx-api` contract (master plan §4.6, §5.7).
 `ColourExt` adds JUCE's `Colour` behaviour to the contract's `Colour` (straight-alpha ARGB8);
-`colours` holds the named colours of JUCE's `Colours` namespace. Later increments adds
+`colours` holds the named colours of JUCE's `Colours` namespace. Increment 2 (B4–B6) adds
 `ColourGradient` and `FillType`. WP-3.1-01 later takes over the whole crate for `Graphics`.
 
 ## Ledger rows
