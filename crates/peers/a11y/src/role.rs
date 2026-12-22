@@ -1,4 +1,4 @@
-//! What kind of UI element an [`Element`](crate::Element) is.
+//! What kind of UI element an element is.
 
 use syrp_peer_api::accesskit;
 
@@ -119,7 +119,7 @@ impl Role {
         Self::Unspecified,
     ];
 
-    /// The AccessKit role this one becomes. [`TreeBuilder`](crate::TreeBuilder) refines it
+    /// The AccessKit role this one becomes. In a tree it is refined
     /// for text: a protected [`Role::EditableText`] becomes a password input, one with
     /// several lines a multi-line input, and an editable [`Role::ComboBox`] an editable
     /// combo box.

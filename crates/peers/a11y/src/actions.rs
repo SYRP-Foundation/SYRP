@@ -85,7 +85,7 @@ impl ActionKind {
 }
 
 /// The actions an element offers, each with the callback that performs it. Callbacks run
-/// inside [`TreeBuilder::handle`](crate::TreeBuilder::handle), on the thread that calls it.
+/// inside `TreeBuilder::handle`, on the thread that calls it.
 ///
 /// ```
 /// use std::{cell::Cell, rc::Rc};
