@@ -13,6 +13,7 @@ changing the type and `initialise` (B1); (3) callback mixing, meters, CPU use an
 | `src/manager.rs` | `AudioDeviceManager` (B1). `State` does the work, behind the `RefCell` of `Shared` |
 | `src/setup.rs` | `DeviceSetup`: the contract's setup plus the device, with open fields; `resolve` fills them in |
 | `src/wildcard.rs` | Device name patterns for `initialise` |
+| `src/collector.rs` | `MidiMessageCollector` (any thread) and `MidiCollectorReader` (audio thread) (B4) |
 | `src/mixer.rs` | `Mixer` (message thread) and `Engine` (the one callback the device gets) (B2) |
 | `src/midi.rs` | `Midi` state, `Forwarder` (the callback of each open input) and the manager's MIDI methods (B3) |
 | `src/monitor.rs` | `Monitor` (CPU use, overruns, levels), `LevelMeter` and the test sound (B2) |
@@ -33,6 +34,9 @@ juce_audio_devices/AudioSourcePlayer, juce_audio_devices/AudioTransportSource
   thus taken out synchronously, while the list that named it retires through the `Collector`.
 - MIDI callbacks run under the lock on `Routes`, on the backends' MIDI threads. Never open, stop or
   drop a port while holding it.
+- Collector messages cross the queue in 16-byte chunks. `Shared::sent` moves only after the last
+  chunk of a message, so the audio thread never sees part of one. Its scratch message has room for
+  the whole queue.
 - Every start gets a new `Engine`, because a device drops the callback of a failed start.
 
 ## Open questions (Syrp's choices, compare with the harness)
@@ -52,12 +56,20 @@ JUCE's documentation is silent on all of these.
   (`b2_the_test_sound_is_a_short_beep_syrp_choice`). JUCE's documentation only says "a beep".
 - An enabled MIDI input or selected output that is missing or fails to open stays wanted, and is
   opened when a port appears (`b3_wanted_ports_open_when_they_appear_syrp_choice`).
+- Collector: a block covers its own length of time up to now. If more has passed since the last
+  block, it covers all of it from the first waiting message, compressed
+  (`b4_a_backlog_is_compressed_into_the_block_syrp_choice`). A full queue drops the newest message
+  (`b4_a_full_queue_drops_the_newest_syrp_choice`), as does a block without room; both are counted.
+- Collector clocks: the device contract gives every MIDI backend its own clock, so timestamps only
+  count relative to each other, lined up by the least delayed message. JUCE's timestamps are on a
+  known clock.
 - Change messages are also sent when the list of devices changes.
 
 ## Thread affinity
 `AudioDeviceManager` lives on the message thread and is `!Send`. Registered callbacks run on the
 device's audio thread; their `about_to_start` and `stopped` run on the message thread. MIDI input
 callbacks run on the backend's MIDI thread, one at a time across all inputs.
+`MidiCollectorReader` is RT-safe; `MidiMessageCollector` locks and is for all other threads.
 
 ## Stability
 experimental
@@ -72,5 +84,5 @@ cargo syrp wp check WP-2.2-06
 ## Known gaps
 - One device serves input and output, because the contract's `AudioDevice` does. JUCE can name a
   separate input device.
-- Later increments of this WP: `MidiMessageCollector`, saved state, the player and the transport.
+- Later increments of this WP: saved state, the player and the transport.
 - `AudioWorkgroup` access is Wave 2.3's.
