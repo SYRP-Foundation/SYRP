@@ -134,8 +134,9 @@ impl RealtimeRequest {
 /// use syrp_audio_workgroup::{RealtimeRequest, SchedulingGrant, promote_current_thread};
 /// let promotion = promote_current_thread(&RealtimeRequest::for_audio(48_000.0, 256)?)?;
 /// match promotion.grant() {
+///     grant if grant.is_realtime() => println!("real-time: {grant}"),
 ///     SchedulingGrant::Refused(why) => println!("running at normal priority: {why}"),
-///     granted => assert!(granted.is_realtime()),
+///     other => println!("not real-time: {other}"),
 /// }
 /// # Ok::<(), syrp_audio_workgroup::WorkgroupError>(())
 /// ```
@@ -163,6 +164,21 @@ pub enum SchedulingGrant {
         /// The index MMCSS gave this task.
         task_index: u32,
     },
+    /// Linux `SCHED_RR`, granted by rtkit because the process may not set real-time scheduling
+    /// itself. See [`promote_current_thread`] for the limit that comes with it.
+    #[non_exhaustive]
+    RtKit {
+        /// The thread's static priority, at most rtkit's maximum (20 by default).
+        priority: i32,
+    },
+    /// No real-time scheduling, but rtkit raised the thread's ordinary priority instead.
+    #[non_exhaustive]
+    HighPriority {
+        /// The thread's nice level.
+        nice: i32,
+        /// Why real-time scheduling was refused.
+        why: Refusal,
+    },
     /// Nothing changed: the thread keeps its ordinary scheduling.
     Refused(Refusal),
 }
@@ -173,13 +189,14 @@ impl SchedulingGrant {
     /// ```
     /// # use syrp_audio_workgroup::{RealtimeRequest, SchedulingGrant, promote_current_thread};
     /// # let promotion = promote_current_thread(&RealtimeRequest::for_audio(48_000.0, 256)?)?;
-    /// let refused = matches!(promotion.grant(), SchedulingGrant::Refused(_));
-    /// assert_eq!(promotion.grant().is_realtime(), !refused);
+    /// if let SchedulingGrant::Refused(_) = promotion.grant() {
+    ///     assert!(!promotion.grant().is_realtime());
+    /// }
     /// # Ok::<(), syrp_audio_workgroup::WorkgroupError>(())
     /// ```
     #[must_use]
     pub fn is_realtime(&self) -> bool {
-        !matches!(self, Self::Refused(_))
+        !matches!(self, Self::Refused(_) | Self::HighPriority { .. })
     }
 }
 
@@ -190,6 +207,10 @@ impl fmt::Display for SchedulingGrant {
             Self::RoundRobin { priority } => write!(f, "SCHED_RR at priority {priority}"),
             Self::TimeConstraint => f.write_str("Mach time-constraint policy"),
             Self::Mmcss { task_index } => write!(f, "MMCSS Pro Audio, task {task_index}"),
+            Self::RtKit { priority } => write!(f, "SCHED_RR at priority {priority} from rtkit"),
+            Self::HighPriority { nice, why } => {
+                write!(f, "nice level {nice} from rtkit; real-time refused ({why})")
+            }
             Self::Refused(why) => write!(f, "refused ({why})"),
         }
     }
@@ -208,11 +229,21 @@ impl fmt::Display for SchedulingGrant {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Refusal {
     os_error: Option<i32>,
+    rtkit: Option<RtKitFailure>,
 }
 
 impl Refusal {
     pub(crate) fn new(os_error: Option<i32>) -> Self {
-        Self { os_error }
+        Self {
+            os_error,
+            rtkit: None,
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    pub(crate) fn with_rtkit(mut self, why: RtKitFailure) -> Self {
+        self.rtkit = Some(why);
+        self
     }
 
     /// The OS error code, when the OS reported one: an `errno` value on Linux, a
@@ -229,13 +260,68 @@ impl Refusal {
     pub fn os_error(&self) -> Option<i32> {
         self.os_error
     }
+
+    /// Why rtkit did not help, when it was asked. Only on Linux, after the OS itself refused.
+    ///
+    /// ```
+    /// # use syrp_audio_workgroup::{Refusal, RtKitFailure};
+    /// fn advice(why: Refusal) -> &'static str {
+    ///     match why.rtkit() {
+    ///         Some(RtKitFailure::Unavailable) => "install rtkit, or raise RLIMIT_RTPRIO",
+    ///         _ => "raise RLIMIT_RTPRIO",
+    ///     }
+    /// }
+    /// # let _ = advice;
+    /// ```
+    #[must_use]
+    pub fn rtkit(&self) -> Option<RtKitFailure> {
+        self.rtkit
+    }
+}
+
+/// Why rtkit, the Linux service that hands out real-time scheduling, gave none.
+///
+/// ```
+/// use syrp_audio_workgroup::RtKitFailure;
+/// assert_eq!(RtKitFailure::Unavailable.to_string(), "rtkit is not running");
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum RtKitFailure {
+    /// There is no system bus, or no rtkit on it.
+    Unavailable,
+    /// rtkit turned the request down: its policy, or its limit on threads or on requests in a
+    /// short time.
+    Denied,
+    /// rtkit did not answer within a few seconds, or went away while asked.
+    NoAnswer,
+    /// The process could not lower `RLIMIT_RTTIME`, without which rtkit refuses.
+    LimitRefused,
+    /// Anything else, such as an answer that makes no sense.
+    Failed,
+}
+
+impl fmt::Display for RtKitFailure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Unavailable => "rtkit is not running",
+            Self::Denied => "rtkit denied the request",
+            Self::NoAnswer => "rtkit did not answer",
+            Self::LimitRefused => "RLIMIT_RTTIME could not be lowered for rtkit",
+            Self::Failed => "the request to rtkit failed",
+        })
+    }
 }
 
 impl fmt::Display for Refusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.os_error {
-            Some(code) => write!(f, "OS error {code}"),
-            None => f.write_str("not available on this system"),
+            Some(code) => write!(f, "OS error {code}")?,
+            None => f.write_str("not available on this system")?,
+        }
+        match self.rtkit {
+            Some(why) => write!(f, "; {why}"),
+            None => Ok(()),
         }
     }
 }
@@ -297,9 +383,17 @@ impl RtPromotion {
 ///
 /// | OS | Mechanism | Undone by |
 /// |---|---|---|
-/// | Linux | `SCHED_FIFO`; priority 0 to 10 spans the lower 80 % of the policy's range. A thread that already has a real-time policy is never lowered. | restoring the previous policy and priority, or `SCHED_OTHER` if the OS no longer allows that |
+/// | Linux | `SCHED_FIFO`; priority 0 to 10 spans the lower 80 % of the policy's range. A thread that already has a real-time policy is never lowered. | restoring the previous policy, priority and nice level, or `SCHED_OTHER` if the OS no longer allows that |
 /// | macOS, iOS | Mach time-constraint policy from the period and work time | restoring the previous time constraint, or the standard policy |
 /// | Windows | MMCSS "Pro Audio" and a priority within it | leaving MMCSS |
+///
+/// On Linux, when the process may not use `SCHED_FIFO`, the normal case on a desktop, this asks
+/// rtkit over the system D-Bus, which grants `SCHED_RR` at a lower maximum priority, or failing
+/// that a raised nice level. rtkit insists on a CPU-time limit, so this first lowers
+/// `RLIMIT_RTTIME`, soft and hard, for the whole process to rtkit's maximum (0.2 s by default).
+/// An ordinary process cannot raise it again, so it outlives the promotion: any real-time thread of the process that then computes for that long
+/// without blocking gets `SIGXCPU`, which ends the process by default. Asking blocks the thread
+/// for a few milliseconds, or for seconds if rtkit hangs.
 ///
 /// macOS stops applying a QoS class to a thread whose policy was set this way, and undoing the
 /// promotion does not bring the class back.
@@ -326,7 +420,7 @@ pub fn promote_current_thread(request: &RealtimeRequest) -> Result<RtPromotion, 
     request.check()?;
     let (grant, restore) = match os::enter_realtime(&request.options) {
         Ok((grant, restore)) => (grant, restore),
-        Err(os_error) => (SchedulingGrant::Refused(Refusal::new(os_error)), None),
+        Err(why) => (SchedulingGrant::Refused(why), None),
     };
     // On failure `restore` drops here and undoes the scheduling.
     let token = request.workgroup.join()?;

@@ -1,0 +1,1 @@
+{"wp": "WP-2.3-11", "kind": "added", "summary": "syrp-audio-workgroup: on Linux, promote_current_thread asks rtkit over D-Bus when the process may not use SCHED_FIFO, then for a raised nice level (increment 3: B4)."}

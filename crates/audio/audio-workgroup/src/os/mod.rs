@@ -41,6 +41,13 @@ mod other;
 )))]
 pub(crate) use other::*;
 
+// rtkit is a desktop Linux service. Its decisions are tested everywhere, against a mock.
+#[cfg(any(target_os = "linux", test))]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+mod rtkit;
+#[cfg(target_os = "linux")]
+mod rtkit_bus;
+
 /// The last OS error code of the calling thread.
 #[allow(dead_code)] // Apple and fallback backends return their codes directly
 fn last_error() -> Option<i32> {

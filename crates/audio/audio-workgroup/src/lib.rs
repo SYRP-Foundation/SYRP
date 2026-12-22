@@ -35,6 +35,8 @@ mod promote;
 mod workgroup;
 
 pub use error::WorkgroupError;
-pub use promote::{RealtimeRequest, Refusal, RtPromotion, SchedulingGrant, promote_current_thread};
+pub use promote::{
+    RealtimeRequest, Refusal, RtKitFailure, RtPromotion, SchedulingGrant, promote_current_thread,
+};
 pub use syrp_error::Diagnostic;
 pub use workgroup::{AudioWorkgroup, WorkgroupToken};
