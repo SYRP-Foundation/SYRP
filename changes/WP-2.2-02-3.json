@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-02", "kind": "added", "summary": "syrp-format-mp3: byte-flip and truncation fuzzing with an allocation bound, the delay/padding choice pinned, ID3v2.4 grouped frames, and MP3 parity scenarios under parity/scenarios/formats/mp3 (increment 3, final: B4-B5)."}

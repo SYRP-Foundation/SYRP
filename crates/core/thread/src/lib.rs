@@ -44,8 +44,8 @@ pub use event::WaitableEvent;
 pub use hires::HighResolutionTimer;
 pub use pool::{JobContext, JobHandle, JobStatus, ThreadPool, ThreadPoolJob, ThreadPoolOptions};
 pub use priority::{
-    MAX_REALTIME_PRIORITY, Priority, RealtimeOptions, SchedulingStatus,
-    set_current_thread_affinity_mask, set_current_thread_priority,
+    MAX_REALTIME_PRIORITY, Priority, RealtimeGuard, RealtimeOptions, SchedulingStatus,
+    promote_current_thread, set_current_thread_affinity_mask, set_current_thread_priority,
 };
 pub use slice::{BoxedClient, ClientId, Slice, TimeSliceClient, TimeSliceThread};
 pub use spin::{SpinLock, SpinLockGuard};

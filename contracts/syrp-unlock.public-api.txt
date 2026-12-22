@@ -1,0 +1,27 @@
+pub mod syrp_unlock
+pub mod syrp_unlock::key_generation
+pub fn syrp_unlock::key_generation::generate_expiring_key_file(&str, &str, &str, &str, syrp_sys::time::Time, &syrp_crypto::rsa::RsaKey) -> alloc::string::String
+pub fn syrp_unlock::key_generation::generate_expiring_key_file_at(&str, &str, &str, &str, syrp_sys::time::Time, &syrp_crypto::rsa::RsaKey, syrp_sys::time::Time) -> alloc::string::String
+pub fn syrp_unlock::key_generation::generate_key_file(&str, &str, &str, &str, &syrp_crypto::rsa::RsaKey) -> alloc::string::String
+pub fn syrp_unlock::key_generation::generate_key_file_at(&str, &str, &str, &str, &syrp_crypto::rsa::RsaKey, syrp_sys::time::Time) -> alloc::string::String
+#[non_exhaustive] pub enum syrp_unlock::UnlockError
+#[non_exhaustive] pub syrp_unlock::UnlockError::BadDetail
+pub syrp_unlock::UnlockError::BadDetail::name: &'static str
+pub syrp_unlock::UnlockError::InvalidKey
+pub syrp_unlock::UnlockError::NoKeyBlock
+pub syrp_unlock::UnlockError::WrongKeyOrEdited
+impl core::error::Error for syrp_unlock::UnlockError
+impl core::fmt::Display for syrp_unlock::UnlockError
+pub fn syrp_unlock::UnlockError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_unlock::UnlockError
+pub fn syrp_unlock::UnlockError::code(&self) -> syrp_error::ErrorCode
+pub struct syrp_unlock::KeyFileDetails
+impl syrp_unlock::KeyFileDetails
+pub fn syrp_unlock::KeyFileDetails::app_name(&self) -> &str
+pub fn syrp_unlock::KeyFileDetails::created(&self) -> syrp_sys::time::Time
+pub fn syrp_unlock::KeyFileDetails::expiry(&self) -> core::option::Option<syrp_sys::time::Time>
+pub fn syrp_unlock::KeyFileDetails::machine_numbers(&self) -> &str
+pub fn syrp_unlock::KeyFileDetails::unlocks(&self, &[alloc::string::String], syrp_sys::time::Time) -> bool
+pub fn syrp_unlock::KeyFileDetails::user_email(&self) -> &str
+pub fn syrp_unlock::KeyFileDetails::user_name(&self) -> &str
+pub fn syrp_unlock::decode_key_file(&str, &syrp_crypto::rsa::RsaKey) -> core::result::Result<syrp_unlock::KeyFileDetails, syrp_unlock::UnlockError>

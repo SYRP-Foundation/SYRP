@@ -9,6 +9,7 @@ use syrp_format_api::{
 
 mod error;
 mod header;
+mod id3;
 mod reader;
 mod scan;
 

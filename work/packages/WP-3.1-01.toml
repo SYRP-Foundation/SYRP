@@ -1,0 +1,12 @@
+id = "WP-3.1-01"
+title = "syrp-gfx: path operations, strokes, clipping, transforms and the Graphics front-end"
+crate = "crates/graphics/gfx"
+paths = ["parity/scenarios/gfx/paths/"]
+depends_on = ["WP-3.1-02"]
+ledger_rows = ["juce_graphics/Path", "juce_graphics/PathStrokeType", "juce_graphics/StrokeOptions", "juce_graphics/PathFlatteningIterator", "juce_graphics/Graphics"]
+spec = "work/specs/WP-3.1-01.md"
+risk = ["public-api"]
+acceptance = "cargo syrp wp check WP-3.1-01 --json"
+platforms = ["linux", "macos", "windows"]
+role = "implementer"
+budget = { agent_hours = 48, max_review_rounds = 3, max_restarts = 2 }

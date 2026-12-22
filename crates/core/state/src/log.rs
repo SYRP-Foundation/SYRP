@@ -235,8 +235,12 @@ impl fmt::Debug for LogCursor {
 }
 
 impl Inner {
-    /// Appends a record and pins the nodes it names until it is delivered.
+    /// Appends a record and pins the nodes it names until it is delivered. Synchronisers
+    /// encode their message here, while the tree is exactly as this change left it.
     pub(crate) fn push(&mut self, change: Change) {
+        if !self.syncs.is_empty() {
+            self.queue_messages(&change);
+        }
         self.pin(&change);
         self.log.push_back(LogRecord::new(self.next_seq, change));
         self.next_seq += 1;

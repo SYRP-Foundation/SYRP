@@ -1,0 +1,12 @@
+id = "WP-2.3-05"
+title = "syrp-plugin-list: PluginDescription, KnownPluginList, the plugin-format trait and format manager"
+crate = "crates/audio/plugin-list"
+paths = ["parity/scenarios/processors/plugin-list/"]
+depends_on = ["WP-0.2-06", "WP-1.1-15", "WP-1.1-12"]
+ledger_rows = ["juce_audio_processors_headless/PluginDescription", "juce_audio_processors/KnownPluginList", "juce_audio_processors_headless/AudioPluginFormat", "juce_audio_processors_headless/AudioPluginFormatManager"]
+spec = "work/specs/WP-2.3-05.md"
+risk = ["public-api"]
+acceptance = "cargo syrp wp check WP-2.3-05 --json"
+platforms = ["linux", "macos", "windows"]
+role = "implementer"
+budget = { agent_hours = 24, max_review_rounds = 3, max_restarts = 2 }

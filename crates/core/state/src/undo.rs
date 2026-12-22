@@ -614,7 +614,7 @@ fn apply(
 impl Store {
     /// Runs one mutation with `undo` capturing the records it appends itself (not those of
     /// listeners it triggers). Capture happens when the mutation starts delivery.
-    fn recorded<T>(
+    pub(crate) fn recorded<T>(
         &self,
         undo: &mut UndoManager,
         f: impl FnOnce() -> Result<T, StateError>,
