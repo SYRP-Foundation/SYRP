@@ -22,7 +22,10 @@ use syrp_device_api::{
 };
 use syrp_loop_api::{ManualLoop, MessageLoop, MessageThread};
 use syrp_midi::{MidiData, MidiMessage, UmpPacket};
-use syrp_midi_coremidi::{CoreMidiDeviceType, CoreMidiError, HostClock, UmpDecoder, UmpProtocol};
+use syrp_midi_coremidi::{
+    CoreMidiDeviceType, CoreMidiError, HostClock, UmpDecoder, UmpDeviceIdentity, UmpDirection,
+    UmpEndpointDetails, UmpFunctionBlock, UmpProtocol,
+};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 const MIDI_1: MIDIProtocolID = MIDIProtocolID::Protocol_1_0;
@@ -334,6 +337,15 @@ fn b3_a_virtual_input_receives_from_an_output_opened_on_it() {
     assert_eq!(output.send(&messages[0]), Err(DeviceError::Disconnected));
 }
 
+/// MIDI 2.0 packets of several sizes, none of which has a MIDI 1.0 form.
+fn midi_2_packets() -> Vec<UmpPacket> {
+    vec![
+        UmpPacket::midi2_note_on(0, 1, 60, 0xABCD, 3, 0x1234).unwrap(),
+        UmpPacket::midi2_channel_voice(3, 0xB, 16, 7 << 8, 0x8765_4321).unwrap(),
+        UmpPacket::midi2_note_off(0, 1, 60, 0x0001, 0, 0).unwrap(),
+    ]
+}
+
 type Packets = Receiver<(UmpPacket, f64)>;
 
 fn collect() -> (Box<syrp_midi_coremidi::UmpInputCallback>, Packets) {
@@ -348,6 +360,62 @@ fn assert_unchanged(received: &Packets, sent: &[UmpPacket]) {
         assert_eq!(&got, packet);
         assert!((HostClock::system().now() - seconds).abs() < TIMEOUT.as_secs_f64());
     }
+}
+
+#[test]
+fn b5_midi_2_packets_loop_back_through_a_virtual_ump_endpoint() {
+    let Some(midi) = backend() else { return };
+    let name = "Syrp b5 endpoint";
+    let details = UmpEndpointDetails::new()
+        .with_identity(UmpDeviceIdentity::new([0x7D, 0, 0], 1, 2, [0, 0, 0, 3]))
+        .with_product_instance_id("SYRP-B5")
+        .with_function_block(UmpFunctionBlock::new("Main", 0, 1))
+        .with_function_block(
+            UmpFunctionBlock::new("Out", 3, 2).with_direction(UmpDirection::Output),
+        );
+    let (callback, at_endpoint) = collect();
+    let mut endpoint = match midi.create_virtual_ump_endpoint(name, &details, callback) {
+        Err(CoreMidiError::UmpUnsupported) => {
+            println!("skipped: {}", CoreMidiError::UmpUnsupported);
+            return;
+        }
+        made => made.unwrap(),
+    };
+    let id = endpoint.info().id().clone();
+    let listed = wait("the endpoint's description", || {
+        let found = midi.ump_endpoints().into_iter().find(|e| e.id() == &id)?;
+        found.details().is_some().then_some(found)
+    });
+    assert_eq!(
+        (listed.name(), listed.protocol()),
+        (name, UmpProtocol::Midi2)
+    );
+    let described = listed.details().unwrap();
+    assert_eq!(described.identity(), details.identity());
+    assert_eq!(described.product_instance_id(), "SYRP-B5");
+    assert_eq!(described.function_blocks(), details.function_blocks());
+
+    let (callback, at_input) = collect();
+    let mut input = midi.open_ump_input(&id, callback).unwrap();
+    input.start().unwrap();
+    let mut output = midi.open_ump_output(&id).unwrap();
+    let packets = midi_2_packets();
+    for packet in &packets {
+        endpoint.send(packet).unwrap();
+        output.send(packet).unwrap();
+    }
+    assert_unchanged(&at_input, &packets);
+    assert_unchanged(&at_endpoint, &packets);
+
+    drop(endpoint);
+    let gone = CoreMidiError::Device(DeviceError::Disconnected);
+    wait("the endpoint to go", || {
+        midi.ump_endpoints()
+            .iter()
+            .all(|e| e.id() != &id)
+            .then_some(())
+    });
+    assert_eq!(output.send(&packets[0]), Err(gone));
 }
 
 #[test]

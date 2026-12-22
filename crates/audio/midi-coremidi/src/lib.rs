@@ -35,7 +35,7 @@ mod registry;
 mod ump;
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
-pub use apple::{CoreMidiDeviceType, UmpInput, UmpInputCallback, UmpOutput};
+pub use apple::{CoreMidiDeviceType, UmpInput, UmpInputCallback, UmpOutput, VirtualUmpEndpoint};
 pub use clock::HostClock;
 pub use codec::{MAX_SYSEX_BYTES, UmpDecoder, encode_message};
 pub use error::CoreMidiError;

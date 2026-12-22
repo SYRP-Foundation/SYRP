@@ -1,26 +1,35 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! UMP endpoints: listing and opening them.
+//! UMP endpoints: listing, opening and creating them.
 
 use std::sync::Arc;
 
-use objc2::rc::autoreleasepool;
+use block2::RcBlock;
+use objc2::AnyThread;
+use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::AnyClass;
 use objc2_core_midi::{
-    MIDIProtocolID, MIDIUMPEndpoint, MIDIUMPEndpointManager, MIDIUMPFunctionBlockDirection,
-    kMIDIPropertyProtocolID,
+    MIDI2DeviceInfo, MIDI2DeviceManufacturer, MIDI2DeviceRevisionLevel, MIDIProtocolID,
+    MIDIUMPEndpoint, MIDIUMPEndpointManager, MIDIUMPFunctionBlockDirection,
+    MIDIUMPFunctionBlockMIDI1Info, MIDIUMPFunctionBlockUIHint, MIDIUMPMutableEndpoint,
+    MIDIUMPMutableFunctionBlock, kMIDIPropertyProtocolID, kMIDIUnknownError,
 };
+use objc2_foundation::{NSArray, NSError, NSString};
 use syrp_device_api::{DeviceError, DeviceId, DeviceInfo};
 use syrp_midi::UmpPacket;
 
-use super::{Client, CoreMidiDeviceType, InputPort, OutputPort, Receiver, Sink, endpoint, integer};
+use super::{
+    Client, CoreMidiDeviceType, InputPort, OutputPort, Receiver, Route, Sink, endpoint, integer,
+    receive_block,
+};
 use crate::codec::read_packets;
+use crate::event_list::EventList;
 use crate::registry::{Direction, Endpoint};
 use crate::{
     CoreMidiError, UmpDeviceIdentity, UmpDirection, UmpEndpointDetails, UmpEndpointInfo,
     UmpFunctionBlock, UmpProtocol,
 };
 
-/// Receives the packets of a [`UmpInput`] on CoreMIDI's thread, each
+/// Receives the packets of a [`UmpInput`] or [`VirtualUmpEndpoint`] on CoreMIDI's thread, each
 /// with its arrival time in seconds on [`HostClock::system`](crate::HostClock::system).
 /// ```
 /// let _print: Box<syrp_midi_coremidi::UmpInputCallback> =
@@ -138,6 +147,58 @@ impl UmpOutput {
     }
 }
 
+/// A UMP endpoint this application offers to others. Dropping it removes it. Made by
+/// [`CoreMidiDeviceType::create_virtual_ump_endpoint`]. Stays on the thread that made it.
+/// ```
+/// fn announce(endpoint: &mut syrp_midi_coremidi::VirtualUmpEndpoint) {
+///     let note = syrp_midi::UmpPacket::midi2_note_on(0, 1, 60, 0xFFFF, 0, 0).unwrap();
+///     endpoint.send(&note).unwrap();
+/// }
+/// ```
+pub struct VirtualUmpEndpoint {
+    endpoint: Retained<MIDIUMPMutableEndpoint>,
+    info: UmpEndpointInfo,
+    receiver: Arc<Receiver>,
+    port: OutputPort,
+    client: &'static Client,
+}
+
+impl VirtualUmpEndpoint {
+    /// The endpoint, as other applications see it in their listings.
+    /// ```
+    /// # fn f(endpoint: &syrp_midi_coremidi::VirtualUmpEndpoint) {
+    /// println!("{}", endpoint.info().id());
+    /// # }
+    /// ```
+    #[must_use]
+    pub fn info(&self) -> &UmpEndpointInfo {
+        &self.info
+    }
+
+    /// Sends one packet, unchanged, to every application that is listening.
+    ///
+    /// # Errors
+    /// [`CoreMidiError::Send`].
+    /// ```
+    /// # fn f(endpoint: &mut syrp_midi_coremidi::VirtualUmpEndpoint) {
+    /// endpoint.send(&syrp_midi::UmpPacket::noop()).unwrap();
+    /// # }
+    /// ```
+    pub fn send(&mut self, packet: &UmpPacket) -> Result<(), CoreMidiError> {
+        self.port.send_packet(packet)
+    }
+}
+
+impl Drop for VirtualUmpEndpoint {
+    fn drop(&mut self) {
+        self.receiver.stop();
+        // SAFETY: the endpoint is alive and on the thread that made it. Failing to disable it
+        // is harmless: releasing it removes it too.
+        let _ = unsafe { self.endpoint.setEnabled_error(false) };
+        self.client.refresh();
+    }
+}
+
 impl CoreMidiDeviceType {
     /// The UMP endpoints present now: those CoreMIDI knows as MIDI 2.0 devices, with their
     /// details, then every other input and output on its own.
@@ -196,6 +257,73 @@ impl CoreMidiDeviceType {
         let shared = Arc::clone(&self.shared);
         let port = OutputPort::open(client, endpoint, protocol_id(info.protocol), shared)?;
         Ok(UmpOutput { port, info })
+    }
+
+    /// Creates a UMP endpoint called `name` that other applications can send to and receive
+    /// from, and that describes itself with `details`. What they send goes to `callback`,
+    /// from now until the endpoint is dropped.
+    ///
+    /// Apple asks for this to be done on the main thread. On iOS the app also needs the audio
+    /// background mode.
+    ///
+    /// # Errors
+    /// - [`CoreMidiError::UmpUnsupported`] before macOS 15 and iOS 18.
+    /// - [`CoreMidiError::InvalidUmpDetails`] if `name` or `details` break a limit.
+    /// - [`CoreMidiError::ClientCreate`] or [`CoreMidiError::EndpointCreate`] if CoreMIDI
+    ///   refuses.
+    /// ```
+    /// use syrp_midi_coremidi::{CoreMidiDeviceType, UmpEndpointDetails, UmpFunctionBlock};
+    /// let details = UmpEndpointDetails::new().with_function_block(UmpFunctionBlock::new("Main", 0, 1));
+    /// let midi = CoreMidiDeviceType::new();
+    /// let print = Box::new(|packet: &syrp_midi::UmpPacket, _: f64| println!("{packet:?}"));
+    /// match midi.create_virtual_ump_endpoint("My synth", &details, print) {
+    ///     Ok(endpoint) => println!("created {}", endpoint.info().id()),
+    ///     Err(error) => println!("{error}"),
+    /// }
+    /// ```
+    pub fn create_virtual_ump_endpoint(
+        &self,
+        name: &str,
+        details: &UmpEndpointDetails,
+        callback: Box<UmpInputCallback>,
+    ) -> Result<VirtualUmpEndpoint, CoreMidiError> {
+        details.validate(name)?;
+        if AnyClass::get(c"MIDIUMPMutableEndpoint").is_none() {
+            return Err(CoreMidiError::UmpUnsupported);
+        }
+        let client = self.client()?;
+        let sink = Box::new(UmpSink(callback));
+        let receiver = Arc::new(Receiver::new(sink, Arc::clone(&self.shared)));
+        let made = autoreleasepool(|_| create(name, details, &receiver))?;
+        // SAFETY: the endpoint is alive, and these getters have no preconditions.
+        let (source, destination) = unsafe { (made.MIDISource(), made.MIDIDestination()) };
+        client.refresh();
+        let refused = CoreMidiError::EndpointCreate {
+            status: kMIDIUnknownError,
+        };
+        let source = endpoint(source, Direction::Input).ok_or(refused)?;
+        let output = endpoint(destination, Direction::Output).map(|e| e.info.id().clone());
+        let info = UmpEndpointInfo {
+            name: name.to_owned(),
+            protocol: details.protocol(),
+            input: Some(source.info.id().clone()),
+            output,
+            id: source.info.id().clone(),
+            details: Some(details.clone()),
+        };
+        receiver.start();
+        Ok(VirtualUmpEndpoint {
+            endpoint: made,
+            info,
+            receiver,
+            port: OutputPort {
+                endpoint: source,
+                route: Route::Owned,
+                list: EventList::new(protocol_id(details.protocol()).0),
+                shared: Arc::clone(&self.shared),
+            },
+            client,
+        })
     }
 
     fn find_ump(&self, id: &DeviceId) -> Result<(&'static Client, UmpEndpointInfo), CoreMidiError> {
@@ -322,4 +450,86 @@ fn details(ump: &MIDIUMPEndpoint) -> UmpEndpointDetails {
             )
         })
     }
+}
+
+fn refused(error: Option<&NSError>) -> CoreMidiError {
+    let code = error.and_then(|e| i32::try_from(e.code()).ok());
+    CoreMidiError::EndpointCreate {
+        status: code.unwrap_or(kMIDIUnknownError),
+    }
+}
+
+/// Makes, describes and enables an endpoint. The caller has checked that the classes exist and
+/// that `details` is valid.
+fn create(
+    name: &str,
+    details: &UmpEndpointDetails,
+    receiver: &Arc<Receiver>,
+) -> Result<Retained<MIDIUMPMutableEndpoint>, CoreMidiError> {
+    let identity = details.identity();
+    // SAFETY: every number is within the documented range (checked by the caller).
+    let device = unsafe {
+        MIDI2DeviceInfo::initWithManufacturerID_family_modelNumber_revisionLevel(
+            MIDI2DeviceInfo::alloc(),
+            MIDI2DeviceManufacturer {
+                sysExIDByte: identity.manufacturer(),
+            },
+            identity.family(),
+            identity.model(),
+            MIDI2DeviceRevisionLevel {
+                revisionLevel: identity.revision(),
+            },
+        )
+    };
+    let block = receive_block(Arc::clone(receiver));
+    // SAFETY: the block matches `MIDIReceiveBlock`, is safe to run on any thread, and is
+    // retained by the endpoint, which copies it.
+    let endpoint = unsafe {
+        MIDIUMPMutableEndpoint::initWithName_deviceInfo_productInstanceID_MIDIProtocol_destinationCallback(
+            MIDIUMPMutableEndpoint::alloc(),
+            &NSString::from_str(name),
+            &device,
+            &NSString::from_str(details.product_instance_id()),
+            protocol_id(details.protocol()),
+            RcBlock::as_ptr(&block),
+        )
+    }
+    .ok_or(refused(None))?;
+    let mut blocks = Vec::new();
+    for block in details.function_blocks() {
+        let direction = match block.direction() {
+            UmpDirection::Unknown => MIDIUMPFunctionBlockDirection::Unknown,
+            UmpDirection::Input => MIDIUMPFunctionBlockDirection::Input,
+            UmpDirection::Output => MIDIUMPFunctionBlockDirection::Output,
+            UmpDirection::Bidirectional => MIDIUMPFunctionBlockDirection::Bidirectional,
+        };
+        // SAFETY: the groups are within the documented range (checked by the caller).
+        let made = unsafe {
+            MIDIUMPMutableFunctionBlock::initWithName_direction_firstGroup_totalGroupsSpanned_maxSysEx8Streams_MIDI1Info_UIHint_isEnabled(
+                MIDIUMPMutableFunctionBlock::alloc(),
+                &NSString::from_str(block.name()),
+                direction,
+                block.first_group(),
+                block.group_count(),
+                0,
+                MIDIUMPFunctionBlockMIDI1Info::NotMIDI1,
+                MIDIUMPFunctionBlockUIHint::Unknown,
+                block.is_active(),
+            )
+        };
+        blocks.push(made.ok_or(refused(None))?);
+    }
+    // SAFETY: the endpoint is live and not enabled yet, which registering blocks requires.
+    unsafe {
+        if !blocks.is_empty() {
+            let blocks = NSArray::from_retained_slice(&blocks);
+            endpoint
+                .registerFunctionBlocks_markAsStatic_error(&blocks, details.has_static_blocks())
+                .map_err(|e| refused(Some(&e)))?;
+        }
+        endpoint
+            .setEnabled_error(true)
+            .map_err(|e| refused(Some(&e)))?;
+    }
+    Ok(endpoint)
 }

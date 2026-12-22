@@ -3,6 +3,8 @@
 
 use syrp_device_api::DeviceId;
 
+use crate::CoreMidiError;
+
 /// The MIDI protocol an endpoint speaks.
 /// ```
 /// use syrp_midi_coremidi::{UmpEndpointDetails, UmpProtocol};
@@ -50,6 +52,7 @@ pub struct UmpFunctionBlock {
 
 impl UmpFunctionBlock {
     /// An active, bidirectional block over `group_count` groups from `first_group` (0 to 15).
+    /// The range is checked when an endpoint is created with it.
     /// ```
     /// assert!(syrp_midi_coremidi::UmpFunctionBlock::new("Keys", 0, 1).is_active());
     /// ```
@@ -129,6 +132,11 @@ impl UmpFunctionBlock {
     pub fn is_active(&self) -> bool {
         self.active
     }
+
+    fn is_valid(&self) -> bool {
+        let last = self.first_group.checked_add(self.group_count);
+        self.group_count > 0 && last.is_some_and(|last| last <= 16)
+    }
 }
 
 /// The manufacturer and model of a MIDI 2.0 device, as in a MIDI device identity reply.
@@ -199,9 +207,15 @@ impl UmpDeviceIdentity {
     pub const fn revision(self) -> [u8; 4] {
         self.revision
     }
+
+    fn is_valid(self) -> bool {
+        let bytes = self.manufacturer.iter().chain(&self.revision);
+        bytes.copied().all(|b| b < 0x80) && self.family < 1 << 14 && self.model < 1 << 14
+    }
 }
 
-/// A UMP endpoint's own description: what macOS learned about a device.
+/// A UMP endpoint's own description: what macOS learned about a device, or what a virtual
+/// endpoint should say about itself.
 /// ```
 /// use syrp_midi_coremidi::{UmpEndpointDetails, UmpFunctionBlock, UmpProtocol};
 /// let details = UmpEndpointDetails::new()
@@ -351,6 +365,20 @@ impl UmpEndpointDetails {
     pub fn has_static_blocks(&self) -> bool {
         self.static_blocks
     }
+
+    /// Checks everything CoreMIDI documents a limit for.
+    #[cfg_attr(not(any(target_os = "macos", target_os = "ios")), allow(dead_code))]
+    pub(crate) fn validate(&self, name: &str) -> Result<(), CoreMidiError> {
+        let id = &self.product_instance_id;
+        let ok = (1..=98).contains(&name.len())
+            && id.len() <= 42
+            && id.bytes().all(|b| (32..=126).contains(&b))
+            && self.identity.is_valid()
+            && self.blocks.len() <= 32
+            && self.blocks.iter().all(UmpFunctionBlock::is_valid)
+            && !(self.static_blocks && self.blocks.iter().any(|b| !b.active));
+        ok.then_some(()).ok_or(CoreMidiError::InvalidUmpDetails)
+    }
 }
 
 /// A UMP endpoint as CoreMIDI lists it: an input, an output, or a pair of them.
@@ -436,5 +464,58 @@ impl UmpEndpointInfo {
     #[must_use]
     pub fn details(&self) -> Option<&UmpEndpointDetails> {
         self.details.as_ref()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn b4_details_are_checked_against_the_documented_limits() {
+        let good =
+            || UmpEndpointDetails::new().with_function_block(UmpFunctionBlock::new("A", 15, 1));
+        let identity = |family, revision| {
+            good().with_identity(UmpDeviceIdentity::new([0x7D, 0, 0], family, 0, revision))
+        };
+        assert_eq!(good().validate("Synth"), Ok(()));
+        let inactive = UmpFunctionBlock::new("B", 0, 1).with_active(false);
+        assert_eq!(
+            good().with_function_block(inactive.clone()).validate("S"),
+            Ok(())
+        );
+        let long = "x".repeat(99);
+        let bad = [
+            (good(), ""),
+            (good(), long.as_str()),
+            (good().with_product_instance_id("x".repeat(43)), "S"),
+            (good().with_product_instance_id("é"), "S"),
+            (identity(1 << 14, [0; 4]), "S"),
+            (identity(0, [0x80, 0, 0, 0]), "S"),
+            (
+                good().with_function_block(UmpFunctionBlock::new("B", 0, 0)),
+                "S",
+            ),
+            (
+                good().with_function_block(UmpFunctionBlock::new("B", 9, 8)),
+                "S",
+            ),
+            (
+                good().with_function_block(UmpFunctionBlock::new("B", 255, 1)),
+                "S",
+            ),
+            (
+                good()
+                    .with_function_block(inactive)
+                    .with_static_blocks(true),
+                "S",
+            ),
+        ];
+        for (details, name) in bad {
+            assert_eq!(
+                details.validate(name),
+                Err(CoreMidiError::InvalidUmpDetails)
+            );
+        }
     }
 }

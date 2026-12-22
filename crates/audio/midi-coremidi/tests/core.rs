@@ -191,6 +191,11 @@ fn b1_errors_carry_a_catalogued_code_and_the_status() {
             CoreMidiError::EndpointCreate { status },
             DeviceError::NotOpen,
         ),
+        (CoreMidiError::UmpUnsupported, DeviceError::UnsupportedSetup),
+        (
+            CoreMidiError::InvalidUmpDetails,
+            DeviceError::UnsupportedSetup,
+        ),
     ];
     let catalogue = include_str!("../../../../errors/device.toml");
     for (i, (error, nearest)) in all.into_iter().enumerate() {

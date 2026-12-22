@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-12", "kind": "added", "summary": "syrp-midi-coremidi: create_virtual_ump_endpoint, a MIDI 2.0 endpoint with function blocks that other applications can connect to, on macOS 15 and iOS 18 or later (increment 5: the rest of B4 and B5)."}

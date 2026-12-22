@@ -27,7 +27,7 @@ use syrp_midi::{MidiMessage, UmpPacket};
 
 mod ump;
 
-pub use ump::{UmpInput, UmpInputCallback, UmpOutput};
+pub use ump::{UmpInput, UmpInputCallback, UmpOutput, VirtualUmpEndpoint};
 
 use crate::event_list::{EventList, read_event_list};
 use crate::registry::{Direction, Endpoint, reconcile};
@@ -642,6 +642,8 @@ enum Route {
     Port(MIDIPortRef),
     /// The port is itself a virtual endpoint, owned by this client.
     Virtual(&'static Client),
+    /// As `Virtual`, but someone else disposes of the endpoint.
+    Owned,
 }
 
 impl Route {
@@ -658,6 +660,7 @@ impl Route {
                 unsafe { MIDIEndpointDispose(object) };
                 client.refresh();
             }
+            Route::Owned => {}
         }
     }
 }
@@ -788,7 +791,7 @@ impl OutputPort {
                 Err(DeviceError::Disconnected.into())
             }
             Route::Port(_) => Ok(0),
-            Route::Virtual(_) => Ok(mach_absolute_time()),
+            Route::Virtual(_) | Route::Owned => Ok(mach_absolute_time()),
         }
     }
 
@@ -825,7 +828,9 @@ impl OutputPort {
         let status = unsafe {
             match self.route {
                 Route::Port(port) => MIDISendEventList(port, self.endpoint.object, list),
-                Route::Virtual(_) => MIDIReceivedEventList(self.endpoint.object, list),
+                Route::Virtual(_) | Route::Owned => {
+                    MIDIReceivedEventList(self.endpoint.object, list)
+                }
             }
         };
         self.list.clear();

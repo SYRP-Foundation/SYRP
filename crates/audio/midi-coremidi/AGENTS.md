@@ -27,6 +27,8 @@ juce_audio_devices/MidiInput, juce_audio_devices/MidiOutput
   later, per Apple's documentation, checked by looking the class up at run time), then every
   other endpoint without. UMP ports ask for the endpoint's own protocol, so that CoreMIDI does
   not translate, and lists carry that protocol.
+- `create_virtual_ump_endpoint` also needs macOS 15 or iOS 18 and is `UmpUnsupported` before
+  that. Apple asks for its use on the main thread; `VirtualUmpEndpoint` is not `Send`.
 - Bad input never stops an input: the packet is dropped and `take_error` reports it.
 - Sending puts packets of at most 64 words into lists of at most 4 KiB, at time 0 ("now").
 
@@ -56,8 +58,6 @@ ignored: `cargo test -p syrp-midi-coremidi --test macos -- --ignored b5_lab` wit
 each one names.
 
 ## Known gaps
-- Virtual UMP endpoints (B4) and their MIDI 2.0 loopback test (B5) are the last increment of
-  WP-2.2-12.
 - `DeviceError` has no "the OS refused" variant, so such failures become `NotOpen`;
   `take_error` has the `OSStatus`. The contract also has no group number: inputs merge all 16
   groups and outputs send on group 0.

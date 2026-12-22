@@ -58,6 +58,10 @@ pub enum CoreMidiError {
         /// The `OSStatus` CoreMIDI returned.
         status: i32,
     },
+    /// This version of the system has no virtual UMP endpoints (`SYRP-DEVICE-0709`).
+    UmpUnsupported,
+    /// A virtual UMP endpoint's name or details break a documented limit (`SYRP-DEVICE-0710`).
+    InvalidUmpDetails,
     /// One of the device contract's own errors, with its code: the endpoint was not found or
     /// has disconnected.
     Device(DeviceError),
@@ -94,6 +98,14 @@ impl CoreMidiError {
             CoreMidiError::EndpointCreate { .. } => (
                 "SYRP-DEVICE-0708",
                 "CoreMIDI could not create a virtual endpoint",
+            ),
+            CoreMidiError::UmpUnsupported => (
+                "SYRP-DEVICE-0709",
+                "this system has no virtual UMP endpoints",
+            ),
+            CoreMidiError::InvalidUmpDetails => (
+                "SYRP-DEVICE-0710",
+                "the UMP endpoint's name or details are out of range",
             ),
             // Callers use the inner error's own code and text.
             CoreMidiError::Device(_) => ("SYRP-DEVICE-0001", "device error"),
