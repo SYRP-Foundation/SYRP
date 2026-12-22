@@ -17,6 +17,7 @@ wp = "WP-2.2-09"
 syrp-audio-api = { version = "0.0.1", path = "../../contracts/audio-api" }
 syrp-device-api = { version = "0.0.1", path = "../../contracts/device-api" }
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
+syrp-loop-api = { version = "0.0.1", path = "../../contracts/loop-api" }
 syrp-simd = { version = "0.0.1", path = "../../foundation/simd" }
 
 [target.'cfg(windows)'.dependencies]

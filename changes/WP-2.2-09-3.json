@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-09", "kind": "added", "summary": "syrp-audio-asio increment 3: AsioDeviceType and AsioDevice implement the device contract over the driver seam. Driver resets and buffer-size, latency and rate changes stop the device on the message thread and reach the DeviceChangeNotifier; show_control_panel opens the driver's window."}

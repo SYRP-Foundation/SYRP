@@ -26,13 +26,13 @@ juce_audio_devices/AudioIODeviceType, juce_audio_devices/AudioIODevice
   buffers are freed.
 - A buffer switch never allocates, locks or waits. If the stream is claimed it skips the block.
 - Driver messages can come from the audio thread, so they only set a flag and wake the watcher
-  thread.
+  thread, which posts to the message thread.
 - `Caps::check` accepts exactly what the rate and size lists name.
 - Sample conversion is exact on each integer type's grid and never allocates.
 
 ## Thread affinity
-Errors: any thread. Sample conversion runs on the audio thread. Reading the driver list and a
-driver's capabilities does not belong there.
+`AsioDevice` and `AsioDeviceType`: any thread but the audio thread. Creating and opening load
+the driver, which can take seconds. `show_control_panel` may block until the user closes it.
 
 ## Stability
 experimental
@@ -51,9 +51,15 @@ cargo clippy -p syrp-audio-asio --all-targets --target x86_64-pc-windows-msvc
 Syrp's choices, each pinned by a `..._syrp_choice` test:
 - Candidate rates: 8 to 768 kHz, 15 values (`CANDIDATE_RATES`). ASIO has no list of rates.
 - Buffer sizes above 65,536 frames are not listed.
+- A reset request, a new buffer size, a new latency or a new sample rate all stop and close the
+  device, then notify `DeviceChange::Removed` and `DeviceChange::Added` with the same id, so
+  that `AudioDeviceManager` reopens it. After a new buffer size, reopen with
+  `preferred_buffer_size()`.
 
 ## Known gaps
-- Not here yet: the device type and the `asio-sdk` feature (WP-2.2-09).
+- Not here yet: the `asio-sdk` feature (WP-2.2-09).
 - Contract gap: `DeviceError` has no variant for a missing SDK, a driver failure or a device in
-  use. Trait methods return the nearest variant; inherent methods the `AsioError`.
+  use. Trait methods return the nearest variant; the `try_` methods and `create_device` the `AsioError`.
+- Contract gap: `AudioDevice` has no preferred buffer size and no control panel. Both are
+  inherent methods.
 - Clock sources, time code and one-bit DSD are not supported.

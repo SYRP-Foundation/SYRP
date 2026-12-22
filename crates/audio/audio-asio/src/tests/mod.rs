@@ -3,7 +3,10 @@
 
 mod caps;
 mod errors;
+mod messages;
 mod mock;
+mod open;
+mod probe;
 mod sample;
 mod stream;
 
@@ -11,13 +14,35 @@ use std::sync::{Arc, Mutex};
 
 use mock::{MockCatalog, MockDriver, Script};
 use syrp_audio_api::{AudioBlock, AudioBlockMut};
-use syrp_device_api::{AudioCallback, AudioDeviceSetup, DeviceId, DeviceRtCtx};
+use syrp_device_api::{AudioCallback, AudioDeviceSetup, ChannelMask, DeviceId, DeviceRtCtx};
+use syrp_loop_api::{ManualLoop, MessageLoop};
 
 use crate::driver::{AsioDriver, Catalog, Direction};
 use crate::host::{Claim, Engine, HOST, Plan, Watcher, lock};
+use crate::{AsioDevice, AsioDeviceType};
 
 #[global_allocator]
 static ALLOC: syrp_rt::GuardedAllocator = syrp_rt::GuardedAllocator;
+
+/// A device type over one mock driver called "a", its device and the message loop it uses.
+fn device(script: Script) -> (MockDriver, AsioDeviceType, AsioDevice, ManualLoop) {
+    let lp = ManualLoop::new();
+    let driver = MockDriver::new(script);
+    let ty = device_type(vec![("a", driver.clone())], &lp);
+    let dev = ty.create_device(&DeviceId::new("a")).unwrap();
+    (driver, ty, dev, lp)
+}
+
+fn device_type(drivers: Vec<(&'static str, MockDriver)>, lp: &ManualLoop) -> AsioDeviceType {
+    AsioDeviceType::with_catalog(Arc::new(MockCatalog(drivers)), lp.task_sender())
+}
+
+/// 48 kHz, 4 frames, with these channels.
+fn setup(inputs: u64, outputs: u64) -> AudioDeviceSetup {
+    AudioDeviceSetup::new(48_000.0, 4)
+        .with_inputs(ChannelMask::from_low_bits(inputs))
+        .with_outputs(ChannelMask::from_low_bits(outputs))
+}
 
 /// An installed engine over a mock driver, without the device around it. The claim is dropped
 /// first, so that the engine is gone before its buffers.
