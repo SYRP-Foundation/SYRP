@@ -23,6 +23,7 @@ juce_data_structures/UndoManager, juce_data_structures/UndoableAction (WP-1.2-04
   bytes the writer can produce, so an accepted input always re-encodes to itself. Declared
   counts are checked against the remaining bytes and charged to `ReadLimits` before anything
   is reserved. Values nest at most `MAX_VALUE_DEPTH` (dropping a `Var` recurses).
+- Stream errors are `StreamError`, which keeps `StateError` `Copy` and the `IoError` whole.
 - A node's count = live `NodeRef`s + `Subscription`s + 1 if it has a parent + 1 per
   undelivered log record naming it (a child change names parent and child). At zero the slot is freed and each child loses its parent link and that count.
   Freeing is iterative (`Inner::free_stack`), never recursive.
@@ -99,8 +100,7 @@ Instructions per operation from `cargo bench -p syrp-state` (Callgrind, release,
 | `set_property` (`f64`), listener on node and parent | 902 | 922 | 942 |
 
 ## Known gaps
-WP-1.2-13 increment 2 covers B3 and B5 (binary persistence). Increment 3 covers B4 and B6
-(streams and generated round trips). The next free state code is 0019. Reading an object with n
+WP-1.2-13 (B1-B6) is complete. The next free state code is 0019. Reading an object with n
 properties takes O(n^2) time, because `DynamicObject` looks names up linearly (syrp-var).
 WP-1.2-03 (B1-B8) and WP-1.2-04 (B1-B6) are complete. The CLI catalogue entry for the new
 `errors/state.toml` domain needs a change request (the CLI crate is not owned here).

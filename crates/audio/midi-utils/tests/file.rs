@@ -1,12 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! Tests for work/specs/WP-2.1-08.md, increment 1: B1 (the model) and B3 (writing).
+//! Tests for work/specs/WP-2.1-08.md: B1 (the model), B2 (reading) and B3 (writing).
 
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 
 use syrp_error::Diagnostic;
-use syrp_midi::MidiMessage;
-use syrp_midi_utils::MidiMessageSequence;
-use syrp_midi_utils::file::{MidiFile, MidiFileError, SmfType, TimeFormat};
+use syrp_midi::{MidiData, MidiMessage};
+use syrp_midi_utils::file::{MidiFile, MidiFileError, ReadLimits, SmfType, TimeFormat};
+use syrp_midi_utils::{MidiMessageSequence, message};
+
+/// The events of `track` as `(tick, bytes)`.
+fn events(track: &MidiMessageSequence) -> Vec<(f64, Vec<u8>)> {
+    track
+        .iter()
+        .map(|e| (e.time(), e.message().bytes().to_vec()))
+        .collect()
+}
 
 fn sequence(events: &[(f64, &[u8])]) -> MidiMessageSequence {
     let mut seq = MidiMessageSequence::new();
@@ -22,6 +30,25 @@ fn chunk(id: &[u8; 4], data: &[u8]) -> Vec<u8> {
     [&id[..], &len.to_be_bytes(), data].concat()
 }
 
+/// A file with 96 ticks per quarter note whose tracks hold `tracks`.
+fn smf(kind: u8, tracks: &[&[u8]]) -> Vec<u8> {
+    let count = u8::try_from(tracks.len()).unwrap();
+    let mut out = chunk(b"MThd", &[0, kind, 0, count, 0, 96]);
+    for t in tracks {
+        out.extend(chunk(b"MTrk", t));
+    }
+    out
+}
+
+fn read(bytes: &[u8]) -> Result<(MidiFile, SmfType), MidiFileError> {
+    MidiFile::read_from(&mut &bytes[..], false, ReadLimits::default())
+}
+
+/// The events of a type 0 file whose one track holds `data`.
+fn read_track(data: &[u8]) -> Result<Vec<(f64, Vec<u8>)>, MidiFileError> {
+    read(&smf(0, &[data])).map(|(file, _)| events(file.track(0).unwrap()))
+}
+
 /// The bytes of the one track chunk written for `track`.
 fn write_track(track: &MidiMessageSequence) -> Result<Vec<u8>, MidiFileError> {
     let mut file = MidiFile::new();
@@ -29,6 +56,10 @@ fn write_track(track: &MidiMessageSequence) -> Result<Vec<u8>, MidiFileError> {
     let mut out = Vec::new();
     file.write_to(&mut out, SmfType::Single)?;
     Ok(out[22..].to_vec())
+}
+
+fn is_malformed_at(result: Result<Vec<(f64, Vec<u8>)>, MidiFileError>, at: usize) -> bool {
+    matches!(result, Err(MidiFileError::MalformedTrack { track: 0, offset, .. }) if offset == at)
 }
 
 const END: [u8; 3] = [0xFF, 0x2F, 0x00];
@@ -77,6 +108,312 @@ fn b1_time_format_accepts_only_what_the_header_allows() {
         assert_eq!(bad, Err(MidiFileError::InvalidTimeFormat));
     }
     assert_eq!(file, before);
+}
+
+#[test]
+fn b2_reads_types_0_1_and_2_and_both_time_formats() {
+    let end = [&[0][..], &END].concat();
+    for (n, kind) in [
+        (0, SmfType::Single),
+        (1, SmfType::Multi),
+        (2, SmfType::Pattern),
+    ] {
+        let (file, read_kind) = read(&smf(n, &[&end])).unwrap();
+        assert_eq!((file.num_tracks(), read_kind), (1, kind));
+        assert_eq!(file.time_format(), TimeFormat::TicksPerQuarterNote(96));
+    }
+    assert_eq!(
+        read(&smf(1, &[&end, &end, &end])).unwrap().0.num_tracks(),
+        3
+    );
+    let smpte = chunk(b"MThd", &[0, 1, 0, 0, 0xE2, 0x50]);
+    let expected = TimeFormat::Smpte {
+        frames_per_second: 30,
+        ticks_per_frame: 80,
+    };
+    assert_eq!(read(&smpte).unwrap().0.time_format(), expected);
+}
+
+#[test]
+fn b2_expands_running_status_and_accumulates_ticks() {
+    // Delta times 0, 0, 200 (two bytes) and 1; a program change takes one data byte.
+    let track = [
+        0, 0x92, 48, 96, 0, 60, 96, 0x81, 0x48, 48, 0, 1, 0xC3, 5, 0, 6, 0, 0xFF, 0x2F, 0,
+    ];
+    let expected: Vec<(f64, Vec<u8>)> = vec![
+        (0.0, vec![0x92, 48, 96]),
+        (0.0, vec![0x92, 60, 96]),
+        (200.0, vec![0x92, 48, 0]),
+        (201.0, vec![0xC3, 5]),
+        (201.0, vec![0xC3, 6]),
+        (201.0, END.to_vec()),
+    ];
+    assert_eq!(read_track(&track).unwrap(), expected);
+}
+
+#[test]
+fn b2_reads_meta_and_sysex_events() {
+    let track = [
+        &[0, 0xFF, 0x03, 0x84, 0x00][..],
+        &[b'x'; 512],
+        &[3, 0xF0, 3, 0x7E, 1, 0xF7],
+        &[0],
+        &END,
+    ]
+    .concat();
+    let got = read_track(&track).unwrap();
+    let name = "x".repeat(512);
+    let expected = message::text_meta_event(3, &name).unwrap();
+    assert_eq!(got[0], (0.0, expected.bytes().to_vec()));
+    assert_eq!(got[1], (3.0, vec![0xF0, 0x7E, 1, 0xF7]));
+}
+
+#[test]
+fn b2_joins_sysex_packets_at_the_first_packets_time() {
+    // The specification's three-packet example, with a marker between two packets.
+    let track = [
+        &[10, 0xF0, 3, 0x43, 0x12, 0][..],
+        &[1, 0xFF, 0x06, 1, b'm'],
+        &[0x81, 0x47, 0xF7, 6, 0x43, 0x12, 0, 0x43, 0x12, 0],
+        &[0x64, 0xF7, 4, 0x43, 0x12, 0, 0xF7],
+        &[0],
+        &END,
+    ]
+    .concat();
+    let sysex = [
+        0xF0, 0x43, 0x12, 0, 0x43, 0x12, 0, 0x43, 0x12, 0, 0x43, 0x12, 0, 0xF7,
+    ];
+    let got = read_track(&track).unwrap();
+    assert_eq!(got[0], (10.0, sysex.to_vec()));
+    assert_eq!(got[1], (11.0, vec![0xFF, 0x06, 1, b'm']));
+    assert_eq!(got[2], (310.0, END.to_vec()));
+}
+
+#[test]
+fn b2_escapes_carry_whole_messages() {
+    let track = [
+        &[0, 0xF7, 2, 0xF3, 1][..],
+        &[1, 0xF7, 8, 0xF8, 0xFF, 0x90, 60, 1, 0xF0, 5, 0xF7],
+        &[0, 0xF7, 0],
+        &[0],
+        &END,
+    ]
+    .concat();
+    let got: Vec<Vec<u8>> = read_track(&track)
+        .unwrap()
+        .into_iter()
+        .map(|e| e.1)
+        .collect();
+    let expected: [&[u8]; 6] = [
+        &[0xF3, 1],
+        &[0xF8],
+        &[0xFF],
+        &[0x90, 60, 1],
+        &[0xF0, 5, 0xF7],
+        &END,
+    ];
+    assert_eq!(got, expected);
+}
+
+#[test]
+fn b2_skips_unknown_chunks_and_longer_headers() {
+    let mut bytes = chunk(b"MThd", &[0, 1, 0, 2, 0, 96, 1, 2, 3]);
+    for note in [60, 61] {
+        bytes.extend(chunk(b"XFIH", b"anything"));
+        bytes.extend(chunk(b"MTrk", &[0, 0x90, note, 1]));
+    }
+    let (file, _) = read(&bytes).unwrap();
+    assert_eq!(events(file.track(1).unwrap()), [(0.0, vec![0x90, 61, 1])]);
+}
+
+#[test]
+fn b2_note_offs_are_created_for_notes_left_on_syrp_choice() {
+    let track = [
+        &[0, 0x91, 64, 1, 0, 60, 1, 0, 60, 2, 0, 62, 3, 5, 62, 0][..],
+        &[4],
+        &END,
+    ]
+    .concat();
+    let bytes = smf(1, &[&track, &[0, 0x90, 1, 1]]);
+    let limits = ReadLimits::default();
+    let (file, _) = MidiFile::read_from(&mut &bytes[..], true, limits).unwrap();
+    let seq = file.track(0).unwrap();
+    let expected: [(f64, Vec<u8>); 4] = [
+        (9.0, vec![0x81, 60, 0]),
+        (9.0, vec![0x81, 60, 0]),
+        (9.0, vec![0x81, 64, 0]),
+        (9.0, END.to_vec()),
+    ];
+    assert_eq!(events(seq)[5..], expected);
+    let pairs: Vec<_> = (0..4).map(|i| seq.index_of_matching_key_up(i)).collect();
+    assert_eq!(pairs, [Some(7), Some(5), Some(6), Some(4)]);
+    // A track without an end-of-track event gets no such event.
+    assert_eq!(events(file.track(1).unwrap())[1], (0.0, vec![0x80, 1, 0]));
+
+    let (plain, _) = MidiFile::read_from(&mut &bytes[..], false, limits).unwrap();
+    let seq = plain.track(0).unwrap();
+    assert_eq!(seq.len(), 6);
+    assert!(seq.iter().all(|e| e.matching_note_off().is_none()));
+}
+
+#[test]
+fn b2_large_tracks_keep_every_event_in_order() {
+    let mut track = Vec::new();
+    for i in 0..100_000_u32 {
+        let [_, _, hi, lo] = i.to_be_bytes();
+        // Pairs of events share a tick.
+        track.extend([u8::from(i % 2 == 0), 0xE0, lo & 0x7F, hi & 0x7F]);
+    }
+    let got = read_track(&track).unwrap();
+    assert_eq!(got.len(), 100_000);
+    for (i, (time, bytes)) in (0..100_000_u32).zip(&got) {
+        assert_eq!(*time, f64::from(i / 2 + 1));
+        assert_eq!(bytes[1], i.to_be_bytes()[3] & 0x7F);
+    }
+}
+
+#[test]
+fn b2_bad_headers_are_errors() {
+    let header = |data: &[u8]| read(&chunk(b"MThd", data)).unwrap_err();
+    for bad in [&b""[..], b"MTh", b"RIFF\0\0\0\x06\0\0\0\0\0\x60"] {
+        assert_eq!(read(bad), Err(MidiFileError::NotAMidiFile));
+    }
+    assert_eq!(header(&[0, 0, 0, 1]), MidiFileError::NotAMidiFile);
+    assert_eq!(header(&[0, 3, 0, 1, 0, 96]), MidiFileError::UnsupportedType);
+    assert_eq!(header(&[0, 0, 0, 2, 0, 96]), MidiFileError::UnsupportedType);
+    for format in [[0, 0], [0xE2, 0], [0x80, 4], [0xFF, 4]] {
+        let [a, b] = format;
+        assert_eq!(
+            header(&[0, 1, 0, 0, a, b]),
+            MidiFileError::InvalidTimeFormat
+        );
+    }
+}
+
+#[test]
+fn b2_malformed_events_are_errors_with_their_position() {
+    let cases: [&[u8]; 14] = [
+        // Delta time and length longer than four bytes.
+        &[0x80, 0x80, 0x80, 0x80, 0, 0xC0, 1],
+        &[0, 0xFF, 1, 0x80, 0x80, 0x80, 0x80, 0],
+        // A delta time with no event, and an unfinished one.
+        &[0],
+        &[0x81],
+        // Running status with nothing to repeat; a data byte above 0x7F.
+        &[0, 60, 1],
+        &[0, 0x90, 60, 0x80],
+        // Bare system messages and a meta type above 0x7F.
+        &[0, 0xF1, 0],
+        &[0, 0xF8],
+        &[0, 0xFF, 0x80, 0],
+        // SysEx with a status byte inside, and one interrupted by another SysEx.
+        &[0, 0xF0, 3, 0x90, 1, 0xF7],
+        &[0, 0xF0, 1, 1],
+        // Events running past the chunk.
+        &[0, 0x90, 60],
+        &[0, 0xF0, 5, 1, 0xF7],
+        &[0, 0xFF, 0x2F, 1],
+    ];
+    for case in cases {
+        assert!(is_malformed_at(read_track(case), 0), "{case:x?}");
+    }
+    let second = [0, 0xC0, 1, 0, 0xF4];
+    assert!(is_malformed_at(read_track(&second), 3));
+    let interrupted = [0, 0xF0, 1, 1, 0, 0x90, 60, 1];
+    assert!(is_malformed_at(read_track(&interrupted), 4));
+    let twice = [0, 0xF0, 1, 1, 0, 0xF0, 1, 0xF7];
+    assert!(is_malformed_at(read_track(&twice), 4));
+}
+
+#[test]
+fn b2_truncated_files_are_errors_syrp_choice() {
+    let track = [&[0, 0x90, 60, 1, 0][..], &END].concat();
+    let bytes = smf(1, &[&track, &track]);
+    for len in 8..bytes.len() {
+        assert_eq!(read(&bytes[..len]), Err(MidiFileError::Truncated), "{len}");
+    }
+    // A skipped chunk that is cut short.
+    let mut skipped = chunk(b"MThd", &[0, 1, 0, 1, 0, 96]);
+    skipped.extend(b"XFIH\0\0\0\x09abc");
+    assert_eq!(read(&skipped), Err(MidiFileError::Truncated));
+}
+
+#[test]
+fn b2_track_length_decides_where_a_track_ends_syrp_choice() {
+    // One byte too short: the last event runs past the chunk.
+    let mut short = smf(0, &[&[0, 0x90, 60, 1]]);
+    short[21] = 3;
+    let result = read(&short).map(|_| Vec::new());
+    assert!(is_malformed_at(result, 0));
+    // No end-of-track event: none is invented.
+    assert_eq!(read_track(&[0, 0xC0, 1]).unwrap().len(), 1);
+    assert_eq!(read_track(&[]).unwrap().len(), 0);
+    // Anything after the end-of-track event is skipped.
+    let tail = [&[0][..], &END, &[0xF4, 0xF4]].concat();
+    assert_eq!(read_track(&tail).unwrap().len(), 1);
+}
+
+#[test]
+fn b2_reading_stops_after_the_declared_tracks_syrp_choice() {
+    let mut bytes = smf(0, &[&[0, 0xC0, 1]]);
+    bytes.extend(b"rest");
+    let mut input = &bytes[..];
+    MidiFile::read_from(&mut input, true, ReadLimits::default()).unwrap();
+    assert_eq!(input, b"rest");
+}
+
+#[test]
+fn b2_running_status_ends_at_meta_and_sysex_events_syrp_choice() {
+    for between in [
+        &[0, 0xFF, 1, 0][..],
+        &[0, 0xF0, 1, 0xF7],
+        &[0, 0xF7, 1, 0xF8],
+    ] {
+        let track = [&[0, 0x90, 60, 1][..], between, &[0, 60, 0]].concat();
+        assert!(is_malformed_at(read_track(&track), 4 + between.len()));
+    }
+}
+
+#[test]
+fn b2_unclosed_sysex_and_partial_escapes_are_errors_syrp_choice() {
+    let unclosed = [&[0, 0xF0, 1, 1, 0][..], &END].concat();
+    assert!(is_malformed_at(read_track(&unclosed), 4));
+    for escape in [&[1, 2][..], &[0x90, 60], &[0xF0, 1], &[0xF2, 1, 0x80]] {
+        let len = u8::try_from(escape.len()).unwrap();
+        let track = [&[0, 0xF7, len][..], escape].concat();
+        assert!(is_malformed_at(read_track(&track), 0), "{escape:x?}");
+    }
+}
+
+#[test]
+fn b2_limits_are_enforced() {
+    let track = [&[0, 0x90, 60, 1, 0][..], &END].concat();
+    let bytes = smf(1, &[&track, &track]);
+    let read = |limits, offs| MidiFile::read_from(&mut &bytes[..], offs, limits).map(|_| ());
+    let limits = ReadLimits::default();
+    let exceeded = Err(MidiFileError::LimitExceeded);
+    let len = bytes.len() as u64;
+
+    assert_eq!(read(limits.with_max_tracks(2), true), Ok(()));
+    assert_eq!(read(limits.with_max_tracks(1), true), exceeded);
+    assert_eq!(read(limits.with_max_events(4), false), Ok(()));
+    assert_eq!(read(limits.with_max_events(3), false), exceeded);
+    // Created note offs count.
+    assert_eq!(read(limits.with_max_events(6), true), Ok(()));
+    assert_eq!(read(limits.with_max_events(5), true), exceeded);
+    assert_eq!(read(limits.with_max_bytes(len), true), Ok(()));
+    assert_eq!(read(limits.with_max_bytes(len - 1), true), exceeded);
+
+    // A 4 GiB claim is refused before anything is read for it.
+    let mut huge = chunk(b"MThd", &[0, 0, 0, 1, 0, 96]);
+    huge.extend(b"MTrk\xFF\xFF\xFF\xFF");
+    let result = MidiFile::read_from(&mut &huge[..], true, limits);
+    assert_eq!(result, Err(MidiFileError::LimitExceeded));
+    // Escapes can hold many messages in few bytes; the limit applies inside one too.
+    let escape = [&[0, 0xF7, 100][..], &[0xF8; 100]].concat();
+    let few = limits.with_max_events(99);
+    let result = MidiFile::read_from(&mut &smf(0, &[&escape])[..], true, few);
+    assert_eq!(result, Err(MidiFileError::LimitExceeded));
 }
 
 #[test]
@@ -130,7 +467,7 @@ fn b3_writes_the_header_and_chunk_lengths() {
     MidiFile::new()
         .write_to(&mut empty, SmfType::Single)
         .unwrap();
-    assert_eq!(empty, chunk(b"MThd", &[0, 0, 0, 0, 1, 0xE0]));
+    assert_eq!(read(&empty).unwrap(), (MidiFile::new(), SmfType::Single));
 }
 
 #[test]
@@ -194,6 +531,12 @@ fn b3_overlong_meta_lengths_are_written_in_their_shortest_form() {
 
 struct Broken;
 
+impl Read for Broken {
+    fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+        Err(io::ErrorKind::PermissionDenied.into())
+    }
+}
+
 impl Write for Broken {
     fn write(&mut self, _: &[u8]) -> io::Result<usize> {
         Err(io::ErrorKind::StorageFull.into())
@@ -206,24 +549,31 @@ impl Write for Broken {
 
 #[test]
 fn b3_stream_failures_are_reported() {
+    let read = MidiFile::read_from(&mut Broken, true, ReadLimits::default());
+    let denied = MidiFileError::Io(io::ErrorKind::PermissionDenied);
+    assert_eq!(read, Err(denied));
     let write = MidiFile::new().write_to(&mut Broken, SmfType::Multi);
     assert_eq!(write, Err(MidiFileError::Io(io::ErrorKind::StorageFull)));
 }
 
 #[test]
-fn b3_every_error_code_is_catalogued() {
+fn b2_every_error_code_is_catalogued() {
     let catalogue = include_str!("../../../../errors/midifile.toml");
-    for (code, error) in [
-        ("SYRP-MIDIFILE-0003", MidiFileError::InvalidTimeFormat),
-        ("SYRP-MIDIFILE-0007", MidiFileError::TooManyTracks),
-        ("SYRP-MIDIFILE-0008", MidiFileError::TimestampOutOfRange),
-        ("SYRP-MIDIFILE-0009", MidiFileError::TooLong),
-        ("SYRP-MIDIFILE-0010", MidiFileError::OutOfMemory),
-        (
-            "SYRP-MIDIFILE-0011",
-            MidiFileError::Io(io::ErrorKind::Other),
-        ),
-    ] {
+    let errors = [
+        MidiFileError::NotAMidiFile,
+        MidiFileError::UnsupportedType,
+        MidiFileError::InvalidTimeFormat,
+        MidiFileError::Truncated,
+        read_track(&[0]).unwrap_err(),
+        MidiFileError::LimitExceeded,
+        MidiFileError::TooManyTracks,
+        MidiFileError::TimestampOutOfRange,
+        MidiFileError::TooLong,
+        MidiFileError::OutOfMemory,
+        MidiFileError::Io(io::ErrorKind::Other),
+    ];
+    for (n, error) in (1..).zip(errors) {
+        let code = format!("SYRP-MIDIFILE-{n:04}");
         assert_eq!(error.code().as_str(), code);
         let entry = format!("code = \"{code}\"");
         assert!(catalogue.lines().any(|l| l.trim() == entry), "{entry}");

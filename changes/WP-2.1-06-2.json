@@ -1,0 +1,1 @@
+{"wp": "WP-2.1-06", "kind": "added", "summary": "syrp-mpe: MpeZone and MpeZoneLayout, which follows MPE Configuration Messages (RPN 6) and pitch-bend ranges (RPN 0), shrinks overlapping zones and reports changes to listeners (increment 2: B2)."}
