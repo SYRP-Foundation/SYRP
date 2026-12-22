@@ -1,0 +1,1 @@
+{"wp": "WP-2.1-11", "kind": "added", "summary": "syrp-dsp-filters: the legacy StateVariableFilter with StateVariableParameters, and the LinkwitzRileyFilter crossover (increment 7: B4, B5)."}

@@ -4,10 +4,14 @@
 //! the integrators' charge, so parameters may change at every sample.
 
 mod first_order;
+mod state_variable;
 mod svf;
 
 pub use first_order::{FirstOrderTptFilter, FirstOrderTptFilterType};
+pub use state_variable::{StateVariableFilter, StateVariableParameters};
 pub use svf::{StateVariableTptFilter, StateVariableTptFilterType};
+
+pub(crate) use svf::{Gains, Integrators};
 
 use std::f64::consts::PI;
 

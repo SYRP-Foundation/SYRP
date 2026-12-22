@@ -113,3 +113,24 @@ pub fn ripples(gain: impl Fn(f64) -> f64, pass: f64, stop: f64, sample_rate: f64
         worst(&gain, stop, sample_rate / 2.0, |g| g),
     )
 }
+
+/// B7: `packed`, filtering eleven channels (at least one full pack and a partial one), must
+/// give, bit for bit, what `scalar` gives.
+#[track_caller]
+pub fn assert_packs_match<S>(
+    mut scalar: impl DspProcessor<S::Element>,
+    mut packed: impl DspProcessor<S>,
+    seed: u64,
+    block: usize,
+) where
+    S: DspSample<Element: DspFloat>,
+    S::Element: DspSample<Element = S::Element>,
+{
+    let mut expected: Vec<S::Element> = noise(seed, 11 * 300);
+    let mut actual = expected.clone();
+    scalar.prepare(&spec(48_000.0, 11)).unwrap();
+    packed.prepare(&spec(48_000.0, 11)).unwrap();
+    run(&mut scalar, &mut expected, 11, block);
+    run(&mut packed, &mut actual, 11, block);
+    assert!(actual == expected, "lanes differ from scalar");
+}
