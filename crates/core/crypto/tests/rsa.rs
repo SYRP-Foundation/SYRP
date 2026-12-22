@@ -100,7 +100,7 @@ fn b5_matches_a_worked_example() {
 #[test]
 fn b5_values_match_observed_juce_output() {
     for (key, value, expected) in [
-        ("11,ca1", 0x41, 0xae6_i64),
+        ("11,ca1", 0x41_i64, 0xae6_i64),
         ("19d,ca1", 0xae6, 0x41),
         ("11,ca1", 0xca1, 0x1),
         ("11,ca1", 0xca2, 0xca2),
