@@ -42,3 +42,12 @@ title = "No such font family"
 severity = "error"
 cause = "The font collection has no family with the name in the message. Installed fonts differ from computer to computer, and a name can differ from what other programs show."
 fix = "List the names with FontCollection::typeface_names. To look the same everywhere, bring the font with the application and add it with FontCollection::register."
+
+# 0050-0099: shaping, bidi, line breaking and measurement (WP-3.1-05).
+
+[[error]]
+code = "SYRP-TEXT-0050"
+title = "Text could not be shaped"
+severity = "warning"
+cause = "The shaper gave up on the part of the text in the message. Either the font's substitution rules make the text grow without end, which a damaged or hostile font does, or the text is longer than 4 GiB. `shape` draws such a part with one plain glyph per character."
+fix = "Check the font with a font validator and replace it. Split very long texts into paragraphs and shape each on its own."
