@@ -28,9 +28,15 @@ pub trait MpeInstrumentListener: Send + Sync {
     /// A note started.
     #[doc(alias = "noteAdded")]
     fn note_added(&self, _note: &MpeNote) {}
+    /// A sounding note's pressure changed.
+    #[doc(alias = "notePressureChanged")]
+    fn note_pressure_changed(&self, _note: &MpeNote) {}
     /// A sounding note's pitch bend changed: its own, its zone's, or a pitch-bend range.
     #[doc(alias = "notePitchbendChanged")]
     fn note_pitchbend_changed(&self, _note: &MpeNote) {}
+    /// A sounding note's timbre changed.
+    #[doc(alias = "noteTimbreChanged")]
+    fn note_timbre_changed(&self, _note: &MpeNote) {}
     /// A note's key or pedal state changed and it still sounds.
     #[doc(alias = "noteKeyStateChanged")]
     fn note_key_state_changed(&self, _note: &MpeNote) {}
@@ -46,7 +52,9 @@ pub trait MpeInstrumentListener: Send + Sync {
 #[derive(Clone, Copy)]
 pub(super) enum Event {
     Added,
+    Pressure,
     Pitchbend,
+    Timbre,
     KeyState,
     Released,
 }
@@ -56,7 +64,9 @@ impl MpeInstrument {
         for listener in &self.listeners {
             match event {
                 Event::Added => listener.note_added(note),
+                Event::Pressure => listener.note_pressure_changed(note),
                 Event::Pitchbend => listener.note_pitchbend_changed(note),
+                Event::Timbre => listener.note_timbre_changed(note),
                 Event::KeyState => listener.note_key_state_changed(note),
                 Event::Released => listener.note_released(note),
             }

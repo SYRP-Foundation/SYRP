@@ -9,7 +9,8 @@
 //! let mut instrument = MpeInstrument::new();
 //! instrument.set_zone_layout(&layout);
 //! instrument.process_next_midi_event(&MidiMessage::note_on(2, 60, 100).unwrap())?;
-//! assert_eq!(instrument.note(0).unwrap().initial_note(), 60);
+//! instrument.process_next_midi_event(&MidiMessage::pitch_bend(2, 16383).unwrap())?;
+//! assert_eq!(instrument.note(0).unwrap().total_pitchbend_semitones(), 48.0);
 //! # Ok::<(), syrp_mpe::MpeError>(())
 //! ```
 
@@ -24,8 +25,12 @@ use crate::{MpeError, MpeKeyState, MpeNote, MpeValue, MpeZone, MpeZoneKind, MpeZ
 
 mod events;
 mod listener;
+mod lookup;
+mod pedals;
+mod tracking;
 
 pub use listener::MpeInstrumentListener;
+pub use tracking::MpeTrackingMode;
 
 use listener::Event;
 
@@ -51,6 +56,7 @@ struct ChannelState {
     pressure: MpeValue,
     timbre: MpeValue,
     sustain: bool,
+    sostenuto: bool,
 }
 
 const IDLE: ChannelState = ChannelState {
@@ -58,6 +64,7 @@ const IDLE: ChannelState = ChannelState {
     pressure: MpeValue::min_value(),
     timbre: MpeValue::centre_value(),
     sustain: false,
+    sostenuto: false,
 };
 
 /// A tracked note and which pedals hold it.
@@ -103,11 +110,16 @@ fn index(channel: u8) -> Result<usize, MpeError> {
 /// `MPEInstrument`. It makes no sound: listeners or a synthesiser read its notes.
 ///
 /// Feed it with [`process_next_midi_event`](Self::process_next_midi_event), or call the
-/// methods it uses (`note_on`, `note_off`). It starts with no zone, so set a layout
+/// methods it uses (`note_on`, `pitchbend`, ...). It starts with no zone, so set a layout
 /// first, let MPE Configuration Messages in the stream do it, or enable legacy mode.
 ///
-/// Notes play on member channels. A note on for a key already sounding on that channel ends
-/// the old note.
+/// - Notes play on member channels. A new note takes the last pitch bend, pressure and
+///   timbre of its channel, which are remembered while the channel is idle (MPE
+///   specification). A note on for a key already sounding on that channel ends the old note.
+/// - A message on a member channel changes the notes its [`MpeTrackingMode`] picks; on a
+///   master channel, every note of the zone. The total pitch bend adds both.
+/// - Pedals act on a zone, from its master channel. Sostenuto holds only the keys that are
+///   down when it is pressed.
 ///
 /// Notes live in a table of fixed size. Everything except the constructors, `add_listener`
 /// and `remove_listener` is allocation-free. One thread owns the instrument (`&mut self`).
@@ -128,6 +140,9 @@ pub struct MpeInstrument {
     capacity: usize,
     last_id: u16,
     channels: [ChannelState; 16],
+    pressure_mode: MpeTrackingMode,
+    pitchbend_mode: MpeTrackingMode,
+    timbre_mode: MpeTrackingMode,
     listeners: Vec<Arc<dyn MpeInstrumentListener>>,
 }
 
@@ -190,6 +205,9 @@ impl MpeInstrument {
             capacity,
             last_id: 0,
             channels: [IDLE; 16],
+            pressure_mode: MpeTrackingMode::default(),
+            pitchbend_mode: MpeTrackingMode::default(),
+            timbre_mode: MpeTrackingMode::default(),
             listeners: Vec::new(),
         }
     }
