@@ -13,13 +13,13 @@ use syrp_loop_api::{ManualLoop, MessageLoop};
 use syrp_midi::{MidiData, MidiMessage, UmpPacket};
 
 use super::core::any_message;
-use crate::WindowsMidiError;
 use crate::backend::Backend;
 use crate::driver::{ChangeSignal, Direction};
-use crate::endpoints::{Block, BlockDirection, Endpoint, group_ports};
+use crate::endpoints::{Endpoint, group_ports};
 use crate::mock::wait_until;
 use crate::services::{Connection, MidiService, ServicePorts, WordSink};
 use crate::ump::{GroupReceiver, message_to_packets, split_packets};
+use crate::{UmpDirection, UmpEndpointDetails, UmpFunctionBlock, UmpProtocol, WindowsMidiError};
 
 fn words(message: &MidiMessage, group: u8) -> Vec<u32> {
     let mut words = Vec::new();
@@ -80,21 +80,20 @@ fn b1_a_malformed_packet_ends_the_buffer() {
     );
 }
 
-fn block(name: &str, direction: BlockDirection, first_group: u8, group_count: u8) -> Block {
-    Block {
-        name: name.into(),
-        direction,
-        first_group,
-        group_count,
-        active: true,
-    }
+fn block(name: &str, direction: UmpDirection, first_group: u8, count: u8) -> UmpFunctionBlock {
+    UmpFunctionBlock::new(name, first_group, count).with_direction(direction)
 }
 
-fn endpoint(function_blocks: Vec<Block>, terminal_blocks: Vec<Block>) -> Endpoint {
+fn endpoint(blocks: Vec<UmpFunctionBlock>, terminal_blocks: Vec<UmpFunctionBlock>) -> Endpoint {
+    let details = blocks.into_iter().fold(
+        UmpEndpointDetails::new(),
+        UmpEndpointDetails::with_function_block,
+    );
     Endpoint {
         id: "ep".into(),
         name: "Synth".into(),
-        function_blocks,
+        protocol: UmpProtocol::Midi2,
+        details: Some(details),
         terminal_blocks,
     }
 }
@@ -110,9 +109,9 @@ fn b3_a_port_is_an_endpoint_a_group_and_a_direction() {
     let e = endpoint(
         vec![],
         vec![
-            block("Keys", BlockDirection::Output, 0, 1),
-            block("", BlockDirection::Both, 4, 2),
-            block("Out", BlockDirection::Input, 0, 1),
+            block("Keys", UmpDirection::Output, 0, 1),
+            block("", UmpDirection::Bidirectional, 4, 2),
+            block("Out", UmpDirection::Input, 0, 1),
         ],
     );
     let pair = |id: &str, name: &str| (id.to_owned(), name.to_owned());
@@ -132,18 +131,24 @@ fn b3_a_port_is_an_endpoint_a_group_and_a_direction() {
 
 #[test]
 fn b3_function_blocks_replace_terminal_blocks() {
-    let terminal = vec![block("Old", BlockDirection::Both, 0, 16)];
-    let mut e = endpoint(vec![block("New", BlockDirection::Both, 2, 1)], terminal);
+    let terminal = vec![block("Old", UmpDirection::Bidirectional, 0, 16)];
+    let mut e = endpoint(
+        vec![block("New", UmpDirection::Bidirectional, 2, 1)],
+        terminal,
+    );
     let ids = |e: &Endpoint| listed(Direction::Input, e).into_iter().map(|(id, _)| id);
     assert_eq!(ids(&e).collect::<Vec<_>>(), ["wms-in:ep|2"]);
     // An inactive block gives no ports, but still means the terminal blocks are not used.
-    e.function_blocks[0].active = false;
+    let old = e.terminal_blocks.clone();
+    let off = block("New", UmpDirection::Bidirectional, 2, 1).with_active(false);
+    e = endpoint(vec![off], old.clone());
     assert_eq!(ids(&e).count(), 0);
     // Groups past the last, and blocks that overlap, are listed once at most.
-    e.function_blocks = vec![
-        block("A", BlockDirection::Both, 14, 255),
-        block("B", BlockDirection::Both, 15, 1),
+    let overlapping = vec![
+        block("A", UmpDirection::Unknown, 14, 255),
+        block("B", UmpDirection::Bidirectional, 15, 1),
     ];
+    e = endpoint(overlapping, old);
     assert_eq!(
         ids(&e).collect::<Vec<_>>(),
         ["wms-in:ep|14", "wms-in:ep|15"]
@@ -264,7 +269,7 @@ const DELAYS: [Duration; 1] = [Duration::from_millis(1); 1];
 /// One endpoint with two two-way groups.
 fn two_groups() -> (Arc<MockService>, Backend) {
     let service = Arc::new(MockService::default());
-    let blocks = vec![block("", BlockDirection::Both, 0, 2)];
+    let blocks = vec![block("", UmpDirection::Bidirectional, 0, 2)];
     *service.endpoints.lock().unwrap() = vec![endpoint(blocks, vec![])];
     let ports = ServicePorts::new(Arc::clone(&service) as Arc<dyn MidiService>);
     let backend = Backend::new(Box::new(ports), &DELAYS);
@@ -348,7 +353,8 @@ fn b3_endpoint_updates_reach_the_notifier() {
     )));
     let mut out = backend.open_output(backend.outputs()[1].id()).unwrap();
     // The device moves its function block from groups 1 and 2 to group 1 alone.
-    service.endpoints.lock().unwrap()[0].function_blocks[0].group_count = 1;
+    let blocks = vec![block("", UmpDirection::Bidirectional, 0, 1)];
+    *service.endpoints.lock().unwrap() = vec![endpoint(blocks, vec![])];
     service.signal.lock().unwrap().as_ref().unwrap()();
     wait_until("device changes", || {
         main_loop.run_until_idle().unwrap();

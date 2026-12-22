@@ -55,6 +55,14 @@ pub enum WindowsMidiError {
     /// Windows MIDI Services is not installed, not supported by this version of Windows, or
     /// switched off (`SYRP-DEVICE-0807`). WinMM still works.
     ServicesUnavailable,
+    /// This MIDI API cannot create virtual ports or endpoints (`SYRP-DEVICE-0808`). WinMM never
+    /// can.
+    VirtualUnsupported,
+    /// The name or details of a virtual endpoint break a limit (`SYRP-DEVICE-0809`).
+    InvalidUmpDetails,
+    /// Windows MIDI Services refused to create a virtual endpoint, for example because its
+    /// product instance id is in use (`SYRP-DEVICE-0810`).
+    VirtualRefused,
 }
 
 impl fmt::Display for WindowsMidiError {
@@ -70,6 +78,11 @@ impl fmt::Display for WindowsMidiError {
             Self::SysExTimeout => f.write_str("the MIDI driver did not finish a SysEx in time"),
             Self::OutOfMemory => f.write_str("no memory for a MIDI message buffer"),
             Self::ServicesUnavailable => f.write_str("Windows MIDI Services is not available"),
+            Self::VirtualUnsupported => f.write_str("virtual MIDI ports are not supported here"),
+            Self::InvalidUmpDetails => {
+                f.write_str("the name or details of the virtual endpoint are not valid")
+            }
+            Self::VirtualRefused => f.write_str("Windows refused to create the virtual endpoint"),
         }
     }
 }
@@ -87,6 +100,9 @@ impl Diagnostic for WindowsMidiError {
             Self::SysExTimeout => "SYRP-DEVICE-0805",
             Self::OutOfMemory => "SYRP-DEVICE-0806",
             Self::ServicesUnavailable => "SYRP-DEVICE-0807",
+            Self::VirtualUnsupported => "SYRP-DEVICE-0808",
+            Self::InvalidUmpDetails => "SYRP-DEVICE-0809",
+            Self::VirtualRefused => "SYRP-DEVICE-0810",
         })
     }
 }
@@ -105,7 +121,11 @@ impl From<WindowsMidiError> for DeviceError {
                 MMSYSERR_NOMEM | MMSYSERR_INVALFLAG | MMSYSERR_INVALPARAM => Self::UnsupportedSetup,
                 _ => Self::Disconnected,
             },
-            WindowsMidiError::NotSendable | WindowsMidiError::OutOfMemory => Self::UnsupportedSetup,
+            WindowsMidiError::NotSendable
+            | WindowsMidiError::OutOfMemory
+            | WindowsMidiError::VirtualUnsupported
+            | WindowsMidiError::InvalidUmpDetails
+            | WindowsMidiError::VirtualRefused => Self::UnsupportedSetup,
             WindowsMidiError::System { .. }
             | WindowsMidiError::PortRemoved
             | WindowsMidiError::SysExTimeout => Self::Disconnected,

@@ -92,3 +92,24 @@ title = "Windows MIDI Services unavailable"
 severity = "error"
 cause = "The Windows MIDI Services API is missing, too old, or switched off. It needs Windows 11 25H2 or later with the MIDI service enabled."
 fix = "Use the WinMM device type, which works on every version of Windows, or update Windows and select the new MIDI API mode."
+
+[[error]]
+code = "SYRP-DEVICE-0808"
+title = "Virtual MIDI ports unsupported"
+severity = "error"
+cause = "This MIDI API cannot create virtual ports. WinMM never can, and Windows MIDI Services needs its virtual device transport switched on."
+fix = "Create virtual ports with the Windows MIDI Services device type, on Windows 11 25H2 or later."
+
+[[error]]
+code = "SYRP-DEVICE-0809"
+title = "Invalid virtual endpoint details"
+severity = "error"
+cause = "The name of a virtual MIDI endpoint is empty or over 98 bytes, its product instance id is over 42 characters or not printable ASCII, or its identity or function blocks are out of range."
+fix = "Shorten the name or the id, and keep each function block within the 16 groups. Blocks declared static must all be active."
+
+[[error]]
+code = "SYRP-DEVICE-0810"
+title = "Virtual endpoint refused"
+severity = "error"
+cause = "Windows MIDI Services did not create the virtual endpoint, or did not show it to other programs in time. Its product instance id may be in use, for example by another copy of the program."
+fix = "Give each copy of the program its own product instance id, taken from a short fixed list, and use the same ids on every run."

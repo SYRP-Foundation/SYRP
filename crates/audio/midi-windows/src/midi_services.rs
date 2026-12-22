@@ -14,12 +14,12 @@ use windows_sys::Wdk::System::SystemServices::RtlGetVersion;
 use windows_sys::Win32::System::Com::CoIncrementMTAUsage;
 use windows_sys::Win32::System::SystemInformation::OSVERSIONINFOW;
 
-use crate::WindowsMidiError;
 use crate::backend::{Backend, lock};
 use crate::driver::{ChangeSignal, Result};
-use crate::endpoints::{Block, BlockDirection, Endpoint};
+use crate::endpoints::Endpoint;
 use crate::midi2::*;
 use crate::services::{Connection, MidiService, RESCAN_DELAYS, ServicePorts, WordSink};
+use crate::{UmpDirection, UmpEndpointDetails, UmpFunctionBlock, UmpProtocol, WindowsMidiError};
 
 windows_link::link!("combase.dll" "system" fn RoGetActivationFactory(class: *mut c_void, iid: *const GUID, factory: *mut *mut c_void) -> HRESULT);
 
@@ -469,10 +469,18 @@ fn endpoint(info: &IMidiEndpointDeviceInformation) -> Result<Endpoint> {
         Ok(Endpoint {
             id: id.to_string_lossy(),
             name: name.to_string_lossy(),
-            function_blocks: items(&declared)?
-                .iter()
-                .map(function_block)
-                .collect::<Result<_>>()?,
+            protocol: UmpProtocol::Midi2,
+            details: Some(
+                items(&declared)?
+                    .iter()
+                    .map(function_block)
+                    .collect::<Result<Vec<_>>>()?
+                    .into_iter()
+                    .fold(
+                        UmpEndpointDetails::new(),
+                        UmpEndpointDetails::with_function_block,
+                    ),
+            ),
             terminal_blocks: items(&terminal)?
                 .iter()
                 .map(terminal_block)
@@ -481,42 +489,40 @@ fn endpoint(info: &IMidiEndpointDeviceInformation) -> Result<Endpoint> {
     }
 }
 
-fn function_block(block: &IMidiFunctionBlock) -> Result<Block> {
+fn function_block(block: &IMidiFunctionBlock) -> Result<UmpFunctionBlock> {
     // SAFETY: as in `endpoint`.
     unsafe {
         let name: HSTRING = out("Name", |s| block.get_Name(s))?;
         let group = object("FirstGroup", |g| block.get_FirstGroup(g))?;
-        Ok(Block {
-            name: name.to_string_lossy(),
-            direction: match out("Direction", |d| block.get_Direction(d))? {
-                1 => BlockDirection::Input,
-                2 => BlockDirection::Output,
-                // Also "undefined", so as not to hide a port that may work.
-                _ => BlockDirection::Both,
-            },
-            first_group: out("Index", |i| group.get_Index(i))?,
-            group_count: out("GroupCount", |n| block.get_GroupCount(n))?,
-            active: out("IsActive", |b| block.get_IsActive(b))?,
-        })
+        let first = out("Index", |i| group.get_Index(i))?;
+        let count = out("GroupCount", |n| block.get_GroupCount(n))?;
+        let direction = match out("Direction", |d| block.get_Direction(d))? {
+            1 => UmpDirection::Input,
+            2 => UmpDirection::Output,
+            3 => UmpDirection::Bidirectional,
+            _ => UmpDirection::Unknown,
+        };
+        let active = out("IsActive", |b| block.get_IsActive(b))?;
+        Ok(UmpFunctionBlock::new(name.to_string_lossy(), first, count)
+            .with_direction(direction)
+            .with_active(active))
     }
 }
 
-fn terminal_block(block: &IMidiGroupTerminalBlock) -> Result<Block> {
+fn terminal_block(block: &IMidiGroupTerminalBlock) -> Result<UmpFunctionBlock> {
     // SAFETY: as in `endpoint`.
     unsafe {
         let name: HSTRING = out("Name", |s| block.get_Name(s))?;
         let group = object("FirstGroup", |g| block.get_FirstGroup(g))?;
-        Ok(Block {
-            name: name.to_string_lossy(),
-            direction: match out("Direction", |d| block.get_Direction(d))? {
-                1 => BlockDirection::Input,
-                2 => BlockDirection::Output,
-                _ => BlockDirection::Both,
-            },
-            first_group: out("Index", |i| group.get_Index(i))?,
-            group_count: out("GroupCount", |n| block.get_GroupCount(n))?,
-            active: true,
-        })
+        let first = out("Index", |i| group.get_Index(i))?;
+        let count = out("GroupCount", |n| block.get_GroupCount(n))?;
+        let direction = match out("Direction", |d| block.get_Direction(d))? {
+            0 => UmpDirection::Bidirectional,
+            1 => UmpDirection::Input,
+            2 => UmpDirection::Output,
+            _ => UmpDirection::Unknown,
+        };
+        Ok(UmpFunctionBlock::new(name.to_string_lossy(), first, count).with_direction(direction))
     }
 }
 

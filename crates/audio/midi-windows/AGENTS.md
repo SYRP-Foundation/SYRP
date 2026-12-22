@@ -17,6 +17,7 @@ MIDI Services. Written from Microsoft's public documentation.
 | `src/services.rs` | Windows MIDI Services as a `PortSource`, over the private `MidiService` seam (B3) |
 | `src/midi_services.rs` | Windows only: the driver and `MidiServicesDeviceType` (B3) |
 | `src/midi2.rs` | Windows only: the interfaces of `Windows.Devices.Midi2` in use, declared by hand |
+| `src/ump_info.rs` | What a UMP endpoint says about itself, named as in `syrp-midi-coremidi` and `syrp-midi-alsa` (B4) |
 | `src/error.rs` | `WindowsMidiError`, `SYRP-DEVICE-0800` to `0899` in `errors/device.toml` |
 
 ## Ledger rows
