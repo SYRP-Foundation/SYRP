@@ -89,7 +89,7 @@ code = "SYRP-STATE-0013"
 title = "Invalid binary state"
 severity = "error"
 cause = "The bytes are not a complete Syrp binary state tree: the magic tag is missing, the data ends early or has extra bytes, or a part of it is malformed."
-fix = "Pass the exact bytes written by persist::to_bytes, and check that the file or message was not cut short or altered."
+fix = "Pass the exact bytes written by persist::to_bytes or persist::write_to, and check that the file or message was not cut short or altered."
 
 [[error]]
 code = "SYRP-STATE-0014"

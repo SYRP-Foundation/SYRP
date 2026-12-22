@@ -16,6 +16,8 @@
 //!   ([`SpecialLocation`]). [`FileInputStream`] and [`FileOutputStream`] stream its contents.
 //! - [`RangedDirectoryIterator`], [`FileFilter`] and [`FileSearchPath`]: finding files.
 //! - [`TemporaryFile`]: a file deleted on drop, or moved over a target in one step.
+//! - [`GzipCompressorOutputStream`] and [`GzipDecompressorInputStream`]: zlib, gzip and raw
+//!   deflate streams.
 //! - [`IoError`]: the error type, with `SYRP-IO-*` codes, convertible to and from
 //!   [`std::io::Error`].
 //!
@@ -38,6 +40,7 @@ mod error;
 mod file;
 mod file_filter;
 mod file_stream;
+mod gzip;
 mod input;
 mod locations;
 mod memory_block;
@@ -55,6 +58,7 @@ pub use error::{IoError, IoErrorKind};
 pub use file::File;
 pub use file_filter::{FileFilter, WildcardFileFilter};
 pub use file_stream::{FileInputSource, FileInputStream, FileOutputStream};
+pub use gzip::{GzipCompressorOutputStream, GzipDecompressorInputStream, GzipFormat};
 pub use input::{InputStream, StdInputStream};
 pub use locations::SpecialLocation;
 pub use memory_block::MemoryBlock;
