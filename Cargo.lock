@@ -2253,6 +2253,7 @@ dependencies = [
 name = "syrp-a11y"
 version = "0.0.1"
 dependencies = [
+ "syrp-geom",
  "syrp-peer-api",
 ]
 
