@@ -110,6 +110,7 @@ pub struct AttributedString {
     word_wrap: WordWrap,
     direction: Direction,
     line_spacing: f32,
+    justify_last_lines: bool,
 }
 
 impl AttributedString {
@@ -125,6 +126,7 @@ impl AttributedString {
             word_wrap: WordWrap::default(),
             direction: Direction::default(),
             line_spacing: 0.0,
+            justify_last_lines: false,
         }
     }
 
@@ -286,6 +288,11 @@ impl AttributedString {
     }
 
     /// Sets where to place the lines in the width, and the text in the height, of an area.
+    ///
+    /// With [`Justification::HORIZONTALLY_JUSTIFIED`], the spaces in a line are widened until it
+    /// fills the width. The last line of each paragraph stays as it is, at the side where the
+    /// paragraph starts, unless [`set_justify_last_lines`](Self::set_justify_last_lines) says
+    /// otherwise.
     /// ```
     /// use syrp_geom::Justification;
     /// let mut text = syrp_text::AttributedString::new();
@@ -294,6 +301,24 @@ impl AttributedString {
     /// ```
     pub fn set_justification(&mut self, justification: Justification) {
         self.justification = justification;
+    }
+
+    /// Whether justified text also stretches the last line of each paragraph: not at first.
+    /// ```
+    /// assert!(!syrp_text::AttributedString::new().justify_last_lines());
+    /// ```
+    pub fn justify_last_lines(&self) -> bool {
+        self.justify_last_lines
+    }
+
+    /// Sets whether justified text also stretches the last line of each paragraph.
+    /// ```
+    /// let mut text = syrp_text::AttributedString::new();
+    /// text.set_justify_last_lines(true);
+    /// assert!(text.justify_last_lines());
+    /// ```
+    pub fn set_justify_last_lines(&mut self, stretch: bool) {
+        self.justify_last_lines = stretch;
     }
 
     /// How lines that are too long are broken: between words at first.

@@ -115,6 +115,15 @@ impl Line {
         glyphs.map(|(glyph, pen)| pen + glyph.offset().x).collect()
     }
 
+    /// The [`pens`](Self::pens) of the line justified in `width`, if that widens any space.
+    pub(crate) fn stretched_pens(&self, width: f32) -> Option<Vec<f32>> {
+        let pens = self.pens(width, Justification::HORIZONTALLY_JUSTIFIED);
+        let taken = pens[pens.len() - 1] - pens[0];
+        // Without spaces to widen it stays as wide as its glyphs, but for rounding.
+        let is_wider = taken - self.shaped.width() > (width - self.width) / 2.0;
+        (width > self.width && is_wider).then_some(pens)
+    }
+
     /// Where the space that each glyph takes starts, and where that of the last one ends, for
     /// [`glyph_offsets`](Self::glyph_offsets).
     pub(crate) fn pens(&self, width: f32, justification: Justification) -> Vec<f32> {

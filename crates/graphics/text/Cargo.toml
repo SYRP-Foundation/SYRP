@@ -15,6 +15,7 @@ wp = "WP-3.1-04"
 
 [dependencies]
 syrp-error = { version = "0.0.1", path = "../../foundation/error" }
+syrp-gfx = { version = "0.0.1", path = "../gfx" }
 syrp-geom = { version = "0.0.1", path = "../../foundation/geom" }
 syrp-gfx-api = { version = "0.0.1", path = "../../contracts/gfx-api" }
 # System font listing, matching and fallback. `fontconfig-dlopen` loads libfontconfig at run time

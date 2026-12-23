@@ -352,7 +352,7 @@ fn b2_the_first_line_is_always_there_syrp_choice() {
 #[test]
 fn b2_texts_without_glyphs_still_have_lines() {
     let empty = TextLayout::create(&AttributedString::new(), 100.0);
-    assert_eq!(empty, TextLayout::default());
+    assert_eq!((empty.width(), empty.height()), (0.0, 0.0));
     assert_eq!(empty.lines().len(), 0);
     let nothing = FontCollection::from_fonts::<Vec<u8>>([]).unwrap();
     let nothing = Font::new_in(FontOptions::new().with_height(10.0), &nothing);

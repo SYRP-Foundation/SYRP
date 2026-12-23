@@ -4,9 +4,11 @@
 use std::ops::Range;
 
 use syrp_geom::{Justification, Point, Rect};
+use syrp_gfx::Graphics;
 use syrp_gfx_api::{Colour, FontHandle};
 
 use crate::bidi::is_line_break;
+use crate::draw::{RunPainter, Underline};
 use crate::lines::lines_of;
 use crate::{
     AttributeRun, AttributedString, Direction, Font, FontMatch, FontRegistry, FontVariation,
@@ -17,7 +19,8 @@ use crate::{
 ///
 /// It holds [`LayoutLine`]s, those hold [`LayoutRun`]s in one font and colour, and those hold
 /// [`LayoutGlyph`]s. All positions are in pixels, with x to the right and y down. The top left
-/// corner of the text is at 0, 0.
+/// corner of the text is at 0, 0. Lines are placed left, right, centred or justified within the
+/// layout's own [`width`](Self::width), and [`draw`](Self::draw) places the whole in an area.
 ///
 /// The space between two lines is the larger line gap of the fonts in the upper one, and the
 /// [`line_spacing`](AttributedString::line_spacing).
@@ -34,6 +37,7 @@ use crate::{
 pub struct TextLayout {
     width: f32,
     height: f32,
+    justification: Justification,
     lines: Vec<LineData>,
     /// The runs of all lines.
     runs: Vec<RunData>,
@@ -48,6 +52,8 @@ struct LineData {
     origin: Point<f32>,
     width: f32,
     metrics: LineMetrics,
+    /// Whether its paragraph reads right to left.
+    rtl: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -119,7 +125,10 @@ impl TextLayout {
         max_width: f32,
         max_height: f32,
     ) -> Self {
-        let mut layout = TextLayout::default();
+        let mut layout = TextLayout {
+            justification: text.justification(),
+            ..TextLayout::default()
+        };
         let runs = text.runs();
         if runs.is_empty() {
             return layout;
@@ -128,6 +137,9 @@ impl TextLayout {
         let metrics: Vec<_> = fonts.iter().map(LineMetrics::of).collect();
         let shaped =
             ShapedParagraph::with_fonts(fonts, &spans, text.text(), text.reading_direction(), None);
+        let stretched = (text.justification()).contains(Justification::HORIZONTALLY_JUSTIFIED)
+            && max_width.is_finite();
+        let fill = stretched.then_some(max_width);
         let (max_width, anywhere) = match text.word_wrap() {
             WordWrap::None => (f32::INFINITY, false),
             WordWrap::ByWord => (max_width, false),
@@ -143,24 +155,38 @@ impl TextLayout {
             if bottom > limit && !layout.lines.is_empty() {
                 break;
             }
-            layout.width = layout.width.max(line.width());
             layout.height = layout.height.max(bottom as f32);
-            layout.add_line(&line, &shaped, runs, baseline as f32, metrics);
+            let fill = fill.filter(|_| text.justify_last_lines() || !ends_paragraph(text, &line));
+            layout.add_line(&line, fill, &shaped, runs, baseline as f32, metrics);
             top = bottom + f64::from(metrics.leading) + f64::from(text.line_spacing());
         }
+        layout.align_lines();
         layout
     }
 
+    /// Places each line in the width of the widest one.
+    fn align_lines(&mut self) {
+        let widths = self.lines.iter().map(|line| line.width);
+        self.width = widths.fold(0.0, f32::max);
+        for line in &mut self.lines {
+            line.origin.x = align(self.justification, line.rtl, self.width - line.width);
+        }
+    }
+
+    /// Adds a line, stretched to `fill` pixels if it has spaces to widen.
     fn add_line(
         &mut self,
         line: &Line,
+        fill: Option<f32>,
         text: &ShapedParagraph,
         attributes: &[AttributeRun],
         baseline: f32,
         metrics: LineMetrics,
     ) {
         let first_run = self.runs.len();
-        let pens = line.pens(line.width(), Justification::LEFT);
+        let stretched = fill.and_then(|width| Some((width, line.stretched_pens(width)?)));
+        let (width, pens) = stretched
+            .unwrap_or_else(|| (line.width(), line.pens(line.width(), Justification::LEFT)));
         let mut pens = pens.windows(2);
         for run in line.shaped().runs() {
             for part in split_by_colour(run, attributes) {
@@ -187,12 +213,85 @@ impl TextLayout {
             text: line.text_range(),
             runs: first_run..self.runs.len(),
             origin: Point::new(0.0, baseline),
-            width: line.width(),
+            width,
             metrics,
+            rtl: line.shaped().direction() == Direction::RightToLeft,
         });
     }
 
-    /// The width of the widest line in pixels, without white space at the ends of lines.
+    /// Draws the text in `area`, where the
+    /// [`justification`](AttributedString::justification) of the text puts it: at the left, the
+    /// right or in the middle, and at the top, the bottom or in the middle. A text larger than
+    /// the area reaches out of it: reduce the clip region to cut it off.
+    ///
+    /// Each run is one [`Graphics::draw_glyphs`] in its colour, with the handles of `fonts`, the
+    /// registry that the renderer finds typefaces in. Fonts with an
+    /// [`underline`](crate::FontOptions::underline) get a line below the text. The fill of `g`
+    /// is as before afterwards.
+    ///
+    /// ```no_run
+    /// use syrp_geom::Rect;
+    /// use syrp_gfx::Graphics;
+    /// # fn f(layout: &syrp_text::TextLayout, fonts: &syrp_text::FontRegistry) {
+    /// let mut list = syrp_gfx_api::DisplayList::new();
+    /// let mut g = Graphics::new(&mut list, Rect::new(0, 0, 200, 100));
+    /// layout.draw(&mut g, fonts, Rect::new(10.0, 10.0, 180.0, 80.0));
+    /// # }
+    /// ```
+    pub fn draw(&self, g: &mut Graphics<'_>, fonts: &FontRegistry, area: Rect<f32>) {
+        let origin = self.origin_in(area);
+        let mut g = g.scoped_save_state();
+        let mut painter = RunPainter::new(&mut g, fonts);
+        for line in self.lines() {
+            let origin = Point::new(origin.x + line.origin().x, origin.y + line.origin().y);
+            for run in line.runs() {
+                painter.set_colour(run.colour());
+                let place = |glyph: &LayoutGlyph| {
+                    let at = Point::new(origin.x + glyph.x(), origin.y + glyph.y());
+                    (glyph.id(), at)
+                };
+                painter.glyphs(run.font(), &run.run.face, run.glyphs().iter().map(place));
+                let ends = run.glyphs().iter().flat_map(|glyph| {
+                    // White space that hangs over the end of the line has no line below it.
+                    [glyph.pen, glyph.pen + glyph.advance].map(|x| x.clamp(0.0, line.width()))
+                });
+                let (left, right) = ends.fold((f32::MAX, f32::MIN), |(left, right), x| {
+                    (left.min(x), right.max(x))
+                });
+                painter.underline(
+                    run.font(),
+                    Underline {
+                        left: origin.x + left,
+                        right: origin.x + right,
+                        baseline: origin.y,
+                    },
+                );
+            }
+        }
+    }
+
+    /// Where [`draw`](Self::draw) puts the layout's top left corner for this `area`. Take it off
+    /// a position in the area to get one in the layout.
+    ///
+    /// Justified text goes to the left of an area that is wider than the text, or to the right if
+    /// its first line reads right to left.
+    /// ```
+    /// use syrp_geom::{Point, Rect};
+    /// # fn f(layout: &syrp_text::TextLayout, mouse: Point<f32>) {
+    /// let corner = layout.origin_in(Rect::new(10.0, 10.0, 180.0, 80.0));
+    /// let in_layout = Point::new(mouse.x - corner.x, mouse.y - corner.y);
+    /// # }
+    /// ```
+    pub fn origin_in(&self, area: Rect<f32>) -> Point<f32> {
+        let rtl = self.lines.first().is_some_and(|line| line.rtl);
+        let size = Rect::new(0.0, 0.0, self.width, self.height);
+        let y = self.justification.applied_to_rect(size, area).y();
+        let x = area.x() + align(self.justification, rtl, area.width() - self.width);
+        Point::new(x, y)
+    }
+
+    /// The width of the widest line in pixels, without white space at the ends of lines. For
+    /// justified text, that is the width it was laid out in, if any line could be stretched.
     /// ```
     /// # fn f(layout: &syrp_text::TextLayout, available: f32) {
     /// let fits = layout.width() <= available;
@@ -510,6 +609,26 @@ impl LayoutGlyph {
     pub fn width(self) -> f32 {
         self.advance
     }
+}
+
+/// How far from the left something goes that leaves `left_over` pixels free.
+fn align(justification: Justification, rtl: bool, left_over: f32) -> f32 {
+    let has = |flag| justification.contains(flag);
+    if has(Justification::HORIZONTALLY_JUSTIFIED) {
+        if rtl { left_over } else { 0.0 }
+    } else if has(Justification::HORIZONTALLY_CENTRED) {
+        left_over / 2.0
+    } else if has(Justification::RIGHT) {
+        left_over
+    } else {
+        0.0
+    }
+}
+
+/// Whether a paragraph ends with this line.
+fn ends_paragraph(text: &AttributedString, line: &Line) -> bool {
+    let end = line.text_range().end;
+    end == text.text().len() || text.text()[..end].ends_with(is_line_break)
 }
 
 /// Each font once, and where each stretch of one font ends, with the font's index.

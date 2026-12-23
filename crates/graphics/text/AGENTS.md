@@ -95,6 +95,10 @@ have no system answer, so tests reach step 3 through `set_script_fallback`.
   line breaking see the whole text. Do not lay out runs one by one.
 - `TextLayout` keeps its lines, runs and glyphs in three arrays; the public types are views.
 - Runs in one font are shaped as one and split by colour afterwards.
+- Lines are placed in the layout's own width, and `origin_in` places the layout in an area, so that
+  one offset turns positions in the area into positions in the layout.
+- All drawing goes through `RunPainter`. A display list has no horizontal scale, so narrow fonts
+  are drawn under a transform.
 
 ## Thread affinity
 Everything is `Send + Sync` and any-thread. A `FontCollection`'s first lookup lists the installed
@@ -163,7 +167,11 @@ Pinned by `*_syrp_choice` tests:
 - a line is as high as the largest ascent and descent of its fonts as given, not of fallback faces;
   the font of its line break counts only if nothing else is on it. The line gap and the line
   spacing go between lines, not after the last;
-- `create_with_max_height` keeps whole lines only, but always the first.
+- `create_with_max_height` keeps whole lines only, but always the first;
+- the last line of a justified paragraph starts where the paragraph does, and a justified layout in
+  a wider area goes to the side where its first line starts;
+- an underline starts a tenth of the em below the baseline and is a twentieth thick, whatever the
+  font's `post` table says. It leaves out white space that hangs over the end of a line.
 
 ## Known gaps
 - No vertical text, no optical size chosen from the font's size, and no `trak` tracking (Apple's

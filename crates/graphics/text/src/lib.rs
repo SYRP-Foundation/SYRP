@@ -32,6 +32,7 @@
 mod attributed;
 mod bidi;
 mod collection;
+mod draw;
 mod error;
 mod fallback;
 mod features;
