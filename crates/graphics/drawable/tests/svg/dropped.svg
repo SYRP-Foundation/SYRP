@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="40" height="10">
+  <filter id="blur"><feGaussianBlur stdDeviation="2"/></filter>
+  <mask id="mask"><rect width="5" height="10" fill="#fff"/></mask>
+  <pattern id="dots" width="2" height="2" patternUnits="userSpaceOnUse"><circle r="1"/></pattern>
+  <clipPath id="small"><rect width="2" height="2"/></clipPath>
+  <clipPath id="clip"><rect x="30" width="10" height="10" clip-path="url(#small)"/></clipPath>
+  <rect id="blurred" width="10" height="10" fill="#ff0000" filter="url(#blur)"/>
+  <rect id="masked" x="10" width="10" height="10" fill="#00ff00" mask="url(#mask)"/>
+  <rect id="patterned" x="20" width="10" height="10" fill="url(#dots)" stroke="#0000ff"/>
+  <g id="blended" style="mix-blend-mode:multiply" clip-path="url(#clip)"><rect x="30" width="10" height="10"/></g>
+</svg>

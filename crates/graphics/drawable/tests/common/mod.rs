@@ -5,7 +5,10 @@
 use syrp_drawable::Drawable;
 use syrp_geom::{AffineTransform, Rect};
 use syrp_gfx::{FillType, Graphics, PathExt};
-use syrp_gfx_api::{BrushKind, BrushRef, Colour, DisplayList, Op, Path};
+use syrp_gfx_api::{
+    BrushKind, BrushRef, Colour, DisplayList, ImageHandle, Op, Path, RenderTarget, Renderer,
+};
+use syrp_render_cpu::CpuRenderer;
 
 pub const ID: AffineTransform = AffineTransform::IDENTITY;
 
@@ -80,4 +83,24 @@ pub fn log(list: &DisplayList) -> Vec<String> {
 
 pub fn draw_log(drawable: &Drawable) -> Vec<String> {
     log(&record(drawable, &ID, 1.0))
+}
+
+/// The pixels of `drawable`, drawn over transparent black.
+pub fn render(drawable: &Drawable, width: u32, height: u32) -> Vec<[u8; 4]> {
+    let mut renderer = CpuRenderer::new();
+    for image in drawable.images() {
+        let handle = ImageHandle::from_raw(image.data_id().unwrap());
+        let rgba: Vec<u8> = (0..image.height() as i32)
+            .flat_map(|y| (0..image.width() as i32).map(move |x| (x, y)))
+            .flat_map(|(x, y)| image.pixel_at(x, y).to_rgba())
+            .collect();
+        // Opaque and fully transparent pixels are the same when premultiplied.
+        let (w, h) = (image.width(), image.height());
+        renderer.images_mut().insert(handle, w, h, &rgba).unwrap();
+    }
+    let mut target = RenderTarget::with_pixels(width, height, 1.0).unwrap();
+    let list = record(drawable, &ID, 1.0);
+    renderer.render(&list, &mut target).unwrap();
+    let pixels = target.pixels().unwrap().chunks_exact(4);
+    pixels.map(|p| p.try_into().unwrap()).collect()
 }

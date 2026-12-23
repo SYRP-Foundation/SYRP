@@ -5,7 +5,7 @@ use core::fmt;
 
 use syrp_error::{Diagnostic, ErrorCode};
 
-/// Why a drawable could not be drawn in full.
+/// Why a drawable could not be drawn in full, or read from an SVG document.
 /// ```
 /// use syrp_drawable::DrawableError;
 /// use syrp_error::Diagnostic;
@@ -17,6 +17,18 @@ pub enum DrawableError {
     /// A shape is filled or stroked with a tiled image that has no tile size, or whose transform
     /// cannot be undone (`SYRP-DRAWABLE-0001`).
     UnusableTile,
+    /// The data is not an SVG document that can be read (`SYRP-DRAWABLE-0002`).
+    #[non_exhaustive]
+    InvalidSvg {
+        /// What is wrong with it.
+        reason: String,
+    },
+    /// The document is over a limit that protects time and memory (`SYRP-DRAWABLE-0003`).
+    #[non_exhaustive]
+    SvgTooComplex {
+        /// The limit.
+        limit: &'static str,
+    },
 }
 
 impl fmt::Display for DrawableError {
@@ -25,6 +37,8 @@ impl fmt::Display for DrawableError {
             Self::UnusableTile => f.write_str(
                 "a shape's tiled image fill has no tile size or a transform that cannot be undone",
             ),
+            Self::InvalidSvg { reason } => write!(f, "cannot read the SVG document: {reason}"),
+            Self::SvgTooComplex { limit } => write!(f, "the SVG document has more than {limit}"),
         }
     }
 }
@@ -35,6 +49,8 @@ impl Diagnostic for DrawableError {
     fn code(&self) -> ErrorCode {
         ErrorCode::new(match self {
             Self::UnusableTile => "SYRP-DRAWABLE-0001",
+            Self::InvalidSvg { .. } => "SYRP-DRAWABLE-0002",
+            Self::SvgTooComplex { .. } => "SYRP-DRAWABLE-0003",
         })
     }
 }

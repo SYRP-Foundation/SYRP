@@ -3,15 +3,14 @@
 
 mod common;
 
-use common::{ID, draw_log, log, record, rect, rect_path, solid};
+use common::{ID, draw_log, log, record, rect, rect_path, render, solid};
 use syrp_drawable::{
     Drawable, DrawableComposite, DrawableImage, DrawablePath, DrawableRectangle, ShapeStyle,
 };
 use syrp_geom::{Parallelogram, Point};
 use syrp_gfx::{ColourExt, ColourGradient, FillType, PathQuery, colours};
-use syrp_gfx_api::{Colour, ImageHandle, Op, RenderTarget, Renderer, ResamplingQuality, Stroke};
+use syrp_gfx_api::{Colour, Op, ResamplingQuality, Stroke};
 use syrp_image::{Image, ImageRegistry, PixelFormat};
-use syrp_render_cpu::CpuRenderer;
 
 fn style() -> ShapeStyle {
     ShapeStyle::filled(solid(colours::RED)).with_stroke(Stroke::new(2.0), solid(colours::BLUE))
@@ -149,26 +148,6 @@ fn b2_an_overlay_is_masked_by_the_image_and_fades_with_it() {
     assert_eq!(log(&record(&faded, &ID, 0.5)), expected);
 }
 
-/// Draws into 4 by 4 pixels over transparent black.
-fn render(drawable: &Drawable) -> Vec<[u8; 4]> {
-    let mut renderer = CpuRenderer::new();
-    for image in drawable.images() {
-        let handle = ImageHandle::from_raw(image.data_id().unwrap());
-        let rgba: Vec<u8> = (0..image.height() as i32)
-            .flat_map(|y| (0..image.width() as i32).map(move |x| (x, y)))
-            .flat_map(|(x, y)| image.pixel_at(x, y).to_rgba())
-            .collect();
-        // Opaque and fully transparent pixels are the same when premultiplied.
-        let (w, h) = (image.width(), image.height());
-        renderer.images_mut().insert(handle, w, h, &rgba).unwrap();
-    }
-    let mut target = RenderTarget::with_pixels(4, 4, 1.0).unwrap();
-    let list = record(drawable, &ID, 1.0);
-    renderer.render(&list, &mut target).unwrap();
-    let pixels = target.pixels().unwrap().chunks_exact(4);
-    pixels.map(|p| p.try_into().unwrap()).collect()
-}
-
 #[test]
 fn b2_pixels_of_every_kind_through_the_cpu_renderer() {
     let red = ShapeStyle::filled(solid(colours::RED));
@@ -182,7 +161,7 @@ fn b2_pixels_of_every_kind_through_the_cpu_renderer() {
                 .with_resampling_quality(ResamplingQuality::Low)
                 .with_overlay_colour(shade),
         );
-    let pixels = render(&picture.into());
+    let pixels = render(&picture.into(), 4, 4);
     assert_eq!(pixels[0], [255, 0, 0, 255]); // the rectangle
     assert_eq!(pixels[3], [0, 0, 0, 255]); // the path
     assert_eq!(pixels[12], [0, 0, 255, 255]); // the overlay, where the image is opaque
@@ -192,6 +171,6 @@ fn b2_pixels_of_every_kind_through_the_cpu_renderer() {
 #[test]
 fn b2_a_half_transparent_shape_does_not_show_its_fill_through_the_stroke() {
     let shape = path_with(style().with_stroke(Stroke::new(8.0), solid(colours::BLUE)));
-    let pixels = render(&shape.with_opacity(0.5));
+    let pixels = render(&shape.with_opacity(0.5), 4, 4);
     assert_eq!(pixels[0][0], 0, "no red under the stroke: {:?}", pixels[0]);
 }

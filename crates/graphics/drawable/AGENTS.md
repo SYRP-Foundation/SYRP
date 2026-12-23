@@ -3,7 +3,7 @@
 ## Purpose
 Layer L3. JUCE's `Drawable` family as a tree of plain values: a `Drawable` has a name, transform,
 opacity and clip path, and is one of four kinds. It draws through `syrp_gfx::Graphics` and is not
-a UI component.
+a UI component. SVG documents are parsed with `usvg` and become such trees.
 
 ## Modules
 | Module | What |
@@ -14,11 +14,15 @@ a UI component.
 | `hit` | `hit_test`, `find_by_name` |
 | `fit` | `draw_within`, `set_transform_to_fit`, `outline_as_path` |
 | `extent` | the bounding box that measuring uses |
+| `svg` | `Drawable::from_svg`, `SvgOptions`, `SvgImport`, `SvgLoss` |
+| `svg::guard` | counts the stack that parsing needs, and provides it |
+| `svg::convert`, `svg::paint` | from usvg's tree to drawables; colours |
 | `error` | `DrawableError` (`errors/drawable.toml`) |
 
 ## Ledger rows
 juce_graphics/Drawable, juce_graphics/DrawableComposite, juce_graphics/DrawablePath,
-juce_graphics/DrawableShape, juce_graphics/DrawableImage, juce_graphics/DrawableRectangle
+juce_graphics/DrawableShape, juce_graphics/DrawableImage, juce_graphics/DrawableRectangle,
+juce_graphics/SVGParser
 
 ## Invariants
 - A point goes through the composite's placement, then the node's transform, then its parent's.
@@ -28,6 +32,28 @@ juce_graphics/DrawableShape, juce_graphics/DrawableImage, juce_graphics/Drawable
 - `bounds` measures curves after the whole transform, so it is tight under rotation.
 - Images are recorded with the handle that `syrp_image::ImageRegistry` gives the same pixels
   (`Image::data_id`); a test pins that they agree.
+- A document never makes a panic or a stack overflow. usvg recurses without a limit through
+  patterns, markers, masks, clip paths and filters that refer to each other, so `svg::guard`
+  bounds the levels first and runs the parser on a thread with that much stack. The tree that
+  comes out has at most 128 levels, because every later walk uses the caller's stack.
+
+## SVG mapping
+| SVG | Drawable |
+|---|---|
+| document | composite; its content area is the document's size; what lies outside is not cut off |
+| `g`, `use`, `symbol`, `svg`, `switch`, `a` | composite with the transform, opacity and clip path; usvg drops groups that do nothing |
+| `path` and the basic shapes | `DrawablePath`, with the fill rule |
+| stroke | width, cap, join, mitre limit, dashes; `arcs` and `miter-clip` joins become mitres |
+| `paint-order` with the stroke first | composite of two paths |
+| `clipPath` | clip path; several shapes are united; a clipped clip path becomes a composite in a composite |
+| `style`, CSS, inheritance, `marker` | resolved by usvg |
+| `id` | the name |
+| filter, mask, blend mode, pattern, clip path on a shape in a clip path | left out and listed |
+| gradient, image, text | left out and listed until the next increments |
+| animation, script, links | left out |
+
+## Third-party crates
+- `usvg` 0.51 (Apache-2.0 OR MIT), default features off.
 
 ## Thread affinity
 Plain values: any thread. Drawing allocates (strokes, faded fills), so not on the audio thread.
@@ -52,9 +78,12 @@ experimental
 - An image's opacity fades its overlay as well.
 - Without a content area a composite's bounding box has no effect.
 - A tiled fill that cannot be placed is an error from `draw`; everything else is still drawn.
+- SVGZ is refused, because unpacking it has no size limit.
+- One document may have 8 million path points.
 
 ## Known gaps
 - `DrawableText` waits for WP-3.1-06's `TextLayout`; `DrawableButton` for `syrp-ui`.
 - No listeners: a `Drawable` is a value, so its owner knows when it changes.
 - Blend modes and luminance masks: `Graphics` layers only have an opacity so far.
-- SVG import is the next increment of WP-3.1-09.
+- Time to parse has no limit: markers on the paths of other markers multiply (five levels of
+  twelve take seconds). Import files that you do not trust where a long wait does no harm.

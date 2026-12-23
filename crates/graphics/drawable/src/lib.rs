@@ -5,7 +5,8 @@
 //! - [`Drawable`]: one node, with a name, transform, opacity and clip path;
 //! - its four kinds: [`DrawableComposite`] (a group), [`DrawablePath`], [`DrawableRectangle`] and
 //!   [`DrawableImage`];
-//! - [`ShapeStyle`]: the fill and stroke of the two shapes.
+//! - [`ShapeStyle`]: the fill and stroke of the two shapes;
+//! - [`Drawable::from_svg`] and [`SvgOptions`]: reading SVG documents.
 //!
 //! A drawable is not a user interface component and needs no message thread.
 //!
@@ -33,9 +34,11 @@ mod fit;
 mod hit;
 mod image;
 mod shape;
+mod svg;
 mod tree;
 
 pub use error::DrawableError;
 pub use image::DrawableImage;
 pub use shape::{DrawablePath, DrawableRectangle, ShapeStyle};
+pub use svg::{SvgImport, SvgLoss, SvgOptions};
 pub use tree::{Drawable, DrawableComposite, DrawableKind};

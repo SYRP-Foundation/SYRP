@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="40" height="20" viewBox="0 0 10 10">
+  <rect id="box" width="10" height="10" fill="#ff0000"/>
+  <rect id="outside" x="12" width="2" height="2" fill="#0000ff"/>
+</svg>
