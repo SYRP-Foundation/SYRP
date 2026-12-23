@@ -189,8 +189,8 @@ impl CpuRenderer {
     /// ```
     /// use syrp_render_cpu::{CpuRenderer, GradientSpace};
     /// let mut renderer = CpuRenderer::new();
-    /// renderer.set_gradient_space(GradientSpace::Straight);
-    /// assert_eq!(renderer.gradient_space(), GradientSpace::Straight);
+    /// renderer.set_gradient_space(GradientSpace::Premultiplied);
+    /// assert_eq!(renderer.gradient_space(), GradientSpace::Premultiplied);
     /// ```
     pub fn set_gradient_space(&mut self, space: GradientSpace) {
         self.choices.gradient_space = space;
@@ -209,8 +209,8 @@ impl CpuRenderer {
     /// ```
     /// use syrp_render_cpu::{ClipEdges, CpuRenderer};
     /// let mut renderer = CpuRenderer::new();
-    /// renderer.set_clip_edges(ClipEdges::WholePixels);
-    /// assert_eq!(renderer.clip_edges(), ClipEdges::WholePixels);
+    /// renderer.set_clip_edges(ClipEdges::Smooth);
+    /// assert_eq!(renderer.clip_edges(), ClipEdges::Smooth);
     /// ```
     pub fn set_clip_edges(&mut self, edges: ClipEdges) {
         self.choices.clip_edges = edges;

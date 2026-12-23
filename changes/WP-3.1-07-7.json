@@ -1,0 +1,1 @@
+{"wp": "WP-3.1-07", "kind": "changed", "summary": "syrp-render-cpu: by default gradients mix straight alpha and rectangular clips take every pixel they touch, as JUCE 9.0.4 does."}

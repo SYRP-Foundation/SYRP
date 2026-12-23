@@ -13,7 +13,7 @@ renders use it.
 | `lower` | One walk over the ops: scopes, transforms, strokes, and the guards for unusable numbers |
 | `images` | `ImageStore`: checked, premultiplied pixels by `ImageHandle` |
 | `glyphs` | `GlyphOutlines`, the trait fonts come in by, and the LRU cache in front of it |
-| `choices` | `GradientSpace` and `ClipEdges`, the settings the parity scenarios will decide |
+| `choices` | `GradientSpace` and `ClipEdges`, the settings whose defaults follow JUCE |
 | `golden` | Feature `golden`: tolerance comparison with PNG files, diff pictures, updates |
 | `convert` | Contract types to `kurbo`/`peniko` types; what a degenerate gradient paints |
 | `error` | `CpuRenderError` (`SYRP-GFX-0200` to `0249`) and its mapping onto `RenderError` |
@@ -51,9 +51,11 @@ change, run `SYRP_UPDATE_GOLDENS=1 cargo test -p syrp-render-cpu --test b6_golde
 changed file, and commit them in a PR that says why they moved.
 
 Cross-check: `tests/b7_cross_check.rs` draws every scene with `tiny-skia` too (`tests/oracle/`), a
-test-only renderer that is never a backend, and compares within 32 steps and 2% of the pixels. One
-scene differs by design: `gradient_linear` ends in a transparent stop, and `tiny-skia` mixes
-straight alpha. With `GradientSpace::Straight` it agrees, which another test proves.
+test-only renderer that is never a backend, and compares within 32 steps and 2% of the pixels. It
+runs with `ClipEdges::Smooth`, because the oracle's clips have smooth edges.
+
+What JUCE 9.0.4 drew for `parity/scenarios/gfx/render/` (Linux, issue #446) is in
+`tests/observed/render.json`; `tests/b5_choices.rs` compares the defaults with it.
 
 Times: `cargo bench -p syrp-render-cpu` (per scene, 1x and 2x). Nothing gates on them.
 
@@ -68,9 +70,8 @@ Each is pinned by a `*_syrp_choice` test.
 - An unmatched `Pop` is ignored.
 - A stroke that needs more than 30,000 dashes and gaps (fewer when it is wide) is drawn solid. Curves with
   an end or control point more than 1,000,000 pixels out are drawn as lines, and strokes are at most that wide.
-- Gradients mix premultiplied colours (`GradientSpace`), and rectangular clips have smooth edges
-  (`ClipEdges`). `parity/scenarios/gfx/render/` asks JUCE both questions; once the ledger has the
-  answers, the defaults must follow them.
+- An overlap below a thousandth of a pixel does not count as touching a pixel when a rectangular
+  clip takes whole pixels (`ClipEdges::WholePixels`).
 - Image quality: `Low` is nearest neighbour, `Medium` bilinear, `High` the backend's bicubic. An
   image that lands exactly on whole pixels is copied, whatever the quality.
 - With `FILL_DESTINATION` the image is cut at the destination rectangle.
@@ -83,7 +84,15 @@ Each is pinned by a `*_syrp_choice` test.
 - Glyphs are filled one by one, unhinted and at fractional positions, so translucent glyphs that
   overlap add up. The brush spans the whole run.
 
+## Observed in JUCE 9.0.4, so the defaults do the same
+- Gradients mix colour and alpha separately (`GradientSpace::Straight`).
+- Under a move or a scale a rectangular clip takes every pixel it touches, in full
+  (`ClipEdges::WholePixels`); under any rotation, a quarter turn too, its edges are smooth.
+
 ## Known gaps
+- Four of the 16 recorded cases are further from JUCE than the scenarios' 2 steps: smooth clip edges
+  (`quarter_turn` 3, `rotated` 21) and gradients (`faint_red_to_green` 3,
+  `radial_red_to_clear_blue` 4). The coverage and gradient rounding is the backend's.
 - `syrp-text` has no `GlyphOutlines` adapter yet; it goes where the two crates meet.
 - Images shrunk to less than half their size alias.
 - A golden mismatch makes `cargo syrp test` exit with 1, not 6: the CLI does not yet look for
