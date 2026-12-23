@@ -141,12 +141,13 @@ impl MidiMessageCollector {
             shared: Arc::clone(&shared),
             sender: Arc::new(Mutex::new(sender)),
         };
+        let last_block = (shared.clock)();
         let reader = MidiCollectorReader {
             shared,
             queue: consumer,
             message: Vec::with_capacity(messages.saturating_mul(CHUNK_BYTES)),
             sample_rate: 44_100.0,
-            last_block: f64::NEG_INFINITY,
+            last_block,
         };
         (collector, reader)
     }
@@ -258,7 +259,7 @@ pub struct MidiCollectorReader {
     /// The message being put together. Has room for as much as the queue.
     message: Vec<u8>,
     sample_rate: f64,
-    /// When the last block was taken.
+    /// When the last block was taken, or the reader made or reset.
     last_block: f64,
 }
 
@@ -285,7 +286,7 @@ impl MidiCollectorReader {
             "a sample rate must be above 0 and finite"
         );
         self.sample_rate = sample_rate;
-        self.last_block = f64::NEG_INFINITY;
+        self.last_block = (self.shared.clock)();
         let mut waiting = self.waiting();
         while self.next_message(&mut waiting).is_some() {}
     }
@@ -296,8 +297,8 @@ impl MidiCollectorReader {
     ///
     /// The block covers the `frames` frames of time up to now, so a message is heard one block
     /// after it happened, and the distance between two messages is kept. A message from before
-    /// that is late and gets offset 0. If more time than that has passed since the last call,
-    /// the block covers all of it from the first waiting message on, compressed.
+    /// that is late and gets offset 0. If more time than that has passed since the last call or
+    /// [`reset`](Self::reset), the block covers all of it, compressed.
     /// ```
     /// use syrp_midi::MidiBuffer;
     /// let (_collector, mut reader) = syrp_devices::MidiMessageCollector::new();
@@ -313,13 +314,8 @@ impl MidiCollectorReader {
         // Counted before looking at the clock, so no message is from the future.
         let mut waiting = self.waiting();
         let now = (self.shared.clock)();
-        let mut start = now - f64::from(frames) / self.sample_rate;
-        let mut first = true;
+        let start = (now - f64::from(frames) / self.sample_rate).min(self.last_block);
         while let Some(time) = self.next_message(&mut waiting) {
-            if first {
-                start = start.min(time.max(self.last_block));
-                first = false;
-            }
             // Above 0: `start` is at least a frame before `now`. The cast saturates.
             let position = (time - start) / (now - start);
             // The small addition keeps a time that is exactly on a frame there.
