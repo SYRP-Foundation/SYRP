@@ -19,7 +19,9 @@
 //! - [`AttributedString`]: a text in several fonts and colours, and [`TextLayout`]: its glyphs,
 //!   in lines of a width;
 //! - [`GlyphArrangement`]: a list of placed glyphs to edit, draw, or turn into a path, which can
-//!   fit a text into a rectangle.
+//!   fit a text into a rectangle;
+//! - [`TextLayout::glyph_index_at`] and [`TextLayout::caret_position`]: what is under the mouse,
+//!   and where the caret goes.
 //!
 //! Tables and outlines are read with `skrifa`, so every renderer that asks a [`Typeface`] for
 //! an outline gets the same path.
@@ -41,6 +43,7 @@ mod fallback;
 mod features;
 mod fitting;
 mod font;
+mod hit;
 mod layout;
 mod lines;
 mod metrics;
@@ -69,3 +72,8 @@ pub use registry::FontRegistry;
 pub use shape::{Direction, GlyphRun, Script, ShapedGlyph, ShapedRun, shape, try_shape};
 pub use typeface::{GlyphId, Typeface};
 pub use variation::{FontTag, FontVariation, VariationAxis};
+
+/// Runs the examples of the cookbook page.
+#[cfg(doctest)]
+#[doc = include_str!("../../../../docs/cookbook/text-layout.md")]
+struct Cookbook;

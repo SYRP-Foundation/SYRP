@@ -3,6 +3,7 @@
 
 use std::ops::Range;
 
+use icu_segmenter::GraphemeClusterSegmenter;
 use syrp_geom::{Justification, Point, Rect};
 use syrp_gfx::Graphics;
 use syrp_gfx_api::{Colour, FontHandle};
@@ -42,7 +43,9 @@ pub struct TextLayout {
     /// The runs of all lines.
     runs: Vec<RunData>,
     /// The glyphs of all runs.
-    glyphs: Vec<LayoutGlyph>,
+    pub(crate) glyphs: Vec<LayoutGlyph>,
+    /// Where each grapheme cluster of the text starts.
+    pub(crate) clusters: Vec<usize>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -137,6 +140,10 @@ impl TextLayout {
         let metrics: Vec<_> = fonts.iter().map(LineMetrics::of).collect();
         let shaped =
             ShapedParagraph::with_fonts(fonts, &spans, text.text(), text.reading_direction(), None);
+        let mut clusters: Vec<_> =
+            (GraphemeClusterSegmenter::new().segment_str(text.text())).collect();
+        clusters.pop();
+        layout.clusters = clusters;
         let stretched = (text.justification()).contains(Justification::HORIZONTALLY_JUSTIFIED)
             && max_width.is_finite();
         let fill = stretched.then_some(max_width);
@@ -550,7 +557,7 @@ pub struct LayoutGlyph {
     id: GlyphId,
     cluster: u32,
     /// The left end of the space it takes.
-    pen: f32,
+    pub(crate) pen: f32,
     advance: f32,
     /// From the pen to where it is drawn.
     offset: Point<f32>,

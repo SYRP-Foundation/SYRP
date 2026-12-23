@@ -7,7 +7,8 @@ lookups of `Font` (`FontCollection`), and fallback (`FallbackResolver`). WP-3.1-
 `FontFeatureSetting` (`FontFeature`), shaping (`shape`), text in both directions broken into
 lines (`ShapedParagraph`, `break_lines`), justification (`Line::glyph_offsets`) and measurement
 (`Font::string_width`, `Font::glyph_positions`). WP-3.1-06 adds `AttributedString` and its
-layout in lines (`TextLayout`), and lists of placed glyphs (`GlyphArrangement`).
+layout in lines (`TextLayout`), lists of placed glyphs (`GlyphArrangement`),
+hit testing and carets.
 
 ## Ledger rows
 juce_graphics/Typeface, juce_graphics/TypefaceMetrics, juce_graphics/Font,
@@ -101,6 +102,9 @@ have no system answer, so tests reach step 3 through `set_script_fallback`.
   are drawn under a transform.
 - A `GlyphArrangement` keeps each font once (`looks`), and glyphs refer to it by index. A changed
   horizontal scale is a new font from `Font::resized`, so outlines and widths follow from the font.
+- Carets go by grapheme cluster (`TextLayout::clusters`), not by glyph cluster or `Unit`, which a
+  ligature makes longer.
+- The examples in `docs/cookbook/text-layout.md` are doctests of this crate.
 
 ## Thread affinity
 Everything is `Send + Sync` and any-thread. A `FontCollection`'s first lookup lists the installed
@@ -113,7 +117,7 @@ experimental
 ## How to test
 ```sh
 cargo syrp test --crate syrp-text
-cargo syrp wp check WP-3.1-05
+cargo syrp wp check WP-3.1-06
 ```
 
 ## Third-party crates
@@ -181,17 +185,23 @@ Pinned by `*_syrp_choice` tests:
 - `add_fitted_text` prefers full width on fewer or more lines, then the largest horizontal scale
   at which the text fits (searched, not in steps), then broken words at the least scale, then an
   ellipsis. A least scale of 0 means 0.7. Lines are limited by the height too, but there is always
-  one. Line breaks become spaces when there are more than there can be lines.
+  one. Line breaks become spaces when there are more than there can be lines;
+- a caret is at the edge of its character that is read first, and at the end of a text at the other
+  edge of the last one. Where a line was broken it is on the lower line. A ligature is divided
+  evenly between its characters.
 
 ## Known gaps
 - No vertical text, no optical size chosen from the font's size, and no `trak` tracking (Apple's
   system fonts have it). A kerning factor pulls joined letters apart. Shape plans are not cached.
 - Justification widens spaces only: Han and kana text without spaces, and Arabic, are not stretched.
 - `AttributedString` has no language, so fallback for Han text in a `TextLayout` cannot be told one.
+- No text pictures are compared with JUCE's: that waits for the shared font corpus.
+- A caret has one place only: the second one, where the direction changes or a line was broken, is
+  not told. The nearest caret to a point is for the text editor to work out.
 - A line broken at a soft hyphen (`U+00AD`) shows no hyphen.
 - A gradient fill is squashed with a font that has a horizontal scale (`GlyphArrangement::draw`).
-- Not covered: named instances, glyph bounds, colour glyph formats and layers (WP-3.1-06),
-  hinting (never), WOFF and `.dfont` files.
+- Not covered: named instances, glyph bounds, colour glyph formats and layers (COLR and
+  CPAL, bitmaps, SVG), hinting (never), WOFF and `.dfont` files.
 - `Font` has no ascent and descent overrides, no `setHeightWithoutChangingWidth`, no string form
   and no Direct2D hinting switch.
 - A fallback family of static faces ignores a weight set as a variation: it gives its regular
