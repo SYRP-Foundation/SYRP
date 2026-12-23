@@ -2431,6 +2431,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "syrp-drawable"
+version = "0.0.1"
+dependencies = [
+ "syrp-error",
+ "syrp-geom",
+ "syrp-gfx",
+ "syrp-gfx-api",
+]
+
+[[package]]
 name = "syrp-dsp-core"
 version = "0.0.1"
 dependencies = [
