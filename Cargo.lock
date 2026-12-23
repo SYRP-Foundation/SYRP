@@ -2362,11 +2362,13 @@ dependencies = [
 name = "syrp-audio-alsa"
 version = "0.0.1"
 dependencies = [
+ "alsa-sys",
  "syrp-audio-api",
  "syrp-audio-basics",
  "syrp-device-api",
  "syrp-error",
  "syrp-rt",
+ "syrp-sys",
  "syrp-thread",
 ]
 
