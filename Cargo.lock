@@ -2522,6 +2522,8 @@ dependencies = [
  "syrp-geom",
  "syrp-gfx",
  "syrp-gfx-api",
+ "syrp-image",
+ "syrp-render-cpu",
 ]
 
 [[package]]
