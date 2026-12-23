@@ -42,6 +42,7 @@ pub fn syrp_var::XmlAttribute::name(&self) -> &str
 pub fn syrp_var::XmlAttribute::value(&self) -> &str
 pub struct syrp_var::xml::XmlDocument<'a>
 impl<'a> syrp_var::XmlDocument<'a>
+pub fn syrp_var::XmlDocument<'a>::allow_juce_names(self, bool) -> Self
 pub fn syrp_var::XmlDocument<'a>::document_element(&self) -> core::result::Result<syrp_var::XmlElement, syrp_var::VarError>
 pub fn syrp_var::XmlDocument<'a>::from_bytes(&'a [u8]) -> Self
 pub fn syrp_var::XmlDocument<'a>::ignore_empty_text_elements(self, bool) -> Self
@@ -61,6 +62,7 @@ pub fn syrp_var::XmlElement::children(&self) -> &[syrp_var::XmlNode]
 pub fn syrp_var::XmlElement::create_new_child_element(&mut self, &str) -> core::result::Result<&mut syrp_var::XmlElement, syrp_var::VarError>
 pub fn syrp_var::XmlElement::is_equivalent_to(&self, &syrp_var::XmlElement, bool) -> bool
 pub fn syrp_var::XmlElement::new(&str) -> core::result::Result<Self, syrp_var::VarError>
+pub fn syrp_var::XmlElement::new_lenient(&str) -> core::result::Result<Self, syrp_var::VarError>
 pub fn syrp_var::XmlElement::num_children(&self) -> usize
 pub fn syrp_var::XmlElement::set_tag_name(&mut self, &str) -> core::result::Result<(), syrp_var::VarError>
 pub fn syrp_var::XmlElement::tag_name(&self) -> &str
@@ -77,6 +79,7 @@ pub fn syrp_var::XmlElement::num_attributes(&self) -> usize
 pub fn syrp_var::XmlElement::remove_all_attributes(&mut self)
 pub fn syrp_var::XmlElement::remove_attribute(&mut self, impl core::convert::AsRef<str>) -> bool
 pub fn syrp_var::XmlElement::set_attribute(&mut self, impl core::convert::AsRef<str>, impl syrp_var::xml::IntoAttributeValue) -> core::result::Result<(), syrp_var::VarError>
+pub fn syrp_var::XmlElement::set_attribute_lenient(&mut self, impl core::convert::AsRef<str>, impl syrp_var::xml::IntoAttributeValue) -> core::result::Result<(), syrp_var::VarError>
 pub fn syrp_var::XmlElement::string_attribute(&self, impl core::convert::AsRef<str>) -> core::option::Option<&str>
 pub fn syrp_var::XmlElement::string_attribute_or<'a>(&'a self, impl core::convert::AsRef<str>, &'a str) -> &'a str
 impl syrp_var::XmlElement
@@ -139,6 +142,7 @@ impl syrp_var::xml::IntoAttributeValue for i32
 pub fn i32::into_attribute_value(self) -> alloc::string::String
 impl syrp_var::xml::IntoAttributeValue for i64
 pub fn i64::into_attribute_value(self) -> alloc::string::String
+pub fn syrp_var::xml::is_valid_juce_xml_name(&str) -> bool
 pub fn syrp_var::xml::is_valid_xml_name(&str) -> bool
 #[non_exhaustive] pub enum syrp_var::VarView<'a>
 pub syrp_var::VarView::Array(&'a [syrp_var::Var])
@@ -300,6 +304,7 @@ pub fn syrp_var::XmlAttribute::name(&self) -> &str
 pub fn syrp_var::XmlAttribute::value(&self) -> &str
 pub struct syrp_var::XmlDocument<'a>
 impl<'a> syrp_var::XmlDocument<'a>
+pub fn syrp_var::XmlDocument<'a>::allow_juce_names(self, bool) -> Self
 pub fn syrp_var::XmlDocument<'a>::document_element(&self) -> core::result::Result<syrp_var::XmlElement, syrp_var::VarError>
 pub fn syrp_var::XmlDocument<'a>::from_bytes(&'a [u8]) -> Self
 pub fn syrp_var::XmlDocument<'a>::ignore_empty_text_elements(self, bool) -> Self
@@ -319,6 +324,7 @@ pub fn syrp_var::XmlElement::children(&self) -> &[syrp_var::XmlNode]
 pub fn syrp_var::XmlElement::create_new_child_element(&mut self, &str) -> core::result::Result<&mut syrp_var::XmlElement, syrp_var::VarError>
 pub fn syrp_var::XmlElement::is_equivalent_to(&self, &syrp_var::XmlElement, bool) -> bool
 pub fn syrp_var::XmlElement::new(&str) -> core::result::Result<Self, syrp_var::VarError>
+pub fn syrp_var::XmlElement::new_lenient(&str) -> core::result::Result<Self, syrp_var::VarError>
 pub fn syrp_var::XmlElement::num_children(&self) -> usize
 pub fn syrp_var::XmlElement::set_tag_name(&mut self, &str) -> core::result::Result<(), syrp_var::VarError>
 pub fn syrp_var::XmlElement::tag_name(&self) -> &str
@@ -335,6 +341,7 @@ pub fn syrp_var::XmlElement::num_attributes(&self) -> usize
 pub fn syrp_var::XmlElement::remove_all_attributes(&mut self)
 pub fn syrp_var::XmlElement::remove_attribute(&mut self, impl core::convert::AsRef<str>) -> bool
 pub fn syrp_var::XmlElement::set_attribute(&mut self, impl core::convert::AsRef<str>, impl syrp_var::xml::IntoAttributeValue) -> core::result::Result<(), syrp_var::VarError>
+pub fn syrp_var::XmlElement::set_attribute_lenient(&mut self, impl core::convert::AsRef<str>, impl syrp_var::xml::IntoAttributeValue) -> core::result::Result<(), syrp_var::VarError>
 pub fn syrp_var::XmlElement::string_attribute(&self, impl core::convert::AsRef<str>) -> core::option::Option<&str>
 pub fn syrp_var::XmlElement::string_attribute_or<'a>(&'a self, impl core::convert::AsRef<str>, &'a str) -> &'a str
 impl syrp_var::XmlElement
