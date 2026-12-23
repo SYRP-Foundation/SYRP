@@ -100,7 +100,7 @@ replaces and leaves gradients alone; `draw_rect` lines lie inside, all other out
 a path's transform moves neither the line width nor the brush; `draw_dashed_line` with an odd
 first index begins with a gap; a checkerboard's first colour is top left. A tiled fill needs
 `FillType::with_tile_size`, since an `ImageHandle` has no size. Calls that would need over 100,000
-tiles draw nothing and set `Graphics::error`.
+tiles draw nothing and set `Graphics::error`, and so does `draw_glyphs` with a tiled fill.
 
 ## Gradient and fill notes
 `ColourGradient` keeps stops sorted by proportion, equal proportions in insertion order (a hard

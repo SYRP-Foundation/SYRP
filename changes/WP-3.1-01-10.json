@@ -1,0 +1,1 @@
+{"wp": "WP-3.1-01", "kind": "added", "summary": "syrp-gfx: Graphics::draw_glyphs records a run of glyphs with the current fill (change request from WP-3.1-06)."}

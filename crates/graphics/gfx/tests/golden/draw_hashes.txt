@@ -16,3 +16,4 @@ stroke_path 8c5d5d4f76ad9dd3
 draw_image fac5e4a12823de29
 draw_image_faded a3f4bbc0bb97b923
 fill_rect_gradient e437d47acd773b0d
+draw_glyphs c44cd8602fabd0f5
