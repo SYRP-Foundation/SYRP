@@ -1,0 +1,27 @@
+[package]
+name = "syrp-audio-alsa"
+description = "Linux ALSA audio backend for Syrp: device listing, negotiation, the real-time period loop and hot-plug, over the system alsa-lib."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "AGPL-3.0-only OR BUSL-1.1"
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[package.metadata.syrp]
+layer = "L3"
+wp = "WP-2.2-10"
+
+[dependencies]
+syrp-audio-basics = { version = "0.0.1", path = "../audio-basics" }
+syrp-device-api = { version = "0.0.1", path = "../../contracts/device-api" }
+syrp-error = { version = "0.0.1", path = "../../foundation/error" }
+syrp-thread = { version = "0.0.1", path = "../../core/thread" }
+
+[dev-dependencies]
+syrp-audio-api = { version = "0.0.1", path = "../../contracts/audio-api" }
+syrp-rt = { version = "0.0.1", path = "../../foundation/rt" }
+
+[lints]
+workspace = true

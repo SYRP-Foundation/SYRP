@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-10", "kind": "added", "summary": "syrp-audio-alsa: AlsaError (SYRP-DEVICE-0400 to 0406), the private Backend and Pcm seam with a mock, the device list with persistent ids, and setup negotiation (increment 1: B1 seam, B2 list, B3 negotiation)."}
