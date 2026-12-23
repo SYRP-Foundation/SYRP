@@ -60,7 +60,8 @@ that went through `persist` still opens in JUCE, but `juce_compat` writes its pr
 order than the original file had.
 
 If the JUCE version saved XML text, parse it with `XmlDocument::parse` and pass the element to
-`juce_compat::from_xml`.
+`juce_compat::from_xml`. Parse it with `XmlDocument::new(text).allow_juce_names(true)`, because
+JUCE writes names that start with a digit (see [XML](xml.md#names-that-start-with-a-digit)).
 
 ## Properties read from XML are text
 
@@ -89,9 +90,9 @@ JUCE returns as much of a damaged file as it can. Syrp returns an error or, for 
 `is_valid_file()` is false, so your code decides what to do. Keep a copy of the bytes before you
 overwrite them.
 
-One difference affects undamaged files. JUCE writes a property or element name that starts with a
-digit into XML, although XML does not allow it, and reads it back. Syrp's XML parser rejects the
-file. The binary forms have no such limit.
+JUCE writes a property or element name that starts with a digit into XML, although XML does not
+allow it, and reads it back. Settings files with such names open. `juce_compat::to_xml` does not
+write them; save such a tree with `juce_compat::write_binary` while the JUCE version needs it.
 
 ## Not covered yet
 

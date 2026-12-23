@@ -145,9 +145,9 @@ Instructions per operation from `cargo bench -p syrp-state` (Callgrind, release,
 
 ## Known gaps
 WP-1.2-08 (B1-B6) is complete. `juce_text.rs` writes XML because `syrp_var`'s writer lays text out
-differently. No scenario shows where JUCE wraps a long tag that directly follows text. JUCE writes
-and reads XML names that start with a digit; `syrp_var` rejects them, so such a tree needs the
-binary form, and one settings value like `<3` makes JUCE's XML file unreadable here. The next free
+differently. No scenario shows where JUCE wraps a long tag that directly follows text. The settings readers accept XML names that start with a digit, as JUCE writes them
+(`XmlDocument::allow_juce_names`, WP-1.1-18), but `to_xml` still refuses to write such a name, so
+saving such a tree for JUCE needs the binary form. The next free
 error code is `SYRP-STATE-0031`. CI's rustdoc run does not turn the feature on, so check its pages with
 `RUSTDOCFLAGS="-D warnings" cargo doc -p syrp-state --no-deps --features juce-compat`.
 WP-1.2-06 (B1-B6) is complete.

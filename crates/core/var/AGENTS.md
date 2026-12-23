@@ -8,7 +8,8 @@ as `Var`s. Behaviour comes from the public JUCE documentation only.
 
 ## Ledger rows
 juce_core/var, juce_core/Identifier, juce_core/NamedValueSet, juce_core/DynamicObject,
-juce_core/JSON, juce_core/XmlElement, juce_core/XmlAttribute, juce_core/XmlDocument (WP-1.1-15)
+juce_core/JSON, juce_core/XmlElement, juce_core/XmlAttribute, juce_core/XmlDocument (WP-1.1-15,
+WP-1.1-18)
 
 ## Invariants
 - `size_of::<Identifier>() == 4`; `size_of::<Var>() == 16` on 64-bit targets. Heap variants
@@ -31,7 +32,10 @@ juce_core/JSON, juce_core/XmlElement, juce_core/XmlAttribute, juce_core/XmlDocum
 - `Debug` for `DynamicObject` never prints properties (objects may contain themselves).
 - XML (`src/xml/`): `XmlElement` owns `tag: String`, `attributes: Vec<XmlAttribute>`,
   `children: Vec<XmlNode>`; `XmlNode` is an element or a text `String`. No `Rc`, so both are
-  `Send + Sync`. Tag and attribute names always pass `is_valid_xml_name` (`SYRP-VAR-0004`).
+  `Send + Sync`. Tag and attribute names pass `is_valid_xml_name` (`SYRP-VAR-0004`), except
+  those that came through `new_lenient`, `set_attribute_lenient` or a parse with
+  `allow_juce_names` (WP-1.1-18), which pass `is_valid_juce_xml_name`: XML's rule, but a digit
+  or `-` may come first. Both default off; strict parsing and construction are unchanged.
   `Clone`, `Drop`, `is_equivalent_to` (also `==`) and `all_sub_text` use explicit stacks,
   never recursion (100,000-level tests); `Debug` is shallow. Attribute text conversions call
   the same `convert::text_as_*` helpers as `Var`.
@@ -100,6 +104,10 @@ The JUCE `var` documentation does not decide these; the choices here are documen
   ignored by `parse(&str)`; for bytes the BOM or first bytes decide the decoding and the
   declaration only has to name UTF-8/UTF-16(LE/BE); `only_read_outer_element` checks nothing
   after the root start tag.
+- JUCE names (WP-1.1-18): with `allow_juce_names` on, a bad element or attribute name is
+  `SYRP-VAR-0004` with line and column (off, it stays `-0005`). Which characters JUCE reads
+  beyond a leading digit is not observed; `-` first is allowed because JUCE's `Identifier`
+  documentation lists it without a position.
 - XML writer (WP-1.1-15): default header `<?xml version="1.0" encoding="UTF-8"?>`; defaults
   `line_wrap` 60 (bytes), `new_line_chars` `"\r\n"`, `indentation` 2; header, DTD and root
   each end with a line end (none in `single_line`, which also drops indentation and

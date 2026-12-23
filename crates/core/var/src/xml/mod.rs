@@ -69,6 +69,33 @@ pub fn is_valid_xml_name(name: &str) -> bool {
     chars.next().is_some_and(is_name_start) && chars.all(is_name_char)
 }
 
+/// Returns whether `name` is a name under the lenient rule for JUCE's XML: an XML name (see
+/// [`is_valid_xml_name`]) that may also start with an ASCII digit or `-`.
+///
+/// JUCE's documentation for `Identifier` allows letters, digits, `_`, `-` and `:` without saying
+/// where, and JUCE writes and reads XML with digit-first names. All of those characters are XML
+/// name characters, so XML only disallows a digit or `-` at the start. The rule for the other
+/// characters is XML's (Syrp's choice). Nothing this accepts holds a character that could end a
+/// name, so it is written unchanged.
+///
+/// ```
+/// use syrp_var::xml::{is_valid_juce_xml_name, is_valid_xml_name};
+/// assert!(is_valid_juce_xml_name("1stTrack") && !is_valid_xml_name("1stTrack"));
+/// assert!(is_valid_juce_xml_name("-x") && is_valid_juce_xml_name("param"));
+/// assert!(!is_valid_juce_xml_name("") && !is_valid_juce_xml_name("a b"));
+/// assert!(!is_valid_juce_xml_name(".x"));
+/// ```
+#[must_use]
+pub fn is_valid_juce_xml_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    chars.next().is_some_and(is_juce_name_start) && chars.all(is_name_char)
+}
+
+/// The first character of a name under [`is_valid_juce_xml_name`].
+pub(crate) fn is_juce_name_start(c: char) -> bool {
+    is_name_start(c) || c.is_ascii_digit() || c == '-'
+}
+
 /// The XML `NameStartChar` production.
 pub(crate) fn is_name_start(c: char) -> bool {
     matches!(c,
@@ -89,6 +116,15 @@ pub(crate) fn is_name_char(c: char) -> bool {
 /// Returns `Ok(())` when `name` is a valid XML name, else the `SYRP-VAR-0004` error.
 pub(crate) fn check_name(name: &str) -> Result<(), crate::VarError> {
     if is_valid_xml_name(name) {
+        Ok(())
+    } else {
+        Err(crate::VarError::invalid_xml_name(name))
+    }
+}
+
+/// [`check_name`] with the lenient rule of [`is_valid_juce_xml_name`].
+pub(crate) fn check_juce_name(name: &str) -> Result<(), crate::VarError> {
+    if is_valid_juce_xml_name(name) {
         Ok(())
     } else {
         Err(crate::VarError::invalid_xml_name(name))

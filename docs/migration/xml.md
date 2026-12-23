@@ -37,6 +37,7 @@ its nodes directly: there are no pointers to manage, and `XmlElement` is `Send +
 | `TextFormat::singleLine()`, `withoutHeader()` | `single_line()`, `without_header()` |
 | `XmlDocument (text)`, `getDocumentElement` | `XmlDocument::new(text).document_element()?` |
 | `setEmptyTextElementsIgnored`, `getDocumentElement (onlyReadOuterDocumentElement)` | `ignore_empty_text_elements(bool)`, `only_read_outer_element(bool)` |
+| `XmlElement::isValidXmlName (name)` | `is_valid_xml_name(name)`; `is_valid_juce_xml_name(name)` for JUCE's digit-first names |
 | `getLastParseError` | the `Err(VarError)` itself, with `code()`, `line()` and `column()` |
 | `parseXML (text)` | `XmlDocument::parse(text)?`; for bytes, `XmlDocument::parse_bytes(bytes)?` |
 | `parseXMLIfTagMatches (text, tag)` | `XmlDocument::parse(text).ok().filter(|e| e.has_tag_name(tag))` |
@@ -55,3 +56,25 @@ its nodes directly: there are no pointers to manage, and `XmlElement` is `Send +
 - Layout details JUCE's documentation does not fix (default header text, line ends, wrapping,
   `'` and `>` escaping, text-only elements on one line) are Syrp's choices, listed in the
   `syrp-var` `AGENTS.md`.
+
+## Names that start with a digit
+
+JUCE writes and reads element and attribute names that start with a digit, such as a `ValueTree`
+property called `1stTrack` saved as XML. XML does not allow them, and Syrp's parser rejects them
+unless you ask:
+
+```rust
+use syrp_var::xml::XmlDocument;
+
+let text = r#"<Session 1stTrack="drums"/>"#;
+assert!(XmlDocument::parse(text).is_err());
+let root = XmlDocument::new(text).allow_juce_names(true).document_element()?;
+assert_eq!(root.string_attribute("1stTrack"), Some("drums"));
+# Ok::<(), syrp_var::VarError>(())
+```
+
+Use it only to read XML that JUCE wrote. A leading `-` is accepted too; every other XML rule
+stays. To build such a name yourself, use `XmlElement::new_lenient` and
+`set_attribute_lenient`. They are written unchanged, but other XML readers will not accept the
+file, so prefer XML names for anything new.
+

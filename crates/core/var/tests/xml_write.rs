@@ -1,7 +1,10 @@
 //! B6-B7 (and the B5 writer depth check): the XML writer and parse/write round trips.
 
 use proptest::prelude::*;
-use syrp_var::xml::{TextFormat, XmlDocument, XmlElement, XmlNode};
+use syrp_var::Diagnostic;
+use syrp_var::xml::{
+    TextFormat, XmlDocument, XmlElement, XmlNode, is_valid_juce_xml_name, is_valid_xml_name,
+};
 
 type R = Result<(), syrp_var::VarError>;
 
@@ -273,5 +276,43 @@ proptest! {
             let parsed = XmlDocument::parse(&text).unwrap();
             prop_assert!(parsed.is_equivalent_to(&expected, false), "{}", text);
         }
+    }
+}
+
+#[test]
+fn b2_only_the_lenient_constructors_take_juce_names() {
+    assert!(XmlElement::new("1a").is_err());
+    let mut e = XmlElement::new("a").expect("a name");
+    assert!(e.set_tag_name("1a").is_err());
+    assert!(e.set_attribute("1a", 1).is_err());
+    assert!(e.create_new_child_element("1a").is_err());
+    for name in ["", "a b", ".a", "a<"] {
+        assert!(!is_valid_juce_xml_name(name), "{name:?}");
+        let error = XmlElement::new_lenient(name).expect_err(name);
+        assert_eq!(error.code().as_str(), "SYRP-VAR-0004");
+        assert!(e.set_attribute_lenient(name, 1).is_err());
+    }
+    assert!(is_valid_juce_xml_name("1a") && !is_valid_xml_name("1a"));
+    // An attribute that is there can be replaced without saying so again.
+    e.set_attribute_lenient("1a", 1).expect("lenient");
+    e.set_attribute("1a", 2).expect("replace");
+    assert_eq!(e.string_attribute("1a"), Some("2"));
+    assert_eq!(e.num_attributes(), 1);
+}
+
+#[test]
+fn b2_juce_names_are_written_unchanged_and_round_trip() {
+    let mut root = XmlElement::new_lenient("1stTrack").expect("lenient");
+    root.set_attribute_lenient("2nd", "x").expect("lenient");
+    let child = XmlElement::new_lenient("-gain").expect("lenient");
+    root.add_child_element(child);
+    for format in [TextFormat::new(), TextFormat::new().single_line()] {
+        let text = root.to_string(&format);
+        let read = XmlDocument::new(&text)
+            .allow_juce_names(true)
+            .document_element()
+            .expect("read back");
+        assert_eq!(read, root);
+        assert_eq!(read.clone().to_string(&format), text);
     }
 }

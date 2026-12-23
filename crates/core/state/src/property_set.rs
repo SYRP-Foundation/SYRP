@@ -357,7 +357,9 @@ impl PropertySet {
         self.value(key).map_or(default, |v| Var::from(v).as_bool())
     }
 
-    /// The value of `key` parsed as XML, or `None` if it is missing or is not valid XML.
+    /// The value of `key` parsed as XML, or `None` if it is missing or is not valid XML. With the
+    /// `juce-compat` feature, names may also start with a digit or `-`, as JUCE writes them (see
+    /// [`XmlDocument::allow_juce_names`]).
     ///
     /// ```
     /// let set = syrp_state::PropertySet::new(false);
@@ -367,7 +369,10 @@ impl PropertySet {
     #[doc(alias = "getXmlValue")]
     #[must_use]
     pub fn xml_value(&self, key: &str) -> Option<XmlElement> {
-        XmlDocument::parse(&self.value(key)?).ok()
+        XmlDocument::new(&self.value(key)?)
+            .allow_juce_names(cfg!(feature = "juce-compat"))
+            .document_element()
+            .ok()
     }
 
     /// Sets `key` to a string, number, `bool` or `&XmlElement`, and returns whether that changed

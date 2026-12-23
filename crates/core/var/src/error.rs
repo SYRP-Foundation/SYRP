@@ -12,7 +12,7 @@ const TOO_DEEP: ErrorCode = ErrorCode::new("SYRP-VAR-0002");
 /// Code for a value that cannot be written because it is too deep or cyclic.
 const UNWRITABLE: ErrorCode = ErrorCode::new("SYRP-VAR-0003");
 /// Code for a tag or attribute name that is not an XML `Name`.
-const INVALID_XML_NAME: ErrorCode = ErrorCode::new("SYRP-VAR-0004");
+pub(crate) const INVALID_XML_NAME: ErrorCode = ErrorCode::new("SYRP-VAR-0004");
 /// Code for XML text that is not well-formed.
 pub(crate) const MALFORMED_XML: ErrorCode = ErrorCode::new("SYRP-VAR-0005");
 /// Code for XML bytes in an encoding other than UTF-8 or UTF-16.

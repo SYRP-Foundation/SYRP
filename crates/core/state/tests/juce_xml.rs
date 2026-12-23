@@ -267,3 +267,19 @@ proptest! {
         });
     }
 }
+
+#[test]
+fn b3_juce_xml_with_a_digit_first_name_is_read() {
+    // The text JUCE 9.0.4 wrote for the scenario step `name_with_digit_first`.
+    let written = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\r\n\r\n<T 1a=\"1\"/>\r\n";
+    assert!(XmlDocument::parse(written).is_err());
+    let xml = XmlDocument::new(written)
+        .allow_juce_names(true)
+        .document_element()
+        .unwrap();
+    with_store(|store, mt| {
+        let root = from_xml(store, mt, &xml).unwrap();
+        let value = store.property(&root, Identifier::new("1a")).unwrap();
+        assert_eq!(value, Some(Var::from("1")));
+    });
+}
