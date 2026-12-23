@@ -56,6 +56,9 @@ run has answered.
   device is found by id, or else by name if exactly one device of its type has it
   (`b5_a_device_whose_id_changed_is_found_by_name_syrp_choice`). A saved device that is missing
   stays the user's choice, is saved again, and is opened when it appears.
+- When the open device is unplugged, the default device of its type opens. Settings it does not
+  have get their defaults, each on its own
+  (`b1_unplugging_moves_to_the_default_device_with_the_same_settings`).
 - Only a device the user chose is reopened after a replug, and not if the app closed it meanwhile.
 - CPU use is smoothed with a time constant of 0.3 s. A level is the peak over all channels, rises
   at once and falls with the same time constant.
@@ -86,11 +89,12 @@ run has answered.
 ## Compared with JUCE
 JUCE 9.0.4 ran the scenarios (issue #446). The transport's were run on this crate too and compared
 frame by frame, the others by reading. Whatever is not in this table agreed. Each difference is
-on purpose, except the first two, which follow the spec:
+on purpose; the first two follow the spec:
 
 | Case | JUCE | Here |
 |---|---|---|
-| Open device unplugged | the default device opens | no device is open until the chosen one is back |
+| Open device unplugged | the default device opens with its own defaults | it opens with the same settings, as far as it has them |
+| Chosen device plugged in again | nothing until the next `initialise` | it opens |
 | `initialise` without saved state after a choice | the choice is still saved | it is forgotten |
 | Chosen setup equal to the one in use | not saved | saved |
 | Gain set before the first block | ramps from 1 | starts at that gain |

@@ -27,9 +27,11 @@ use crate::{DeviceSetup, DevicesError, LevelMeter, wildcard};
 /// its callbacks. The callbacks stay registered when the device is changed, closed or
 /// unplugged: each time they are told that audio stops and starts again.
 ///
-/// If the open device is unplugged, the manager closes it. If it was the one the user chose
-/// (see [`set_audio_device_setup`](Self::set_audio_device_setup)), the manager opens it again
-/// when it comes back.
+/// If the open device is unplugged, the manager goes on with the default device of the same
+/// type, and with the same settings as far as that device has them. If there is no other device,
+/// none is open. If the unplugged device was the one the user chose (see
+/// [`set_audio_device_setup`](Self::set_audio_device_setup)), the manager opens it again when it
+/// comes back.
 ///
 /// The manager lives on the message thread. Dropping it closes the device. A device that goes
 /// while a guard from [`current_device`](Self::current_device) is held, in a loop that runs
@@ -143,6 +145,11 @@ impl State {
     /// Opens and starts the device that `setup` names, in place of the current one. Nothing
     /// happens to the current one if the setup cannot work.
     fn open(&mut self, ty: usize, setup: &DeviceSetup) -> Result<(), DevicesError> {
+        self.open_as(ty, setup, false)
+    }
+
+    /// As `open`. With `adapt`, settings that the device does not have get their defaults.
+    fn open_as(&mut self, ty: usize, setup: &DeviceSetup, adapt: bool) -> Result<(), DevicesError> {
         let Some(id) = setup.device() else {
             self.close();
             return Ok(());
@@ -155,7 +162,10 @@ impl State {
         let Some(device) = created.as_deref().or(self.device.as_deref()) else {
             return Err(DevicesError::NoDevice);
         };
-        let resolved = setup.resolve(device, self.needed)?;
+        let resolved = match adapt {
+            true => setup.adapted_to(device).resolve(device, self.needed)?,
+            false => setup.resolve(device, self.needed)?,
+        };
         if created.is_none() && device.is_running() && device.current_setup() == Some(resolved) {
             return Ok(());
         }
@@ -196,7 +206,15 @@ impl State {
         match change {
             DeviceChange::Removed(id) if self.is_open(ty, id) => {
                 self.close();
-                self.chosen_is_missing = self.is_chosen(ty, id);
+                // Still missing if this was only its stand-in.
+                self.chosen_is_missing |= self.is_chosen(ty, id);
+                self.fall_back(ty, id);
+            }
+            // An attempt to open it has found out before.
+            DeviceChange::Removed(id)
+                if self.device.is_none() && self.chosen_is_missing && self.is_chosen(ty, id) =>
+            {
+                self.fall_back(ty, id);
             }
             DeviceChange::Added(id) if self.chosen_is_missing && self.is_chosen(ty, id) => {
                 if let Some(Choice { setup, .. }) = self.chosen.clone() {
@@ -206,6 +224,21 @@ impl State {
             }
             _ => {}
         }
+    }
+
+    /// Goes on with the default device of `ty` in place of `gone`, with the same settings as far
+    /// as it has them. If it cannot be opened, no device is open.
+    fn fall_back(&mut self, ty: usize, gone: &DeviceId) {
+        let devices = self.types[ty].devices().into_iter();
+        let mut others = devices.map(|d| d.id().clone()).filter(|id| id != gone);
+        let default = self.types[ty].default_device().filter(|id| id != gone);
+        let Some(id) = default.or_else(|| others.next()) else {
+            return;
+        };
+        let last = self.last.as_ref().map(|last| last.setup.clone());
+        let setup = last.unwrap_or_default().with_device(Some(id));
+        // The listeners hear of the unplugging in any case, and find no device open.
+        let _ = self.open_as(ty, &setup, true);
     }
 
     /// The device `initialise` opens when nothing else is asked for: the one whose name matches

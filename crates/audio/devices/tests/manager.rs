@@ -187,7 +187,7 @@ fn b1_the_chosen_device_is_reopened_when_it_comes_back() {
     lp.run_until_idle().unwrap();
     assert_eq!(changes.get(), 1);
     lp.with_token(|mt| {
-        assert!(manager.current_device(mt).is_none());
+        assert_eq!(open_device(&manager, mt).as_deref(), Some("Built-in"));
         // Something else in the meantime, which is not the user's choice.
         let other = DeviceSetup::new(id("Built-in"));
         manager.set_audio_device_setup(mt, &other, false).unwrap();
@@ -215,6 +215,52 @@ fn b1_the_chosen_device_is_reopened_when_it_comes_back() {
 }
 
 #[test]
+fn b1_unplugging_moves_to_the_default_device_with_the_same_settings() {
+    let lp = ManualLoop::new();
+    let backend = Backend::new(
+        "First",
+        &[("Built-in", 1, 2), ("USB", 8, 6), ("Mini", 0, 1)],
+    );
+    let mut manager = with_manager(&lp, &[&backend]);
+    let setup = DeviceSetup::new(id("USB"))
+        .with_sample_rate(48_000.0)
+        .with_buffer_size(128)
+        .with_inputs(ChannelMask::default().with(3))
+        .with_outputs(ChannelMask::default().with(1));
+    let chosen = lp.with_token(|mt| {
+        manager
+            .initialise(mt, 1, 2, None, true, None, None)
+            .unwrap();
+        manager.set_audio_device_setup(mt, &setup, true).unwrap();
+        manager.create_state_xml(mt)
+    });
+    backend.unplug("USB");
+    lp.run_until_idle().unwrap();
+    // It has the rate, the size and the output, but no fourth input.
+    let kept = setup
+        .with_device(Some(id("Built-in")))
+        .with_inputs(ChannelMask::first(1));
+    lp.with_token(|mt| {
+        assert_eq!(manager.audio_device_setup(mt), kept);
+        assert_eq!(manager.create_state_xml(mt), chosen); // still the user's choice
+    });
+    // And on to the next, which has no second output, until there is none.
+    backend.unplug("Built-in");
+    lp.run_until_idle().unwrap();
+    let kept = kept
+        .with_device(Some(id("Mini")))
+        .with_inputs(ChannelMask::default())
+        .with_outputs(ChannelMask::first(1));
+    lp.with_token(|mt| assert_eq!(manager.audio_device_setup(mt), kept));
+    backend.unplug("Mini");
+    lp.run_until_idle().unwrap();
+    lp.with_token(|mt| assert!(manager.current_device(mt).is_none()));
+    backend.plug("USB", 8, 6);
+    lp.run_until_idle().unwrap();
+    lp.with_token(|mt| assert_eq!(open_device(&manager, mt).as_deref(), Some("USB")));
+}
+
+#[test]
 fn b1_other_devices_are_not_reopened() {
     let (lp, backend) = (ManualLoop::new(), backend());
     let mut manager = with_manager(&lp, &[&backend]);
@@ -234,7 +280,7 @@ fn b1_other_devices_are_not_reopened() {
             .unwrap();
     });
     replug(None);
-    lp.with_token(|mt| assert!(manager.current_device(mt).is_none()));
+    lp.with_token(|mt| assert_eq!(open_device(&manager, mt).as_deref(), Some("Built-in")));
     // Chosen, but then closed on purpose.
     lp.with_token(|mt| {
         manager
@@ -256,7 +302,10 @@ fn b1_a_device_that_went_before_the_news_of_it_still_comes_back() {
         let changed = setup.with_buffer_size(64);
         let result = manager.set_audio_device_setup(mt, &changed, true);
         assert_eq!(result, Err(DevicesError::Device(DeviceError::Disconnected)));
+        assert!(manager.current_device(mt).is_none());
     });
+    lp.run_until_idle().unwrap();
+    lp.with_token(|mt| assert_eq!(open_device(&manager, mt).as_deref(), Some("Built-in")));
     backend.plug("USB", 8, 6);
     lp.run_until_idle().unwrap();
     lp.with_token(|mt| assert_eq!(open_device(&manager, mt).as_deref(), Some("USB")));
@@ -276,7 +325,7 @@ fn b1_changes_that_arrive_while_the_device_is_borrowed_are_not_lost() {
         assert_eq!(device.info().name(), "USB");
         drop(device);
         manager.set_current_device_type(mt, "First", false).unwrap(); // any change
-        assert!(manager.current_device(mt).is_none());
+        assert_eq!(open_device(&manager, mt).as_deref(), Some("Built-in"));
     });
 }
 

@@ -179,6 +179,23 @@ impl DeviceSetup {
             .with_outputs(open.outputs())
     }
 
+    /// This setup with every field left open that `device` does not offer.
+    pub(crate) fn adapted_to(&self, device: &dyn AudioDevice) -> DeviceSetup {
+        let mut setup = self.clone();
+        if !device.available_sample_rates().contains(&setup.sample_rate) {
+            setup.sample_rate = 0.0;
+        }
+        if !device.available_buffer_sizes().contains(&setup.buffer_size) {
+            setup.buffer_size = 0;
+        }
+        let fits = |names: Vec<String>| {
+            move |mask: &ChannelMask| usize::try_from(mask.span()).is_ok_and(|n| n <= names.len())
+        };
+        setup.inputs = setup.inputs.filter(fits(device.input_channel_names()));
+        setup.outputs = setup.outputs.filter(fits(device.output_channel_names()));
+        setup
+    }
+
     /// Fills in the open fields from what `device` offers and checks the others, so that a
     /// setup that cannot work is refused before anything is closed. `needed` is how many input
     /// and output channels the defaults may have.

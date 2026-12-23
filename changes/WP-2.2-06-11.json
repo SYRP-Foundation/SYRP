@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-06", "kind": "changed", "summary": "syrp-devices: when the open device is unplugged, AudioDeviceManager goes on with the default device of its type until the chosen one is back."}
