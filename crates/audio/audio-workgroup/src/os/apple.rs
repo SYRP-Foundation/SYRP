@@ -11,7 +11,7 @@ use std::sync::OnceLock;
 
 use syrp_thread::{RealtimeOptions, ThreadError};
 
-use crate::{SchedulingGrant, WorkgroupError};
+use crate::{Refusal, SchedulingGrant, WorkgroupError};
 
 /// Room for an `os_workgroup_join_token_s`, whose documented contents are opaque: 40 bytes in
 /// the current 64-bit SDK, with no pointer-sized alignment. Kept larger and stricter.
@@ -242,12 +242,12 @@ impl Drop for Restore {
 /// `syrp-thread` maps the request; this adds the way back, which its guard does not have.
 pub(crate) fn enter_realtime(
     options: &RealtimeOptions,
-) -> Result<(SchedulingGrant, Option<Restore>), Option<i32>> {
+) -> Result<(SchedulingGrant, Option<Restore>), Refusal> {
     let previous = time_constraint();
     match syrp_thread::promote_current_thread(options) {
         Ok(_guard) => Ok((SchedulingGrant::TimeConstraint, Some(Restore(previous)))),
-        Err(ThreadError::PriorityRefused { os_error, .. }) => Err(os_error),
-        Err(_) => Err(None),
+        Err(ThreadError::PriorityRefused { os_error, .. }) => Err(Refusal::new(os_error)),
+        Err(_) => Err(Refusal::new(None)),
     }
 }
 
