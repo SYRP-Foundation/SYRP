@@ -228,11 +228,13 @@ impl<B: Backend> Device<B> {
         };
         let playback = open(&mut self.playback, play, Direction::Playback, outputs)?;
         let capture = open(&mut self.capture, capt, Direction::Capture, inputs)?;
-        self.latency = (
+        let latency = (
             capture.as_ref().map_or(0, |(_, c)| c.period),
             playback.as_ref().map_or(0, |(_, c)| c.buffer),
         );
-        Engine::new(setup, capture, playback, self.same_card)
+        let engine = Engine::new(setup, capture, playback, self.same_card)?;
+        self.latency = latency;
+        Ok(engine)
     }
 
     pub fn close(&mut self) {
@@ -261,15 +263,22 @@ impl<B: Backend> Device<B> {
     }
 
     /// Starts the audio thread, waits for its streams to start, and leaves a keeper with it.
+    /// If either thread cannot be created, the callback is still told that it stopped.
     fn launch(
         &mut self,
         setup: &AudioDeviceSetup,
         engine: Engine<B::Pcm>,
         callback: Box<dyn AudioCallback>,
     ) -> Result<(), AlsaError> {
+        // The audio thread takes the parts from here and puts them back at the end.
+        let parts = Finished {
+            engine,
+            callback,
+            result: Ok(()),
+        };
         let control = Arc::clone(&self.control);
         control.exit.store(false, Ordering::Release);
-        let finished = Arc::new(Mutex::new(None::<Finished<B::Pcm>>));
+        let finished = Arc::new(Mutex::new(Some(parts)));
         let alive = Arc::new(AtomicBool::new(true));
         let (give, given) = sync_channel::<ThreadHandle>(1);
         let (slot, flag) = (Arc::clone(&finished), Arc::clone(&alive));
@@ -285,18 +294,21 @@ impl<B: Backend> Device<B> {
                 }
                 flag.store(false, Ordering::Release);
             })
-            .map_err(|_| self.lose_streams())?;
+            .map_err(|_| {
+                let mut slot = finished.lock().unwrap_or_else(PoisonError::into_inner);
+                if let Some(f) = &mut *slot {
+                    f.callback.stopped();
+                }
+                self.lose_streams()
+            })?;
         let (tell, told) = sync_channel(1);
         let period = Duration::from_secs_f64(f64::from(setup.buffer_size()) / setup.sample_rate());
         let slot = Arc::clone(&finished);
-        let mut parts = Finished {
-            engine,
-            callback,
-            result: Ok(()),
-        };
         let audio = Thread::builder("syrp-alsa-audio")
             .realtime(RealtimeOptions::new().with_processing_period(period))
             .spawn(move |_| {
+                let taken = slot.lock().unwrap_or_else(PoisonError::into_inner).take();
+                let Some(mut parts) = taken else { return };
                 let begun = parts.engine.begin();
                 let _ = tell.send(begun);
                 parts.result = match begun {
