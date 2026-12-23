@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-10", "kind": "added", "summary": "syrp-audio-alsa: the allocation-free period loop with xrun, stall and suspend recovery, linked duplex, and duplex across two clocks through a drift-correcting FIFO (increment 2: B3 loop, B5 mock tests)."}

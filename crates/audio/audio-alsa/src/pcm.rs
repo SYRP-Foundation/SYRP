@@ -3,6 +3,8 @@
 //!
 //! Everything outside `linux/` is written against these, so `mock.rs` can run it on any OS.
 
+use std::time::Duration;
+
 use syrp_audio_basics::convert::SampleFormat;
 use syrp_device_api::DeviceId;
 
@@ -15,12 +17,19 @@ pub(crate) struct Errno(pub i32);
 
 impl Errno {
     pub const NOENT: Errno = Errno(-2);
+    pub const INTR: Errno = Errno(-4);
     pub const NXIO: Errno = Errno(-6);
     pub const AGAIN: Errno = Errno(-11);
     pub const BUSY: Errno = Errno(-16);
     pub const NODEV: Errno = Errno(-19);
     pub const INVAL: Errno = Errno(-22);
+    /// An underrun or overrun.
+    #[cfg(test)]
+    pub const PIPE: Errno = Errno(-32);
+    /// The system suspended while the stream ran.
+    pub const STRPIPE: Errno = Errno(-86);
     pub const SHUTDOWN: Errno = Errno(-108);
+    pub const TIMEDOUT: Errno = Errno(-110);
 
     /// Whether the hardware has gone, so that no recovery can work.
     pub fn is_gone(self) -> bool {
@@ -78,7 +87,8 @@ pub(crate) struct HwActual {
     pub buffer: u32,
 }
 
-/// One direction of one PCM.
+/// One direction of one PCM. The methods from `prepare` on run on the audio thread, so
+/// implementations must not allocate or lock in them.
 pub(crate) trait Pcm: Send + 'static {
     fn caps(&mut self) -> Result<HwCaps, Errno>;
     /// Installs the nearest configuration to `request` and says what it is.
@@ -88,6 +98,22 @@ pub(crate) trait Pcm: Send + 'static {
     fn set_sw(&mut self, avail_min: u32, buffer: u32) -> Result<(), Errno>;
     /// Makes both PCMs start and stop together.
     fn link(&mut self, other: &mut Self) -> Result<(), Errno>;
+
+    fn prepare(&mut self) -> Result<(), Errno>;
+    fn start(&mut self) -> Result<(), Errno>;
+    /// Stops at once and discards what is buffered.
+    fn halt(&mut self) -> Result<(), Errno>;
+    fn resume(&mut self) -> Result<(), Errno>;
+    /// Blocks until the PCM is ready for a period; `false` when `timeout` passed first.
+    fn wait(&mut self, timeout: Duration) -> Result<bool, Errno>;
+    /// Frames that can be read or written now.
+    fn avail(&mut self) -> Result<u32, Errno>;
+    /// Frames between the application and the converter.
+    fn delay(&mut self) -> Result<i64, Errno>;
+    /// Reads whole interleaved frames into `buf` without blocking; returns the frame count.
+    fn read(&mut self, buf: &mut [u8]) -> Result<usize, Errno>;
+    /// Writes whole interleaved frames from `buf` without blocking; returns the frame count.
+    fn write(&mut self, buf: &[u8]) -> Result<usize, Errno>;
 }
 
 /// Which PCM to open.
