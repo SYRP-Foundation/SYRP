@@ -149,6 +149,12 @@ impl ShapedParagraph {
         &self.fonts[0]
     }
 
+    /// Whether a line that starts at byte `at` does so where Unicode allows a break.
+    pub(crate) fn allows_break_at(&self, at: usize) -> bool {
+        let unit = self.units.binary_search_by_key(&at, |unit| unit.start);
+        unit.is_ok_and(|unit| self.units[unit].before != Break::Emergency)
+    }
+
     /// Whether an empty line follows the last unit.
     pub(crate) fn ends_with_line_break(&self) -> bool {
         self.text.is_empty() || self.text.ends_with(is_line_break)

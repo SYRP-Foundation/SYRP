@@ -175,7 +175,13 @@ Pinned by `*_syrp_choice` tests:
 - an underline starts a tenth of the em below the baseline and is a twentieth thick, whatever the
   font's `post` table says. It leaves out white space that hangs over the end of a line;
 - `GlyphArrangement` lines are the font's height apart, and the last line of each justified
-  paragraph is not stretched.
+  paragraph is not stretched;
+- text is cut short with `…`, or `...` in a font without it. White space before it goes, and
+  nothing is added if it does not fit itself;
+- `add_fitted_text` prefers full width on fewer or more lines, then the largest horizontal scale
+  at which the text fits (searched, not in steps), then broken words at the least scale, then an
+  ellipsis. A least scale of 0 means 0.7. Lines are limited by the height too, but there is always
+  one. Line breaks become spaces when there are more than there can be lines.
 
 ## Known gaps
 - No vertical text, no optical size chosen from the font's size, and no `trak` tracking (Apple's
