@@ -1,0 +1,1 @@
+{"wp": "WP-3.1-09", "kind": "added", "summary": "syrp-drawable: SVG import with Drawable::from_svg and SvgOptions: groups, shapes, strokes and clip paths, with a list of what was lost."}

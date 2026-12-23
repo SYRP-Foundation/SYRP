@@ -7,3 +7,17 @@ title = "Tiled image fill cannot be placed"
 severity = "error"
 cause = "A shape in the drawable is filled or stroked with a tiled image that has no tile size, or whose transform cannot be undone. The rest of the drawable was drawn."
 fix = "Give the fill its size with `FillType::with_tile_size` and a transform with a non-zero scale."
+
+[[error]]
+code = "SYRP-DRAWABLE-0002"
+title = "Not a readable SVG document"
+severity = "error"
+cause = "The data is not UTF-8, not well-formed XML, compressed (SVGZ), or has no `svg` element with a usable size. The message says which."
+fix = "Open the file in a browser to see whether it is valid, unpack SVGZ files, and give the `svg` element a `viewBox` or a `width` and `height`."
+
+[[error]]
+code = "SYRP-DRAWABLE-0003"
+title = "SVG document too complex"
+severity = "error"
+cause = "The document is over one of the limits that protect time and memory: a million elements, 256 levels of elements, 128 levels of groups, 10,000 levels in all definitions (patterns, markers, masks, clip paths, filters) or 8 million path points. Elements repeated through `use` and clip paths count each time."
+fix = "Simplify the drawing, or split it into several files."

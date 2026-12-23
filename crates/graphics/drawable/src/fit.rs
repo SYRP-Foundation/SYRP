@@ -113,7 +113,7 @@ impl Drawable {
 /// Appends `path` with its subpaths turned so that what it fills, under its own rule, has a
 /// winding number of 1 and the rest 0. Paths like that can be laid over each other under the
 /// non-zero rule without cancelling out.
-fn add_wound(path: &Path, out: &mut Path) {
+pub(crate) fn add_wound(path: &Path, out: &mut Path) {
     for part in subpaths(path) {
         let Some((edge, normal, size)) = longest_edge(&part) else {
             continue;

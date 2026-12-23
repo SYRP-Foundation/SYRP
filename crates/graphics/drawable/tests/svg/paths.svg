@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="100" height="100">
+  <path id="nonzero" d="M0 0h30v30h-30z M10 10h10v10h-10z" fill="#ff0000"/>
+  <path id="evenodd" d="M40 0h30v30h-30z M50 10h10v10h-10z" fill="#00ff00" fill-rule="evenodd"/>
+  <path id="cubic" d="M0 50C0 40 20 40 20 50Z" fill="#0000ff"/>
+  <path id="quad" d="M30 50Q40 40 50 50Z" fill="#0000ff" fill-opacity="0.5"/>
+  <path id="arc" d="M60 60A10 10 0 0 1 80 60Z" fill="#ff0000"/>
+</svg>
