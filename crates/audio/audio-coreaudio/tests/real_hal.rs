@@ -10,7 +10,17 @@ fn b2_real_hal_enumerates_and_describes_every_device() {
     for info in ty.try_devices().unwrap() {
         let dev = ty.try_create(info.id()).unwrap();
         assert_eq!(dev.info(), &info);
-        println!("{info:?}");
+        let (ins, outs) = (dev.input_channel_names(), dev.output_channel_names());
+        println!(
+            "{info:?}: {ins:?} {outs:?} {:?} {:?} latency {}/{}",
+            dev.available_sample_rates(),
+            dev.available_buffer_sizes(),
+            dev.input_latency(),
+            dev.output_latency()
+        );
+        assert!(!ins.is_empty() || !outs.is_empty());
+        assert!(!dev.available_sample_rates().is_empty());
+        assert!(!dev.available_buffer_sizes().is_empty());
     }
 }
 
