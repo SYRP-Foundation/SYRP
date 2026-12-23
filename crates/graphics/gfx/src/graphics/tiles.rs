@@ -125,7 +125,7 @@ impl Graphics<'_> {
         self.list.pop();
     }
 
-    fn fail(&mut self, error: GraphicsError) {
+    pub(super) fn fail(&mut self, error: GraphicsError) {
         self.error.get_or_insert(error);
     }
 }

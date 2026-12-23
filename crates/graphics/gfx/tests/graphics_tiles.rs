@@ -4,7 +4,7 @@
 use syrp_error::Diagnostic;
 use syrp_geom::{AffineTransform, Point, Rect};
 use syrp_gfx::{FillType, Graphics, GraphicsError, PathExt, PathQuery, colours};
-use syrp_gfx_api::{BrushKind, DisplayList, ImageHandle, Op, Path, Stroke};
+use syrp_gfx_api::{BrushKind, DisplayList, FontHandle, Glyph, ImageHandle, Op, Path, Stroke};
 
 #[global_allocator]
 static ALLOC: syrp_rt::GuardedAllocator = syrp_rt::GuardedAllocator;
@@ -250,6 +250,21 @@ fn b5_too_many_tiles_draw_nothing_and_report_it() {
         let error = g.error().unwrap();
         assert_eq!(error, GraphicsError::TooManyTiles);
         assert_eq!(error.code().as_str(), "SYRP-GFX-0153");
+    });
+    assert!(list.is_empty());
+}
+
+#[test]
+fn b5_glyphs_with_a_tiled_fill_draw_nothing_and_report_it() {
+    let list = record(|g| {
+        g.set_fill_type(&tiles(8.0, 8.0, ID)).unwrap();
+        g.draw_glyphs(FontHandle::from_raw(1), 14.0, &[]);
+        assert_eq!(g.error(), None);
+        let glyph = Glyph::new(5, Point::new(1.0, 20.0));
+        g.draw_glyphs(FontHandle::from_raw(1), 14.0, &[glyph]);
+        let error = g.error().unwrap();
+        assert_eq!(error, GraphicsError::TiledGlyphs);
+        assert_eq!(error.code().as_str(), "SYRP-GFX-0154");
     });
     assert!(list.is_empty());
 }

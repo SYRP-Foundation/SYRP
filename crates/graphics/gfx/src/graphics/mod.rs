@@ -76,8 +76,9 @@ struct State {
 /// | [`stroke_path`](Graphics::stroke_path), [`draw_ellipse`](Graphics::draw_ellipse), [`draw_rounded_rectangle`](Graphics::draw_rounded_rectangle) | `stroke_path` |
 /// | [`fill_checker_board`](Graphics::fill_checker_board) | one `fill_path` per colour |
 /// | [`draw_image`](Graphics::draw_image) | `draw_image`, inside `push_layer` and `pop` if the opacity is below 1 |
+/// | [`draw_glyphs`](Graphics::draw_glyphs) | `draw_glyphs` |
 ///
-/// With a tiled image as the fill, each fill or stroke becomes a clip to the shape
+/// Glyphs cannot be drawn with a tiled image as the fill. Each fill or stroke with one becomes a clip to the shape
 /// (`push_clip_rect` or `push_clip_path`; a stroke's outline), a `push_layer` if the opacity is
 /// below 1, a `push_transform` if the tiles are moved, one `draw_image` per visible tile, and the
 /// matching `pop`s.

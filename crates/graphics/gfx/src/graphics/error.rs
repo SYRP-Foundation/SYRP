@@ -26,6 +26,8 @@ pub enum GraphicsError {
     UnusableTile,
     /// A tiled fill or checkerboard would need more than 100,000 pieces.
     TooManyTiles,
+    /// Glyphs were to be filled with a tiled image.
+    TiledGlyphs,
 }
 
 impl fmt::Display for GraphicsError {
@@ -34,6 +36,7 @@ impl fmt::Display for GraphicsError {
             Self::NothingToRestore => "restore_state has no matching save_state",
             Self::NoLayerToEnd => "end_transparency_layer has no matching begin_transparency_layer",
             Self::UnusableTile => "the tiled image has no tile size or an unusable transform",
+            Self::TiledGlyphs => "glyphs cannot be filled with a tiled image",
             Self::TooManyTiles => "the area needs too many tiles or squares",
         })
     }
@@ -48,6 +51,7 @@ impl Diagnostic for GraphicsError {
             Self::NoLayerToEnd => "SYRP-GFX-0151",
             Self::UnusableTile => "SYRP-GFX-0152",
             Self::TooManyTiles => "SYRP-GFX-0153",
+            Self::TiledGlyphs => "SYRP-GFX-0154",
         })
     }
 }
