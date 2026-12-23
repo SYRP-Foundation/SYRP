@@ -266,8 +266,8 @@ impl ValueInterface {
             .filter(|v| v.is_finite())
     }
 
-    /// The value as text: what [`NumericValue::value_text`] gives, or else the number.
-    /// See [`ValueInterface`] for an example.
+    /// The value as text: what [`NumericValue::value_text`] gives, or else the number,
+    /// or nothing if that is not finite. See [`ValueInterface`] for an example.
     ///
     /// ```
     /// # fn f(value: &syrp_a11y::ValueInterface) {
@@ -279,11 +279,10 @@ impl ValueInterface {
     pub fn text(&self) -> String {
         match &self.0 {
             Form::Text(v) => v.text(),
-            _ => self.value_text().unwrap_or_else(|| {
-                self.as_number()
-                    .map(|v| v.value().to_string())
-                    .unwrap_or_default()
-            }),
+            _ => self
+                .value_text()
+                .or_else(|| self.number().map(|v| v.to_string()))
+                .unwrap_or_default(),
         }
     }
 

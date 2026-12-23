@@ -11,6 +11,7 @@ use syrp_peer_api::{
 use crate::{
     A11yError, Actions, Element, ElementId, Role, State, TableInterface,
     element::Interfaces,
+    routing::ACTIONS,
     text::{self, TextMap},
 };
 
@@ -55,10 +56,6 @@ pub struct TreeBuilder {
 }
 
 /// What the builder keeps of an element in the tree, to route actions to it.
-#[expect(
-    dead_code,
-    reason = "the action routing of the next increment reads it"
-)]
 pub(crate) struct Entry {
     pub(crate) state: State,
     pub(crate) actions: Actions,
@@ -358,6 +355,11 @@ impl Pass<'_> {
                 .filter(|(_, t)| t.cell_rows(id).is_some())
                 .map(|(id, _)| id),
         };
+        for action in ACTIONS {
+            if entry.supports(action) {
+                node.add_action(action);
+            }
+        }
         self.nodes.insert(node_id, node);
         self.entries.insert(node_id, entry);
         Placed {

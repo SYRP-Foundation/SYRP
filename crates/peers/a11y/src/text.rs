@@ -31,11 +31,21 @@ struct Run {
     end: usize,
 }
 
-/// Turns character offsets in the text into AccessKit positions.
+/// Turns character offsets in the text into AccessKit positions and back.
 #[derive(Debug, Default)]
 pub(crate) struct TextMap(Vec<Run>);
 
 impl TextMap {
+    /// Whether there are no runs, so that the element has no text to select.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Whether a run is part of this text.
+    pub(crate) fn contains(&self, run: NodeId) -> bool {
+        self.0.iter().any(|r| r.id == run)
+    }
+
     /// The position of a `char` offset. A place between two runs belongs to the later one.
     pub(crate) fn position(&self, offset: usize) -> Option<TextPosition> {
         let start = |run: &Run| run.starts.first().copied().unwrap_or(run.end);
@@ -51,6 +61,15 @@ impl TextMap {
             node: run.id,
             character_index,
         })
+    }
+
+    /// The `char` offset of a position, or `None` if it is not in this text.
+    pub(crate) fn offset(&self, position: &TextPosition) -> Option<usize> {
+        let run = self.0.iter().find(|run| run.id == position.node)?;
+        match position.character_index {
+            i if i == run.starts.len() => Some(run.end),
+            i => run.starts.get(i).copied(),
+        }
     }
 }
 

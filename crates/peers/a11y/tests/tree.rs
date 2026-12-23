@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{ids, node};
+use common::{Field, ids, node};
 use syrp_a11y::{A11yError, Element, ElementId, Role, State, TreeBuilder};
 use syrp_error::Diagnostic;
 use syrp_geom::Rect;
@@ -205,4 +205,18 @@ fn b3_a_repeated_id_is_refused_and_changes_nothing() {
             .nodes
             .is_empty()
     );
+}
+
+#[test]
+fn b3_text_runs_keep_their_ids() {
+    let field = |text| Element::new(2, Role::EditableText).with_text(Field::new(text));
+    let mut builder = TreeBuilder::new();
+    let first = builder.update(window([field("a\nb")])).unwrap();
+    let runs = node(&first, 2).children().to_vec();
+    assert!(runs.iter().all(|id| ElementId::new(id.0).is_none()));
+    let longer = builder.update(window([field("a\nb\nc")])).unwrap();
+    assert_eq!(node(&longer, 2).children()[..2], runs);
+    assert_eq!(longer.nodes.len(), 3); // the field, its second line and its third
+    let edited = builder.update(window([field("a\nB\nc")])).unwrap();
+    assert_eq!(ids(&edited), [runs[1].0]);
 }
