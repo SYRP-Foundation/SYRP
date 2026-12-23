@@ -29,6 +29,8 @@
 
 mod error;
 mod extent;
+mod fit;
+mod hit;
 mod image;
 mod shape;
 mod tree;

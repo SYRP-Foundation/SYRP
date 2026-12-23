@@ -198,12 +198,17 @@ impl ShapeStyle {
     /// The outline of the visible stroke before `transform`, precise enough for after it.
     pub(crate) fn stroke_outline(&self, path: &Path, transform: &AffineTransform) -> Option<Path> {
         let (stroke, _) = self.visible_stroke()?;
-        let scale = transform.determinant().abs().sqrt();
-        // The limits keep an extreme transform from asking for millions of points.
-        let tolerance = TOLERANCE_FOR_MEASUREMENT / scale.clamp(1.0e-3, 1.0e3) as f32;
+        let tolerance = scaled_tolerance(TOLERANCE_FOR_MEASUREMENT, transform);
         let id = AffineTransform::IDENTITY;
         Some(stroke_to_path(path, stroke, &id, tolerance))
     }
+}
+
+/// The tolerance that becomes `tolerance` after `transform`. It has limits, so that an extreme
+/// transform does not ask for millions of points.
+pub(crate) fn scaled_tolerance(tolerance: f32, transform: &AffineTransform) -> f32 {
+    let scale = transform.determinant().abs().sqrt();
+    tolerance / scale.clamp(1.0e-3, 1.0e3) as f32
 }
 
 /// A shape with any outline.
