@@ -86,3 +86,9 @@ pub(crate) fn hns_to_frames(hns: i64, rate: u32) -> u32 {
         .saturating_add(HNS_PER_SECOND / 2);
     u32::try_from(frames / HNS_PER_SECOND).unwrap_or(u32::MAX)
 }
+
+/// The length of `frames` frames in 100 ns units, rounded to the nearest one.
+pub(crate) fn frames_to_hns(frames: u32, rate: u32) -> u64 {
+    let rate = u64::from(rate.max(1));
+    (u64::from(frames) * HNS_PER_SECOND + rate / 2) / rate
+}
