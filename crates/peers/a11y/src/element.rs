@@ -9,7 +9,7 @@ use crate::{Actions, CellInterface, Role, State, TableInterface, TextInterface, 
 
 /// Names one element for its whole lifetime. The id becomes the element's AccessKit node
 /// id unchanged; ids with the top bit set are kept for nodes the
-/// tree builder adds itself.
+/// [`TreeBuilder`](crate::TreeBuilder) adds itself.
 ///
 /// ```
 /// use syrp_a11y::ElementId;
@@ -61,7 +61,7 @@ impl From<u32> for ElementId {
 
 /// One accessible element: what it is, what it is called, where it is, what can be done to
 /// it, and its children in reading order. A tree of these is what
-/// `TreeBuilder::update` takes.
+/// [`TreeBuilder::update`](crate::TreeBuilder::update) takes.
 ///
 /// ```
 /// use syrp_a11y::{ActionKind, Actions, Element, Role, State};

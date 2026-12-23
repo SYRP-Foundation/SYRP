@@ -8,15 +8,16 @@ Layer L3 accessibility (master plan §4.18 and §5.6), on both sides of the `acc
 | Path | What |
 |---|---|
 | `src/role.rs`, `actions.rs`, `state.rs`; `tests/tables.rs` | `Role`, `Actions`, `State` and their AccessKit tables (B1) |
-| `src/interfaces.rs`; `tests/interfaces.rs` | Value, text, table and cell traits (B2) |
-| `src/element.rs` | `Element`, `ElementId` (B3) |
+| `src/interfaces.rs`, `text.rs`; `tests/interfaces.rs` | Value, text, table and cell traits; text runs (B2) |
+| `src/element.rs`, `tree.rs`; `tests/tree.rs` | `Element`, `TreeBuilder` (B3) |
+| `src/error.rs`, `errors/access.toml` | `A11yError`: `SYRP-ACCESS-0050` onwards for the model |
 
 ## Ledger rows
 All are juce_gui_basics classes.
 
 | JUCE | Syrp |
 |---|---|
-| AccessibilityHandler | `Element` |
+| AccessibilityHandler | `Element`, `TreeBuilder` |
 | AccessibilityActions | `Actions`, `ActionKind` |
 | AccessibleState | `State` |
 | AccessibilityValueInterface | `ValueInterface` |
@@ -29,8 +30,11 @@ All are juce_gui_basics classes.
 
 ## Invariants
 - The role, action and state tables are total.
-- An `ElementId` is its `NodeId`. Ids from 2^63 are kept for the tree builder's own nodes.
-- Text offsets are `char` counts. Bounds are logical and relative to the peer.
+- An `ElementId` is its `NodeId`. Ids from 2^63 are the builder's own, for text runs.
+- Text offsets are `char` counts. Protected text leaves the crate only as bullets.
+- The root is the last node of an update: accesskit_consumer 0.39 panics if a new root was
+  below a node that comes after it.
+- Bounds are logical; only the root's transform scales them to AccessKit's physical pixels.
 
 ## Open questions
 JUCE's documentation leaves these open. Each is Syrp's choice, pinned by a `_syrp_choice` test.
@@ -40,6 +44,10 @@ JUCE's documentation leaves these open. Each is Syrp's choice, pinned by a `_syr
 - Two pairs share an AccessKit role, so they read back as the first: StaticText and Label,
   Window and SplashScreen.
 - `Raise` (not in JUCE's documentation) is AccessKit's ScrollIntoView.
+- An ignored root stays, without a name. An ignored element's focus goes to its nearest
+  ancestor in the tree. The deepest focused element wins.
+- Label: title, else name, else description. Help follows the description.
+- Text on a role that is not a text role is a value.
 
 ## Thread affinity
 Everything is `!Send` where it holds callbacks or interfaces, and belongs to the message thread. Nothing is RT-safe.
@@ -51,6 +59,6 @@ experimental
 `cargo syrp test --crate syrp-a11y`
 
 ## Known gaps
-- Trees, action routing, the headless reader and the platform bridges (B3 to B7)
+- Announcements, action routing, the headless reader and the platform bridges (B3 to B7)
   follow in the next increments of WP-3.1-13.
 - No disabled state: JUCE's documented `AccessibleState` has none.
