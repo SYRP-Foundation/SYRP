@@ -8,7 +8,7 @@ use syrp_error::{Diagnostic, ErrorCode};
 
 use crate::{FontTag, GlyphId};
 
-/// Why a font could not be loaded or read, or a text not shaped.
+/// Why a font could not be loaded or read, or a text not shaped or styled.
 ///
 /// ```
 /// use syrp_error::Diagnostic;
@@ -70,6 +70,16 @@ pub enum TextError {
         /// Where the part ends, in bytes.
         end: usize,
     },
+    /// The range is not one of the text (`SYRP-TEXT-0100`).
+    #[non_exhaustive]
+    RangeOutOfBounds {
+        /// Where the range starts, in bytes.
+        start: usize,
+        /// Where the range ends, in bytes.
+        end: usize,
+        /// How long the text is, in bytes.
+        len: usize,
+    },
 }
 
 impl fmt::Display for TextError {
@@ -94,6 +104,12 @@ impl fmt::Display for TextError {
             Self::ShapingFailed { start, end } => {
                 write!(f, "bytes {start} to {end} of the text could not be shaped")
             }
+            Self::RangeOutOfBounds { start, end, len } => {
+                write!(
+                    f,
+                    "there are no bytes {start} to {end} in a text of {len} bytes"
+                )
+            }
         }
     }
 }
@@ -110,6 +126,7 @@ impl Diagnostic for TextError {
             Self::BadOutline { .. } => "SYRP-TEXT-0005",
             Self::NoSuchFamily { .. } => "SYRP-TEXT-0006",
             Self::ShapingFailed { .. } => "SYRP-TEXT-0050",
+            Self::RangeOutOfBounds { .. } => "SYRP-TEXT-0100",
         })
     }
 }
