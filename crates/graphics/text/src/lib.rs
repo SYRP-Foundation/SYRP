@@ -17,7 +17,8 @@
 //!   which [`Line::glyph_offsets`] places left, right, centred or justified;
 //! - [`Font::string_width`]: how wide a text is;
 //! - [`AttributedString`]: a text in several fonts and colours, and [`TextLayout`]: its glyphs,
-//!   in lines of a width.
+//!   in lines of a width;
+//! - [`GlyphArrangement`]: a list of placed glyphs to edit, draw, or turn into a path.
 //!
 //! Tables and outlines are read with `skrifa`, so every renderer that asks a [`Typeface`] for
 //! an outline gets the same path.
@@ -29,6 +30,7 @@
 //! assert_eq!(err.code().as_str(), "SYRP-TEXT-0001");
 //! ```
 
+mod arrangement;
 mod attributed;
 mod bidi;
 mod collection;
@@ -49,6 +51,7 @@ mod style;
 mod typeface;
 mod variation;
 
+pub use arrangement::{GlyphArrangement, PositionedGlyph};
 pub use attributed::{AttributeRun, AttributedString, WordWrap};
 pub use bidi::ShapedParagraph;
 pub use collection::{DefaultFamily, FontCollection, FontMatch};

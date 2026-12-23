@@ -156,7 +156,8 @@ impl TextLayout {
                 break;
             }
             layout.height = layout.height.max(bottom as f32);
-            let fill = fill.filter(|_| text.justify_last_lines() || !ends_paragraph(text, &line));
+            let fill =
+                fill.filter(|_| text.justify_last_lines() || !line.ends_paragraph(text.text()));
             layout.add_line(&line, fill, &shaped, runs, baseline as f32, metrics);
             top = bottom + f64::from(metrics.leading) + f64::from(text.line_spacing());
         }
@@ -623,12 +624,6 @@ fn align(justification: Justification, rtl: bool, left_over: f32) -> f32 {
     } else {
         0.0
     }
-}
-
-/// Whether a paragraph ends with this line.
-fn ends_paragraph(text: &AttributedString, line: &Line) -> bool {
-    let end = line.text_range().end;
-    end == text.text().len() || text.text()[..end].ends_with(is_line_break)
 }
 
 /// Each font once, and where each stretch of one font ends, with the font's index.

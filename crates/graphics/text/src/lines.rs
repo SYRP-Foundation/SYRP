@@ -6,7 +6,7 @@ use std::ops::Range;
 use syrp_geom::Justification;
 use unicode_bidi::{BidiInfo, Level};
 
-use crate::bidi::{Break, ShapedItem, Unit, shapers};
+use crate::bidi::{Break, ShapedItem, Unit, is_line_break, shapers};
 use crate::shape::{Item, Shaper};
 use crate::{Direction, ShapedGlyph, ShapedParagraph, ShapedRun};
 
@@ -113,6 +113,30 @@ impl Line {
         let pens = self.pens(width, justification);
         let glyphs = self.shaped.glyphs().iter().zip(pens);
         glyphs.map(|(glyph, pen)| pen + glyph.offset().x).collect()
+    }
+
+    /// Whether a paragraph of `text`, which this is a line of, ends here.
+    pub(crate) fn ends_paragraph(&self, text: &str) -> bool {
+        self.text.end == text.len() || text[..self.text.end].ends_with(is_line_break)
+    }
+
+    /// The [`pens`](Self::pens) of a line of `text`, where the last line of a paragraph is not
+    /// justified.
+    pub(crate) fn pens_in_paragraph(
+        &self,
+        text: &str,
+        width: f32,
+        justification: Justification,
+    ) -> Vec<f32> {
+        if !justification.contains(Justification::HORIZONTALLY_JUSTIFIED) {
+            return self.pens(width, justification);
+        }
+        let rtl = self.shaped.direction() == Direction::RightToLeft;
+        match self.ends_paragraph(text) {
+            false => self.pens(width, justification),
+            true if rtl => self.pens(width, Justification::RIGHT),
+            true => self.pens(width, Justification::LEFT),
+        }
     }
 
     /// The [`pens`](Self::pens) of the line justified in `width`, if that widens any space.
@@ -235,6 +259,20 @@ pub(crate) fn lines_of(
         start = end;
         Some(line)
     })
+}
+
+/// The bytes of the text behind each glyph of a line: from its cluster to the next one.
+pub(crate) fn glyph_ranges(line: &Line) -> Vec<Range<usize>> {
+    let glyphs = line.shaped.glyphs();
+    let mut starts: Vec<_> = glyphs.iter().map(|glyph| glyph.cluster()).collect();
+    starts.push(line.text.end);
+    starts.sort_unstable();
+    let next = |at: usize| starts[starts.partition_point(|start| *start <= at)..].first();
+    let range = |glyph: &ShapedGlyph| {
+        let start = glyph.cluster();
+        start..next(start).copied().unwrap_or(line.text.end)
+    };
+    glyphs.iter().map(range).collect()
 }
 
 struct Breaker<'a> {

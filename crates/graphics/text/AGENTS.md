@@ -7,13 +7,13 @@ lookups of `Font` (`FontCollection`), and fallback (`FallbackResolver`). WP-3.1-
 `FontFeatureSetting` (`FontFeature`), shaping (`shape`), text in both directions broken into
 lines (`ShapedParagraph`, `break_lines`), justification (`Line::glyph_offsets`) and measurement
 (`Font::string_width`, `Font::glyph_positions`). WP-3.1-06 adds `AttributedString` and its
-layout in lines (`TextLayout`); glyph arrangements follow.
+layout in lines (`TextLayout`), and lists of placed glyphs (`GlyphArrangement`).
 
 ## Ledger rows
 juce_graphics/Typeface, juce_graphics/TypefaceMetrics, juce_graphics/Font,
 juce_graphics/FontOptions, juce_graphics/FontVariableSetting, juce_graphics/FontFeatureSetting,
 juce_graphics/ShapedText, juce_graphics/JustifiedText, juce_graphics/AttributedString,
-juce_graphics/TextLayout
+juce_graphics/TextLayout, juce_graphics/GlyphArrangement, juce_graphics/PositionedGlyph
 
 ## Invariants
 - A `Typeface` is an immutable shared handle. Equality is identity, never content.
@@ -99,6 +99,8 @@ have no system answer, so tests reach step 3 through `set_script_fallback`.
   one offset turns positions in the area into positions in the layout.
 - All drawing goes through `RunPainter`. A display list has no horizontal scale, so narrow fonts
   are drawn under a transform.
+- A `GlyphArrangement` keeps each font once (`looks`), and glyphs refer to it by index. A changed
+  horizontal scale is a new font from `Font::resized`, so outlines and widths follow from the font.
 
 ## Thread affinity
 Everything is `Send + Sync` and any-thread. A `FontCollection`'s first lookup lists the installed
@@ -171,7 +173,9 @@ Pinned by `*_syrp_choice` tests:
 - the last line of a justified paragraph starts where the paragraph does, and a justified layout in
   a wider area goes to the side where its first line starts;
 - an underline starts a tenth of the em below the baseline and is a twentieth thick, whatever the
-  font's `post` table says. It leaves out white space that hangs over the end of a line.
+  font's `post` table says. It leaves out white space that hangs over the end of a line;
+- `GlyphArrangement` lines are the font's height apart, and the last line of each justified
+  paragraph is not stretched.
 
 ## Known gaps
 - No vertical text, no optical size chosen from the font's size, and no `trak` tracking (Apple's
@@ -179,6 +183,7 @@ Pinned by `*_syrp_choice` tests:
 - Justification widens spaces only: Han and kana text without spaces, and Arabic, are not stretched.
 - `AttributedString` has no language, so fallback for Han text in a `TextLayout` cannot be told one.
 - A line broken at a soft hyphen (`U+00AD`) shows no hyphen.
+- A gradient fill is squashed with a font that has a horizontal scale (`GlyphArrangement::draw`).
 - Not covered: named instances, glyph bounds, colour glyph formats and layers (WP-3.1-06),
   hinting (never), WOFF and `.dfont` files.
 - `Font` has no ascent and descent overrides, no `setHeightWithoutChangingWidth`, no string form

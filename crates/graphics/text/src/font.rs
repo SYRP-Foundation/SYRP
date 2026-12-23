@@ -323,8 +323,8 @@ impl Font {
         single_line(&ShapedParagraph::new(self, text, Direction::Auto, None))
     }
 
-    /// The same font at another size, which keeps a typeface already found.
-    fn resized(&self, options: FontOptions) -> Self {
+    /// The same font with another size or stretch, which keeps a typeface already found.
+    pub(crate) fn resized(&self, options: FontOptions) -> Self {
         Font(Arc::new(Inner {
             options,
             collection: self.0.collection.clone(),
