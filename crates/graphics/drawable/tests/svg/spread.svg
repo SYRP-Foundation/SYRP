@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="40" height="12">
+  <g id="defs-holder"><linearGradient id="repeat" gradientUnits="userSpaceOnUse" x1="10" x2="20" y1="0" y2="0" spreadMethod="repeat">
+    <stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#0000ff"/>
+  </linearGradient></g>
+  <linearGradient id="reflect" xlink:href="#repeat" spreadMethod="reflect"/>
+  <radialGradient id="rings" gradientUnits="userSpaceOnUse" cx="0" cy="10" r="10" spreadMethod="repeat">
+    <stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#0000ff"/>
+  </radialGradient>
+  <linearGradient id="fine" xlink:href="#repeat" x1="0" x2="0.1"/>
+  <rect id="a" width="40" height="3" fill="url(#repeat)"/>
+  <rect id="b" y="3" width="40" height="3" fill="url(#reflect)"/>
+  <rect id="c" y="9" width="40" height="3" fill="url(#rings)"/>
+  <rect id="d" y="6" width="40" height="3" fill="url(#fine)"/>
+</svg>

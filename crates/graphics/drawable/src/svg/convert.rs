@@ -2,14 +2,15 @@
 //! From `usvg`'s tree to drawables.
 
 use syrp_geom::{AffineTransform, Rect};
-use syrp_gfx::{FillType, PathQuery, colours};
+use syrp_gfx::{FillType, PathQuery, TOLERANCE_FOR_MEASUREMENT, colours, stroke_to_path};
 use syrp_gfx_api::{Cap, FillRule, Join, Path, Stroke};
 use usvg::tiny_skia_path::PathSegment;
 use usvg::{BlendMode, ClipPath, Group, Node, PaintOrder};
 
-use super::paint::painted;
+use super::paint::{Painted, painted};
 use super::{Losses, SvgLoss};
 use crate::fit::add_wound;
+use crate::shape::scaled_tolerance;
 use crate::{Drawable, DrawableComposite, DrawableError, DrawablePath, ShapeStyle};
 
 /// The converted tree may have this many levels. Drawing, copying and dropping it each call
@@ -171,34 +172,66 @@ impl Converter {
             .fill()
             .map_or_else(Default::default, |fill| fill.rule());
         let outline = self.outline(path, rule)?;
-        let fill = path.fill().and_then(|fill| {
-            let opacity = fill.opacity().get();
-            painted(fill.paint(), opacity, &self.losses)
-        });
+        let area = outline.bounds().unwrap_or_default();
+        let fill = path
+            .fill()
+            .and_then(|fill| painted(fill.paint(), fill.opacity().get(), area, &self.losses));
         let stroke = path.stroke().and_then(|stroke| {
-            let opacity = stroke.opacity().get();
-            let paint = painted(stroke.paint(), opacity, &self.losses)?;
-            Some((line(stroke), paint))
+            // A corner reaches out by the miter limit at most, a square cap by the diagonal.
+            let reach = stroke.miterlimit().get().max(1.5) * stroke.width().get() * 0.5;
+            let area = area.expanded(reach, reach);
+            let painted = painted(stroke.paint(), stroke.opacity().get(), area, &self.losses)?;
+            Some((line(stroke), painted))
         });
-        if fill.is_none() && stroke.is_none() {
-            return Ok(None);
+
+        let stroke_first = path.paint_order() == PaintOrder::StrokeAndFill;
+        let plain = |painted: &Painted| painted.around.is_none();
+        let one_shape = match (&fill, &stroke) {
+            (Some(fill), Some((_, stroke))) => plain(fill) && plain(stroke) && !stroke_first,
+            (None, Some((_, stroke))) => plain(stroke),
+            (Some(fill), None) => plain(fill),
+            (None, None) => return Ok(None),
+        };
+        let clear = || FillType::from_colour(colours::TRANSPARENT_BLACK);
+        if one_shape {
+            let mut style = ShapeStyle::filled(fill.map_or_else(clear, |fill| fill.fill));
+            style.set_stroke(stroke.map(|(line, painted)| (line, painted.fill)));
+            let shape = DrawablePath::new(outline).with_style(style);
+            return Ok(Some(named(shape.into(), path.id())));
         }
 
-        let clear = FillType::from_colour(colours::TRANSPARENT_BLACK);
-        let shape = |fill: Option<FillType>, stroke| {
-            let mut style = ShapeStyle::filled(fill.unwrap_or(clear.clone()));
-            style.set_stroke(stroke);
-            Drawable::from(DrawablePath::new(outline.clone()).with_style(style))
-        };
-        let stroke_first = path.paint_order() == PaintOrder::StrokeAndFill;
-        if !stroke_first || fill.is_none() || stroke.is_none() {
-            return Ok(Some(named(shape(fill, stroke), path.id())));
+        let fill = fill.map(|fill| shape_in(&outline, fill));
+        let stroke = stroke.map(|(line, painted)| {
+            if painted.around.is_some() {
+                let seen = affine(path.abs_transform());
+                let tolerance = scaled_tolerance(TOLERANCE_FOR_MEASUREMENT, &seen);
+                let id = AffineTransform::IDENTITY;
+                shape_in(&stroke_to_path(&outline, &line, &id, tolerance), painted)
+            } else {
+                let style = ShapeStyle::filled(clear()).with_stroke(line, painted.fill);
+                DrawablePath::new(outline.clone()).with_style(style).into()
+            }
+        });
+        let mut parts = [fill, stroke];
+        if stroke_first {
+            parts.reverse();
         }
-        let both = DrawableComposite::new()
-            .with_child(shape(None, stroke))
-            .with_child(shape(fill, None));
+        let mut both = DrawableComposite::new();
+        for part in parts.into_iter().flatten() {
+            both.add_child(part);
+        }
         Ok(Some(named(both.into(), path.id())))
     }
+}
+
+/// The shape `path` with a fill that may be in other coordinates.
+fn shape_in(path: &Path, painted: Painted) -> Drawable {
+    let around = painted.around.unwrap_or(AffineTransform::IDENTITY);
+    // Fills whose transform cannot be undone were left out before.
+    let back = around.inverted().unwrap_or(AffineTransform::IDENTITY);
+    let shape = DrawablePath::new(path.transformed(&back));
+    let shape = shape.with_style(ShapeStyle::filled(painted.fill));
+    Drawable::from(shape).with_transform(around)
 }
 
 fn line(stroke: &usvg::Stroke) -> Stroke {

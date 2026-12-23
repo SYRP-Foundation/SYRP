@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="20" height="10">
+  <radialGradient id="focal" gradientUnits="userSpaceOnUse" cx="5" cy="5" r="5" fx="7" fy="5">
+    <stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#0000ff"/>
+  </radialGradient>
+  <linearGradient id="linear-light" color-interpolation="linearRGB">
+    <stop offset="0" stop-color="#000000"/><stop offset="1" stop-color="#ffffff"/>
+  </linearGradient>
+  <rect id="a" width="10" height="10" fill="url(#focal)"/>
+  <rect id="b" x="10" width="10" height="10" fill="url(#linear-light)"/>
+</svg>

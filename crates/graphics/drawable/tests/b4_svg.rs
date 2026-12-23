@@ -24,6 +24,22 @@ fn find<'a>(drawable: &'a Drawable, name: &str) -> &'a Drawable {
     drawable.find_by_name(name).unwrap()
 }
 
+/// Red, green and blue at the pixel `x`, `y`; the pixel must be opaque.
+fn pixel(pixels: &[[u8; 4]], width: usize, x: usize, y: usize) -> [u8; 3] {
+    let [r, g, b, a] = pixels[y * width + x];
+    assert_eq!(a, 255, "pixel {x},{y}");
+    [r, g, b]
+}
+
+/// The colour `t` of the way from red to blue.
+fn assert_mix(rgb: [u8; 3], t: f32, place: &str) {
+    let (red, blue) = (255.0 * (1.0 - t), 255.0 * t);
+    let off = (f32::from(rgb[0]) - red)
+        .abs()
+        .max((f32::from(rgb[2]) - blue).abs());
+    assert!(off <= 3.0 && rgb[1] == 0, "{place}: {rgb:?}, not {t}");
+}
+
 #[test]
 fn b4_groups_become_composites_with_names_transforms_and_opacity() {
     let svg = lossless(svg!("groups"));
@@ -138,6 +154,92 @@ fn b4_strokes_keep_their_width_caps_joins_dashes_and_miter_limit() {
         "fill 50,70 20x20 ff0000ff",
     ];
     assert_eq!(log[4..], stroke_first);
+}
+
+#[test]
+fn b4_linear_gradients_follow_their_transform() {
+    let pixels = render(&lossless(svg!("linear")), 20, 20);
+    let at = |x, y| pixel(&pixels, 20, x, y);
+    for x in [0, 7, 19] {
+        assert_mix(at(x, 1), (x as f32 + 0.5) / 20.0, "across");
+    }
+    // Corner to corner of a wide box: the lines of one colour are parallel to its other
+    // diagonal, so the colour depends on how far along both sides a pixel is.
+    for (x, y) in [(0, 0), (10, 2), (19, 0), (3, 4)] {
+        let t = ((x as f32 + 0.5) / 20.0 + (y as f32 + 0.5) / 5.0) / 2.0;
+        assert_mix(at(x, 5 + y), t, "diagonal");
+    }
+    assert_eq!([at(9, 13), at(10, 13)], [[255, 0, 0], [0, 255, 0]]);
+}
+
+#[test]
+fn b4_radial_gradients_can_be_ellipses_and_rings() {
+    let svg = lossless(svg!("radial"));
+    let pixels = render(&svg, 40, 20);
+    let at = |x, y| pixel(&pixels, 40, x, y);
+    let distance = |x: f32, y: f32| x.hypot(y).min(1.0);
+    for (x, y) in [(5, 5), (8, 3), (0, 0), (1, 5)] {
+        let (dx, dy) = (x as f32 + 0.5 - 5.0, y as f32 + 0.5 - 5.0);
+        assert_mix(at(20 + x, y), distance(dx / 5.0, dy / 5.0), "circle");
+        let ring = distance(dx / 5.0, dy / 5.0).max(0.5) * 2.0 - 1.0;
+        assert_mix(at(5 + x, y), ring, "ring");
+    }
+    for (x, y) in [(20, 5), (32, 3), (2, 2), (5, 5)] {
+        let (dx, dy) = (x as f32 + 0.5 - 20.0, y as f32 + 0.5 - 5.0);
+        assert_mix(at(x, 10 + y), distance(dx / 20.0, dy / 5.0), "ellipse");
+    }
+    assert_eq!(
+        find(&svg, "ellipse").bounds(),
+        Some(rect(0.0, 10.0, 40.0, 10.0))
+    );
+}
+
+#[test]
+fn b4_an_elliptical_gradient_on_a_stroke_keeps_the_strokes_shape() {
+    let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20">
+        <radialGradient id="g"><stop offset="0" stop-color="red"/>
+        <stop offset="1" stop-color="blue"/></radialGradient>
+        <rect x="4" y="4" width="32" height="12" fill="lime" stroke="url(#g)" stroke-width="4"/>
+        </svg>"#;
+    let svg = lossless(svg);
+    assert_eq!(svg.bounds(), Some(rect(2.0, 2.0, 36.0, 16.0)));
+    let pixels = render(&svg, 40, 20);
+    assert_eq!(pixel(&pixels, 40, 20, 10), [0, 255, 0]);
+    // Just inside the box's left edge, nearly the last colour.
+    assert_mix(pixel(&pixels, 40, 5, 10), 14.5 / 16.0, "stroke");
+    assert_eq!(pixels[40 + 1], [0; 4]);
+}
+
+#[test]
+fn b4_spread_modes_are_written_out_and_too_many_repeats_are_listed() {
+    let import = SvgOptions::new().import(svg!("spread")).unwrap();
+    assert_eq!(import.losses(), [SvgLoss::GradientSpread]);
+    let pixels = render(import.drawable(), 40, 12);
+    let at = |x, y| pixel(&pixels, 40, x, y);
+    for x in [1, 8, 12, 27, 38] {
+        let t = (x as f32 + 0.5) / 10.0;
+        assert_mix(at(x, 1), t.fract(), "repeat");
+        // The second and the fourth ten pixels run forwards.
+        let back = if (x / 10) % 2 == 0 {
+            1.0 - t.fract()
+        } else {
+            t.fract()
+        };
+        assert_mix(at(x, 4), back, "reflect");
+        let ring = (x as f32 + 0.5).hypot(0.5) / 10.0;
+        assert_mix(at(x, 10), ring.fract(), "rings");
+    }
+    assert_eq!(at(39, 7), [0, 0, 255], "the last colour goes on");
+}
+
+#[test]
+fn b4_unsupported_gradients_become_the_nearest_form_and_are_listed() {
+    let import = SvgOptions::new().import(svg!("approximated")).unwrap();
+    let losses = [SvgLoss::FocalPoint, SvgLoss::GradientColourSpace];
+    assert_eq!(import.losses(), losses);
+    let pixels = render(import.drawable(), 20, 10);
+    let centre = 0.5f32.hypot(0.5) / 5.0;
+    assert_mix(pixel(&pixels, 20, 5, 5), centre, "around the centre");
 }
 
 #[test]

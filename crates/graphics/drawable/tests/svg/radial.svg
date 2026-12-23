@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="40" height="20">
+  <radialGradient id="fade">
+    <stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#0000ff"/>
+  </radialGradient>
+  <radialGradient id="ring" gradientUnits="userSpaceOnUse" cx="10" cy="5" r="5" fr="2.5">
+    <stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#0000ff"/>
+  </radialGradient>
+  <rect id="ring-box" width="20" height="10" fill="url(#ring)"/>
+  <rect id="circle" x="20" width="10" height="10" fill="url(#fade)"/>
+  <rect id="ellipse" y="10" width="40" height="10" fill="url(#fade)"/>
+</svg>

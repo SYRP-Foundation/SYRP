@@ -6,13 +6,17 @@ use syrp_drawable::{Drawable, DrawableError};
 use syrp_error::Diagnostic;
 use syrp_gfx::Graphics;
 
-const CORPUS: [&[u8]; 8] = [
+const CORPUS: [&[u8]; 12] = [
+    include_bytes!("svg/approximated.svg"),
     include_bytes!("svg/clips.svg"),
     include_bytes!("svg/dropped.svg"),
     include_bytes!("svg/groups.svg"),
+    include_bytes!("svg/linear.svg"),
     include_bytes!("svg/paths.svg"),
+    include_bytes!("svg/radial.svg"),
     include_bytes!("svg/reuse.svg"),
     include_bytes!("svg/shapes.svg"),
+    include_bytes!("svg/spread.svg"),
     include_bytes!("svg/strokes.svg"),
     include_bytes!("svg/viewbox.svg"),
 ];

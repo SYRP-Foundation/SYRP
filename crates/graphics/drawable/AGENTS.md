@@ -16,7 +16,7 @@ a UI component. SVG documents are parsed with `usvg` and become such trees.
 | `extent` | the bounding box that measuring uses |
 | `svg` | `Drawable::from_svg`, `SvgOptions`, `SvgImport`, `SvgLoss` |
 | `svg::guard` | counts the stack that parsing needs, and provides it |
-| `svg::convert`, `svg::paint` | from usvg's tree to drawables; colours |
+| `svg::convert`, `svg::paint` | from usvg's tree to drawables; colours and gradients |
 | `error` | `DrawableError` (`errors/drawable.toml`) |
 
 ## Ledger rows
@@ -45,11 +45,16 @@ juce_graphics/SVGParser
 | `path` and the basic shapes | `DrawablePath`, with the fill rule |
 | stroke | width, cap, join, mitre limit, dashes; `arcs` and `miter-clip` joins become mitres |
 | `paint-order` with the stroke first | composite of two paths |
+| linear gradient | exact, also under a skew |
+| radial gradient | exact; an ellipse becomes a path in the gradient's coordinates with a transform |
+| `fr` | exact, by moving the stops |
+| `spreadMethod` | exact: the stops are written out over the shape, up to 64 repeats, else `pad` and listed |
 | `clipPath` | clip path; several shapes are united; a clipped clip path becomes a composite in a composite |
 | `style`, CSS, inheritance, `marker` | resolved by usvg |
 | `id` | the name |
-| filter, mask, blend mode, pattern, clip path on a shape in a clip path | left out and listed |
-| gradient, image, text | left out and listed until the next increments |
+| filter, mask, blend mode, pattern | left out and listed |
+| focal point, `linearRGB` gradient, clip path on a shape in a clip path | drawn without it and listed |
+| image, text | left out and listed until the next increment |
 | animation, script, links | left out |
 
 ## Third-party crates

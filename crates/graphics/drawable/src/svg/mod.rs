@@ -36,8 +36,12 @@ pub enum SvgLoss {
     BlendMode,
     /// A pattern fill or stroke was left out.
     Pattern,
-    /// A gradient fill or stroke was left out.
-    Gradient,
+    /// A radial gradient with a focal point away from its centre is drawn without one.
+    FocalPoint,
+    /// A gradient that repeats or reflects too often to be written out ends in its last colour.
+    GradientSpread,
+    /// A gradient that asks for linear RGB is mixed in sRGB.
+    GradientColourSpace,
     /// A clip path inside a clip path's shapes was left out.
     NestedClip,
     /// Text was left out.
