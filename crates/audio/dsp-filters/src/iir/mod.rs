@@ -1,19 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
-//! IIR filter designs: [`ArrayCoefficients`] and [`IirCoefficients`].
+//! IIR filters: [`ArrayCoefficients`], [`IirCoefficients`] and [`IirFilter`].
 //!
 //! Every design starts from an analogue prototype `H(s)` with its corner at `s = j` and maps
 //! it with the bilinear transform, pre-warped so that the corner lands exactly on the
 //! requested frequency. The second-order prototypes are the ones the *Audio EQ Cookbook*
 //! (R. Bristow-Johnson) lists.
 
+mod filter;
+
+pub use filter::IirFilter;
+
 use std::f64::consts::{FRAC_1_SQRT_2, PI};
 use std::marker::PhantomData;
+use std::sync::Arc;
 
 use syrp_dsp_core::DspFloat;
 
-use crate::FilterError;
 use crate::error::positive;
 use crate::response::evaluate;
+use crate::{Coefficients, CoefficientsSource, FilterError};
 
 /// The Q of a second-order Butterworth (maximally flat) low-pass or high-pass, `1/√2`. JUCE's
 /// designs that take no Q use it.
@@ -313,8 +318,10 @@ impl<T: DspFloat> ArrayCoefficients<T> {
 /// The transfer function is
 /// `H(z) = (b0 + b1 z^-1 + ..) / (1 + a1 z^-1 + ..)`; the leading denominator coefficient is
 /// always scaled to 1. The values are stored inline, so the type is `Copy` and designing or
-/// copying one never allocates. The default is order 0 with gain 1, which passes audio
-/// through.
+/// copying one never allocates. Share a set between filters with an [`Arc`], and change the
+/// set of a running filter with a
+/// [`CoefficientsPublisher`](crate::CoefficientsPublisher). The default is order 0 with
+/// gain 1, which passes audio through.
 ///
 /// ```
 /// use syrp_dsp_filters::IirCoefficients;
@@ -676,6 +683,50 @@ impl<T: DspFloat> IirCoefficients<T> {
             / evaluate(self.denominator(), frequency, sample_rate))
         .arg()
     }
+
+    /// [`magnitude_for_frequency`](Self::magnitude_for_frequency) for each of `frequencies`,
+    /// over the length both slices have.
+    ///
+    /// ```
+    /// use syrp_dsp_filters::{BUTTERWORTH_Q, IirCoefficients};
+    /// let c = IirCoefficients::<f32>::make_high_pass(48_000.0, 100.0, BUTTERWORTH_Q)?;
+    /// let mut gains = [0.0; 2];
+    /// c.magnitudes_for_frequencies(&[10.0, 10_000.0], &mut gains, 48_000.0);
+    /// assert!(gains[0] < 0.02 && gains[1] > 0.99);
+    /// # Ok::<(), syrp_dsp_filters::FilterError>(())
+    /// ```
+    #[doc(alias = "getMagnitudeForFrequencyArray")]
+    pub fn magnitudes_for_frequencies(
+        &self,
+        frequencies: &[f64],
+        magnitudes: &mut [f64],
+        sample_rate: f64,
+    ) {
+        for (m, &f) in magnitudes.iter_mut().zip(frequencies) {
+            *m = self.magnitude_for_frequency(f, sample_rate);
+        }
+    }
+
+    /// [`phase_for_frequency`](Self::phase_for_frequency) for each of `frequencies`, over the
+    /// length both slices have.
+    ///
+    /// ```
+    /// use syrp_dsp_filters::IirCoefficients;
+    /// let mut phases = [1.0; 2];
+    /// IirCoefficients::<f32>::default().phases_for_frequencies(&[10.0, 99.0], &mut phases, 48_000.0);
+    /// assert_eq!(phases, [0.0; 2]);
+    /// ```
+    #[doc(alias = "getPhaseForFrequencyArray")]
+    pub fn phases_for_frequencies(
+        &self,
+        frequencies: &[f64],
+        phases: &mut [f64],
+        sample_rate: f64,
+    ) {
+        for (p, &f) in phases.iter_mut().zip(frequencies) {
+            *p = self.phase_for_frequency(f, sample_rate);
+        }
+    }
 }
 
 impl<T: DspFloat> Default for IirCoefficients<T> {
@@ -696,5 +747,19 @@ impl<T: DspFloat> std::fmt::Debug for IirCoefficients<T> {
             .field("numerator", &self.numerator())
             .field("denominator", &self.denominator())
             .finish()
+    }
+}
+
+impl<T> From<IirCoefficients<T>> for CoefficientsSource<IirCoefficients<T>> {
+    fn from(coefficients: IirCoefficients<T>) -> Self {
+        Self::from(Arc::new(coefficients))
+    }
+}
+
+impl<T> crate::shared::sealed::Sealed for IirCoefficients<T> {}
+
+impl<T: DspFloat> Coefficients for IirCoefficients<T> {
+    fn state_size(&self) -> usize {
+        MAX_ORDER
     }
 }

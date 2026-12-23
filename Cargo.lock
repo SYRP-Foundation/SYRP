@@ -2539,8 +2539,13 @@ dependencies = [
 name = "syrp-dsp-filters"
 version = "0.0.1"
 dependencies = [
+ "proptest",
+ "syrp-audio-api",
  "syrp-dsp-core",
  "syrp-error",
+ "syrp-rt",
+ "syrp-simd",
+ "syrp-testkit",
 ]
 
 [[package]]
