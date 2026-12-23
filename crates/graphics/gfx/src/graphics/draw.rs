@@ -3,10 +3,11 @@
 
 use syrp_geom::{AffineTransform, Coord, Line, Rect, RectList, RectanglePlacement};
 use syrp_gfx_api::{
-    BlendMode, FillRule, ImageHandle, Path, PathView, ResamplingQuality, Stroke, StrokeRef,
+    BlendMode, FillRule, FontHandle, Glyph, ImageHandle, Path, PathView, ResamplingQuality, Stroke,
+    StrokeRef,
 };
 
-use super::{Graphics, Paint};
+use super::{Graphics, GraphicsError, Paint};
 use crate::stroke::Pattern;
 use crate::{PathExt, TOLERANCE_FOR_MEASUREMENT, stroke_to_path};
 
@@ -299,6 +300,32 @@ impl Graphics<'_> {
         self.with_opacity(opacity, |g| {
             g.list.draw_image(image, dest, placement, quality);
         });
+    }
+
+    /// Draws glyphs of one font with the current fill. `size` is the height of the font's em, and
+    /// each [`Glyph`] says where its baseline starts. The renderer looks the font up.
+    ///
+    /// Glyphs cannot be filled with a tiled image: that draws nothing and sets
+    /// [`error`](Graphics::error).
+    /// ```
+    /// use syrp_geom::{Point, Rect};
+    /// use syrp_gfx_api::{FontHandle, Glyph};
+    /// let mut list = syrp_gfx_api::DisplayList::new();
+    /// let mut g = syrp_gfx::Graphics::new(&mut list, Rect::new(0, 0, 90, 90));
+    /// g.draw_glyphs(FontHandle::from_raw(1), 14.0, &[Glyph::new(5, Point::new(10.0, 20.0))]);
+    /// drop(g);
+    /// assert_eq!(list.len(), 1);
+    /// ```
+    #[doc(alias = "drawGlyphs")]
+    pub fn draw_glyphs(&mut self, font: FontHandle, size: f32, glyphs: &[Glyph]) {
+        if self.is_clip_empty() || glyphs.is_empty() {
+            return;
+        }
+        match &self.state.paint {
+            Paint::Solid(c) => self.list.draw_glyphs(font, size, glyphs, *c),
+            Paint::Gradient(b) => self.list.draw_glyphs(font, size, glyphs, &**b),
+            Paint::Tiled(_) => self.fail(GraphicsError::TiledGlyphs),
+        }
     }
 
     /// Builds a shape in the reused path and fills it.

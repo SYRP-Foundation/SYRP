@@ -71,6 +71,13 @@ cause = "A fill with a tiled image, or a checkerboard, would have needed more th
 fix = "Use larger tiles or squares, or clip to a smaller area first."
 
 [[error]]
+code = "SYRP-GFX-0154"
+title = "Glyphs cannot be filled with a tiled image"
+severity = "error"
+cause = "Graphics::draw_glyphs was called while the current fill was a tiled image. Nothing was drawn."
+fix = "Set a colour or a gradient before drawing text, or turn the glyphs into a path and call Graphics::fill_path."
+
+[[error]]
 code = "SYRP-GFX-0200"
 title = "Target too large for the CPU renderer"
 severity = "error"

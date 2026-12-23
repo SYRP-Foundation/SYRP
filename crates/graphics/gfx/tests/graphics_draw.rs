@@ -3,7 +3,10 @@
 
 use syrp_geom::{AffineTransform, Line, Point, Rect, RectList, RectanglePlacement};
 use syrp_gfx::{ColourExt, ColourGradient, Graphics, PathExt, PathQuery, colours};
-use syrp_gfx_api::{DisplayList, FillRule, ImageHandle, Op, Path, ResamplingQuality, Stroke};
+use syrp_gfx_api::{
+    BrushKind, DisplayList, FillRule, FontHandle, Glyph, ImageHandle, Op, Path, ResamplingQuality,
+    Stroke,
+};
 
 #[global_allocator]
 static ALLOC: syrp_rt::GuardedAllocator = syrp_rt::GuardedAllocator;
@@ -33,6 +36,7 @@ fn names(list: &DisplayList) -> String {
         Op::FillPath { .. } => "fill_path",
         Op::StrokePath { .. } => "stroke_path",
         Op::DrawImage { .. } => "image",
+        Op::DrawGlyphs { .. } => "glyphs",
         Op::PushClipRect { .. } => "clip_rect",
         Op::PushClipPath { .. } => "clip_path",
         Op::PushTransform { .. } => "transform",
@@ -144,7 +148,48 @@ const CALLS: &[(&str, &str, Call)] = &[
         ));
         g.fill_rect(r(1.0, 2.0, 3.0, 4.0));
     }),
+    ("draw_glyphs", "glyphs", |g| {
+        g.draw_glyphs(FONT, 14.0, GLYPHS)
+    }),
 ];
+
+const FONT: FontHandle = FontHandle::from_raw(3);
+const GLYPHS: &[Glyph] = &[
+    Glyph::new(5, Point { x: 1.0, y: 20.0 }),
+    Glyph::new(6, Point { x: 9.5, y: 20.0 }),
+];
+
+#[test]
+fn b5_glyphs_take_the_current_fill() {
+    let gradient = ColourGradient::horizontal(colours::RED, 0.0, colours::BLUE, 9.0);
+    let list = record(|g| {
+        g.set_colour(colours::RED);
+        g.draw_glyphs(FONT, 14.0, GLYPHS);
+        g.set_gradient_fill(&gradient);
+        g.draw_glyphs(FONT, 14.0, GLYPHS);
+        g.draw_glyphs(FONT, 14.0, &[]);
+        g.reduce_clip_region(r(0.0, 0.0, 0.0, 0.0));
+        g.draw_glyphs(FONT, 14.0, GLYPHS);
+    });
+    let runs: Vec<_> = (list.ops())
+        .filter_map(|op| match op {
+            Op::DrawGlyphs {
+                font,
+                size,
+                glyphs,
+                brush,
+                ..
+            } => Some((font, size, glyphs, brush.kind())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(runs.len(), 2);
+    assert_eq!(
+        runs[0],
+        (FONT, 14.0, GLYPHS, BrushKind::Solid(colours::RED))
+    );
+    assert!(matches!(runs[1].3, BrushKind::Linear { .. }));
+}
 
 #[test]
 fn b5_every_call_records_the_documented_ops() {
@@ -185,6 +230,7 @@ fn b5_recording_again_into_a_cleared_list_does_not_allocate() {
         g.draw_rect(r(1.0, 2.0, 30.0, 40.0), 1.0);
         g.draw_dashed_line(line(1.0, 2.0, 31.0, 42.0), &[4.0, 3.0], 2.0, 0);
         g.fill_path(&path, &AffineTransform::translation(3.0, 4.0));
+        g.draw_glyphs(FONT, 14.0, GLYPHS);
         g.stroke_path(&path, &stroke, &ID);
         g.set_opacity(0.5);
         g.draw_image(
