@@ -93,10 +93,16 @@ fn b4_a_backlog_is_compressed_into_the_block_syrp_choice() {
     for (note, time) in [(1, 100.0), (2, 300.0), (3, 498.0)] {
         rig.add(time, note, time);
     }
-    // 400 ms of messages in a block of 100 ms.
-    assert_eq!(rig.block(500.0, 100), [(1, 0), (2, 50), (3, 99)]);
+    // 500 ms in a block of 100 ms. JUCE 9.0.4 puts them at a fifth of their times too.
+    assert_eq!(rig.block(500.0, 100), [(1, 20), (2, 60), (3, 99)]);
     rig.add(550.0, 4, 550.0);
     assert_eq!(rig.block(600.0, 100), [(4, 50)]); // back to normal
+    // A reset counts as a block, and a much shorter block still loses nothing.
+    rig.time.store(0.7, Ordering::SeqCst);
+    rig.reader.reset(RATE);
+    rig.add(750.0, 5, 750.0);
+    rig.add(790.0, 6, 790.0);
+    assert_eq!(rig.block(800.0, 10), [(5, 5), (6, 9)]);
 }
 
 #[test]

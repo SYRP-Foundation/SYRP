@@ -18,12 +18,14 @@
     }
   ],
   "steps": [
-    {"op": "devices", "list": [{"name": "Built-in", "inputs": 2, "outputs": 2}, {"name": "USB", "inputs": 8, "outputs": 8}]},
+    {"op": "devices", "announced": true, "list": [{"name": "Built-in", "inputs": 2, "outputs": 2}, {"name": "USB", "inputs": 8, "outputs": 8}]},
     {"op": "initialise", "inputs": 2, "outputs": 2, "saved": false, "select_default": true},
     {"op": "setup", "device": "USB", "rate": 96000, "buffer": 64, "inputs": "0011", "outputs": "11", "chosen": false},
     {"op": "setup", "device": "USB", "rate": 96000, "buffer": 64, "inputs": "0011", "outputs": "11", "chosen": true},
+    {"op": "setup", "device": "USB", "rate": 48000, "buffer": 128, "inputs": "0110", "outputs": "11", "chosen": true},
     {"op": "setup", "device": "Built-in", "rate": 44100, "buffer": 512, "inputs": "11", "outputs": "11", "chosen": false},
-    {"op": "setup", "device": "Built-in", "rate": 44100, "buffer": 512, "inputs": "11", "outputs": "11", "chosen": true}
+    {"op": "setup", "device": "Built-in", "rate": 48000, "buffer": 256, "inputs": "11", "outputs": "11", "chosen": true},
+    {"op": "setup", "device": "Built-in", "rate": 48000, "buffer": 256, "inputs": "1", "outputs": "11", "chosen": true}
   ],
-  "notes": "The element and attribute names are what a reader for JUCE's saved settings needs. Syrp's own format differs."
+  "notes": "The first chosen setup repeats the settings in use, which JUCE 9.0.4 does not count as a choice; the later ones change them. The element and attribute names are what a reader for JUCE's saved settings needs. Syrp's own format differs."
 }

@@ -41,7 +41,8 @@ juce_audio_devices/AudioSourcePlayer, juce_audio_devices/AudioTransportSource
 - Every start gets a new `Engine`, because a device drops the callback of a failed start.
 
 ## Open questions (Syrp's choices, compare with the harness)
-JUCE's documentation is silent on all of these.
+JUCE's documentation is silent on all of these. "Compared with JUCE" below lists what a harness
+run has answered.
 - Default sample rate: the lowest from 44.1 kHz up. Default buffer size: the smallest from 480
   frames up. (`b1_a_setup_fills_in_defaults_and_changes_one_setting_at_a_time_syrp_choice`)
 - A setup that cannot work leaves the current device playing.
@@ -74,13 +75,36 @@ JUCE's documentation is silent on all of these.
 - Transport: the end of the stream reaches the listeners through a timer that runs while it plays,
   every 20 ms, because posting a message is not RT-safe. So `start` takes the loop.
 - Collector: a block covers its own length of time up to now. If more has passed since the last
-  block, it covers all of it from the first waiting message, compressed
+  block or reset, it covers all of it, compressed, as JUCE does
   (`b4_a_backlog_is_compressed_into_the_block_syrp_choice`). A full queue drops the newest message
   (`b4_a_full_queue_drops_the_newest_syrp_choice`), as does a block without room; both are counted.
 - Collector clocks: the device contract gives every MIDI backend its own clock, so timestamps only
   count relative to each other, lined up by the least delayed message. JUCE's timestamps are on a
   known clock.
 - Change messages are also sent when the list of devices changes.
+
+## Compared with JUCE
+JUCE 9.0.4 ran the scenarios (issue #446). The transport's were run on this crate too and compared
+frame by frame, the others by reading. Whatever is not in this table agreed. Each difference is
+on purpose, except the first two, which follow the spec:
+
+| Case | JUCE | Here |
+|---|---|---|
+| Open device unplugged | the default device opens | no device is open until the chosen one is back |
+| `initialise` without saved state after a choice | the choice is still saved | it is forgotten |
+| Chosen setup equal to the one in use | not saved | saved |
+| Gain set before the first block | ramps from 1 | starts at that gain |
+| `stop` | position moves by the whole block | by the frames that were heard |
+| Seek after `stop` | fades out the sound at the new position | fades out what was playing |
+| New source while playing | no change message; one fading block of the new source | a message; starts at its first frame |
+| Seek before 0 or past the end | reported as given | clamped to the source |
+| Looping | position grows past the length | wraps |
+| Prepared again | position goes back to 0 | playing goes on from there |
+| Before the first prepare, no source rate | times assume 44.1 kHz | times are 0 |
+| Rate correction | position up to 3 frames ahead; a short glitch after a seek | exact; none |
+| `has_stream_finished` | follows the position, also without a source | whether playing stopped at the end |
+| Collector, long gap and short block | drops old messages | keeps all, compressed |
+| Collector, several late messages | ordered by timestamp | in order of arrival |
 
 ## Thread affinity
 `AudioDeviceManager` lives on the message thread and is `!Send`. Registered callbacks run on the
@@ -104,6 +128,6 @@ cargo syrp wp check WP-2.2-06
   separate input device.
 - `MidiMessageCollector` does not listen to an on-screen keyboard's state, as JUCE's does. Forward
   its notes with `add_message_to_queue`.
-- Nothing has been compared with JUCE yet: the scenarios in `parity/scenarios/devices/` (transport
-  and player, collector, state XML) hold inputs only and wait for a harness run.
+- The scenarios in `parity/scenarios/devices/` have run on JUCE on Linux only. No tool
+  compares the results with this crate automatically yet.
 - `AudioWorkgroup` access is Wave 2.3's.

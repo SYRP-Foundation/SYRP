@@ -1,0 +1,1 @@
+{"wp": "WP-2.2-06", "kind": "changed", "summary": "syrp-devices: MidiCollectorReader spreads a backlog over all the time since the last block, as JUCE does; two state scenarios fixed; differences from JUCE listed."}

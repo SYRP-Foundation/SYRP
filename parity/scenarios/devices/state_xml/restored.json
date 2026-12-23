@@ -18,15 +18,15 @@
     }
   ],
   "steps": [
-    {"op": "devices", "list": [{"name": "Built-in", "inputs": 2, "outputs": 2}, {"name": "USB", "inputs": 8, "outputs": 8}]},
+    {"op": "devices", "announced": true, "list": [{"name": "Built-in", "inputs": 2, "outputs": 2}, {"name": "USB", "inputs": 8, "outputs": 8}]},
     {"op": "initialise", "inputs": 2, "outputs": 2, "saved": false, "select_default": true},
     {"op": "setup", "device": "USB", "rate": 96000, "buffer": 64, "inputs": "0011", "outputs": "11", "chosen": true},
     {"op": "initialise", "inputs": 2, "outputs": 2, "saved": false, "select_default": true},
     {"op": "initialise", "inputs": 2, "outputs": 2, "saved": true, "select_default": true},
-    {"op": "devices", "list": [{"name": "Built-in", "inputs": 2, "outputs": 2}]},
+    {"op": "devices", "announced": true, "list": [{"name": "Built-in", "inputs": 2, "outputs": 2}]},
     {"op": "initialise", "inputs": 2, "outputs": 2, "saved": true, "select_default": false},
     {"op": "initialise", "inputs": 2, "outputs": 2, "saved": true, "select_default": true},
-    {"op": "devices", "list": [{"name": "Built-in", "inputs": 2, "outputs": 2}, {"name": "USB", "inputs": 8, "outputs": 8}]},
+    {"op": "devices", "announced": true, "list": [{"name": "Built-in", "inputs": 2, "outputs": 2}, {"name": "USB", "inputs": 8, "outputs": 8}]},
     {"op": "initialise", "inputs": 2, "outputs": 2, "saved": true, "select_default": true}
   ]
 }
