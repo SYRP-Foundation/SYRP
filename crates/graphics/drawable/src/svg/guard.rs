@@ -10,7 +10,7 @@ use std::collections::HashMap;
 
 use usvg::roxmltree::{Document, Node, NodeId};
 
-use super::MAX_DEPTH;
+use super::{MAX_DEPTH, resources};
 use crate::DrawableError;
 
 /// Stack for one level. Debug builds were measured to use up to 16 KiB.
@@ -21,8 +21,9 @@ const MAX_LEVELS: u32 = 10_000;
 /// Documents with this many levels or fewer, as icons are, run on the current thread.
 const FEW_LEVELS: u32 = 16;
 
-/// An upper bound on how many levels the parser goes down for this document.
-fn levels(document: &Document<'_>) -> u32 {
+/// An upper bound on how many levels the parser goes down for this document, without those for
+/// images in it.
+pub(super) fn levels(document: &Document<'_>) -> u32 {
     let mut heights = Heights {
         ids: HashMap::new(),
         known: HashMap::new(),
@@ -81,7 +82,11 @@ pub(super) fn with_stack<T: Send>(
     document: &Document<'_>,
     work: impl FnOnce() -> Result<T, DrawableError> + Send,
 ) -> Result<T, DrawableError> {
-    let levels = levels(document);
+    let mut levels = levels(document);
+    let image = |node: Node<'_, '_>| matches!(node.tag_name().name(), "image" | "feImage");
+    if document.descendants().any(image) {
+        levels = levels.saturating_add(resources::NESTED_LEVELS);
+    }
     if levels <= FEW_LEVELS {
         return work();
     }

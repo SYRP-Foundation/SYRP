@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="100" height="40" font-family="Boxes" font-size="10">
+  <text id="plain" x="10" y="20" fill="#ff0000">AB</text>
+  <text id="bold" x="50" y="20" font-weight="bold">A</text>
+  <text id="missing" x="70" y="20">Z</text>
+</svg>

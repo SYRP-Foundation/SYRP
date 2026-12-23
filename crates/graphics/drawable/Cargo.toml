@@ -19,13 +19,21 @@ syrp-geom = { version = "0.0.1", path = "../../foundation/geom" }
 syrp-gfx = { version = "0.0.1", path = "../gfx" }
 syrp-gfx-api = { version = "0.0.1", path = "../../contracts/gfx-api" }
 syrp-image = { version = "0.0.1", path = "../image" }
-# Apache-2.0 OR MIT. Parses SVG and simplifies it to groups and paths. Left out: `svgz`, which
-# unpacks without a size limit, and for now everything for text.
-usvg = { version = "0.51", default-features = false }
+syrp-io = { version = "0.0.1", path = "../../core/io" }
+syrp-text = { version = "0.0.1", path = "../text" }
+# MIT. usvg reads image sizes with this crate too, and drops images whose size it cannot read
+# without a word; asking first lets us list them.
+imagesize = "0.15"
+# Apache-2.0 OR MIT. Parses SVG and simplifies it to groups, paths and images. `text` turns text
+# into paths with the fonts we hand it. Left out: `system-fonts` and `memmap-fonts` (syrp-text
+# finds the fonts) and `svgz` (it unpacks without a size limit).
+usvg = { version = "0.51", default-features = false, features = ["text"] }
 
 [dev-dependencies]
 proptest = { version = "1.5", default-features = false, features = ["std"] }
 syrp-render-cpu = { version = "0.0.1", path = "../render-cpu" }
+# Apache-2.0 OR MIT. Builds the fonts of the text tests; syrp-text's tests use it as well.
+write-fonts = { version = "0.55", features = ["read"] }
 
 [lints]
 workspace = true

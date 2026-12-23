@@ -2,28 +2,34 @@
 //! B4: damaged and hostile documents give a coded error or a picture, never a panic.
 
 use proptest::prelude::*;
-use syrp_drawable::{Drawable, DrawableError};
+use syrp_drawable::{Drawable, DrawableError, SvgOptions};
 use syrp_error::Diagnostic;
 use syrp_gfx::Graphics;
+use syrp_text::FontCollection;
 
-const CORPUS: [&[u8]; 12] = [
+const CORPUS: [&[u8]; 15] = [
     include_bytes!("svg/approximated.svg"),
     include_bytes!("svg/clips.svg"),
     include_bytes!("svg/dropped.svg"),
     include_bytes!("svg/groups.svg"),
+    include_bytes!("svg/image.svg"),
     include_bytes!("svg/linear.svg"),
+    include_bytes!("svg/nested-image.svg"),
     include_bytes!("svg/paths.svg"),
     include_bytes!("svg/radial.svg"),
     include_bytes!("svg/reuse.svg"),
     include_bytes!("svg/shapes.svg"),
     include_bytes!("svg/spread.svg"),
     include_bytes!("svg/strokes.svg"),
+    include_bytes!("svg/text.svg"),
     include_bytes!("svg/viewbox.svg"),
 ];
 
-/// Imports, and uses the result.
+/// Imports without the system's fonts, and uses the result.
 fn exercise(svg: &[u8]) -> Result<Drawable, DrawableError> {
-    let drawable = Drawable::from_svg(svg)?;
+    let fonts = FontCollection::from_fonts::<Vec<u8>>([]).unwrap();
+    let options = SvgOptions::new().with_fonts(fonts);
+    let drawable = options.import(svg)?.into_drawable();
     let mut list = syrp_gfx_api::DisplayList::new();
     let mut g = Graphics::new(&mut list, syrp_geom::Rect::new(0, 0, 64, 64));
     let _ = drawable.draw(&mut g, &syrp_geom::AffineTransform::IDENTITY, 0.5);
@@ -137,6 +143,24 @@ fn b4_many_separate_definitions_are_fine() {
         );
     }
     assert!(exercise(&document(&body)).is_ok());
+}
+
+#[test]
+fn b4_images_nested_in_images_stop_at_a_limit() {
+    let mut svg = String::from_utf8(document(r#"<rect width="8" height="8"/>"#)).unwrap();
+    for _ in 0..8 {
+        let inner = svg
+            .replace('%', "%25")
+            .replace('<', "%3C")
+            .replace('"', "%22");
+        let inner = inner.replace('>', "%3E").replace('#', "%23");
+        svg = String::from_utf8(document(&format!(
+            r#"<image width="8" height="8" xlink:href="data:image/svg+xml;utf8,{inner}"/>"#
+        )))
+        .unwrap();
+    }
+    let import = SvgOptions::new().import(svg.as_bytes()).unwrap();
+    assert_eq!(import.losses(), [syrp_drawable::SvgLoss::Image]);
 }
 
 #[test]

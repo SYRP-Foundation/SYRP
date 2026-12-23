@@ -1,23 +1,30 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR BUSL-1.1
 //! From `usvg`'s tree to drawables.
 
+use std::collections::HashMap;
+use std::sync::Arc;
+
 use syrp_geom::{AffineTransform, Rect};
-use syrp_gfx::{FillType, PathQuery, TOLERANCE_FOR_MEASUREMENT, colours, stroke_to_path};
-use syrp_gfx_api::{Cap, FillRule, Join, Path, Stroke};
+use syrp_gfx::{FillType, PathExt, PathQuery, TOLERANCE_FOR_MEASUREMENT, colours, stroke_to_path};
+use syrp_gfx_api::{Cap, FillRule, Join, Path, ResamplingQuality, Stroke};
+use syrp_image::Image;
 use usvg::tiny_skia_path::PathSegment;
-use usvg::{BlendMode, ClipPath, Group, Node, PaintOrder};
+use usvg::{BlendMode, ClipPath, Group, ImageKind, ImageRendering, Node, PaintOrder};
 
 use super::paint::{Painted, painted};
 use super::{Losses, SvgLoss};
 use crate::fit::add_wound;
 use crate::shape::scaled_tolerance;
-use crate::{Drawable, DrawableComposite, DrawableError, DrawablePath, ShapeStyle};
+use crate::{Drawable, DrawableComposite, DrawableError, DrawableImage, DrawablePath, ShapeStyle};
 
 /// The converted tree may have this many levels. Drawing, copying and dropping it each call
 /// themselves once for a level, on the stack of whoever does it.
 const MAX_LEVELS: u32 = 128;
 /// Points in all paths together. Clip paths count each time they are used.
 const MAX_POINTS: usize = 8_000_000;
+/// Pixels in all embedded images together.
+const MAX_PIXELS: f64 = (1u32 << 26) as f64;
+
 pub(super) fn affine(t: usvg::Transform) -> AffineTransform {
     let [a, b, c, d, e, f] = [t.sx, t.kx, t.tx, t.ky, t.sy, t.ty].map(f64::from);
     AffineTransform::new(a, b, c, d, e, f)
@@ -26,11 +33,19 @@ pub(super) fn affine(t: usvg::Transform) -> AffineTransform {
 pub(super) struct Converter {
     losses: Losses,
     points: usize,
+    pixels: f64,
+    /// Decoded images by the address of their data, which the parser's tree keeps alive.
+    images: HashMap<usize, Option<Image>>,
 }
 
 impl Converter {
     pub(super) fn new(losses: Losses) -> Self {
-        Self { losses, points: 0 }
+        Self {
+            losses,
+            points: 0,
+            pixels: 0.0,
+            images: HashMap::new(),
+        }
     }
 
     pub(super) fn document(&mut self, tree: &usvg::Tree) -> Result<Drawable, DrawableError> {
@@ -59,8 +74,11 @@ impl Converter {
             let child = match node {
                 Node::Group(group) => Some(self.group(group, level)?),
                 Node::Path(path) => self.path(path)?,
-                // Both were listed as lost while parsing.
-                Node::Image(_) | Node::Text(_) => None,
+                Node::Image(image) => self.image(image, level)?,
+                Node::Text(text) => {
+                    let shapes = self.group(text.flattened(), level)?;
+                    Some(named(shapes, text.id()))
+                }
             };
             if let Some(child) = child {
                 out.add_child(child);
@@ -127,6 +145,7 @@ impl Converter {
         for node in group.children() {
             match node {
                 Node::Group(group) => self.clip_shapes(group, &transform, out)?,
+                Node::Text(text) => self.clip_shapes(text.flattened(), &transform, out)?,
                 Node::Path(path) if path.is_visible() => {
                     let rule = path
                         .fill()
@@ -134,7 +153,7 @@ impl Converter {
                     let shape = self.outline(path, rule)?;
                     out.push(shape.transformed(&transform));
                 }
-                Node::Path(_) | Node::Image(_) | Node::Text(_) => {}
+                Node::Path(_) | Node::Image(_) => {}
             }
         }
         Ok(())
@@ -221,6 +240,51 @@ impl Converter {
             both.add_child(part);
         }
         Ok(Some(named(both.into(), path.id())))
+    }
+
+    fn image(
+        &mut self,
+        image: &usvg::Image,
+        level: u32,
+    ) -> Result<Option<Drawable>, DrawableError> {
+        if !image.is_visible() {
+            return Ok(None);
+        }
+        let data = match image.kind() {
+            ImageKind::SVG(tree) => {
+                let mut frame = Path::new();
+                let size = tree.size();
+                frame.add_rectangle(Rect::new(0.0, 0.0, size.width(), size.height()));
+                let picture = self.tree(tree, level + 1)?.with_clip_path(frame);
+                return Ok(Some(named(picture, image.id())));
+            }
+            ImageKind::JPEG(data)
+            | ImageKind::PNG(data)
+            | ImageKind::GIF(data)
+            | ImageKind::WEBP(data) => data,
+        };
+        let key = Arc::as_ptr(data) as usize;
+        if !self.images.contains_key(&key) {
+            // The size comes from the file's header, so nothing has been decoded yet.
+            self.pixels += f64::from(image.size().width()) * f64::from(image.size().height());
+            if self.pixels > MAX_PIXELS {
+                return Err(DrawableError::SvgTooComplex {
+                    limit: "64 million pixels in its images",
+                });
+            }
+            self.images
+                .insert(key, syrp_image::load_from_bytes(data).ok());
+        }
+        let Some(pixels) = self.images.get(&key).cloned().flatten() else {
+            self.losses.add(SvgLoss::Image);
+            return Ok(None);
+        };
+        let quality = match image.rendering_mode() {
+            ImageRendering::OptimizeQuality | ImageRendering::Smooth => ResamplingQuality::High,
+            _ => ResamplingQuality::Low,
+        };
+        let picture = DrawableImage::new(pixels).with_resampling_quality(quality);
+        Ok(Some(named(picture.into(), image.id())))
     }
 }
 

@@ -14,9 +14,10 @@ a UI component. SVG documents are parsed with `usvg` and become such trees.
 | `hit` | `hit_test`, `find_by_name` |
 | `fit` | `draw_within`, `set_transform_to_fit`, `outline_as_path` |
 | `extent` | the bounding box that measuring uses |
-| `svg` | `Drawable::from_svg`, `SvgOptions`, `SvgImport`, `SvgLoss` |
+| `svg` | `Drawable::from_svg`, `from_svg_file`, `SvgOptions`, `SvgImport`, `SvgLoss` |
 | `svg::guard` | counts the stack that parsing needs, and provides it |
 | `svg::convert`, `svg::paint` | from usvg's tree to drawables; colours and gradients |
+| `svg::fonts`, `svg::resources` | fonts from `syrp-text`; which images may be loaded |
 | `error` | `DrawableError` (`errors/drawable.toml`) |
 
 ## Ledger rows
@@ -36,6 +37,7 @@ juce_graphics/SVGParser
   patterns, markers, masks, clip paths and filters that refer to each other, so `svg::guard`
   bounds the levels first and runs the parser on a thread with that much stack. The tree that
   comes out has at most 128 levels, because every later walk uses the caller's stack.
+- Only `import_file` reads files, and only from the directory of the SVG file or below it.
 
 ## SVG mapping
 | SVG | Drawable |
@@ -50,15 +52,19 @@ juce_graphics/SVGParser
 | `fr` | exact, by moving the stops |
 | `spreadMethod` | exact: the stops are written out over the shape, up to 64 repeats, else `pad` and listed |
 | `clipPath` | clip path; several shapes are united; a clipped clip path becomes a composite in a composite |
+| `image` with PNG, JPEG, GIF, WebP | composite with a `DrawableImage` |
+| `image` with SVG | composite cut to the size of that document; three deep at most |
+| `text` | paths, with the fonts of `SvgOptions` |
 | `style`, CSS, inheritance, `marker` | resolved by usvg |
 | `id` | the name |
 | filter, mask, blend mode, pattern | left out and listed |
 | focal point, `linearRGB` gradient, clip path on a shape in a clip path | drawn without it and listed |
-| image, text | left out and listed until the next increment |
 | animation, script, links | left out |
 
 ## Third-party crates
-- `usvg` 0.51 (Apache-2.0 OR MIT), default features off.
+- `usvg` 0.51 (Apache-2.0 OR MIT), default features off, `text` on. Its font lookup is a trait,
+  so `syrp-text`'s `FontCollection` supplies the fonts and `fontdb` is not built.
+- `imagesize` 0.15 (MIT), which usvg uses too: finds images that usvg would drop silently.
 
 ## Thread affinity
 Plain values: any thread. Drawing allocates (strokes, faded fills), so not on the audio thread.
@@ -83,8 +89,10 @@ experimental
 - An image's opacity fades its overlay as well.
 - Without a content area a composite's bounding box has no effect.
 - A tiled fill that cannot be placed is an error from `draw`; everything else is still drawn.
+- Text looks for its families in order, then for the default sans serif, then for the serif.
 - SVGZ is refused, because unpacking it has no size limit.
-- One document may have 8 million path points.
+- Images outside the SVG file's directory, and any address on the web, are left out and listed.
+- One document may have 8 million path points and 64 million image pixels.
 
 ## Known gaps
 - `DrawableText` waits for WP-3.1-06's `TextLayout`; `DrawableButton` for `syrp-ui`.
@@ -92,3 +100,5 @@ experimental
 - Blend modes and luminance masks: `Graphics` layers only have an opacity so far.
 - Time to parse has no limit: markers on the paths of other markers multiply (five levels of
   twelve take seconds). Import files that you do not trust where a long wait does no harm.
+- The instances of variable fonts are not applied to SVG text; it uses the default instance.
+- With `import_file`, a file could change between the check of its path and the read.

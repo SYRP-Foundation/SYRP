@@ -2,15 +2,21 @@
 //! SVG import: parsing with `usvg`, then mapping its simplified tree onto drawables.
 
 mod convert;
+mod fonts;
 mod guard;
 mod paint;
+mod resources;
 
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use usvg::roxmltree::{Document, Node, ParsingOptions};
+use syrp_io::File;
+use syrp_text::FontCollection;
+use usvg::roxmltree::{Document, ParsingOptions};
 
 use crate::{Drawable, DrawableError};
 use convert::Converter;
+use fonts::Fonts;
 
 /// Elements may be nested this deep, counting `use` as two levels.
 const MAX_DEPTH: u32 = 256;
@@ -44,9 +50,9 @@ pub enum SvgLoss {
     GradientColourSpace,
     /// A clip path inside a clip path's shapes was left out.
     NestedClip,
-    /// Text was left out.
+    /// Text was left out, because none of the fonts can draw it.
     Text,
-    /// An image was left out.
+    /// An image was left out: it is damaged, of an unknown kind, or a file that may not be read.
     Image,
 }
 
@@ -104,16 +110,19 @@ impl SvgImport {
 /// How to import an SVG document. [`Drawable::from_svg`] uses the defaults.
 /// ```
 /// use syrp_drawable::SvgOptions;
-/// let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="4"/>"#;
-/// assert!(SvgOptions::new().import(svg)?.losses().is_empty());
-/// # Ok::<(), syrp_drawable::DrawableError>(())
+/// use syrp_text::FontCollection;
+/// // Only these fonts, so that text looks the same on every computer.
+/// let fonts = FontCollection::from_fonts::<Vec<u8>>([])?;
+/// let options = SvgOptions::new().with_fonts(fonts);
+/// # Ok::<(), syrp_text::TextError>(())
 /// ```
 #[derive(Clone, Debug, Default)]
-#[non_exhaustive]
-pub struct SvgOptions {}
+pub struct SvgOptions {
+    fonts: Option<FontCollection>,
+}
 
 impl SvgOptions {
-    /// The defaults.
+    /// The defaults: text uses the fonts of the system.
     /// ```
     /// let options = syrp_drawable::SvgOptions::new();
     /// ```
@@ -121,7 +130,22 @@ impl SvgOptions {
         Self::default()
     }
 
-    /// Reads an SVG document and says what was lost.
+    /// Takes the fonts for text from `fonts`. The system's fonts are looked at only when a
+    /// document has text and this was not called.
+    /// ```
+    /// use syrp_text::FontCollection;
+    /// let none = FontCollection::from_fonts::<Vec<u8>>([])?;
+    /// let options = syrp_drawable::SvgOptions::new().with_fonts(none);
+    /// # Ok::<(), syrp_text::TextError>(())
+    /// ```
+    #[must_use]
+    pub fn with_fonts(mut self, fonts: FontCollection) -> Self {
+        self.fonts = Some(fonts);
+        self
+    }
+
+    /// Reads an SVG document and says what was lost. Images that it refers to by file name or
+    /// address are left out; only those embedded in it are loaded.
     ///
     /// # Errors
     /// - [`DrawableError::InvalidSvg`] if this is not an SVG document that can be read;
@@ -131,53 +155,77 @@ impl SvgOptions {
     /// assert!(SvgOptions::new().import(b"<svg").is_err());
     /// ```
     pub fn import(&self, svg: &[u8]) -> Result<SvgImport, DrawableError> {
+        self.run(svg, None)
+    }
+
+    /// Reads an SVG file. It may refer to images by paths relative to its own directory, as long
+    /// as they are in that directory or below it, also after following symbolic links. Any
+    /// other reference is left out.
+    ///
+    /// So a file that you do not trust can show any image near it. To prevent that, load the
+    /// bytes yourself and use [`import`](SvgOptions::import).
+    ///
+    /// # Errors
+    /// As for [`import`](SvgOptions::import), and [`DrawableError::SvgFile`] if the file cannot
+    /// be read.
+    /// ```
+    /// use syrp_drawable::SvgOptions;
+    /// let missing = syrp_io::File::from_cwd_relative("no-such.svg")?;
+    /// assert!(SvgOptions::new().import_file(&missing).is_err());
+    /// # Ok::<(), syrp_io::IoError>(())
+    /// ```
+    pub fn import_file(&self, file: &File) -> Result<SvgImport, DrawableError> {
+        let failed = |reason: String| DrawableError::SvgFile { reason };
+        let svg = file
+            .load_file_as_data()
+            .map_err(|e| failed(e.to_string()))?;
+        let directory = file.parent_directory();
+        let directory = std::fs::canonicalize(directory.full_path_name());
+        self.run(&svg, Some(directory.map_err(|e| failed(e.to_string()))?))
+    }
+
+    fn run(&self, svg: &[u8], directory: Option<PathBuf>) -> Result<SvgImport, DrawableError> {
         if svg.starts_with(&[0x1f, 0x8b]) {
             return Err(invalid("it is compressed (SVGZ); unpack it first"));
         }
         let text = std::str::from_utf8(svg).map_err(|_| invalid("it is not UTF-8"))?;
         let document = parse_xml(text)?;
-        guard::with_stack(&document, || convert(&document))
+        guard::with_stack(&document, || self.convert(&document, directory))
     }
-}
 
-fn convert(document: &Document<'_>) -> Result<SvgImport, DrawableError> {
-    let losses = Losses::default();
-    let options = usvg::Options {
-        max_depth: MAX_DEPTH,
-        ..usvg::Options::default()
-    };
-    // The parser asks here for every image, embedded or not.
-    let (embedded, linked) = (losses.clone(), losses.clone());
-    let resolvers = usvg::Resolvers {
-        image_href: usvg::ImageHrefResolver {
-            resolve_data: Box::new(move |_, _, _, _| {
-                embedded.add(SvgLoss::Image);
-                None
-            }),
-            resolve_string: Box::new(move |_, _, _| {
-                linked.add(SvgLoss::Image);
-                None
-            }),
-        },
-    };
-    let text = |node: Node<'_, '_>| node.tag_name().name() == "text";
-    if document.descendants().any(text) {
-        losses.add(SvgLoss::Text);
+    fn convert(
+        &self,
+        document: &Document<'_>,
+        directory: Option<PathBuf>,
+    ) -> Result<SvgImport, DrawableError> {
+        let losses = Losses::default();
+        let options = usvg::Options {
+            max_depth: MAX_DEPTH,
+            // Text that names no font. The name stands for the collection's own choice.
+            font_family: "sans-serif".into(),
+            ..usvg::Options::default()
+        };
+        let fonts = Fonts::new(self.fonts.clone(), losses.clone());
+        let resolvers = usvg::Resolvers {
+            image_href: resources::resolver(directory, losses.clone()),
+            font: &fonts,
+        };
+        let tree =
+            usvg::Tree::from_xmltree(document, &options, &resolvers).map_err(|e| match e {
+                usvg::Error::ElementsLimitReached
+                | usvg::Error::ParsingFailed(usvg::roxmltree::Error::NodesLimitReached) => {
+                    DrawableError::SvgTooComplex {
+                        limit: "a million elements, or 256 levels of them",
+                    }
+                }
+                other => invalid(other),
+            })?;
+        let drawable = Converter::new(losses.clone()).document(&tree)?;
+        Ok(SvgImport {
+            drawable,
+            losses: losses.sorted(),
+        })
     }
-    let tree = usvg::Tree::from_xmltree(document, &options, &resolvers).map_err(|e| match e {
-        usvg::Error::ElementsLimitReached
-        | usvg::Error::ParsingFailed(usvg::roxmltree::Error::NodesLimitReached) => {
-            DrawableError::SvgTooComplex {
-                limit: "a million elements, or 256 levels of them",
-            }
-        }
-        other => invalid(other),
-    })?;
-    let drawable = Converter::new(losses.clone()).document(&tree)?;
-    Ok(SvgImport {
-        drawable,
-        losses: losses.sorted(),
-    })
 }
 
 fn parse_xml(text: &str) -> Result<Document<'_>, DrawableError> {
@@ -218,7 +266,9 @@ impl Drawable {
     /// [content area](crate::DrawableComposite::content_area) is the size of the document, and
     /// each drawable is named after the `id` of its element.
     ///
-    /// Not everything in SVG can be shown. [`SvgOptions::import`] says what was lost.
+    /// Not everything in SVG can be shown. [`SvgOptions::import`] says what was lost, and takes
+    /// the fonts to use for text, which becomes shapes. Images are loaded only if they are
+    /// embedded.
     ///
     /// # Errors
     /// As for [`SvgOptions::import`].
@@ -237,5 +287,21 @@ impl Drawable {
     #[doc(alias = "createFromSVGString")]
     pub fn from_svg(svg: &[u8]) -> Result<Self, DrawableError> {
         Ok(SvgOptions::new().import(svg)?.into_drawable())
+    }
+
+    /// Reads an SVG file, with the images that are in its directory or below it: see
+    /// [`SvgOptions::import_file`].
+    ///
+    /// # Errors
+    /// As for [`SvgOptions::import_file`].
+    /// ```
+    /// use syrp_drawable::Drawable;
+    /// let missing = syrp_io::File::from_cwd_relative("no-such.svg")?;
+    /// assert!(Drawable::from_svg_file(&missing).is_err());
+    /// # Ok::<(), syrp_io::IoError>(())
+    /// ```
+    #[doc(alias = "createFromSVGFile")]
+    pub fn from_svg_file(file: &File) -> Result<Self, DrawableError> {
+        Ok(SvgOptions::new().import_file(file)?.into_drawable())
     }
 }

@@ -29,6 +29,12 @@ pub enum DrawableError {
         /// The limit.
         limit: &'static str,
     },
+    /// The SVG file could not be read (`SYRP-DRAWABLE-0004`).
+    #[non_exhaustive]
+    SvgFile {
+        /// The reason that the file system gave.
+        reason: String,
+    },
 }
 
 impl fmt::Display for DrawableError {
@@ -39,6 +45,7 @@ impl fmt::Display for DrawableError {
             ),
             Self::InvalidSvg { reason } => write!(f, "cannot read the SVG document: {reason}"),
             Self::SvgTooComplex { limit } => write!(f, "the SVG document has more than {limit}"),
+            Self::SvgFile { reason } => write!(f, "cannot read the SVG file: {reason}"),
         }
     }
 }
@@ -51,6 +58,7 @@ impl Diagnostic for DrawableError {
             Self::UnusableTile => "SYRP-DRAWABLE-0001",
             Self::InvalidSvg { .. } => "SYRP-DRAWABLE-0002",
             Self::SvgTooComplex { .. } => "SYRP-DRAWABLE-0003",
+            Self::SvgFile { .. } => "SYRP-DRAWABLE-0004",
         })
     }
 }
