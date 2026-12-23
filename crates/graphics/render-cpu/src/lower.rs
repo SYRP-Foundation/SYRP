@@ -24,6 +24,9 @@ use crate::images::ImageStore;
 /// Strokes are drawn at least this many physical pixels wide, so a hairline keeps about a
 /// quarter of its colour instead of fading out as the width goes to 0.
 const MIN_STROKE_PIXELS: f64 = 0.25;
+/// How far, in pixels, a whole-pixel clip may reach into a pixel without counting as touching it.
+/// It absorbs rounding errors of the transform, so that an edge meant for a boundary adds no row.
+const CLIP_SLACK: f64 = 1.0e-3;
 
 /// A dashed stroke that would need more dashes than this is drawn solid. A dash counts as many
 /// times as the square root of its width in pixels, since that is how round caps get costly.
@@ -289,14 +292,19 @@ impl<'a> Lowering<'a> {
     /// The clip rectangle to use for `rect`, in the space the context's transform is then in.
     fn settle_clip(&mut self, rect: kurbo::Rect) -> kurbo::Rect {
         let user = convert::affine(&self.transform);
-        let [a, b, c, d, ..] = user.as_coeffs();
-        let upright = (b, c) == (0.0, 0.0) || (a, d) == (0.0, 0.0);
+        let [_, b, c, ..] = user.as_coeffs();
+        let upright = (b, c) == (0.0, 0.0);
         if self.choices.clip_edges == ClipEdges::Smooth || !upright {
             return rect;
         }
         self.ctx.set_transform(Affine::IDENTITY);
         let r = user.transform_rect_bbox(rect);
-        kurbo::Rect::new(r.x0.round(), r.y0.round(), r.x1.round(), r.y1.round())
+        if r.is_zero_area() {
+            return r;
+        }
+        let first = |edge: f64| (edge + CLIP_SLACK).floor();
+        let end = |edge: f64| (edge - CLIP_SLACK).ceil();
+        kurbo::Rect::new(first(r.x0), first(r.y0), end(r.x1), end(r.y1))
     }
 
     fn image(&self, handle: ImageHandle) -> Result<Arc<Pixmap>, RenderError> {
