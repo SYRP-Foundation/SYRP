@@ -1,0 +1,68 @@
+pub mod syrp_render_cpu
+#[non_exhaustive] pub enum syrp_render_cpu::ClipEdges
+pub syrp_render_cpu::ClipEdges::Smooth
+pub syrp_render_cpu::ClipEdges::WholePixels
+#[non_exhaustive] pub enum syrp_render_cpu::CpuRenderError
+#[non_exhaustive] pub syrp_render_cpu::CpuRenderError::ImageSizeMismatch
+pub syrp_render_cpu::CpuRenderError::ImageSizeMismatch::actual: u64
+pub syrp_render_cpu::CpuRenderError::ImageSizeMismatch::expected: u64
+#[non_exhaustive] pub syrp_render_cpu::CpuRenderError::ImageTooLarge
+pub syrp_render_cpu::CpuRenderError::ImageTooLarge::height: u32
+pub syrp_render_cpu::CpuRenderError::ImageTooLarge::width: u32
+#[non_exhaustive] pub syrp_render_cpu::CpuRenderError::NotPremultiplied
+pub syrp_render_cpu::CpuRenderError::NotPremultiplied::index: usize
+pub syrp_render_cpu::CpuRenderError::Render(syrp_gfx_api::render::RenderError)
+#[non_exhaustive] pub syrp_render_cpu::CpuRenderError::TargetTooLarge
+pub syrp_render_cpu::CpuRenderError::TargetTooLarge::height: u32
+pub syrp_render_cpu::CpuRenderError::TargetTooLarge::width: u32
+impl core::convert::From<syrp_gfx_api::render::RenderError> for syrp_render_cpu::CpuRenderError
+pub fn syrp_render_cpu::CpuRenderError::from(syrp_gfx_api::render::RenderError) -> Self
+impl core::convert::From<syrp_render_cpu::CpuRenderError> for syrp_gfx_api::render::RenderError
+pub fn syrp_gfx_api::render::RenderError::from(syrp_render_cpu::CpuRenderError) -> Self
+impl core::error::Error for syrp_render_cpu::CpuRenderError
+impl core::fmt::Display for syrp_render_cpu::CpuRenderError
+pub fn syrp_render_cpu::CpuRenderError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_render_cpu::CpuRenderError
+pub fn syrp_render_cpu::CpuRenderError::code(&self) -> syrp_error::ErrorCode
+#[non_exhaustive] pub enum syrp_render_cpu::GradientSpace
+pub syrp_render_cpu::GradientSpace::Premultiplied
+pub syrp_render_cpu::GradientSpace::Straight
+#[non_exhaustive] pub enum syrp_render_cpu::RenderMode
+pub syrp_render_cpu::RenderMode::Deterministic
+#[non_exhaustive] pub syrp_render_cpu::RenderMode::Fast
+pub syrp_render_cpu::RenderMode::Fast::threads: u16
+impl syrp_render_cpu::RenderMode
+pub const fn syrp_render_cpu::RenderMode::fast(u16) -> Self
+pub struct syrp_render_cpu::CpuRenderer
+impl syrp_render_cpu::CpuRenderer
+pub fn syrp_render_cpu::CpuRenderer::clip_edges(&self) -> syrp_render_cpu::ClipEdges
+pub fn syrp_render_cpu::CpuRenderer::gradient_space(&self) -> syrp_render_cpu::GradientSpace
+pub fn syrp_render_cpu::CpuRenderer::images(&self) -> &syrp_render_cpu::ImageStore
+pub fn syrp_render_cpu::CpuRenderer::images_mut(&mut self) -> &mut syrp_render_cpu::ImageStore
+pub fn syrp_render_cpu::CpuRenderer::mode(&self) -> syrp_render_cpu::RenderMode
+pub fn syrp_render_cpu::CpuRenderer::new() -> Self
+pub fn syrp_render_cpu::CpuRenderer::render_with_stats(&mut self, &syrp_gfx_api::list::DisplayList, &mut syrp_gfx_api::render::RenderTarget) -> core::result::Result<syrp_render_cpu::RenderStats, syrp_render_cpu::CpuRenderError>
+pub fn syrp_render_cpu::CpuRenderer::set_clip_edges(&mut self, syrp_render_cpu::ClipEdges)
+pub fn syrp_render_cpu::CpuRenderer::set_glyph_outlines(&mut self, impl syrp_render_cpu::GlyphOutlines + 'static)
+pub fn syrp_render_cpu::CpuRenderer::set_gradient_space(&mut self, syrp_render_cpu::GradientSpace)
+pub fn syrp_render_cpu::CpuRenderer::with_mode(syrp_render_cpu::RenderMode) -> Self
+impl core::default::Default for syrp_render_cpu::CpuRenderer
+pub fn syrp_render_cpu::CpuRenderer::default() -> Self
+impl core::fmt::Debug for syrp_render_cpu::CpuRenderer
+pub fn syrp_render_cpu::CpuRenderer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_gfx_api::render::Renderer for syrp_render_cpu::CpuRenderer
+pub fn syrp_render_cpu::CpuRenderer::render(&mut self, &syrp_gfx_api::list::DisplayList, &mut syrp_gfx_api::render::RenderTarget) -> core::result::Result<(), syrp_gfx_api::render::RenderError>
+pub struct syrp_render_cpu::ImageStore
+impl syrp_render_cpu::ImageStore
+pub fn syrp_render_cpu::ImageStore::contains(&self, syrp_gfx_api::ImageHandle) -> bool
+pub fn syrp_render_cpu::ImageStore::insert(&mut self, syrp_gfx_api::ImageHandle, u32, u32, &[u8]) -> core::result::Result<(), syrp_render_cpu::CpuRenderError>
+pub fn syrp_render_cpu::ImageStore::new() -> Self
+pub fn syrp_render_cpu::ImageStore::remove(&mut self, syrp_gfx_api::ImageHandle) -> bool
+impl core::fmt::Debug for syrp_render_cpu::ImageStore
+pub fn syrp_render_cpu::ImageStore::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct syrp_render_cpu::RenderStats
+impl syrp_render_cpu::RenderStats
+pub fn syrp_render_cpu::RenderStats::ops(self) -> usize
+pub fn syrp_render_cpu::RenderStats::skipped_ops(self) -> usize
+pub trait syrp_render_cpu::GlyphOutlines: core::marker::Send
+pub fn syrp_render_cpu::GlyphOutlines::outline(&mut self, syrp_gfx_api::FontHandle, u32, f32) -> core::option::Option<syrp_gfx_api::path::Path>
