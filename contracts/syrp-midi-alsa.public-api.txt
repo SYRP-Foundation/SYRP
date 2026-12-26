@@ -1,0 +1,114 @@
+pub mod syrp_midi_alsa
+#[non_exhaustive] pub enum syrp_midi_alsa::AlsaMidiError
+pub syrp_midi_alsa::AlsaMidiError::Connect
+pub syrp_midi_alsa::AlsaMidiError::Connect::errno: i32
+pub syrp_midi_alsa::AlsaMidiError::Device(syrp_device_api::DeviceError)
+pub syrp_midi_alsa::AlsaMidiError::InvalidUmpDetails
+pub syrp_midi_alsa::AlsaMidiError::MalformedEvent
+pub syrp_midi_alsa::AlsaMidiError::MalformedUmp
+pub syrp_midi_alsa::AlsaMidiError::NotSendable
+pub syrp_midi_alsa::AlsaMidiError::Open
+pub syrp_midi_alsa::AlsaMidiError::Open::errno: i32
+pub syrp_midi_alsa::AlsaMidiError::PortCreate
+pub syrp_midi_alsa::AlsaMidiError::PortCreate::errno: i32
+pub syrp_midi_alsa::AlsaMidiError::Send
+pub syrp_midi_alsa::AlsaMidiError::Send::errno: i32
+pub syrp_midi_alsa::AlsaMidiError::SysExSequence
+pub syrp_midi_alsa::AlsaMidiError::SysExTooLong
+pub syrp_midi_alsa::AlsaMidiError::ThreadStart
+pub syrp_midi_alsa::AlsaMidiError::UmpOpen
+pub syrp_midi_alsa::AlsaMidiError::UmpOpen::errno: i32
+pub syrp_midi_alsa::AlsaMidiError::UmpUnsupported
+impl syrp_midi_alsa::AlsaMidiError
+pub const fn syrp_midi_alsa::AlsaMidiError::errno(self) -> core::option::Option<i32>
+impl core::convert::From<syrp_midi_alsa::AlsaMidiError> for syrp_device_api::DeviceError
+pub fn syrp_device_api::DeviceError::from(syrp_midi_alsa::AlsaMidiError) -> Self
+impl core::error::Error for syrp_midi_alsa::AlsaMidiError
+impl core::fmt::Display for syrp_midi_alsa::AlsaMidiError
+pub fn syrp_midi_alsa::AlsaMidiError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_midi_alsa::AlsaMidiError
+pub fn syrp_midi_alsa::AlsaMidiError::code(&self) -> syrp_error::ErrorCode
+#[non_exhaustive] pub enum syrp_midi_alsa::UmpDirection
+pub syrp_midi_alsa::UmpDirection::Bidirectional
+pub syrp_midi_alsa::UmpDirection::Input
+pub syrp_midi_alsa::UmpDirection::Output
+pub syrp_midi_alsa::UmpDirection::Unknown
+pub enum syrp_midi_alsa::UmpProtocol
+pub syrp_midi_alsa::UmpProtocol::Midi1
+pub syrp_midi_alsa::UmpProtocol::Midi2
+pub struct syrp_midi_alsa::AlsaMidiDeviceType
+impl syrp_midi_alsa::AlsaMidiDeviceType
+pub fn syrp_midi_alsa::AlsaMidiDeviceType::create_virtual_input(&self, &str, alloc::boxed::Box<dyn syrp_device_api::midi::MidiInputCallback>) -> core::result::Result<alloc::boxed::Box<dyn syrp_device_api::midi::MidiInput>, syrp_midi_alsa::AlsaMidiError>
+pub fn syrp_midi_alsa::AlsaMidiDeviceType::create_virtual_output(&self, &str) -> core::result::Result<alloc::boxed::Box<dyn syrp_device_api::midi::MidiOutput>, syrp_midi_alsa::AlsaMidiError>
+pub fn syrp_midi_alsa::AlsaMidiDeviceType::new(&str) -> core::result::Result<Self, syrp_midi_alsa::AlsaMidiError>
+impl syrp_midi_alsa::AlsaMidiDeviceType
+pub fn syrp_midi_alsa::AlsaMidiDeviceType::create_virtual_ump_endpoint(&self, &str, &syrp_midi_alsa::UmpEndpointDetails, alloc::boxed::Box<syrp_midi_alsa::UmpInputCallback>) -> core::result::Result<syrp_midi_alsa::VirtualUmpEndpoint, syrp_midi_alsa::AlsaMidiError>
+impl syrp_midi_alsa::AlsaMidiDeviceType
+pub fn syrp_midi_alsa::AlsaMidiDeviceType::open_ump_input(&self, &syrp_device_api::DeviceId, alloc::boxed::Box<syrp_midi_alsa::UmpInputCallback>) -> core::result::Result<syrp_midi_alsa::UmpInput, syrp_midi_alsa::AlsaMidiError>
+pub fn syrp_midi_alsa::AlsaMidiDeviceType::open_ump_output(&self, &syrp_device_api::DeviceId) -> core::result::Result<syrp_midi_alsa::UmpOutput, syrp_midi_alsa::AlsaMidiError>
+pub fn syrp_midi_alsa::AlsaMidiDeviceType::ump_endpoints(&self) -> alloc::vec::Vec<syrp_midi_alsa::UmpEndpointInfo>
+impl core::fmt::Debug for syrp_midi_alsa::AlsaMidiDeviceType
+pub fn syrp_midi_alsa::AlsaMidiDeviceType::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_device_api::midi::MidiDeviceType for syrp_midi_alsa::AlsaMidiDeviceType
+pub fn syrp_midi_alsa::AlsaMidiDeviceType::inputs(&self) -> alloc::vec::Vec<syrp_device_api::DeviceInfo>
+pub fn syrp_midi_alsa::AlsaMidiDeviceType::name(&self) -> &str
+pub fn syrp_midi_alsa::AlsaMidiDeviceType::open_input(&self, &syrp_device_api::DeviceId, alloc::boxed::Box<dyn syrp_device_api::midi::MidiInputCallback>) -> core::result::Result<alloc::boxed::Box<dyn syrp_device_api::midi::MidiInput>, syrp_device_api::DeviceError>
+pub fn syrp_midi_alsa::AlsaMidiDeviceType::open_output(&self, &syrp_device_api::DeviceId) -> core::result::Result<alloc::boxed::Box<dyn syrp_device_api::midi::MidiOutput>, syrp_device_api::DeviceError>
+pub fn syrp_midi_alsa::AlsaMidiDeviceType::outputs(&self) -> alloc::vec::Vec<syrp_device_api::DeviceInfo>
+pub fn syrp_midi_alsa::AlsaMidiDeviceType::set_change_notifier(&self, core::option::Option<syrp_device_api::DeviceChangeNotifier>)
+pub struct syrp_midi_alsa::UmpDeviceIdentity
+impl syrp_midi_alsa::UmpDeviceIdentity
+pub const fn syrp_midi_alsa::UmpDeviceIdentity::family(self) -> u16
+pub const fn syrp_midi_alsa::UmpDeviceIdentity::manufacturer(self) -> [u8; 3]
+pub const fn syrp_midi_alsa::UmpDeviceIdentity::model(self) -> u16
+pub const fn syrp_midi_alsa::UmpDeviceIdentity::new([u8; 3], u16, u16, [u8; 4]) -> Self
+pub const fn syrp_midi_alsa::UmpDeviceIdentity::revision(self) -> [u8; 4]
+pub struct syrp_midi_alsa::UmpEndpointDetails
+impl syrp_midi_alsa::UmpEndpointDetails
+pub fn syrp_midi_alsa::UmpEndpointDetails::function_blocks(&self) -> &[syrp_midi_alsa::UmpFunctionBlock]
+pub fn syrp_midi_alsa::UmpEndpointDetails::has_static_blocks(&self) -> bool
+pub fn syrp_midi_alsa::UmpEndpointDetails::identity(&self) -> syrp_midi_alsa::UmpDeviceIdentity
+pub fn syrp_midi_alsa::UmpEndpointDetails::new() -> Self
+pub fn syrp_midi_alsa::UmpEndpointDetails::product_instance_id(&self) -> &str
+pub fn syrp_midi_alsa::UmpEndpointDetails::protocol(&self) -> syrp_midi_alsa::UmpProtocol
+pub fn syrp_midi_alsa::UmpEndpointDetails::with_function_block(self, syrp_midi_alsa::UmpFunctionBlock) -> Self
+pub fn syrp_midi_alsa::UmpEndpointDetails::with_identity(self, syrp_midi_alsa::UmpDeviceIdentity) -> Self
+pub fn syrp_midi_alsa::UmpEndpointDetails::with_product_instance_id(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn syrp_midi_alsa::UmpEndpointDetails::with_protocol(self, syrp_midi_alsa::UmpProtocol) -> Self
+pub fn syrp_midi_alsa::UmpEndpointDetails::with_static_blocks(self, bool) -> Self
+impl core::default::Default for syrp_midi_alsa::UmpEndpointDetails
+pub fn syrp_midi_alsa::UmpEndpointDetails::default() -> Self
+pub struct syrp_midi_alsa::UmpEndpointInfo
+impl syrp_midi_alsa::UmpEndpointInfo
+pub fn syrp_midi_alsa::UmpEndpointInfo::details(&self) -> core::option::Option<&syrp_midi_alsa::UmpEndpointDetails>
+pub fn syrp_midi_alsa::UmpEndpointInfo::id(&self) -> &syrp_device_api::DeviceId
+pub fn syrp_midi_alsa::UmpEndpointInfo::name(&self) -> &str
+pub fn syrp_midi_alsa::UmpEndpointInfo::protocol(&self) -> syrp_midi_alsa::UmpProtocol
+pub struct syrp_midi_alsa::UmpFunctionBlock
+impl syrp_midi_alsa::UmpFunctionBlock
+pub fn syrp_midi_alsa::UmpFunctionBlock::direction(&self) -> syrp_midi_alsa::UmpDirection
+pub fn syrp_midi_alsa::UmpFunctionBlock::first_group(&self) -> u8
+pub fn syrp_midi_alsa::UmpFunctionBlock::group_count(&self) -> u8
+pub fn syrp_midi_alsa::UmpFunctionBlock::is_active(&self) -> bool
+pub fn syrp_midi_alsa::UmpFunctionBlock::name(&self) -> &str
+pub fn syrp_midi_alsa::UmpFunctionBlock::new(impl core::convert::Into<alloc::string::String>, u8, u8) -> Self
+pub fn syrp_midi_alsa::UmpFunctionBlock::with_active(self, bool) -> Self
+pub fn syrp_midi_alsa::UmpFunctionBlock::with_direction(self, syrp_midi_alsa::UmpDirection) -> Self
+pub struct syrp_midi_alsa::UmpInput
+impl syrp_midi_alsa::UmpInput
+pub fn syrp_midi_alsa::UmpInput::info(&self) -> &syrp_midi_alsa::UmpEndpointInfo
+pub fn syrp_midi_alsa::UmpInput::start(&mut self) -> core::result::Result<(), syrp_midi_alsa::AlsaMidiError>
+pub fn syrp_midi_alsa::UmpInput::stop(&mut self)
+impl core::ops::drop::Drop for syrp_midi_alsa::UmpInput
+pub fn syrp_midi_alsa::UmpInput::drop(&mut self)
+pub struct syrp_midi_alsa::UmpOutput
+impl syrp_midi_alsa::UmpOutput
+pub fn syrp_midi_alsa::UmpOutput::info(&self) -> &syrp_midi_alsa::UmpEndpointInfo
+pub fn syrp_midi_alsa::UmpOutput::send(&mut self, &syrp_midi::ump::UmpPacket) -> core::result::Result<(), syrp_midi_alsa::AlsaMidiError>
+pub struct syrp_midi_alsa::VirtualUmpEndpoint
+impl syrp_midi_alsa::VirtualUmpEndpoint
+pub fn syrp_midi_alsa::VirtualUmpEndpoint::info(&self) -> &syrp_midi_alsa::UmpEndpointInfo
+pub fn syrp_midi_alsa::VirtualUmpEndpoint::send(&mut self, &syrp_midi::ump::UmpPacket) -> core::result::Result<(), syrp_midi_alsa::AlsaMidiError>
+impl core::ops::drop::Drop for syrp_midi_alsa::VirtualUmpEndpoint
+pub fn syrp_midi_alsa::VirtualUmpEndpoint::drop(&mut self)
+pub type syrp_midi_alsa::UmpInputCallback = (dyn core::ops::function::FnMut(&syrp_midi::ump::UmpPacket, f64) + core::marker::Send)

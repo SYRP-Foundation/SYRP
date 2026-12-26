@@ -7,4 +7,5 @@ risk = ["public-api", "unsafe", "ffi", "licensing", "supply-chain", "ci-infra"]
 acceptance = "cargo syrp wp check WP-2.2-14 --json"
 platforms = ["linux"]
 role = "implementer"
+status = "done"
 budget = { agent_hours = 32, max_review_rounds = 3, max_restarts = 2 }
