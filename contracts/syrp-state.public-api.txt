@@ -1,0 +1,351 @@
+pub mod syrp_state
+pub use syrp_state::Diagnostic
+pub mod syrp_state::juce_compat
+pub fn syrp_state::juce_compat::from_xml(&syrp_state::Store, &syrp_loop_api::MessageThread<'_>, &syrp_var::xml::element::XmlElement) -> core::result::Result<syrp_state::NodeRef, syrp_state::StateError>
+pub fn syrp_state::juce_compat::read_binary(&syrp_state::Store, &syrp_loop_api::MessageThread<'_>, &[u8], syrp_state::persist::ReadLimits) -> core::result::Result<syrp_state::NodeRef, syrp_state::StateError>
+pub fn syrp_state::juce_compat::read_binary_gzip(&syrp_state::Store, &syrp_loop_api::MessageThread<'_>, &[u8], syrp_state::persist::ReadLimits) -> core::result::Result<syrp_state::NodeRef, syrp_state::StateError>
+pub fn syrp_state::juce_compat::to_xml(&syrp_state::Store, &syrp_state::NodeRef) -> core::result::Result<syrp_var::xml::element::XmlElement, syrp_state::StateError>
+pub fn syrp_state::juce_compat::to_xml_string(&syrp_state::Store, &syrp_state::NodeRef) -> core::result::Result<alloc::string::String, syrp_state::StateError>
+pub fn syrp_state::juce_compat::write_binary(&syrp_state::Store, &syrp_state::NodeRef) -> core::result::Result<alloc::vec::Vec<u8>, syrp_state::StateError>
+pub fn syrp_state::juce_compat::write_binary_gzip(&syrp_state::Store, &syrp_state::NodeRef) -> core::result::Result<alloc::vec::Vec<u8>, syrp_state::StreamError>
+pub mod syrp_state::persist
+pub struct syrp_state::persist::ReadLimits
+impl syrp_state::persist::ReadLimits
+pub const fn syrp_state::persist::ReadLimits::max_bytes(self) -> usize
+pub const fn syrp_state::persist::ReadLimits::max_depth(self) -> usize
+pub const fn syrp_state::persist::ReadLimits::max_nodes(self) -> usize
+pub const fn syrp_state::persist::ReadLimits::max_values(self) -> usize
+pub const fn syrp_state::persist::ReadLimits::new() -> Self
+pub const fn syrp_state::persist::ReadLimits::with_max_bytes(self, usize) -> Self
+pub const fn syrp_state::persist::ReadLimits::with_max_depth(self, usize) -> Self
+pub const fn syrp_state::persist::ReadLimits::with_max_nodes(self, usize) -> Self
+pub const fn syrp_state::persist::ReadLimits::with_max_values(self, usize) -> Self
+impl core::default::Default for syrp_state::persist::ReadLimits
+pub fn syrp_state::persist::ReadLimits::default() -> Self
+pub const syrp_state::persist::MAX_VALUE_DEPTH: usize
+pub fn syrp_state::persist::from_bytes(&syrp_state::Store, &syrp_loop_api::MessageThread<'_>, &[u8], syrp_state::persist::ReadLimits) -> core::result::Result<syrp_state::NodeRef, syrp_state::StateError>
+pub fn syrp_state::persist::from_json(&syrp_state::Store, &syrp_loop_api::MessageThread<'_>, &syrp_var::var::Var) -> core::result::Result<syrp_state::NodeRef, syrp_state::StateError>
+pub fn syrp_state::persist::from_xml(&syrp_state::Store, &syrp_loop_api::MessageThread<'_>, &syrp_var::xml::element::XmlElement) -> core::result::Result<syrp_state::NodeRef, syrp_state::StateError>
+pub fn syrp_state::persist::read_from(&syrp_state::Store, &syrp_loop_api::MessageThread<'_>, &mut dyn syrp_io::input::InputStream, syrp_state::persist::ReadLimits) -> core::result::Result<syrp_state::NodeRef, syrp_state::StreamError>
+pub fn syrp_state::persist::to_bytes(&syrp_state::Store, &syrp_state::NodeRef) -> core::result::Result<alloc::vec::Vec<u8>, syrp_state::StateError>
+pub fn syrp_state::persist::to_json(&syrp_state::Store, &syrp_state::NodeRef) -> core::result::Result<syrp_var::var::Var, syrp_state::StateError>
+pub fn syrp_state::persist::to_json_string(&syrp_state::Store, &syrp_state::NodeRef, syrp_var::json::Format) -> core::result::Result<alloc::string::String, syrp_state::StateError>
+pub fn syrp_state::persist::to_xml(&syrp_state::Store, &syrp_state::NodeRef) -> core::result::Result<syrp_var::xml::element::XmlElement, syrp_state::StateError>
+pub fn syrp_state::persist::write_to(&syrp_state::Store, &syrp_state::NodeRef, &mut dyn syrp_io::output::OutputStream) -> core::result::Result<(), syrp_state::StreamError>
+pub mod syrp_state::sync
+pub struct syrp_state::sync::Synchroniser
+impl syrp_state::sync::Synchroniser
+pub fn syrp_state::sync::Synchroniser::apply_change(&self, &syrp_loop_api::MessageThread<'_>, &[u8], core::option::Option<&mut syrp_state::UndoManager>) -> core::result::Result<(), syrp_state::StateError>
+pub fn syrp_state::sync::Synchroniser::error(&self) -> core::option::Option<syrp_state::StateError>
+pub fn syrp_state::sync::Synchroniser::new(&syrp_state::Store, &syrp_loop_api::MessageThread<'_>, syrp_state::NodeRef, impl core::ops::function::FnMut(&syrp_loop_api::MessageThread<'_>, &[u8]) + 'static) -> core::result::Result<Self, syrp_state::StateError>
+pub fn syrp_state::sync::Synchroniser::root(&self) -> &syrp_state::NodeRef
+pub fn syrp_state::sync::Synchroniser::send_full_sync(&self, &syrp_loop_api::MessageThread<'_>) -> core::result::Result<(), syrp_state::StateError>
+impl core::fmt::Debug for syrp_state::sync::Synchroniser
+pub fn syrp_state::sync::Synchroniser::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::ops::drop::Drop for syrp_state::sync::Synchroniser
+pub fn syrp_state::sync::Synchroniser::drop(&mut self)
+pub fn syrp_state::sync::apply_change(&syrp_state::Store, &syrp_loop_api::MessageThread<'_>, &syrp_state::NodeRef, &[u8], core::option::Option<&mut syrp_state::UndoManager>) -> core::result::Result<(), syrp_state::StateError>
+#[non_exhaustive] pub enum syrp_state::Change
+#[non_exhaustive] pub syrp_state::Change::ChildAdded
+pub syrp_state::Change::ChildAdded::child: syrp_state::NodeKey
+pub syrp_state::Change::ChildAdded::index: usize
+pub syrp_state::Change::ChildAdded::parent: syrp_state::NodeKey
+#[non_exhaustive] pub syrp_state::Change::ChildMoved
+pub syrp_state::Change::ChildMoved::from: usize
+pub syrp_state::Change::ChildMoved::parent: syrp_state::NodeKey
+pub syrp_state::Change::ChildMoved::to: usize
+#[non_exhaustive] pub syrp_state::Change::ChildRemoved
+pub syrp_state::Change::ChildRemoved::child: syrp_state::NodeKey
+pub syrp_state::Change::ChildRemoved::index: usize
+pub syrp_state::Change::ChildRemoved::parent: syrp_state::NodeKey
+#[non_exhaustive] pub syrp_state::Change::ParentChanged
+pub syrp_state::Change::ParentChanged::node: syrp_state::NodeKey
+#[non_exhaustive] pub syrp_state::Change::PropertyChanged
+pub syrp_state::Change::PropertyChanged::id: syrp_var::identifier::Identifier
+pub syrp_state::Change::PropertyChanged::new: syrp_var::var::Var
+pub syrp_state::Change::PropertyChanged::node: syrp_state::NodeKey
+pub syrp_state::Change::PropertyChanged::old: core::option::Option<syrp_var::var::Var>
+#[non_exhaustive] pub syrp_state::Change::PropertyRemoved
+pub syrp_state::Change::PropertyRemoved::id: syrp_var::identifier::Identifier
+pub syrp_state::Change::PropertyRemoved::node: syrp_state::NodeKey
+pub syrp_state::Change::PropertyRemoved::old: syrp_var::var::Var
+impl syrp_state::Change
+pub fn syrp_state::Change::node(&self) -> syrp_state::NodeKey
+#[non_exhaustive] pub enum syrp_state::StateErrorKind
+pub syrp_state::StateErrorKind::BinaryJsonValue
+pub syrp_state::StateErrorKind::ChildHasParent
+pub syrp_state::StateErrorKind::DeadKey
+pub syrp_state::StateErrorKind::ForeignNode
+pub syrp_state::StateErrorKind::ForeignUndoManager
+pub syrp_state::StateErrorKind::IndexOutOfRange
+pub syrp_state::StateErrorKind::InvalidBinary
+pub syrp_state::StateErrorKind::InvalidJsonTree
+pub syrp_state::StateErrorKind::InvalidJuceXml
+pub syrp_state::StateErrorKind::InvalidMessage
+pub syrp_state::StateErrorKind::InvalidProperties
+pub syrp_state::StateErrorKind::InvalidXmlName
+pub syrp_state::StateErrorKind::JsonTooDeep
+pub syrp_state::StateErrorKind::MessagePathNotFound
+pub syrp_state::StateErrorKind::MissingApplicationName
+pub syrp_state::StateErrorKind::MissingLibrarySubFolder
+pub syrp_state::StateErrorKind::NoJuceTree
+pub syrp_state::StateErrorKind::NoSettingsFolder
+pub syrp_state::StateErrorKind::NoStorageParameters
+pub syrp_state::StateErrorKind::NotAChild
+pub syrp_state::StateErrorKind::OutOfMemory
+pub syrp_state::StateErrorKind::ReadLimitExceeded
+pub syrp_state::StateErrorKind::RootTypeMismatch
+pub syrp_state::StateErrorKind::UnsupportedBinaryValue
+pub syrp_state::StateErrorKind::UnsupportedBinaryVersion
+pub syrp_state::StateErrorKind::UnsupportedJuceValue
+pub syrp_state::StateErrorKind::UnsupportedMessage
+pub syrp_state::StateErrorKind::UnsupportedXmlValue
+pub syrp_state::StateErrorKind::ValueTooDeep
+pub syrp_state::StateErrorKind::WouldCreateCycle
+impl syrp_state::StateErrorKind
+pub const fn syrp_state::StateErrorKind::code(self) -> syrp_error::ErrorCode
+#[non_exhaustive] pub enum syrp_state::StorageFormat
+pub syrp_state::StorageFormat::Binary
+pub syrp_state::StorageFormat::CompressedBinary
+pub syrp_state::StorageFormat::JuceBinary
+pub syrp_state::StorageFormat::JuceCompressedBinary
+pub syrp_state::StorageFormat::JuceXml
+pub syrp_state::StorageFormat::Xml
+#[non_exhaustive] pub enum syrp_state::StreamError
+pub syrp_state::StreamError::Io(syrp_io::error::IoError)
+pub syrp_state::StreamError::State(syrp_state::StateError)
+impl core::convert::From<syrp_io::error::IoError> for syrp_state::StreamError
+pub fn syrp_state::StreamError::from(syrp_io::error::IoError) -> Self
+impl core::convert::From<syrp_state::StateError> for syrp_state::StreamError
+pub fn syrp_state::StreamError::from(syrp_state::StateError) -> Self
+impl core::error::Error for syrp_state::StreamError
+pub fn syrp_state::StreamError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Display for syrp_state::StreamError
+pub fn syrp_state::StreamError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_state::StreamError
+pub fn syrp_state::StreamError::code(&self) -> syrp_error::ErrorCode
+pub struct syrp_state::ApplicationProperties
+impl syrp_state::ApplicationProperties
+pub fn syrp_state::ApplicationProperties::close_files(&self) -> core::result::Result<(), syrp_state::StreamError>
+pub fn syrp_state::ApplicationProperties::common_settings(&self, bool, &syrp_loop_api::MessageThread<'_>) -> core::result::Result<alloc::rcs::rc::Rc<syrp_state::PropertiesFile>, syrp_state::StateError>
+pub fn syrp_state::ApplicationProperties::new(alloc::rcs::rc::Rc<dyn syrp_loop_api::MessageLoop>) -> Self
+pub fn syrp_state::ApplicationProperties::save_if_needed(&self) -> core::result::Result<(), syrp_state::StreamError>
+pub fn syrp_state::ApplicationProperties::set_storage_parameters(&self, syrp_state::PropertiesFileOptions)
+pub fn syrp_state::ApplicationProperties::storage_parameters(&self) -> core::option::Option<syrp_state::PropertiesFileOptions>
+pub fn syrp_state::ApplicationProperties::user_settings(&self, &syrp_loop_api::MessageThread<'_>) -> core::result::Result<alloc::rcs::rc::Rc<syrp_state::PropertiesFile>, syrp_state::StateError>
+impl core::fmt::Debug for syrp_state::ApplicationProperties
+pub fn syrp_state::ApplicationProperties::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct syrp_state::LogCursor
+impl core::fmt::Debug for syrp_state::LogCursor
+pub fn syrp_state::LogCursor::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::iter::traits::iterator::Iterator for syrp_state::LogCursor
+pub type syrp_state::LogCursor::Item = syrp_state::LogRecord
+pub fn syrp_state::LogCursor::next(&mut self) -> core::option::Option<syrp_state::LogRecord>
+impl core::ops::drop::Drop for syrp_state::LogCursor
+pub fn syrp_state::LogCursor::drop(&mut self)
+pub struct syrp_state::LogRecord
+impl syrp_state::LogRecord
+pub fn syrp_state::LogRecord::change(&self) -> &syrp_state::Change
+pub fn syrp_state::LogRecord::seq(&self) -> u64
+#[repr(transparent)] pub struct syrp_state::NodeKey(_)
+impl core::convert::From<slotmap::KeyData> for syrp_state::NodeKey
+pub fn syrp_state::NodeKey::from(slotmap::KeyData) -> Self
+impl slotmap::Key for syrp_state::NodeKey
+pub fn syrp_state::NodeKey::data(&self) -> slotmap::KeyData
+pub struct syrp_state::NodeRef
+impl syrp_state::NodeRef
+pub fn syrp_state::NodeRef::key(&self) -> syrp_state::NodeKey
+impl core::clone::Clone for syrp_state::NodeRef
+pub fn syrp_state::NodeRef::clone(&self) -> Self
+impl core::cmp::Eq for syrp_state::NodeRef
+impl core::cmp::PartialEq for syrp_state::NodeRef
+pub fn syrp_state::NodeRef::eq(&self, &Self) -> bool
+impl core::fmt::Debug for syrp_state::NodeRef
+pub fn syrp_state::NodeRef::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for syrp_state::NodeRef
+pub fn syrp_state::NodeRef::hash<H: core::hash::Hasher>(&self, &mut H)
+impl core::ops::drop::Drop for syrp_state::NodeRef
+pub fn syrp_state::NodeRef::drop(&mut self)
+pub struct syrp_state::Properties
+impl core::iter::traits::iterator::Iterator for syrp_state::Properties
+pub type syrp_state::Properties::Item = (syrp_var::identifier::Identifier, syrp_var::var::Var)
+pub fn syrp_state::Properties::next(&mut self) -> core::option::Option<Self::Item>
+pub struct syrp_state::PropertiesFile
+impl syrp_state::PropertiesFile
+pub fn syrp_state::PropertiesFile::change_broadcaster(&self) -> &syrp_events::broadcast::Broadcaster<()>
+pub fn syrp_state::PropertiesFile::file(&self) -> &syrp_io::file::File
+pub fn syrp_state::PropertiesFile::is_valid_file(&self) -> bool
+pub fn syrp_state::PropertiesFile::needs_to_be_saved(&self) -> bool
+pub fn syrp_state::PropertiesFile::new(syrp_state::PropertiesFileOptions, alloc::rcs::rc::Rc<dyn syrp_loop_api::MessageLoop>, &syrp_loop_api::MessageThread<'_>) -> core::result::Result<Self, syrp_state::StateError>
+pub fn syrp_state::PropertiesFile::options(&self) -> &syrp_state::PropertiesFileOptions
+pub fn syrp_state::PropertiesFile::properties(&self) -> &alloc::rcs::arc::Arc<syrp_state::PropertySet>
+pub fn syrp_state::PropertiesFile::reload(&self) -> core::result::Result<(), syrp_state::StreamError>
+pub fn syrp_state::PropertiesFile::save(&self) -> core::result::Result<(), syrp_state::StreamError>
+pub fn syrp_state::PropertiesFile::save_if_needed(&self) -> core::result::Result<(), syrp_state::StreamError>
+pub fn syrp_state::PropertiesFile::set_needs_to_be_saved(&self, bool)
+pub fn syrp_state::PropertiesFile::with_file(syrp_io::file::File, syrp_state::PropertiesFileOptions, alloc::rcs::rc::Rc<dyn syrp_loop_api::MessageLoop>, &syrp_loop_api::MessageThread<'_>) -> Self
+impl core::fmt::Debug for syrp_state::PropertiesFile
+pub fn syrp_state::PropertiesFile::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::ops::drop::Drop for syrp_state::PropertiesFile
+pub fn syrp_state::PropertiesFile::drop(&mut self)
+pub struct syrp_state::PropertiesFileOptions
+impl syrp_state::PropertiesFileOptions
+pub fn syrp_state::PropertiesFileOptions::application_name(&self) -> &str
+pub fn syrp_state::PropertiesFileOptions::base_directory(&self) -> core::option::Option<&syrp_io::file::File>
+pub fn syrp_state::PropertiesFileOptions::common_base_directory(&self) -> core::option::Option<&syrp_io::file::File>
+pub fn syrp_state::PropertiesFileOptions::common_to_all_users(&self) -> bool
+pub fn syrp_state::PropertiesFileOptions::default_file(&self) -> core::result::Result<syrp_io::file::File, syrp_state::StateError>
+pub fn syrp_state::PropertiesFileOptions::do_not_save(&self) -> bool
+pub fn syrp_state::PropertiesFileOptions::filename_suffix(&self) -> &str
+pub fn syrp_state::PropertiesFileOptions::folder_name(&self) -> &str
+pub fn syrp_state::PropertiesFileOptions::ignore_case_of_key_names(&self) -> bool
+pub fn syrp_state::PropertiesFileOptions::milliseconds_before_saving(&self) -> i32
+pub fn syrp_state::PropertiesFileOptions::new(impl core::convert::Into<alloc::string::String>) -> Self
+pub fn syrp_state::PropertiesFileOptions::osx_library_sub_folder(&self) -> &str
+pub fn syrp_state::PropertiesFileOptions::process_lock(&self) -> bool
+pub fn syrp_state::PropertiesFileOptions::storage_format(&self) -> syrp_state::StorageFormat
+pub fn syrp_state::PropertiesFileOptions::with_base_directory(self, syrp_io::file::File) -> Self
+pub fn syrp_state::PropertiesFileOptions::with_common_base_directory(self, syrp_io::file::File) -> Self
+pub fn syrp_state::PropertiesFileOptions::with_common_to_all_users(self, bool) -> Self
+pub fn syrp_state::PropertiesFileOptions::with_do_not_save(self, bool) -> Self
+pub fn syrp_state::PropertiesFileOptions::with_filename_suffix(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn syrp_state::PropertiesFileOptions::with_folder_name(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn syrp_state::PropertiesFileOptions::with_ignore_case_of_key_names(self, bool) -> Self
+pub fn syrp_state::PropertiesFileOptions::with_milliseconds_before_saving(self, i32) -> Self
+pub fn syrp_state::PropertiesFileOptions::with_osx_library_sub_folder(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn syrp_state::PropertiesFileOptions::with_process_lock(self, bool) -> Self
+pub fn syrp_state::PropertiesFileOptions::with_storage_format(self, syrp_state::StorageFormat) -> Self
+pub struct syrp_state::PropertySet
+impl syrp_state::PropertySet
+pub fn syrp_state::PropertySet::add_all_properties_from(&self, &Self) -> bool
+pub fn syrp_state::PropertySet::all_properties(&self) -> alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
+pub fn syrp_state::PropertySet::bool_value(&self, &str, bool) -> bool
+pub fn syrp_state::PropertySet::clear(&self) -> bool
+pub fn syrp_state::PropertySet::contains_key(&self, &str) -> bool
+pub fn syrp_state::PropertySet::create_xml(&self, &str) -> core::result::Result<syrp_var::xml::element::XmlElement, syrp_state::StateError>
+pub fn syrp_state::PropertySet::double_value(&self, &str, f64) -> f64
+pub fn syrp_state::PropertySet::fallback(&self) -> core::option::Option<alloc::rcs::arc::Arc<Self>>
+pub fn syrp_state::PropertySet::int_value(&self, &str, i32) -> i32
+pub fn syrp_state::PropertySet::new(bool) -> Self
+pub fn syrp_state::PropertySet::remove_change_callback(&self)
+pub fn syrp_state::PropertySet::remove_value(&self, &str) -> bool
+pub fn syrp_state::PropertySet::restore_from_xml(&self, &syrp_var::xml::element::XmlElement) -> core::result::Result<(), syrp_state::StateError>
+pub fn syrp_state::PropertySet::set_change_callback(&self, impl core::ops::function::Fn(&Self) + core::marker::Send + core::marker::Sync + 'static)
+pub fn syrp_state::PropertySet::set_fallback(&self, core::option::Option<alloc::rcs::arc::Arc<Self>>)
+pub fn syrp_state::PropertySet::set_value(&self, &str, impl core::convert::Into<syrp_state::PropertyText>) -> bool
+pub fn syrp_state::PropertySet::value(&self, &str) -> core::option::Option<alloc::string::String>
+pub fn syrp_state::PropertySet::value_or(&self, &str, &str) -> alloc::string::String
+pub fn syrp_state::PropertySet::xml_value(&self, &str) -> core::option::Option<syrp_var::xml::element::XmlElement>
+impl core::clone::Clone for syrp_state::PropertySet
+pub fn syrp_state::PropertySet::clone(&self) -> Self
+impl core::default::Default for syrp_state::PropertySet
+pub fn syrp_state::PropertySet::default() -> Self
+impl core::fmt::Debug for syrp_state::PropertySet
+pub fn syrp_state::PropertySet::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct syrp_state::PropertyText(_)
+impl syrp_state::PropertyText
+pub fn syrp_state::PropertyText::as_str(&self) -> &str
+impl core::convert::From<&alloc::string::String> for syrp_state::PropertyText
+pub fn syrp_state::PropertyText::from(&alloc::string::String) -> Self
+impl core::convert::From<&str> for syrp_state::PropertyText
+pub fn syrp_state::PropertyText::from(&str) -> Self
+impl core::convert::From<&syrp_var::xml::element::XmlElement> for syrp_state::PropertyText
+pub fn syrp_state::PropertyText::from(&syrp_var::xml::element::XmlElement) -> Self
+impl core::convert::From<alloc::string::String> for syrp_state::PropertyText
+pub fn syrp_state::PropertyText::from(alloc::string::String) -> Self
+impl core::convert::From<bool> for syrp_state::PropertyText
+pub fn syrp_state::PropertyText::from(bool) -> Self
+impl core::convert::From<f64> for syrp_state::PropertyText
+pub fn syrp_state::PropertyText::from(f64) -> Self
+impl core::convert::From<i32> for syrp_state::PropertyText
+pub fn syrp_state::PropertyText::from(i32) -> Self
+impl core::convert::From<i64> for syrp_state::PropertyText
+pub fn syrp_state::PropertyText::from(i64) -> Self
+pub struct syrp_state::StateError
+impl syrp_state::StateError
+pub const fn syrp_state::StateError::kind(&self) -> syrp_state::StateErrorKind
+impl core::convert::From<syrp_state::StateError> for syrp_state::StreamError
+pub fn syrp_state::StreamError::from(syrp_state::StateError) -> Self
+impl core::error::Error for syrp_state::StateError
+impl core::fmt::Display for syrp_state::StateError
+pub fn syrp_state::StateError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_state::StateError
+pub fn syrp_state::StateError::code(&self) -> syrp_error::ErrorCode
+pub struct syrp_state::Store
+impl syrp_state::Store
+pub fn syrp_state::Store::add_child(&self, &syrp_loop_api::MessageThread<'_>, &syrp_state::NodeRef, &syrp_state::NodeRef, core::option::Option<usize>) -> core::result::Result<(), syrp_state::StateError>
+pub fn syrp_state::Store::child(&self, &syrp_state::NodeRef, usize) -> core::result::Result<core::option::Option<syrp_state::NodeRef>, syrp_state::StateError>
+pub fn syrp_state::Store::child_with_property(&self, &syrp_state::NodeRef, syrp_var::identifier::Identifier, &syrp_var::var::Var) -> core::result::Result<core::option::Option<syrp_state::NodeRef>, syrp_state::StateError>
+pub fn syrp_state::Store::child_with_type(&self, &syrp_state::NodeRef, syrp_var::identifier::Identifier) -> core::result::Result<core::option::Option<syrp_state::NodeRef>, syrp_state::StateError>
+pub fn syrp_state::Store::create(&self, &syrp_loop_api::MessageThread<'_>, syrp_var::identifier::Identifier) -> syrp_state::NodeRef
+pub fn syrp_state::Store::cursor(&self) -> syrp_state::LogCursor
+pub fn syrp_state::Store::has_property(&self, &syrp_state::NodeRef, syrp_var::identifier::Identifier) -> core::result::Result<bool, syrp_state::StateError>
+pub fn syrp_state::Store::index_of(&self, &syrp_state::NodeRef, &syrp_state::NodeRef) -> core::result::Result<core::option::Option<usize>, syrp_state::StateError>
+pub fn syrp_state::Store::is_ancestor_of(&self, &syrp_state::NodeRef, &syrp_state::NodeRef) -> core::result::Result<bool, syrp_state::StateError>
+pub fn syrp_state::Store::is_performing_undo_redo(&self) -> bool
+pub fn syrp_state::Store::live_nodes(&self) -> usize
+pub fn syrp_state::Store::log_len(&self) -> usize
+pub fn syrp_state::Store::move_child(&self, &syrp_loop_api::MessageThread<'_>, &syrp_state::NodeRef, usize, usize) -> core::result::Result<(), syrp_state::StateError>
+pub fn syrp_state::Store::new() -> Self
+pub fn syrp_state::Store::node_type(&self, &syrp_state::NodeRef) -> core::result::Result<syrp_var::identifier::Identifier, syrp_state::StateError>
+pub fn syrp_state::Store::num_children(&self, &syrp_state::NodeRef) -> core::result::Result<usize, syrp_state::StateError>
+pub fn syrp_state::Store::num_properties(&self, &syrp_state::NodeRef) -> core::result::Result<usize, syrp_state::StateError>
+pub fn syrp_state::Store::parent(&self, &syrp_state::NodeRef) -> core::result::Result<core::option::Option<syrp_state::NodeRef>, syrp_state::StateError>
+pub fn syrp_state::Store::properties(&self, &syrp_state::NodeRef) -> core::result::Result<syrp_state::Properties, syrp_state::StateError>
+pub fn syrp_state::Store::property(&self, &syrp_state::NodeRef, syrp_var::identifier::Identifier) -> core::result::Result<core::option::Option<syrp_var::var::Var>, syrp_state::StateError>
+pub fn syrp_state::Store::reference_count(&self, &syrp_state::NodeRef) -> core::result::Result<u32, syrp_state::StateError>
+pub fn syrp_state::Store::remove_all_children(&self, &syrp_loop_api::MessageThread<'_>, &syrp_state::NodeRef) -> core::result::Result<(), syrp_state::StateError>
+pub fn syrp_state::Store::remove_all_properties(&self, &syrp_loop_api::MessageThread<'_>, &syrp_state::NodeRef) -> core::result::Result<(), syrp_state::StateError>
+pub fn syrp_state::Store::remove_child(&self, &syrp_loop_api::MessageThread<'_>, &syrp_state::NodeRef, &syrp_state::NodeRef) -> core::result::Result<(), syrp_state::StateError>
+pub fn syrp_state::Store::remove_property(&self, &syrp_loop_api::MessageThread<'_>, &syrp_state::NodeRef, syrp_var::identifier::Identifier) -> core::result::Result<core::option::Option<syrp_var::var::Var>, syrp_state::StateError>
+pub fn syrp_state::Store::root(&self, &syrp_state::NodeRef) -> core::result::Result<syrp_state::NodeRef, syrp_state::StateError>
+pub fn syrp_state::Store::set_property(&self, &syrp_loop_api::MessageThread<'_>, &syrp_state::NodeRef, syrp_var::identifier::Identifier, impl core::convert::Into<syrp_var::var::Var>) -> core::result::Result<(), syrp_state::StateError>
+pub fn syrp_state::Store::subscribe(&self, &syrp_loop_api::MessageThread<'_>, &syrp_state::NodeRef, impl core::ops::function::FnMut(&syrp_state::Store, &syrp_loop_api::MessageThread<'_>, &syrp_state::Change) + 'static) -> core::result::Result<syrp_state::Subscription, syrp_state::StateError>
+pub fn syrp_state::Store::upgrade(&self, syrp_state::NodeKey) -> core::result::Result<syrp_state::NodeRef, syrp_state::StateError>
+impl syrp_state::Store
+pub fn syrp_state::Store::add_child_with_undo(&self, &syrp_loop_api::MessageThread<'_>, &mut syrp_state::UndoManager, &syrp_state::NodeRef, &syrp_state::NodeRef, core::option::Option<usize>) -> core::result::Result<(), syrp_state::StateError>
+pub fn syrp_state::Store::move_child_with_undo(&self, &syrp_loop_api::MessageThread<'_>, &mut syrp_state::UndoManager, &syrp_state::NodeRef, usize, usize) -> core::result::Result<(), syrp_state::StateError>
+pub fn syrp_state::Store::remove_all_children_with_undo(&self, &syrp_loop_api::MessageThread<'_>, &mut syrp_state::UndoManager, &syrp_state::NodeRef) -> core::result::Result<(), syrp_state::StateError>
+pub fn syrp_state::Store::remove_all_properties_with_undo(&self, &syrp_loop_api::MessageThread<'_>, &mut syrp_state::UndoManager, &syrp_state::NodeRef) -> core::result::Result<(), syrp_state::StateError>
+pub fn syrp_state::Store::remove_child_with_undo(&self, &syrp_loop_api::MessageThread<'_>, &mut syrp_state::UndoManager, &syrp_state::NodeRef, &syrp_state::NodeRef) -> core::result::Result<(), syrp_state::StateError>
+pub fn syrp_state::Store::remove_property_with_undo(&self, &syrp_loop_api::MessageThread<'_>, &mut syrp_state::UndoManager, &syrp_state::NodeRef, syrp_var::identifier::Identifier) -> core::result::Result<core::option::Option<syrp_var::var::Var>, syrp_state::StateError>
+pub fn syrp_state::Store::set_property_with_undo(&self, &syrp_loop_api::MessageThread<'_>, &mut syrp_state::UndoManager, &syrp_state::NodeRef, syrp_var::identifier::Identifier, impl core::convert::Into<syrp_var::var::Var>) -> core::result::Result<(), syrp_state::StateError>
+impl syrp_state::Store
+pub fn syrp_state::Store::deep_copy(&self, &syrp_loop_api::MessageThread<'_>, &syrp_state::NodeRef) -> core::result::Result<syrp_state::NodeRef, syrp_state::StateError>
+pub fn syrp_state::Store::is_equivalent(&self, &syrp_state::NodeRef, &syrp_state::NodeRef) -> core::result::Result<bool, syrp_state::StateError>
+impl core::fmt::Debug for syrp_state::Store
+pub fn syrp_state::Store::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct syrp_state::Subscription
+impl core::fmt::Debug for syrp_state::Subscription
+pub fn syrp_state::Subscription::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::ops::drop::Drop for syrp_state::Subscription
+pub fn syrp_state::Subscription::drop(&mut self)
+pub struct syrp_state::UndoManager
+impl syrp_state::UndoManager
+pub fn syrp_state::UndoManager::begin_new_transaction(&mut self, impl core::convert::Into<alloc::string::String>)
+pub fn syrp_state::UndoManager::can_redo(&self) -> bool
+pub fn syrp_state::UndoManager::can_undo(&self) -> bool
+pub fn syrp_state::UndoManager::clear_undo_history(&mut self)
+pub fn syrp_state::UndoManager::is_performing_undo_redo(&self) -> bool
+pub fn syrp_state::UndoManager::new() -> Self
+pub fn syrp_state::UndoManager::number_of_units_taken_up(&self) -> usize
+pub fn syrp_state::UndoManager::perform(&mut self, &syrp_loop_api::MessageThread<'_>, impl syrp_state::UndoableAction) -> bool
+pub fn syrp_state::UndoManager::redo(&mut self, &syrp_loop_api::MessageThread<'_>) -> core::result::Result<bool, syrp_state::StateError>
+pub fn syrp_state::UndoManager::redo_description(&self) -> core::option::Option<&str>
+pub fn syrp_state::UndoManager::set_max_number_of_stored_units(&mut self, usize, usize)
+pub fn syrp_state::UndoManager::transaction_count(&self) -> usize
+pub fn syrp_state::UndoManager::undo(&mut self, &syrp_loop_api::MessageThread<'_>) -> core::result::Result<bool, syrp_state::StateError>
+pub fn syrp_state::UndoManager::undo_current_transaction_only(&mut self, &syrp_loop_api::MessageThread<'_>) -> core::result::Result<bool, syrp_state::StateError>
+pub fn syrp_state::UndoManager::undo_description(&self) -> core::option::Option<&str>
+pub fn syrp_state::UndoManager::undo_descriptions(&self) -> alloc::vec::Vec<&str>
+impl core::default::Default for syrp_state::UndoManager
+pub fn syrp_state::UndoManager::default() -> Self
+impl core::fmt::Debug for syrp_state::UndoManager
+pub fn syrp_state::UndoManager::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::ops::drop::Drop for syrp_state::UndoManager
+pub fn syrp_state::UndoManager::drop(&mut self)
+pub trait syrp_state::UndoableAction: core::any::Any
+pub fn syrp_state::UndoableAction::coalesce_with(&mut self, &dyn syrp_state::UndoableAction) -> bool
+pub fn syrp_state::UndoableAction::perform(&mut self, &syrp_loop_api::MessageThread<'_>) -> bool
+pub fn syrp_state::UndoableAction::size_in_units(&self) -> usize
+pub fn syrp_state::UndoableAction::undo(&mut self, &syrp_loop_api::MessageThread<'_>) -> bool
