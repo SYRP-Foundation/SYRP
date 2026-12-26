@@ -1,0 +1,40 @@
+pub mod syrp_format_ogg
+#[non_exhaustive] pub enum syrp_format_ogg::OggError
+pub syrp_format_ogg::OggError::BadGranule
+#[non_exhaustive] pub syrp_format_ogg::OggError::BadHeader
+pub syrp_format_ogg::OggError::BadHeader::reason: &'static str
+pub syrp_format_ogg::OggError::BadPacket
+pub syrp_format_ogg::OggError::BadPage
+pub syrp_format_ogg::OggError::BadQuality
+pub syrp_format_ogg::OggError::Encode
+pub syrp_format_ogg::OggError::Io(core::io::error::Error)
+pub syrp_format_ogg::OggError::LostPage
+pub syrp_format_ogg::OggError::NoLength
+pub syrp_format_ogg::OggError::NotOggVorbis
+pub syrp_format_ogg::OggError::OutOfMemory
+pub syrp_format_ogg::OggError::Truncated
+#[non_exhaustive] pub syrp_format_ogg::OggError::Unsupported
+pub syrp_format_ogg::OggError::Unsupported::reason: &'static str
+impl core::convert::From<core::io::error::Error> for syrp_format_ogg::OggError
+pub fn syrp_format_ogg::OggError::from(core::io::error::Error) -> Self
+impl core::convert::From<syrp_format_ogg::OggError> for syrp_format_api::FormatError
+pub fn syrp_format_api::FormatError::from(syrp_format_ogg::OggError) -> Self
+impl core::error::Error for syrp_format_ogg::OggError
+pub fn syrp_format_ogg::OggError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Display for syrp_format_ogg::OggError
+pub fn syrp_format_ogg::OggError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_format_ogg::OggError
+pub fn syrp_format_ogg::OggError::code(&self) -> syrp_error::ErrorCode
+pub struct syrp_format_ogg::OggVorbisAudioFormat
+impl syrp_format_ogg::OggVorbisAudioFormat
+pub const fn syrp_format_ogg::OggVorbisAudioFormat::new() -> Self
+pub const fn syrp_format_ogg::OggVorbisAudioFormat::quality_options() -> &'static [&'static str]
+impl syrp_format_api::format::AudioFormat for syrp_format_ogg::OggVorbisAudioFormat
+pub fn syrp_format_ogg::OggVorbisAudioFormat::bit_depths(&self) -> &[u32]
+pub fn syrp_format_ogg::OggVorbisAudioFormat::can_read(&self, &[u8]) -> bool
+pub fn syrp_format_ogg::OggVorbisAudioFormat::check_spec(&self, &syrp_format_api::spec::AudioSpec) -> core::result::Result<(), syrp_format_api::FormatError>
+pub fn syrp_format_ogg::OggVorbisAudioFormat::create_reader(&self, alloc::boxed::Box<dyn syrp_format_api::format::ReadSeek>) -> core::result::Result<alloc::boxed::Box<dyn syrp_format_api::format::AudioReader>, syrp_format_api::FormatError>
+pub fn syrp_format_ogg::OggVorbisAudioFormat::create_writer(&self, alloc::boxed::Box<dyn syrp_format_api::format::WriteSeek>, &syrp_format_api::spec::WriterOptions) -> core::result::Result<alloc::boxed::Box<dyn syrp_format_api::format::AudioWriter>, syrp_format_api::FormatError>
+pub fn syrp_format_ogg::OggVorbisAudioFormat::file_extensions(&self) -> &[&str]
+pub fn syrp_format_ogg::OggVorbisAudioFormat::name(&self) -> &str
+pub fn syrp_format_ogg::OggVorbisAudioFormat::sample_rates(&self) -> &[u32]
