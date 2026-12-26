@@ -1,0 +1,39 @@
+pub mod syrp_format_opus
+#[non_exhaustive] pub enum syrp_format_opus::OpusError
+#[non_exhaustive] pub syrp_format_opus::OpusError::BadHead
+pub syrp_format_opus::OpusError::BadHead::reason: &'static str
+#[non_exhaustive] pub syrp_format_opus::OpusError::BadPacket
+pub syrp_format_opus::OpusError::BadPacket::reason: &'static str
+#[non_exhaustive] pub syrp_format_opus::OpusError::BadPages
+pub syrp_format_opus::OpusError::BadPages::reason: &'static str
+#[non_exhaustive] pub syrp_format_opus::OpusError::BadTags
+pub syrp_format_opus::OpusError::BadTags::reason: &'static str
+#[non_exhaustive] pub syrp_format_opus::OpusError::Encode
+pub syrp_format_opus::OpusError::Encode::reason: &'static str
+pub syrp_format_opus::OpusError::Io(core::io::error::Error)
+pub syrp_format_opus::OpusError::NotOpus
+pub syrp_format_opus::OpusError::OutOfMemory
+#[non_exhaustive] pub syrp_format_opus::OpusError::Unsupported
+pub syrp_format_opus::OpusError::Unsupported::reason: &'static str
+impl core::convert::From<core::io::error::Error> for syrp_format_opus::OpusError
+pub fn syrp_format_opus::OpusError::from(core::io::error::Error) -> Self
+impl core::convert::From<syrp_format_opus::OpusError> for syrp_format_api::FormatError
+pub fn syrp_format_api::FormatError::from(syrp_format_opus::OpusError) -> Self
+impl core::error::Error for syrp_format_opus::OpusError
+pub fn syrp_format_opus::OpusError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Display for syrp_format_opus::OpusError
+pub fn syrp_format_opus::OpusError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_format_opus::OpusError
+pub fn syrp_format_opus::OpusError::code(&self) -> syrp_error::ErrorCode
+pub struct syrp_format_opus::OpusAudioFormat
+impl syrp_format_opus::OpusAudioFormat
+pub const fn syrp_format_opus::OpusAudioFormat::new() -> Self
+pub const fn syrp_format_opus::OpusAudioFormat::quality_options() -> &'static [&'static str]
+impl syrp_format_api::format::AudioFormat for syrp_format_opus::OpusAudioFormat
+pub fn syrp_format_opus::OpusAudioFormat::bit_depths(&self) -> &[u32]
+pub fn syrp_format_opus::OpusAudioFormat::can_read(&self, &[u8]) -> bool
+pub fn syrp_format_opus::OpusAudioFormat::create_reader(&self, alloc::boxed::Box<dyn syrp_format_api::format::ReadSeek>) -> core::result::Result<alloc::boxed::Box<dyn syrp_format_api::format::AudioReader>, syrp_format_api::FormatError>
+pub fn syrp_format_opus::OpusAudioFormat::create_writer(&self, alloc::boxed::Box<dyn syrp_format_api::format::WriteSeek>, &syrp_format_api::spec::WriterOptions) -> core::result::Result<alloc::boxed::Box<dyn syrp_format_api::format::AudioWriter>, syrp_format_api::FormatError>
+pub fn syrp_format_opus::OpusAudioFormat::file_extensions(&self) -> &[&str]
+pub fn syrp_format_opus::OpusAudioFormat::name(&self) -> &str
+pub fn syrp_format_opus::OpusAudioFormat::sample_rates(&self) -> &[u32]

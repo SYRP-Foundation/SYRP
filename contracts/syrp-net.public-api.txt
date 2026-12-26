@@ -1,0 +1,138 @@
+pub mod syrp_net
+pub use syrp_net::Diagnostic
+#[non_exhaustive] pub enum syrp_net::IpFamily
+pub syrp_net::IpFamily::V4
+pub syrp_net::IpFamily::V6
+#[non_exhaustive] pub enum syrp_net::NetError
+pub syrp_net::NetError::Closed
+#[non_exhaustive] pub syrp_net::NetError::InterfaceQuery
+pub syrp_net::NetError::InterfaceQuery::os_error: core::option::Option<i32>
+#[non_exhaustive] pub syrp_net::NetError::InvalidIpAddress
+pub syrp_net::NetError::InvalidIpAddress::input: alloc::string::String
+#[non_exhaustive] pub syrp_net::NetError::InvalidMacAddress
+pub syrp_net::NetError::InvalidMacAddress::input: alloc::string::String
+pub syrp_net::NetError::InvalidMacAddress::reason: &'static str
+#[non_exhaustive] pub syrp_net::NetError::InvalidPipeName
+pub syrp_net::NetError::InvalidPipeName::name: alloc::string::String
+pub syrp_net::NetError::InvalidPipeName::reason: &'static str
+#[non_exhaustive] pub syrp_net::NetError::Pipe
+pub syrp_net::NetError::Pipe::kind: core::io::error::ErrorKind
+pub syrp_net::NetError::Pipe::operation: &'static str
+pub syrp_net::NetError::Pipe::os_error: core::option::Option<i32>
+#[non_exhaustive] pub syrp_net::NetError::Resolve
+pub syrp_net::NetError::Resolve::host: alloc::string::String
+pub syrp_net::NetError::Resolve::os_error: core::option::Option<i32>
+#[non_exhaustive] pub syrp_net::NetError::Socket
+pub syrp_net::NetError::Socket::kind: core::io::error::ErrorKind
+pub syrp_net::NetError::Socket::operation: &'static str
+pub syrp_net::NetError::Socket::os_error: core::option::Option<i32>
+#[non_exhaustive] pub syrp_net::NetError::Unsupported
+pub syrp_net::NetError::Unsupported::operation: &'static str
+impl syrp_net::NetError
+pub fn syrp_net::NetError::os_error(&self) -> core::option::Option<i32>
+impl core::error::Error for syrp_net::NetError
+impl core::fmt::Display for syrp_net::NetError
+pub fn syrp_net::NetError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl syrp_error::Diagnostic for syrp_net::NetError
+pub fn syrp_net::NetError::code(&self) -> syrp_error::ErrorCode
+pub fn syrp_net::NetError::hint(&self) -> core::option::Option<alloc::borrow::Cow<'static, str>>
+#[non_exhaustive] pub enum syrp_net::Readiness
+pub syrp_net::Readiness::Ready
+pub syrp_net::Readiness::TimedOut
+pub struct syrp_net::DatagramSocket
+impl syrp_net::DatagramSocket
+pub fn syrp_net::DatagramSocket::bind_to_port(&self, u16, &str) -> core::result::Result<(), syrp_net::NetError>
+pub fn syrp_net::DatagramSocket::bound_port(&self) -> core::option::Option<u16>
+pub fn syrp_net::DatagramSocket::close(&self)
+pub fn syrp_net::DatagramSocket::join_multicast(&self, syrp_net::IpAddress) -> core::result::Result<(), syrp_net::NetError>
+pub fn syrp_net::DatagramSocket::leave_multicast(&self, syrp_net::IpAddress) -> core::result::Result<(), syrp_net::NetError>
+pub fn syrp_net::DatagramSocket::new(bool) -> core::result::Result<Self, syrp_net::NetError>
+pub fn syrp_net::DatagramSocket::new_with_options(bool, syrp_net::SocketOptions) -> core::result::Result<Self, syrp_net::NetError>
+pub fn syrp_net::DatagramSocket::read(&self, &mut [u8], bool) -> core::result::Result<(usize, syrp_net::IpAddress, u16), syrp_net::NetError>
+pub fn syrp_net::DatagramSocket::set_enable_broadcasting(&self, bool) -> core::result::Result<(), syrp_net::NetError>
+pub fn syrp_net::DatagramSocket::set_multicast_loopback_enabled(&self, bool) -> core::result::Result<(), syrp_net::NetError>
+pub fn syrp_net::DatagramSocket::wait_until_ready(&self, bool, core::option::Option<core::time::Duration>) -> core::result::Result<syrp_net::Readiness, syrp_net::NetError>
+pub fn syrp_net::DatagramSocket::write(&self, &str, u16, &[u8]) -> core::result::Result<usize, syrp_net::NetError>
+pub struct syrp_net::IpAddress(_)
+impl syrp_net::IpAddress
+pub fn syrp_net::IpAddress::all_addresses(bool) -> core::result::Result<alloc::vec::Vec<Self>, syrp_net::NetError>
+pub const fn syrp_net::IpAddress::any(syrp_net::IpFamily) -> Self
+pub const fn syrp_net::IpAddress::broadcast(syrp_net::IpFamily) -> Self
+pub const fn syrp_net::IpAddress::family(self) -> syrp_net::IpFamily
+pub fn syrp_net::IpAddress::interface_broadcast_address(Self) -> core::result::Result<core::option::Option<Self>, syrp_net::NetError>
+pub const fn syrp_net::IpAddress::is_ipv4_mapped(self) -> bool
+pub const fn syrp_net::IpAddress::is_ipv6(self) -> bool
+pub const fn syrp_net::IpAddress::is_loopback(self) -> bool
+pub const fn syrp_net::IpAddress::is_null(self) -> bool
+pub const fn syrp_net::IpAddress::local(syrp_net::IpFamily) -> Self
+pub fn syrp_net::IpAddress::local_address(bool) -> core::result::Result<Self, syrp_net::NetError>
+pub fn syrp_net::IpAddress::parse(&str) -> core::result::Result<Self, syrp_net::NetError>
+pub const fn syrp_net::IpAddress::to_ipv4(self) -> core::option::Option<Self>
+pub const fn syrp_net::IpAddress::to_ipv4_mapped(self) -> Self
+pub const fn syrp_net::IpAddress::to_std(self) -> core::net::ip_addr::IpAddr
+pub const fn syrp_net::IpAddress::v4(u8, u8, u8, u8) -> Self
+pub const fn syrp_net::IpAddress::v6([u16; 8]) -> Self
+impl core::convert::From<core::net::ip_addr::IpAddr> for syrp_net::IpAddress
+pub fn syrp_net::IpAddress::from(core::net::ip_addr::IpAddr) -> Self
+impl core::convert::From<core::net::ip_addr::Ipv4Addr> for syrp_net::IpAddress
+pub fn syrp_net::IpAddress::from(core::net::ip_addr::Ipv4Addr) -> Self
+impl core::convert::From<core::net::ip_addr::Ipv6Addr> for syrp_net::IpAddress
+pub fn syrp_net::IpAddress::from(core::net::ip_addr::Ipv6Addr) -> Self
+impl core::convert::From<syrp_net::IpAddress> for core::net::ip_addr::IpAddr
+pub fn core::net::ip_addr::IpAddr::from(syrp_net::IpAddress) -> Self
+impl core::default::Default for syrp_net::IpAddress
+pub fn syrp_net::IpAddress::default() -> Self
+impl core::fmt::Display for syrp_net::IpAddress
+pub fn syrp_net::IpAddress::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::str::traits::FromStr for syrp_net::IpAddress
+pub type syrp_net::IpAddress::Err = syrp_net::NetError
+pub fn syrp_net::IpAddress::from_str(&str) -> core::result::Result<Self, Self::Err>
+pub struct syrp_net::MacAddress(_)
+impl syrp_net::MacAddress
+pub const fn syrp_net::MacAddress::bytes(self) -> [u8; 6]
+pub fn syrp_net::MacAddress::find_all_addresses() -> core::result::Result<alloc::vec::Vec<Self>, syrp_net::NetError>
+pub const fn syrp_net::MacAddress::is_null(self) -> bool
+pub const fn syrp_net::MacAddress::new([u8; 6]) -> Self
+pub fn syrp_net::MacAddress::parse(&str) -> core::result::Result<Self, syrp_net::NetError>
+pub fn syrp_net::MacAddress::to_string_with(self, &str) -> alloc::string::String
+impl core::convert::From<[u8; 6]> for syrp_net::MacAddress
+pub fn syrp_net::MacAddress::from([u8; 6]) -> Self
+impl core::fmt::Display for syrp_net::MacAddress
+pub fn syrp_net::MacAddress::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::str::traits::FromStr for syrp_net::MacAddress
+pub type syrp_net::MacAddress::Err = syrp_net::NetError
+pub fn syrp_net::MacAddress::from_str(&str) -> core::result::Result<Self, Self::Err>
+pub struct syrp_net::NamedPipe
+impl syrp_net::NamedPipe
+pub fn syrp_net::NamedPipe::close(&self)
+pub fn syrp_net::NamedPipe::create_new_pipe(&str, bool) -> core::result::Result<Self, syrp_net::NetError>
+pub fn syrp_net::NamedPipe::is_open(&self) -> bool
+pub fn syrp_net::NamedPipe::name(&self) -> &str
+pub fn syrp_net::NamedPipe::open_existing(&str) -> core::result::Result<Self, syrp_net::NetError>
+pub fn syrp_net::NamedPipe::read(&self, &mut [u8], core::option::Option<core::time::Duration>) -> core::result::Result<usize, syrp_net::NetError>
+pub fn syrp_net::NamedPipe::write(&self, &[u8], core::option::Option<core::time::Duration>) -> core::result::Result<usize, syrp_net::NetError>
+impl core::ops::drop::Drop for syrp_net::NamedPipe
+pub fn syrp_net::NamedPipe::drop(&mut self)
+pub struct syrp_net::SocketOptions
+impl syrp_net::SocketOptions
+pub const fn syrp_net::SocketOptions::new() -> Self
+pub const fn syrp_net::SocketOptions::receive_buffer_size(&self) -> core::option::Option<usize>
+pub const fn syrp_net::SocketOptions::send_buffer_size(&self) -> core::option::Option<usize>
+pub const fn syrp_net::SocketOptions::with_receive_buffer_size(self, usize) -> Self
+pub const fn syrp_net::SocketOptions::with_send_buffer_size(self, usize) -> Self
+pub struct syrp_net::StreamingSocket
+impl syrp_net::StreamingSocket
+pub fn syrp_net::StreamingSocket::bound_port(&self) -> core::option::Option<u16>
+pub fn syrp_net::StreamingSocket::close(&self)
+pub fn syrp_net::StreamingSocket::connect(&str, u16, core::option::Option<core::time::Duration>) -> core::result::Result<Self, syrp_net::NetError>
+pub fn syrp_net::StreamingSocket::connect_with_options(&str, u16, core::option::Option<core::time::Duration>, syrp_net::SocketOptions) -> core::result::Result<Self, syrp_net::NetError>
+pub fn syrp_net::StreamingSocket::create_listener(u16, &str) -> core::result::Result<Self, syrp_net::NetError>
+pub fn syrp_net::StreamingSocket::create_listener_with_options(u16, &str, syrp_net::SocketOptions) -> core::result::Result<Self, syrp_net::NetError>
+pub fn syrp_net::StreamingSocket::host_name(&self) -> &str
+pub fn syrp_net::StreamingSocket::is_connected(&self) -> bool
+pub fn syrp_net::StreamingSocket::is_local(&self) -> bool
+pub fn syrp_net::StreamingSocket::port(&self) -> u16
+pub fn syrp_net::StreamingSocket::read(&self, &mut [u8], bool) -> core::result::Result<usize, syrp_net::NetError>
+pub fn syrp_net::StreamingSocket::wait_for_next_connection(&self) -> core::result::Result<Self, syrp_net::NetError>
+pub fn syrp_net::StreamingSocket::wait_until_ready(&self, bool, core::option::Option<core::time::Duration>) -> core::result::Result<syrp_net::Readiness, syrp_net::NetError>
+pub fn syrp_net::StreamingSocket::write(&self, &[u8]) -> core::result::Result<usize, syrp_net::NetError>
